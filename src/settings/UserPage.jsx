@@ -25,6 +25,8 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
 import CachedIcon from '@mui/icons-material/Cached';
 import CloseIcon from '@mui/icons-material/Close';
+import ExitToAppIcon from '@mui/icons-material/ExitToApp';
+import { nativePostMessage } from '../common/components/NativeInterface';
 import { useDispatch, useSelector } from 'react-redux';
 import EditItemView from './components/EditItemView';
 import EditAttributesAccordion from './components/EditAttributesAccordion';
@@ -120,7 +122,34 @@ const UserPage = () => {
       dispatch(sessionActions.updateUser(result));
     }
   };
-
+  const handleLogout = async () => {
+    const notificationToken = window.localStorage.getItem('notificationToken');
+    if (notificationToken && !currentUser.readonly) {
+      window.localStorage.removeItem('notificationToken');
+      const tokens = currentUser.attributes.notificationTokens?.split(',') || [];
+      if (tokens.includes(notificationToken)) {
+        const updatedUser = {
+          ...currentUser,
+          attributes: {
+            ...currentUser.attributes,
+            notificationTokens:
+              tokens.length > 1
+                ? tokens.filter((it) => it !== notificationToken).join(',')
+                : undefined,
+          },
+        };
+        await fetch(`/api/users/${currentUser.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedUser),
+        });
+      }
+    }
+    await fetch('/api/session', { method: 'DELETE' });
+    nativePostMessage('logout');
+    navigate('/login');
+    dispatch(sessionActions.updateUser(null));
+  };
   const validate = () =>
     item &&
     item.name &&
@@ -141,6 +170,39 @@ const UserPage = () => {
     >
       {item && (
         <>
+          {item.id === currentUser.id && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '14px 16px',
+                borderRadius: 16,
+                border: '1px solid rgba(148, 163, 184, 0.16)',
+                backgroundColor: 'rgba(251, 113, 133, 0.08)',
+                marginBottom: 8,
+              }}
+            >
+              <div>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  {item.name}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {item.email} {item.administrator ? '· Administrator' : ''}
+                </Typography>
+              </div>
+              <Button
+                variant="contained"
+                color="error"
+                size="small"
+                disableElevation
+                startIcon={<ExitToAppIcon fontSize="small" />}
+                onClick={handleLogout}
+              >
+                {t('loginLogout')}
+              </Button>
+            </div>
+          )}
           <Accordion defaultExpanded={!attribute}>
             <AccordionSummary expandIcon={<ExpandMoreIcon />}>
               <Typography variant="subtitle1">{t('sharedRequired')}</Typography>

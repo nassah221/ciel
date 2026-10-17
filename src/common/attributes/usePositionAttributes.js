@@ -291,6 +291,11 @@ export default (t) =>
         type: 'number',
         dataType: 'distance',
       },
+      dailyDistance: {
+        name: 'Daily Distance',
+        type: 'number',
+        dataType: 'distance',
+      },
       totalDistance: {
         name: t('deviceTotalDistance'),
         type: 'number',

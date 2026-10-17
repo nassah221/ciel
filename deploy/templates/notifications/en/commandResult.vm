@@ -1,0 +1,32 @@
+#set($res = $position.getString("result"))
+#set($st = $position.getString("Status"))
+#set($t = $dateTool.format("hh:mm:ss a", $event.eventTime, $locale, $timezone))
+#set($loc = "")
+#if($position.address)
+#set($loc = " — $position.address")
+#end
+#if($res.startsWith("S20,OK"))
+#if($st && $st.contains("FUEL CUT"))
+#set($subject = "🛑 $device.name — Fuel Cut Off")
+#set($digest = "Immobilizer engaged (fuel cut) at ${t}${loc}")
+#else
+#set($subject = "🟢 $device.name — Fuel Restored")
+#set($digest = "Immobilizer off (ready to drive) at ${t}${loc}")
+#end
+#elseif($res == "SET OK")
+#set($subject = "✅ $device.name — Setting Saved")
+#set($digest = "Tracker confirmed SET OK at ${t}")
+#elseif($res == "SYSTEM RESET OK")
+#set($subject = "🔄 $device.name — Tracker Restarted")
+#set($digest = "Tracker rebooted at ${t}")
+#else
+#set($subject = "💬 $device.name — Command Reply")
+#set($digest = "${res} (${t})")
+#end
+<!DOCTYPE html>
+<html>
+<body>
+<b>$esc.html($subject)</b><br>
+$esc.html($digest)
+</body>
+</html>

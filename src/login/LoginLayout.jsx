@@ -7,12 +7,16 @@ const useStyles = makeStyles()((theme) => ({
   root: {
     display: 'flex',
     height: '100%',
+    backgroundColor: theme.palette.background.default,
   },
   sidebar: {
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
-    background: theme.palette.primary.main,
+    background:
+      theme.palette.mode === 'dark'
+        ? 'linear-gradient(145deg, #1E1B4B 0%, #0F172A 100%)'
+        : 'linear-gradient(145deg, #4F46E5 0%, #1E1B4B 100%)',
     paddingBottom: theme.spacing(5),
     width: theme.dimensions.sidebarWidth,
     [theme.breakpoints.down('lg')]: {
@@ -28,7 +32,8 @@ const useStyles = makeStyles()((theme) => ({
     justifyContent: 'center',
     alignItems: 'center',
     flex: 1,
-    boxShadow: '-2px 0px 16px rgba(0, 0, 0, 0.25)',
+    backgroundColor: theme.palette.background.paper,
+    boxShadow: '-2px 0px 24px rgba(0, 0, 0, 0.25)',
     [theme.breakpoints.up('lg')]: {
       padding: theme.spacing(0, 25, 0, 0),
     },
@@ -52,7 +57,7 @@ const LoginLayout = ({ children }) => {
         )}
       </div>
       <Paper className={classes.paper}>
-        <form className={classes.form}>{children}</form>
+        <div className={classes.form}>{children}</div>
       </Paper>
     </main>
   );

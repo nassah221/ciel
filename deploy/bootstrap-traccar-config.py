@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""
+Idempotent REST API provisioner for Traccar + Sinotrack ST-906L fleet setup.
+Recreates 100% of database-backed configuration on any fresh or existing Traccar server:
+  1. First-run admin user bootstrap (if fresh DB has 0 users)
+  2. Server & User preferences (Google Road/Hybrid map styles, Popup Info tiles, Asia/Karachi timezone, km/h)
+  3. All 8 JEXL Computed Attributes (io5->sat, io6->rssi, io7->power/charge, io8->batteryLevel, Status, Telemetry, color)
+  4. Both Saved Commands (Cut Fuel -> engineStop, Restore Fuel -> engineResume)
+  5. All 3 Push Notification rules (ignitionOn, ignitionOff, commandResult -> web + traccar push)
+  6. Links every registered device to all 8 Computed Attributes, both Saved Commands, and the admin user
+
+Usage:
+  TRACCAR_URL=http://127.0.0.1:8082 TRACCAR_ADMIN_EMAIL=admin@traccar.local TRACCAR_ADMIN_PW=... \
+    python3 deploy/bootstrap-traccar-config.py
+"""
+import http.cookiejar
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+
+def load_dotenv():
+    for candidate in (
+        os.environ.get("TRACCAR_ENV_FILE", ""),
+        "/root/traccar/.env",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"),
+    ):
+        if candidate and os.path.isfile(candidate):
+            with open(candidate, "r", encoding="utf-8") as fh:
+                for raw in fh:
+                    line = raw.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    os.environ.setdefault(k.strip(), v.strip().strip("'\""))
+            break
+
+
+load_dotenv()
+
+TRACCAR_URL = os.environ.get("TRACCAR_URL", "http://127.0.0.1:8082").rstrip("/")
+ADMIN_EMAIL = os.environ.get("TRACCAR_ADMIN_EMAIL", "admin@traccar.local")
+ADMIN_PW = os.environ.get("TRACCAR_ADMIN_PW", "")
+TIMEZONE = os.environ.get("TRACCAR_TIMEZONE", "Asia/Karachi")
+SPEED_UNIT = os.environ.get("TRACCAR_SPEED_UNIT", "kmh")
+DISTANCE_UNIT = os.environ.get("TRACCAR_DISTANCE_UNIT", "km")
+POPUP_ITEMS = os.environ.get(
+    "TRACCAR_POPUP_ITEMS",
+    "speed,power,ignition,dailyDistance,address",
+)
+
+if not ADMIN_PW:
+    print("ERROR: Set TRACCAR_ADMIN_PW environment variable or in .env", file=sys.stderr)
+    sys.exit(1)
+
+cj = http.cookiejar.CookieJar()
+opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+
+
+def api(method: str, path: str, payload=None):
+    data = json.dumps(payload).encode() if payload is not None else None
+    headers = {"Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(f"{TRACCAR_URL}{path}", data=data, headers=headers, method=method)
+    with opener.open(req, timeout=10) as resp:
+        raw = resp.read().decode()
+        return json.loads(raw) if raw else None
+
+
+def login_or_bootstrap():
+    body = urllib.parse.urlencode({"email": ADMIN_EMAIL, "password": ADMIN_PW}).encode()
+    req = urllib.request.Request(
+        f"{TRACCAR_URL}/api/session",
+        data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    try:
+        with opener.open(req, timeout=10) as r:
+            return json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            print("Fresh database detected (401 on login) — registering initial admin user...")
+            api(
+                "POST",
+                "/api/users",
+                {"name": "Admin", "email": ADMIN_EMAIL, "password": ADMIN_PW, "administrator": True},
+            )
+            with opener.open(req, timeout=10) as r:
+                return json.loads(r.read().decode())
+        raise
+
+
+COMPUTED_ATTRIBUTES = [
+    {
+        "description": "ST-906L External Car Battery Voltage (io7 / 10)",
+        "attribute": "power",
+        "expression": 'io7 ? new("java.lang.Double", io7) / 10.0 : null',
+        "type": "number",
+    },
+    {
+        "description": "ST-906L Internal Backup Battery % (io8)",
+        "attribute": "batteryLevel",
+        "expression": 'io8 ? new("java.lang.Integer", io8) : null',
+        "type": "number",
+    },
+    {
+        "description": "ST-906L GPS Satellites (io5)",
+        "attribute": "sat",
+        "expression": 'io5 ? new("java.lang.Integer", io5) : null',
+        "type": "number",
+    },
+    {
+        "description": "ST-906L GSM Signal CSQ 0-31 (io6)",
+        "attribute": "rssi",
+        "expression": 'io6 ? new("java.lang.Integer", io6) : null',
+        "type": "number",
+    },
+    {
+        "description": "ST-906L External Power Connected (io7 > 12.0V)",
+        "attribute": "charge",
+        "expression": 'io7 ? (new("java.lang.Integer", io7) > 120) : null',
+        "type": "boolean",
+    },
+    {
+        "description": "Compact Status (Ignition, Fuel Cut & Car Voltage)",
+        "attribute": "Status",
+        "expression": '((status != null && (status & 134217728) == 0) ? "FUEL CUT · " : "") + (ignition ? "ACC On" : "ACC Off") + (io7 ? " · " + (new("java.lang.Double", io7) / 10.0) + " V" : "")',
+        "type": "string",
+    },
+    {
+        "description": "Compact Telemetry (Satellites, Signal & Backup Battery)",
+        "attribute": "Telemetry",
+        "expression": '(io5 ? io5 + " sat" : "") + (io6 ? " · " + io6 + "/31 CSQ" : "") + (io8 ? " · " + io8 + "%" : "")',
+        "type": "string",
+    },
+    {
+        "description": "Dynamic Map Marker Color (Parked=blue, Moving/ACC=green, FuelCut=red)",
+        "attribute": "color",
+        "expression": '(status != null && (status & 134217728) == 0) ? "error" : (ignition || speed > 1) ? "success" : "info"',
+        "type": "string",
+    },
+]
+
+SAVED_COMMANDS = [
+    {"description": "Cut Fuel (Immobilize)", "type": "engineStop", "textChannel": False, "attributes": {}},
+    {"description": "Restore Fuel (Resume)", "type": "engineResume", "textChannel": False, "attributes": {}},
+]
+
+NOTIFICATIONS = [
+    {"type": "ignitionOn", "always": True, "notificators": "web,traccar", "attributes": {}},
+    {"type": "ignitionOff", "always": True, "notificators": "web,traccar", "attributes": {}},
+    {"type": "commandResult", "always": True, "notificators": "web,traccar", "attributes": {}},
+]
+
+
+def main():
+    admin = login_or_bootstrap()
+    print(f"Authenticated as {admin['email']} (id={admin['id']})")
+
+    # 1. Server & User Preferences
+    prefs = {
+        "activeMapStyles": "googleRoad,googleHybrid,locationIqStreets,openFreeMap,osm",
+        "positionItems": POPUP_ITEMS,
+        "speedUnit": SPEED_UNIT,
+        "distanceUnit": DISTANCE_UNIT,
+        "timezone": TIMEZONE,
+    }
+    srv = api("GET", "/api/server")
+    srv.setdefault("attributes", {}).update(prefs)
+    srv["map"] = "googleRoad"
+    api("PUT", "/api/server", srv)
+    print("Updated /api/server preferences.")
+
+    users = api("GET", "/api/users")
+    for u in users:
+        u.setdefault("attributes", {}).update(prefs)
+        u["attributes"].pop("devicePrimary", None)
+        u["attributes"].pop("deviceSecondary", None)
+        u["map"] = "googleRoad"
+        api("PUT", f"/api/users/{u['id']}", u)
+        print(f"Updated preferences for user {u['email']} (id={u['id']}).")
+
+    # 2. Computed Attributes
+    existing_attrs = {a["attribute"]: a for a in api("GET", "/api/attributes/computed?all=true")}
+    attr_ids = []
+    for spec in COMPUTED_ATTRIBUTES:
+        cur = existing_attrs.get(spec["attribute"])
+        if cur:
+            spec_with_id = {**cur, **spec}
+            res = api("PUT", f"/api/attributes/computed/{cur['id']}", spec_with_id)
+            attr_ids.append(res["id"])
+        else:
+            res = api("POST", "/api/attributes/computed", spec)
+            attr_ids.append(res["id"])
+    print(f"Synced {len(attr_ids)} JEXL Computed Attributes: {attr_ids}")
+
+    # 3. Saved Commands
+    existing_cmds = {c["type"]: c for c in api("GET", "/api/commands?all=true")}
+    cmd_ids = []
+    for spec in SAVED_COMMANDS:
+        cur = existing_cmds.get(spec["type"])
+        if cur:
+            spec_with_id = {**cur, **spec}
+            res = api("PUT", f"/api/commands/{cur['id']}", spec_with_id)
+            cmd_ids.append(res["id"])
+        else:
+            res = api("POST", "/api/commands", spec)
+            cmd_ids.append(res["id"])
+    print(f"Synced {len(cmd_ids)} Saved Commands: {cmd_ids}")
+
+    # 4. Notifications
+    existing_notifs = {n["type"]: n for n in api("GET", "/api/notifications?all=true")}
+    for spec in NOTIFICATIONS:
+        cur = existing_notifs.get(spec["type"])
+        if cur:
+            api("PUT", f"/api/notifications/{cur['id']}", {**cur, **spec})
+        else:
+            api("POST", "/api/notifications", spec)
+    print(f"Synced {len(NOTIFICATIONS)} Push Notification rules.")
+
+    # 5. Link all devices to admin, all Computed Attributes, and all Saved Commands
+    devices = api("GET", "/api/devices?all=true")
+    for d in devices:
+        did = d["id"]
+        if not d.get("category"):
+            d["category"] = "motorcycle" if "150" in d["name"] else "car"
+            api("PUT", f"/api/devices/{did}", d)
+        try:
+            api("POST", "/api/permissions", {"userId": admin["id"], "deviceId": did})
+        except Exception:
+            pass
+        for aid in attr_ids:
+            try:
+                api("POST", "/api/permissions", {"deviceId": did, "attributeId": aid})
+            except Exception:
+                pass
+        for cid in cmd_ids:
+            try:
+                api("POST", "/api/permissions", {"deviceId": did, "commandId": cid})
+            except Exception:
+                pass
+        print(f"Linked device '{d['name']}' (id={did}, uniqueId={d['uniqueId']}) to admin, 8 attributes, and 2 commands.")
+
+
+if __name__ == "__main__":
+    main()

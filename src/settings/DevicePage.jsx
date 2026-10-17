@@ -127,6 +127,23 @@ const DevicePage = () => {
                 label={t('deviceCategory')}
               />
               <SelectField
+                value={item.attributes?.iconColor || 'auto'}
+                onChange={(event) =>
+                  setItem({
+                    ...item,
+                    attributes: { ...item.attributes, iconColor: event.target.value },
+                  })
+                }
+                data={[
+                  { id: 'auto', name: 'Auto Dynamic (Blue=Parked, Green=Running, Red=Fuel Cut)' },
+                  { id: 'info', name: 'Always Blue' },
+                  { id: 'success', name: 'Always Green' },
+                  { id: 'error', name: 'Always Red' },
+                  { id: 'neutral', name: 'Always Grey' },
+                ]}
+                label="Map Pin Color Mode"
+              />
+              <SelectField
                 value={item.calendarId}
                 onChange={(event) => setItem({ ...item, calendarId: Number(event.target.value) })}
                 endpoint="/api/calendars"
