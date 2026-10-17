@@ -5,16 +5,37 @@ import dimensions from './dimensions';
 import components from './components';
 
 export default (server, darkMode, direction) =>
-  useMemo(
-    () =>
-      createTheme({
+  useMemo(() => {
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.dataset.theme = darkMode ? 'dark' : 'light';
+    }
+    return createTheme({
         typography: {
-          fontFamily: 'Roboto,Segoe UI,Helvetica Neue,Arial,sans-serif',
+          fontFamily:
+            '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+          h5: {
+            fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+            fontWeight: 700,
+            letterSpacing: '-0.02em',
+          },
+          h6: {
+            fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+            fontWeight: 700,
+            letterSpacing: '-0.02em',
+          },
+          subtitle1: {
+            fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+            fontWeight: 700,
+            letterSpacing: '-0.015em',
+          },
+          subtitle2: {
+            fontWeight: 600,
+            letterSpacing: '-0.01em',
+          },
         },
         palette: palette(server, darkMode),
         direction,
         dimensions,
         components,
-      }),
-    [server, darkMode, direction],
-  );
+    });
+  }, [server, darkMode, direction]);

@@ -111,6 +111,39 @@ const PreferencesPage = () => {
   return (
     <PageLayout menu={<SettingsMenu />} breadcrumbs={['settingsTitle', 'sharedPreferences']}>
       <Container maxWidth="xs" className={classes.container}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '12px 16px',
+            borderRadius: 16,
+            border: '1px solid rgba(148, 163, 184, 0.16)',
+            backgroundColor: 'rgba(129, 140, 248, 0.08)',
+            marginBottom: 8,
+          }}
+        >
+          <div>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+              App Interface
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Pull latest UI bundle without clearing app data
+            </Typography>
+          </div>
+          <Button
+            variant="contained"
+            size="small"
+            disableElevation
+            startIcon={<CachedIcon fontSize="small" />}
+            sx={{ whiteSpace: 'nowrap', flexShrink: 0, ml: 1.5 }}
+            onClick={() => {
+              window.location.href = `/?v=${Date.now()}`;
+            }}
+          >
+            Reload UI
+          </Button>
+        </div>
         {!readonly && (
           <>
             <Accordion defaultExpanded>
@@ -194,12 +227,9 @@ const PreferencesPage = () => {
                     return positionAttributes[option]?.name || option;
                   }}
                   value={
-                    attributes.positionItems?.split(',') || [
-                      'fixTime',
-                      'address',
-                      'speed',
-                      'totalDistance',
-                    ]
+                    attributes.positionItems
+                      ? attributes.positionItems.split(',').filter(Boolean)
+                      : ['speed', 'power', 'ignition', 'dailyDistance', 'address']
                   }
                   onChange={(_, newValue) => {
                     setAttributes({

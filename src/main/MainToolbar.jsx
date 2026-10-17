@@ -1,11 +1,9 @@
 import { useState, useRef } from 'react';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import {
-  Toolbar,
   IconButton,
-  OutlinedInput,
-  InputAdornment,
+  InputBase,
   Popover,
   FormControl,
   InputLabel,
@@ -18,30 +16,94 @@ import {
   ListItemButton,
   ListItemText,
   Tooltip,
+  Box,
+  Collapse,
+  Avatar,
 } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
-import { useTheme } from '@mui/material/styles';
-import MapIcon from '@mui/icons-material/Map';
-import DnsIcon from '@mui/icons-material/Dns';
-import AddIcon from '@mui/icons-material/Add';
-import TuneIcon from '@mui/icons-material/Tune';
+import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
+import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
+import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { useDeviceReadonly } from '../common/util/permissions';
+import { mapIconKey, mapIcons } from '../map/core/preloadImages';
+import { map } from '../map/core/MapView';
+import { toMapCoordinates } from '../map/core/mapUtil';
+import { devicesActions } from '../store';
 import DeviceRow from './DeviceRow';
 
-const useStyles = makeStyles()((theme) => ({
-  toolbar: {
-    display: 'flex',
-    gap: theme.spacing(1),
-  },
-  filterPanel: {
-    display: 'flex',
-    flexDirection: 'column',
-    padding: theme.spacing(2),
-    gap: theme.spacing(2),
-    width: theme.dimensions.drawerWidthTablet,
-  },
-}));
+const useStyles = makeStyles()((theme, { devicesOpen }) => {
+  const isDark = theme.palette.mode === 'dark';
+  return {
+    wrapper: {
+      padding: devicesOpen ? theme.spacing(1.25, 1.5, 1, 1.5) : theme.spacing(1, 1.5),
+    },
+    searchPill: {
+      display: 'flex',
+      alignItems: 'center',
+      height: 50,
+      padding: '0 7px',
+      borderRadius: 999,
+      backgroundColor: devicesOpen
+        ? isDark
+          ? '#1C2433'
+          : '#F1F5F9'
+        : isDark
+          ? 'rgba(19, 25, 36, 0.96)'
+          : 'rgba(255, 255, 255, 0.96)',
+      border: `1px solid ${
+        isDark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.1)'
+      }`,
+      boxShadow: devicesOpen
+        ? 'none'
+        : isDark
+          ? '0 4px 14px -2px rgba(0, 0, 0, 0.45), 0 2px 5px -1px rgba(0, 0, 0, 0.3)'
+          : '0 4px 14px -2px rgba(15, 23, 42, 0.14), 0 2px 5px -1px rgba(15, 23, 42, 0.08)',
+      backdropFilter: 'blur(12px)',
+      gap: 4,
+    },
+    pillIconBtn: {
+      width: 36,
+      height: 36,
+      color: theme.palette.text.primary,
+      flexShrink: 0,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: '0.9rem',
+      fontWeight: 500,
+      padding: '0 6px',
+      color: theme.palette.text.primary,
+      opacity: 0.95,
+    },
+    carAvatarIcon: {
+      width: 17,
+      height: 17,
+      filter: 'brightness(0) invert(1)',
+    },
+    filterPanel: {
+      display: 'flex',
+      flexDirection: 'column',
+      padding: theme.spacing(2),
+      gap: theme.spacing(2),
+      width: theme.dimensions.drawerWidthTablet,
+    },
+    dropdownPaper: {
+      borderRadius: 22,
+      marginTop: 8,
+      padding: theme.spacing(0.75, 0),
+      backgroundColor: isDark ? '#131924' : '#FFFFFF',
+      border: `1px solid ${
+        isDark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.1)'
+      }`,
+      boxShadow: isDark
+        ? '0 20px 44px -10px rgba(0, 0, 0, 0.72)'
+        : '0 16px 36px -8px rgba(15, 23, 42, 0.18)',
+      overflow: 'hidden',
+    },
+  };
+});
 
 const MainToolbar = ({
   filteredDevices,
@@ -56,8 +118,8 @@ const MainToolbar = ({
   filterMap,
   setFilterMap,
 }) => {
-  const { classes } = useStyles();
-  const theme = useTheme();
+  const { classes } = useStyles({ devicesOpen });
+  const dispatch = useDispatch();
   const navigate = useNavigate();
   const t = useTranslation();
 
@@ -65,62 +127,164 @@ const MainToolbar = ({
 
   const groups = useSelector((state) => state.groups.items);
   const devices = useSelector((state) => state.devices.items);
+  const positions = useSelector((state) => state.session.positions);
+  const selectedDeviceId = useSelector((state) => state.devices.selectedId);
   const devicesLoaded = useSelector((state) => state.devices.loaded);
   const geofences = useSelector((state) => state.geofences.items);
 
   const toolbarRef = useRef();
-  const inputRef = useRef();
   const [filterAnchorEl, setFilterAnchorEl] = useState(null);
   const [devicesAnchorEl, setDevicesAnchorEl] = useState(null);
 
-  const deviceStatusCount = (status) =>
-    Object.values(devices).filter((d) => d.status === status).length;
+  const deviceList = Object.values(devices);
+  const selectedDevice =
+    (selectedDeviceId && devices[selectedDeviceId]) || deviceList[0] || null;
+  const selectedPos = selectedDevice ? positions[selectedDevice.id] : null;
+  const isSelectedMoving =
+    Boolean(selectedPos?.attributes?.ignition) || (selectedPos?.speed || 0) > 1;
+  const isSelectedFuelCut =
+    typeof selectedPos?.attributes?.status === 'number' &&
+    (selectedPos.attributes.status & 134217728) === 0;
+  const ringColor =
+    selectedDevice?.status === 'offline'
+      ? '#94A3B8'
+      : isSelectedFuelCut
+        ? '#FB7185'
+        : isSelectedMoving
+          ? '#34D399'
+          : '#38BDF8';
+
+  const handleSelectedCarAvatarClick = () => {
+    if (!selectedDevice) return;
+    dispatch(devicesActions.selectId(selectedDevice.id));
+    window.dispatchEvent(
+      new CustomEvent('traccar-expand-sheet', { detail: { deviceId: selectedDevice.id } }),
+    );
+    if (selectedPos && map) {
+      map.easeTo({
+        center: toMapCoordinates(selectedPos.longitude, selectedPos.latitude),
+        zoom: Math.max(map.getZoom(), 16),
+        duration: 650,
+      });
+    }
+  };
+
+  const deviceStatusCount = (status) => deviceList.filter((d) => d.status === status).length;
+
+  const movingCount = deviceList.filter((d) => {
+    const p = positions[d.id];
+    return d.status === 'online' && (Boolean(p?.attributes?.ignition) || (p?.speed || 0) > 1);
+  }).length;
+  const parkedCount = deviceList.filter((d) => {
+    const p = positions[d.id];
+    return d.status === 'online' && !(Boolean(p?.attributes?.ignition) || (p?.speed || 0) > 1);
+  }).length;
+  const offlineCount = deviceStatusCount('offline');
 
   return (
-    <Toolbar ref={toolbarRef} className={classes.toolbar}>
-      <IconButton edge="start" onClick={() => setDevicesOpen(!devicesOpen)}>
-        {devicesOpen ? <MapIcon /> : <DnsIcon />}
-      </IconButton>
-      <OutlinedInput
-        ref={inputRef}
-        placeholder={t('sharedSearchDevices')}
-        value={keyword}
-        onChange={(e) => setKeyword(e.target.value)}
-        onFocus={() => setDevicesAnchorEl(toolbarRef.current)}
-        onBlur={() => setDevicesAnchorEl(null)}
-        endAdornment={
-          <InputAdornment position="end">
-            <IconButton size="small" edge="end" onClick={() => setFilterAnchorEl(inputRef.current)}>
-              <Badge
-                color="info"
-                variant="dot"
-                invisible={
-                  !filter.statuses.length && !filter.groups.length && !filter.geofences.length
-                }
+    <Box className={classes.wrapper}>
+      {/* Single unified Material 3 Search Bar pill */}
+      <div ref={toolbarRef} className={classes.searchPill}>
+        <IconButton
+          size="small"
+          className={classes.pillIconBtn}
+          aria-label={devicesOpen ? 'Show map' : 'Show vehicle list'}
+          onClick={() => setDevicesOpen(!devicesOpen)}
+        >
+          {devicesOpen ? (
+            <ArrowBackRoundedIcon sx={{ fontSize: 20 }} />
+          ) : (
+            <MenuRoundedIcon sx={{ fontSize: 20 }} />
+          )}
+        </IconButton>
+
+        <InputBase
+          className={classes.searchInput}
+          placeholder={t('sharedSearchDevices')}
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+          onFocus={() => setDevicesAnchorEl(toolbarRef.current)}
+          onBlur={() => setDevicesAnchorEl(null)}
+        />
+
+        <IconButton
+          size="small"
+          className={classes.pillIconBtn}
+          aria-label="Filter vehicles"
+          onClick={() => setFilterAnchorEl(toolbarRef.current)}
+        >
+          <Badge
+            color="info"
+            variant="dot"
+            invisible={
+              !filter.statuses.length && !filter.groups.length && !filter.geofences.length
+            }
+          >
+            <TuneRoundedIcon sx={{ fontSize: 19 }} />
+          </Badge>
+        </IconButton>
+
+        {!deviceReadonly && (
+          <IconButton
+            size="small"
+            className={classes.pillIconBtn}
+            aria-label="Add vehicle"
+            onClick={() => navigate('/settings/device')}
+          >
+            <Tooltip
+              open={!deviceReadonly && devicesLoaded && Object.keys(devices).length === 0}
+              title={t('deviceRegisterFirst')}
+              arrow
+            >
+              <AddRoundedIcon sx={{ fontSize: 20 }} />
+            </Tooltip>
+          </IconButton>
+        )}
+
+        {/* Google-Maps-style Selected Car Avatar Ring inside right end of search pill */}
+        {selectedDevice && (
+          <Tooltip title={`Center on ${selectedDevice.name}`}>
+            <IconButton
+              size="small"
+              aria-label={`Selected vehicle: ${selectedDevice.name}`}
+              onClick={handleSelectedCarAvatarClick}
+              sx={{ p: 0.25, ml: 0.25, flexShrink: 0 }}
+            >
+              <Avatar
+                sx={{
+                  width: 34,
+                  height: 34,
+                  backgroundColor: `${ringColor}28`,
+                  border: `2px solid ${ringColor}`,
+                }}
               >
-                <TuneIcon fontSize="small" />
-              </Badge>
+                <img
+                  className={classes.carAvatarIcon}
+                  src={mapIcons[mapIconKey(selectedDevice.category)]}
+                  alt={selectedDevice.name}
+                />
+              </Avatar>
             </IconButton>
-          </InputAdornment>
-        }
-        size="small"
-        fullWidth
-      />
+          </Tooltip>
+        )}
+      </div>
+
       <Popover
         open={!!devicesAnchorEl && !devicesOpen}
         anchorEl={devicesAnchorEl}
         onClose={() => setDevicesAnchorEl(null)}
         anchorOrigin={{
           vertical: 'bottom',
-          horizontal: Number(theme.spacing(2).slice(0, -2)),
+          horizontal: 'left',
         }}
         marginThreshold={0}
         slotProps={{
           paper: {
-            style: { width: `calc(${toolbarRef.current?.clientWidth}px - ${theme.spacing(4)})` },
+            className: classes.dropdownPaper,
+            style: { width: toolbarRef.current?.clientWidth },
           },
         }}
-        elevation={1}
+        elevation={0}
         disableAutoFocus
         disableEnforceFocus
       >
@@ -133,6 +297,7 @@ const MainToolbar = ({
           </ListItemButton>
         )}
       </Popover>
+
       <Popover
         open={!!filterAnchorEl}
         anchorEl={filterAnchorEl}
@@ -140,6 +305,11 @@ const MainToolbar = ({
         anchorOrigin={{
           vertical: 'bottom',
           horizontal: 'left',
+        }}
+        slotProps={{
+          paper: {
+            className: classes.dropdownPaper,
+          },
         }}
       >
         <div className={classes.filterPanel}>
@@ -164,13 +334,7 @@ const MainToolbar = ({
               onChange={(e) => setFilter({ ...filter, groups: e.target.value })}
               multiple
             >
-              {Object.values(groups)
-                .sort((a, b) => a.name.localeCompare(b.name))
-                .map((group) => (
-                  <MenuItem key={group.id} value={group.id}>
-                    {group.name}
-                  </MenuItem>
-                ))}
+              <ObjectValuesGroups groups={groups} />
             </Select>
           </FormControl>
           <FormControl>
@@ -212,17 +376,110 @@ const MainToolbar = ({
           </FormGroup>
         </div>
       </Popover>
-      <IconButton edge="end" onClick={() => navigate('/settings/device')} disabled={deviceReadonly}>
-        <Tooltip
-          open={!deviceReadonly && devicesLoaded && Object.keys(devices).length === 0}
-          title={t('deviceRegisterFirst')}
-          arrow
+
+      <Collapse in={Boolean(devicesOpen && deviceList.length > 0)} timeout={220}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.75,
+            px: 0.5,
+            pt: 1,
+            pb: 0.25,
+            overflowX: 'auto',
+          }}
         >
-          <AddIcon />
-        </Tooltip>
-      </IconButton>
-    </Toolbar>
+          <Box
+            onClick={() => setFilter({ ...filter, statuses: [] })}
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 0.6,
+              px: 1.25,
+              py: 0.4,
+              borderRadius: 999,
+              cursor: 'pointer',
+              backgroundColor:
+                filter.statuses.length === 0 ? 'rgba(129, 140, 248, 0.18)' : 'action.hover',
+              color: filter.statuses.length === 0 ? 'primary.main' : 'text.secondary',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            All · {deviceList.length}
+          </Box>
+
+          <Box
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 0.6,
+              px: 1.2,
+              py: 0.4,
+              borderRadius: 999,
+              backgroundColor: 'rgba(52, 211, 153, 0.13)',
+              color: 'success.main',
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'success.main' }} />
+            Driving · {movingCount}
+          </Box>
+
+          <Box
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 0.6,
+              px: 1.2,
+              py: 0.4,
+              borderRadius: 999,
+              backgroundColor: 'rgba(56, 189, 248, 0.13)',
+              color: 'info.main',
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'info.main' }} />
+            Parked · {parkedCount}
+          </Box>
+
+          {offlineCount > 0 && (
+            <Box
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.6,
+                px: 1.2,
+                py: 0.4,
+                borderRadius: 999,
+                backgroundColor: 'rgba(148, 163, 184, 0.14)',
+                color: 'text.secondary',
+                fontSize: '0.72rem',
+                fontWeight: 600,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              Offline · {offlineCount}
+            </Box>
+          )}
+        </Box>
+      </Collapse>
+    </Box>
   );
 };
+
+const ObjectValuesGroups = ({ groups }) =>
+  Object.values(groups)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((group) => (
+      <MenuItem key={group.id} value={group.id}>
+        {group.name}
+      </MenuItem>
+    ));
 
 export default MainToolbar;

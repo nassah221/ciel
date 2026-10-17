@@ -39,21 +39,35 @@ const MapPositionMarkers = ({
 
   const buildMarker = (position) => {
     const device = devices[position.deviceId];
+    const moving = Boolean(position.attributes?.ignition) || (position.speed || 0) > 1;
     let showDirection;
     switch (directionType) {
       case 'none':
         showDirection = false;
         break;
       case 'all':
-        showDirection = position.course > 0;
+        showDirection = moving || position.course > 0;
         break;
       default:
-        showDirection = selectedPosition?.id === position.id && position.course > 0;
+        showDirection = (selectedPosition?.id === position.id && position.course > 0) || moving;
         break;
     }
-    const color = showStatus
-      ? position.attributes.color || getStatusColor(device.status)
-      : 'neutral';
+    const getDynamicColor = () => {
+      if (!showStatus) return 'neutral';
+      const customPinColor = device.attributes?.iconColor;
+      if (customPinColor && customPinColor !== 'auto') return customPinColor;
+      if (device.status !== 'online') return 'neutral';
+      const rawSt = position.attributes?.status;
+      if (
+        position.attributes?.alarm ||
+        (typeof rawSt === 'number' && (rawSt & 134217728) === 0)
+      ) {
+        return 'error';
+      }
+      if (moving) return 'success';
+      return position.attributes?.color || 'info';
+    };
+    const color = getDynamicColor();
     const titles = { name: device.name, fixTime: formatTime(position.fixTime, 'seconds') };
     return {
       id: position.id,
@@ -70,7 +84,12 @@ const MapPositionMarkers = ({
   const markers = positions.filter((it) => devices.hasOwnProperty(it.deviceId)).map(buildMarker);
 
   const onClick = useCallback(
-    (properties) => onMarkerClick?.(properties.id, properties.deviceId),
+    (properties) => {
+      window.dispatchEvent(
+        new CustomEvent('traccar-expand-sheet', { detail: { deviceId: properties.deviceId } }),
+      );
+      onMarkerClick?.(properties.id, properties.deviceId);
+    },
     [onMarkerClick],
   );
 

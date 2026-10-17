@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<properties>
+    <!-- Documentation: https://www.traccar.org/configuration-file/ -->
+    <entry key="database.driver">org.h2.Driver</entry>
+    <entry key="database.url">jdbc:h2:./data/database</entry>
+    <entry key="database.user">sa</entry>
+    <entry key="database.password" />
+
+    <!-- Sinotrack ST-906L (*HQ,V8) requires h02.ack=true so buffered (FBFFFBFF) frames receive R12 ACKs -->
+    <entry key="h02.ack">true</entry>
+
+    <!-- Prevent Android WebView / browsers from caching index.html across UI bundle deploys -->
+    <entry key="web.cacheControl">no-cache</entry>
+
+    <!-- Push notifications (Traccar Manager mobile push + web toast + command results) -->
+    <entry key="notificator.types">web,traccar,command</entry>
+    <entry key="notificator.traccar.key">${TRACCAR_PUSH_KEY}</entry>
+
+    <!-- Reverse geocoding (concise street/neighborhood format without redundant country/postcode tail) -->
+    <entry key="geocoder.enable">true</entry>
+    <entry key="geocoder.type">nominatim</entry>
+    <entry key="geocoder.url">https://nominatim.openstreetmap.org/reverse</entry>
+    <entry key="geocoder.language">en</entry>
+    <entry key="geocoder.cacheSize">10000</entry>
+    <entry key="geocoder.ignorePositions">false</entry>
+    <entry key="geocoder.format">%f</entry>
+    <entry key="geocoder.reuseDistance">100</entry>
+
+    <!-- Stationary GPS jitter filter (< 25m drift between heartbeats snaps to last valid coordinate) -->
+    <entry key="coordinates.filter">true</entry>
+    <entry key="coordinates.minError">25</entry>
+</properties>

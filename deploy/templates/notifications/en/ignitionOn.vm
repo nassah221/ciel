@@ -1,0 +1,15 @@
+#set($subject = "🟢 $device.name — Engine Started")
+#set($t = $dateTool.format("hh:mm a", $event.eventTime, $locale, $timezone))
+#set($st = $position.getString("Status"))
+#set($loc = "")
+#if($position.address)
+#set($loc = " — $position.address")
+#end
+#set($digest = "Ignition ON at ${t} (${st})${loc}")
+<!DOCTYPE html>
+<html>
+<body>
+<b>$esc.html($subject)</b><br>
+$esc.html($digest)
+</body>
+</html>

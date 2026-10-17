@@ -106,8 +106,12 @@ const LoginPage = () => {
   const handlePasswordLogin = async (event) => {
     event.preventDefault();
     setFailed(false);
+    const formEl = event.currentTarget?.tagName === 'FORM' ? event.currentTarget : event.target?.closest?.('form');
+    const effectiveEmail =
+      email || formEl?.elements?.username?.value || formEl?.elements?.email?.value || '';
+    const effectivePassword = password || formEl?.elements?.password?.value || '';
     try {
-      const query = `email=${encodeURIComponent(email)}&password=${encodeURIComponent(password)}`;
+      const query = `email=${encodeURIComponent(effectiveEmail)}&password=${encodeURIComponent(effectivePassword)}`;
       const response = await fetch('/api/session', {
         method: 'POST',
         body: new URLSearchParams(code.length ? `${query}&code=${code}` : query),
@@ -197,7 +201,13 @@ const LoginPage = () => {
           </FormControl>
         )}
       </div>
-      <div className={classes.container}>
+      <form
+        className={classes.container}
+        onSubmit={handlePasswordLogin}
+        method="post"
+        action="/login"
+        autoComplete="on"
+      >
         {useMediaQuery(theme.breakpoints.down('lg')) && (
           <LogoImage color={theme.palette.primary.main} />
         )}
@@ -212,22 +222,27 @@ const LoginPage = () => {
               required
               error={failed}
               label={t('userEmail')}
-              name="email"
+              id="username"
+              name="username"
+              type="email"
               value={email}
-              autoComplete="email"
+              autoComplete="username"
               autoFocus={!email}
               onChange={(e) => setEmail(e.target.value)}
+              onInput={(e) => setEmail(e.target.value)}
               helperText={failed && 'Invalid username or password'}
             />
             <PasswordField
               required
               error={failed}
               label={t('userPassword')}
+              id="password"
               name="password"
               value={password}
               autoComplete="current-password"
               autoFocus={!!email}
               onChange={(e) => setPassword(e.target.value)}
+              onInput={(e) => setPassword(e.target.value)}
             />
             {codeEnabled && (
               <TextField
@@ -237,6 +252,7 @@ const LoginPage = () => {
                 name="code"
                 value={code}
                 type="number"
+                autoComplete="one-time-code"
                 onChange={(e) => setCode(e.target.value)}
               />
             )}
@@ -245,7 +261,7 @@ const LoginPage = () => {
               type="submit"
               variant="contained"
               color="secondary"
-              disabled={!email || !password || (codeEnabled && !code)}
+              disabled={codeEnabled && !code}
             >
               {t('loginLogin')}
             </Button>
@@ -280,7 +296,7 @@ const LoginPage = () => {
             )}
           </div>
         )}
-      </div>
+      </form>
       <QrCodeDialog open={showQr} onClose={() => setShowQr(false)} />
     </LoginLayout>
   );

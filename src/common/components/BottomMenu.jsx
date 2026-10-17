@@ -112,10 +112,10 @@ const BottomMenu = () => {
         break;
       }
       case 'settings':
-        navigate('/settings/preferences?menu=true');
+        navigate('/settings/preferences');
         break;
       case 'account':
-        setAnchorEl(event.currentTarget);
+        navigate(`/settings/user/${user.id}`);
         break;
       case 'logout':
         handleLogout();
