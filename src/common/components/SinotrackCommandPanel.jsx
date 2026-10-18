@@ -4,6 +4,8 @@ import {
   Box,
   Typography,
   Switch,
+  Select,
+  MenuItem,
   TextField,
   IconButton,
   CircularProgress,
@@ -20,6 +22,8 @@ import CellTowerRoundedIcon from '@mui/icons-material/CellTowerRounded';
 import PhoneForwardedRoundedIcon from '@mui/icons-material/PhoneForwardedRounded';
 import SensorsRoundedIcon from '@mui/icons-material/SensorsRounded';
 import TimerRoundedIcon from '@mui/icons-material/TimerRounded';
+import PublicRoundedIcon from '@mui/icons-material/PublicRounded';
+import TerminalRoundedIcon from '@mui/icons-material/TerminalRounded';
 
 import fetchOrThrow from '../util/fetchOrThrow';
 import { devicesActions, messagesActions } from '../../store';
@@ -48,6 +52,8 @@ const NOTIFICATION_ITEMS = [
     key: 'powerCut',
     type: 'alarm',
     alarmMatch: 'powerCut',
+    rconfRequirement: 'POWER ALARM',
+    rconfLabel: 'Car Battery Cut Sensor',
     label: 'Car Battery Disconnected',
     desc: 'Alert when 12V battery is cut (< 5V or hardware bit 19)',
     attributes: { alarms: 'powerCut', uiKey: 'powerCut' },
@@ -64,6 +70,8 @@ const NOTIFICATION_ITEMS = [
     key: 'vibration',
     type: 'alarm',
     alarmMatch: 'vibration',
+    rconfRequirement: 'SHAKE ALARM',
+    rconfLabel: 'Vibration / Shock Sensor',
     label: 'Vibration / Shock',
     desc: 'Alert when parked shock sensor triggers',
     attributes: { alarms: 'vibration,sos', uiKey: 'vibration' },
@@ -83,6 +91,22 @@ const SPEED_PRESETS = [
   { label: '80 km/h', kmh: 80 },
   { label: '100 km/h', kmh: 100 },
   { label: '120 km/h', kmh: 120 },
+];
+
+const TIMEZONE_OPTIONS = [
+  { code: 'E00', rconfVal: 'E0.0', match: 'E0', label: 'UTC +00:00 — Standard UTC (Recommended for Traccar)' },
+  { code: 'E01', rconfVal: 'E1.0', match: 'E1', label: 'UTC +01:00 — Central Europe / WAT' },
+  { code: 'E02', rconfVal: 'E2.0', match: 'E2', label: 'UTC +02:00 — Eastern Europe / Cairo' },
+  { code: 'E03', rconfVal: 'E3.0', match: 'E3', label: 'UTC +03:00 — Riyadh / Doha / Moscow' },
+  { code: 'E04', rconfVal: 'E4.0', match: 'E4', label: 'UTC +04:00 — Dubai / Gulf' },
+  { code: 'E05', rconfVal: 'E5.0', match: 'E5', label: 'UTC +05:00 — Pakistan (PKT) / Tashkent' },
+  { code: 'E06', rconfVal: 'E6.0', match: 'E6', label: 'UTC +06:00 — Bangladesh / Almaty' },
+  { code: 'E07', rconfVal: 'E7.0', match: 'E7', label: 'UTC +07:00 — Bangkok / Jakarta' },
+  { code: 'E08', rconfVal: 'E8.0', match: 'E8', label: 'UTC +08:00 — Singapore / Beijing' },
+  { code: 'E09', rconfVal: 'E9.0', match: 'E9', label: 'UTC +09:00 — Tokyo / Seoul' },
+  { code: 'E10', rconfVal: 'E10.0', match: 'E10', label: 'UTC +10:00 — Sydney' },
+  { code: 'W05', rconfVal: 'W5.0', match: 'W5', label: 'UTC -05:00 — US Eastern' },
+  { code: 'W08', rconfVal: 'W8.0', match: 'W8', label: 'UTC -08:00 — US Pacific' },
 ];
 
 const CONFIG_KEYS = [
@@ -829,7 +853,12 @@ const SinotrackCommandPanel = ({
             }}
           >
             {NOTIFICATION_ITEMS.map((item, index) => {
-              const on = isNotificationEnabled(item);
+              const ruleOn = isNotificationEnabled(item);
+              const hwState = item.rconfRequirement
+                ? String(config?.[item.rconfRequirement] || '').toUpperCase()
+                : null;
+              const hwOff = hwState === 'OFF';
+              const effectiveOn = ruleOn && !hwOff;
               return (
                 <Box
                   key={item.key}
@@ -841,10 +870,12 @@ const SinotrackCommandPanel = ({
                     px: 1.75,
                     py: 1.15,
                     borderTop: index > 0 ? `1px solid ${hairline}` : 'none',
+                    opacity: hwOff ? 0.5 : 1,
+                    transition: 'opacity 180ms ease',
                   }}
                 >
                   <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
                       <Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }}>
                         {item.label}
                       </Typography>
@@ -855,13 +886,19 @@ const SinotrackCommandPanel = ({
                           borderRadius: 999,
                           fontSize: '0.6rem',
                           fontWeight: 800,
-                          backgroundColor: on
-                            ? 'rgba(52, 211, 153, 0.15)'
-                            : 'rgba(148, 163, 184, 0.12)',
-                          color: on ? '#34D399' : 'text.secondary',
+                          backgroundColor: hwOff
+                            ? 'rgba(251, 191, 36, 0.15)'
+                            : effectiveOn
+                              ? 'rgba(52, 211, 153, 0.15)'
+                              : 'rgba(148, 163, 184, 0.12)',
+                          color: hwOff
+                            ? '#FBBF24'
+                            : effectiveOn
+                              ? '#34D399'
+                              : 'text.secondary',
                         }}
                       >
-                        {on ? 'ON' : 'OFF'}
+                        {hwOff ? 'HARDWARE OFF' : effectiveOn ? 'ON' : 'OFF'}
                       </Box>
                     </Box>
                     <Typography
@@ -872,7 +909,9 @@ const SinotrackCommandPanel = ({
                         lineHeight: 1.3,
                       }}
                     >
-                      {item.desc}
+                      {hwOff
+                        ? `Disabled on tracker — turn on ${item.rconfLabel} in Tracker Control first.`
+                        : item.desc}
                     </Typography>
                   </Box>
 
@@ -881,7 +920,8 @@ const SinotrackCommandPanel = ({
                   ) : (
                     <Switch
                       size="small"
-                      checked={on}
+                      disabled={hwOff}
+                      checked={effectiveOn}
                       onChange={(e) => toggleNotification(item, e.target.checked)}
                       inputProps={{ 'aria-label': item.label }}
                     />
@@ -1010,99 +1050,96 @@ const SinotrackCommandPanel = ({
       {/* ================= SECTION B: HARDWARE COMMAND & CONFIG CENTER ================= */}
       {showSectionB && activeDeviceId != null && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.35 }}>
-          {/* Top Sync Bar: Tracker Status Summary + Sync RCONF Button */}
+          {/* Top Sync Bar: Clean 1-Row Status Header + Tonal Sync Button */}
           <Box
             sx={{
-              p: 1.6,
+              px: 1.75,
+              py: 1.35,
               borderRadius: '16px',
-              backgroundColor: wellBg,
+              backgroundColor: surfaceBg,
               border: `1px solid ${hairline}`,
               display: 'flex',
-              flexDirection: 'column',
-              gap: 1.1,
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1.25,
             }}
           >
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 1,
-                flexWrap: 'wrap',
-              }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flex: 1 }}>
+              <Box
+                sx={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: '10px',
+                  backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
                 <SettingsRemoteRoundedIcon sx={{ fontSize: 18, color: '#38BDF8' }} />
-                <Box>
-                  <Typography sx={{ fontWeight: 800, fontSize: '0.84rem', lineHeight: 1.2 }}>
-                    Tracker Hardware State
-                  </Typography>
-                  <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
-                    {config
-                      ? `ID ${config.ID || device?.uniqueId || '—'} · Mode: ${config.MODE || 'GPRS'}${
-                          lastSyncedAt
-                            ? ` · Synced ${new Date(lastSyncedAt).toLocaleTimeString([], {
-                                hour: 'numeric',
-                                minute: '2-digit',
-                              })}`
-                            : ''
-                        }`
-                      : 'Tap Sync Config to read live switches & numbers from tracker'}
-                  </Typography>
-                </Box>
               </Box>
-
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                <TextField
-                  size="small"
-                  label="Pass"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
-                  inputProps={{
-                    maxLength: 4,
-                    inputMode: 'numeric',
-                    style: {
-                      fontVariantNumeric: 'tabular-nums',
-                      fontWeight: 700,
-                      fontSize: '0.76rem',
-                      padding: '6px 10px',
-                      width: 48,
-                    },
-                  }}
-                />
-                <Box
-                  component="button"
-                  type="button"
-                  disabled={reading}
-                  onClick={readConfig}
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontWeight: 800, fontSize: '0.84rem', lineHeight: 1.2 }}>
+                  Tracker Hardware State
+                </Typography>
+                <Typography
                   sx={{
-                    appearance: 'none',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 0.6,
-                    height: 33,
-                    px: 1.5,
-                    borderRadius: 999,
-                    border: 'none',
-                    backgroundColor: '#38BDF8',
-                    color: '#0B111E',
-                    fontFamily: 'inherit',
-                    fontSize: '0.73rem',
-                    fontWeight: 800,
-                    transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
-                    '&:active': { transform: 'scale(0.95)' },
-                    '&:disabled': { opacity: 0.6 },
+                    fontSize: '0.68rem',
+                    color: 'text.secondary',
+                    mt: 0.2,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
                   }}
                 >
-                  {reading ? (
-                    <CircularProgress size={14} sx={{ color: '#0B111E' }} />
-                  ) : (
-                    <SyncRoundedIcon sx={{ fontSize: 16 }} />
-                  )}
-                  <span>{reading ? 'Reading…' : 'Sync Config'}</span>
-                </Box>
+                  {config
+                    ? `ID ${config.ID || device?.uniqueId || '—'} · ${config.MODE || 'GPRS'}${
+                        lastSyncedAt
+                          ? ` · Synced ${new Date(lastSyncedAt).toLocaleTimeString([], {
+                              hour: 'numeric',
+                              minute: '2-digit',
+                            })}`
+                          : ''
+                      }`
+                    : 'Tap Sync to read live switches & numbers'}
+                </Typography>
               </Box>
+            </Box>
+
+            <Box
+              component="button"
+              type="button"
+              disabled={reading}
+              onClick={readConfig}
+              sx={{
+                appearance: 'none',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.6,
+                height: 31,
+                px: 1.35,
+                borderRadius: 999,
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                color: '#38BDF8',
+                fontFamily: 'inherit',
+                fontSize: '0.72rem',
+                fontWeight: 800,
+                flexShrink: 0,
+                transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease',
+                '&:hover': { backgroundColor: 'rgba(56, 189, 248, 0.22)' },
+                '&:active': { transform: 'scale(0.95)' },
+                '&:disabled': { opacity: 0.6 },
+              }}
+            >
+              {reading ? (
+                <CircularProgress size={13} sx={{ color: '#38BDF8' }} />
+              ) : (
+                <SyncRoundedIcon sx={{ fontSize: 15 }} />
+              )}
+              <span>{reading ? 'Syncing…' : 'Sync'}</span>
             </Box>
           </Box>
 
@@ -1565,7 +1602,7 @@ const SinotrackCommandPanel = ({
             })}
           </Box>
 
-          {/* 4. System, Timezone & Raw Command */}
+          {/* 4. Standalone Card: Tracker Timezone (Dropdown Selector) */}
           <Box
             sx={{
               p: 1.75,
@@ -1574,79 +1611,145 @@ const SinotrackCommandPanel = ({
               border: `1px solid ${hairline}`,
               display: 'flex',
               flexDirection: 'column',
-              gap: 1.25,
+              gap: 1.1,
             }}
           >
-            {/* Timezone Selector */}
             <Box
               sx={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: 1,
-                flexWrap: 'wrap',
               }}
             >
-              <Box>
-                <Typography sx={{ fontWeight: 700, fontSize: '0.78rem' }}>
-                  Tracker Timezone
-                </Typography>
-                <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
-                  Current RCONF: {activeTz || '—'}
-                </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
+                <PublicRoundedIcon sx={{ fontSize: 17, color: '#38BDF8' }} />
+                <Box>
+                  <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
+                    Tracker Timezone
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
+                    Sets the clock offset used by the tracker (`896&lt;pw&gt;&lt;tz&gt;`).
+                  </Typography>
+                </Box>
               </Box>
-              <Box sx={{ display: 'flex', gap: 0.6 }}>
-                {[
-                  { code: 'E00', match: 'E0', label: 'UTC (E0.0)' },
-                  { code: 'E05', match: 'E5', label: 'PKT (E5.0)' },
-                ].map((tz) => {
-                  const active = activeTz.toUpperCase().startsWith(tz.match);
-                  return (
-                    <Box
-                      key={tz.code}
-                      component="button"
-                      type="button"
-                      onClick={async () => {
-                        const ok = await sendRaw(
-                          `896${password}${tz.code}`,
-                          `Set tracker timezone ${tz.label}`,
-                        );
-                        if (ok) {
-                          updateOptimisticConfig({
-                            'TIME ZONE': tz.code === 'E00' ? 'E0.0' : 'E5.0',
-                          });
-                        }
-                      }}
-                      sx={{
-                        appearance: 'none',
-                        cursor: 'pointer',
-                        height: 29,
-                        px: 1.3,
-                        borderRadius: 999,
-                        border: active ? '1.5px solid #38BDF8' : `1px solid ${hairline}`,
-                        backgroundColor: active ? 'rgba(56, 189, 248, 0.16)' : wellBg,
-                        color: active ? '#38BDF8' : 'text.primary',
-                        fontFamily: 'inherit',
-                        fontSize: '0.71rem',
-                        fontWeight: active ? 800 : 600,
-                        '&:active': { transform: 'scale(0.95)' },
-                      }}
-                    >
-                      {tz.label}
-                    </Box>
-                  );
-                })}
+              <Box
+                sx={{
+                  px: 0.9,
+                  py: 0.18,
+                  borderRadius: 999,
+                  fontSize: '0.64rem',
+                  fontWeight: 800,
+                  fontVariantNumeric: 'tabular-nums',
+                  backgroundColor: activeTz
+                    ? 'rgba(56, 189, 248, 0.15)'
+                    : 'rgba(148, 163, 184, 0.12)',
+                  color: activeTz ? '#38BDF8' : 'text.secondary',
+                  flexShrink: 0,
+                }}
+              >
+                {activeTz ? `Current: ${activeTz}` : 'Not synced'}
               </Box>
             </Box>
 
-            {/* System Action Row: Keep GPRS Active + Reboot Tracker */}
+            <Select
+              size="small"
+              fullWidth
+              value={
+                TIMEZONE_OPTIONS.find((tz) =>
+                  activeTz.toUpperCase().startsWith(tz.match),
+                )?.code || 'E00'
+              }
+              onChange={async (e) => {
+                const picked = TIMEZONE_OPTIONS.find((t) => t.code === e.target.value);
+                if (!picked) return;
+                const ok = await sendRaw(
+                  `896${password}${picked.code}`,
+                  `Set tracker timezone to ${picked.label.split('—')[0].trim()}`,
+                );
+                if (ok) {
+                  updateOptimisticConfig({ 'TIME ZONE': picked.rconfVal });
+                  setTimeout(() => sendRaw('RCONF', 'Verify timezone', { silent: true }), 2500);
+                  setTimeout(() => fetchLatestRconfFromEvents(), 6000);
+                }
+              }}
+              sx={{
+                borderRadius: '11px',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                backgroundColor: wellBg,
+              }}
+            >
+              {TIMEZONE_OPTIONS.map((tz) => (
+                <MenuItem key={tz.code} value={tz.code} sx={{ fontSize: '0.78rem' }}>
+                  {tz.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </Box>
+
+          {/* 5. Standalone Card: System, Network Mode & Tracker Password */}
+          <Box
+            sx={{
+              p: 1.75,
+              borderRadius: '16px',
+              backgroundColor: surfaceBg,
+              border: `1px solid ${hairline}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.2,
+            }}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1,
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
+                <CellTowerRoundedIcon sx={{ fontSize: 17, color: '#38BDF8' }} />
+                <Box>
+                  <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
+                    System &amp; Network
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
+                    GPRS reporting mode, tracker password, and hardware reboot
+                  </Typography>
+                </Box>
+              </Box>
+
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+                <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 600 }}>
+                  PIN:
+                </Typography>
+                <TextField
+                  size="small"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
+                  inputProps={{
+                    maxLength: 4,
+                    inputMode: 'numeric',
+                    'aria-label': 'Tracker 4-digit password',
+                    style: {
+                      fontVariantNumeric: 'tabular-nums',
+                      fontWeight: 700,
+                      fontSize: '0.75rem',
+                      padding: '4px 8px',
+                      width: 44,
+                      textAlign: 'center',
+                    },
+                  }}
+                />
+              </Box>
+            </Box>
+
             <Box
               sx={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
                 gap: 0.85,
-                pt: 1,
-                borderTop: `1px solid ${hairline}`,
               }}
             >
               <Box
@@ -1706,20 +1809,36 @@ const SinotrackCommandPanel = ({
                 <span>Reboot Tracker</span>
               </Box>
             </Box>
+          </Box>
 
-            {/* Custom Raw Command */}
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 0.75,
-                pt: 1,
-                borderTop: `1px solid ${hairline}`,
-              }}
-            >
+          {/* 6. Standalone Card: Custom Raw Command */}
+          <Box
+            sx={{
+              p: 1.75,
+              borderRadius: '16px',
+              backgroundColor: surfaceBg,
+              border: `1px solid ${hairline}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1,
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
+              <TerminalRoundedIcon sx={{ fontSize: 17, color: '#38BDF8' }} />
+              <Box>
+                <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
+                  Custom Command
+                </Typography>
+                <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
+                  Send any raw H02 / SMS command string over the data connection
+                </Typography>
+              </Box>
+            </Box>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
               <TextField
                 size="small"
-                placeholder="Custom H02 / SMS command (e.g. CXZT#)"
+                placeholder="e.g. CXZT# or 6690000"
                 value={rawCmd}
                 onChange={(e) => setRawCmd(e.target.value)}
                 fullWidth

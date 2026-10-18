@@ -47,12 +47,6 @@ const SettingsMenu = () => {
         {!readonly && (
           <>
             <MenuItem
-              title={t('sharedNotifications')}
-              link="/settings/notifications"
-              icon={<NotificationsIcon />}
-              selected={location.pathname.startsWith('/settings/notification')}
-            />
-            <MenuItem
               title="Tracker Control"
               link="/settings/tracker-control"
               icon={<SettingsRemoteRoundedIcon />}
@@ -60,6 +54,12 @@ const SettingsMenu = () => {
                 location.pathname === '/settings/tracker-control' ||
                 location.pathname.endsWith('/command')
               }
+            />
+            <MenuItem
+              title={t('sharedNotifications')}
+              link="/settings/notifications"
+              icon={<NotificationsIcon />}
+              selected={location.pathname.startsWith('/settings/notification')}
             />
             <MenuItem
               title={t('settingsUser')}
