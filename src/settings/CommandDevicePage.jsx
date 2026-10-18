@@ -25,7 +25,7 @@ const CommandDevicePage = () => {
         }}
       >
         <Box sx={{ maxWidth: 680, mx: 'auto', width: '100%', minWidth: 0 }}>
-          <SinotrackCommandPanel deviceId={id} />
+          <SinotrackCommandPanel deviceId={id} initialSection="commands" />
         </Box>
       </Box>
     </PageLayout>

@@ -2318,6 +2318,7 @@ const CombinedReportPage = () => {
                     <SinotrackCommandPanel
                       deviceId={activeDeviceId}
                       compact
+                      initialSection="commands"
                       onCommandSent={() => setLocalCommandsVersion((v) => v + 1)}
                       onClose={() => setCommandOpen(false)}
                     />

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
 import {
   Box,
   AppBar,
@@ -108,6 +109,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
   const navigate = useNavigate();
 
   const location = useLocation();
+  const userId = useSelector((state) => state.session.user?.id);
   const isDark = theme.palette.mode === 'dark';
   const isSettingsSection = breadcrumbs?.[0] === 'settingsTitle';
 
@@ -124,7 +126,15 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
       path: '/settings/devices',
       match: (p) => p.startsWith('/settings/device') && !p.endsWith('/command'),
     },
-    { label: 'Geofences', path: '/geofences', match: (p) => p.startsWith('/geofence') || p.startsWith('/settings/geofence') },
+    ...(userId
+      ? [
+          {
+            label: 'Account',
+            path: `/settings/user/${userId}`,
+            match: (p) => p.startsWith('/settings/user'),
+          },
+        ]
+      : []),
   ];
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
 
