@@ -154,6 +154,7 @@ const Navigation = () => {
             <Route path="devices" element={<DevicesPage />} />
             <Route path="device/:id/connections" element={<DeviceConnectionsPage />} />
             <Route path="device/:id/command" element={<CommandDevicePage />} />
+            <Route path="tracker-control" element={<CommandDevicePage />} />
             <Route path="device/:id" element={<DevicePage />} />
             <Route path="device" element={<DevicePage />} />
             <Route path="drivers" element={<DriversPage />} />

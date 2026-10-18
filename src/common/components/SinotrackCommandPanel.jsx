@@ -4,29 +4,31 @@ import {
   Box,
   Typography,
   Switch,
-  Button,
   TextField,
-  Chip,
   IconButton,
-  Tooltip,
   CircularProgress,
-  Divider,
+  useTheme,
 } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import NotificationsActiveRoundedIcon from '@mui/icons-material/NotificationsActiveRounded';
 import SpeedRoundedIcon from '@mui/icons-material/SpeedRounded';
-import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
+import SyncRoundedIcon from '@mui/icons-material/SyncRounded';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import SettingsRemoteRoundedIcon from '@mui/icons-material/SettingsRemoteRounded';
+import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded';
+import CellTowerRoundedIcon from '@mui/icons-material/CellTowerRounded';
+import PhoneForwardedRoundedIcon from '@mui/icons-material/PhoneForwardedRounded';
+import SensorsRoundedIcon from '@mui/icons-material/SensorsRounded';
+import TimerRoundedIcon from '@mui/icons-material/TimerRounded';
 
 import fetchOrThrow from '../util/fetchOrThrow';
 import { devicesActions, messagesActions } from '../../store';
 import { recordDispatchedCommand } from '../util/commandAuditLog';
+import { mapIconKey, mapIcons } from '../../map/core/preloadImages';
 
 const PASSWORD_KEY = 'sinotrack_tracker_password';
 const KNOTS_PER_KMH = 1.852;
 
-// Section A — the 6 clean notification toggles (mirrors the rules seeded by bootstrap)
 const NOTIFICATION_ITEMS = [
   {
     key: 'ignitionOn',
@@ -54,7 +56,7 @@ const NOTIFICATION_ITEMS = [
     key: 'lowBattery',
     type: 'alarm',
     alarmMatch: 'lowBattery',
-    label: 'Low Battery',
+    label: 'Low Battery Warning',
     desc: 'Alert when tracker backup ≤ 20% or car battery < 11.6V',
     attributes: { alarms: 'lowBattery,lowPower', uiKey: 'lowBattery' },
   },
@@ -70,7 +72,7 @@ const NOTIFICATION_ITEMS = [
     key: 'commandResult',
     type: 'commandResult',
     label: 'Command Replies',
-    desc: 'Alert when tracker replies (SET OK, S20,OK, RCONF)',
+    desc: 'Push alert when tracker replies to a command',
     attributes: { uiKey: 'commandResult' },
   },
 ];
@@ -86,6 +88,7 @@ const SPEED_PRESETS = [
 const CONFIG_KEYS = [
   'MODE',
   'ID',
+  'PW',
   'TIME1',
   'TIME2',
   'POWER ALARM',
@@ -102,56 +105,70 @@ const CONFIG_KEYS = [
   'TIME ZONE',
 ];
 
-// ST-906L `RCONF` replies look like `MODE:3,TIME1:30,...` (separators vary between firmwares)
-const parseConfigResult = (text) => {
+export const parseConfigResult = (text) => {
   if (!text || typeof text !== 'string') return null;
   if (!/MODE\s*[:=]|ID\s*[:=]/i.test(text)) return null;
   const found = {};
   CONFIG_KEYS.forEach((key) => {
-    const pattern = new RegExp(`${key.replace(/ /g, '\\s*')}\\s*[:=]\\s*([^,;\\n]+)`, 'i');
+    const pattern = new RegExp(`(?:^|[,;\\s])${key.replace(/ /g, '\\s*')}\\s*[:=]\\s*([^,;\\n#]+)`, 'i');
     const match = text.match(pattern);
-    if (match) found[key] = match[1].trim();
+    if (match) {
+      found[key] = match[1].trim();
+    }
   });
   return Object.keys(found).length > 0 ? found : null;
 };
 
-// ST-906L sender-gate drops writes from `03...` numbers, so normalise to 92... international form
-const formatSinotrackPhone = (raw) => {
-  let digits = String(raw || '').replace(/[^0-9]/g, '');
-  if (digits.startsWith('0092')) digits = digits.slice(4);
-  if (digits.startsWith('03') && digits.length === 11) return `92${digits.slice(1)}`;
-  if (digits.startsWith('92')) return digits;
-  if (digits.startsWith('3') && digits.length === 10) return `92${digits}`;
-  if (digits.startsWith('0') && digits.length >= 10) return `92${digits.slice(1)}`;
-  return digits;
-};
-
-const SectionCard = ({ title, desc, compact, children }) => (
-  <Box
-    sx={{
-      p: compact ? 1.25 : 1.6,
-      borderRadius: '15px',
-      border: '1px solid',
-      borderColor: 'divider',
-      backgroundColor: 'background.paper',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 1,
-    }}
-  >
-    <Box>
-      <Typography sx={{ fontWeight: 800, fontSize: compact ? '0.8rem' : '0.86rem' }}>
-        {title}
-      </Typography>
-      {desc && (
-        <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', mt: 0.25 }}>
-          {desc}
-        </Typography>
-      )}
-    </Box>
-    {children}
-  </Box>
-);
+const HARDWARE_SWITCH_ITEMS = [
+  {
+    rconfKey: 'POWER ALARM',
+    label: 'Car Battery Cut Sensor',
+    desc: 'Wakes tracker & sets bit 19 when 12V battery is disconnected',
+    onCmd: (pw) => `011${pw}`,
+    offCmd: (pw) => `010${pw}`,
+    codeHint: '011 / 010',
+  },
+  {
+    rconfKey: 'SHAKE ALARM',
+    label: 'Vibration / Shock Sensor',
+    desc: 'Triggers vibration alarm after 10s of shock while parked',
+    onCmd: (pw) => `181${pw}T10`,
+    offCmd: (pw) => `180${pw}`,
+    codeHint: '181T10 / 180',
+  },
+  {
+    rconfKey: 'GEO FENCE',
+    label: 'Hardware Park Geofence',
+    desc: 'Tracker-side circular fence around parked coordinates',
+    onCmd: (pw) => `211${pw}`,
+    offCmd: (pw) => `210${pw}`,
+    codeHint: '211 / 210',
+  },
+  {
+    rconfKey: 'SLEEP',
+    label: 'Sleep Mode when Parked',
+    desc: 'Powers down GPS after 5m parked (keep OFF for continuous TIME2 heartbeats)',
+    onCmd: (pw) => `SLEEP${pw} 5`,
+    offCmd: (pw) => `SLEEP${pw} 0`,
+    codeHint: 'SLEEP 5 / 0',
+  },
+  {
+    rconfKey: 'ACCSMS',
+    label: 'Cellular SMS on Ignition',
+    desc: 'Sends SIM text message to U1 on ACC ON/OFF (uses SIM credit)',
+    onCmd: (pw) => `886${pw}`,
+    offCmd: (pw) => `887${pw}`,
+    codeHint: '886 / 887',
+  },
+  {
+    rconfKey: 'ACCCALL',
+    label: 'Cellular Phone Call on Ignition',
+    desc: 'Places SIM voice call to U1 when ignition turns ON (uses SIM credit)',
+    onCmd: (pw) => `888${pw}`,
+    offCmd: (pw) => `889${pw}`,
+    codeHint: '888 / 889',
+  },
+];
 
 const SinotrackCommandPanel = ({
   deviceId: propDeviceId,
@@ -160,6 +177,8 @@ const SinotrackCommandPanel = ({
   onCommandSent,
   onClose,
 }) => {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   const dispatch = useDispatch();
   const devices = useSelector((state) => state.devices.items);
   const selectedDeviceId = useSelector((state) => state.devices.selectedId);
@@ -169,17 +188,23 @@ const SinotrackCommandPanel = ({
   const [deviceNotifIds, setDeviceNotifIds] = useState(() => new Set());
   const [loadingRules, setLoadingRules] = useState(true);
   const [busyKey, setBusyKey] = useState(null);
+  const [busyHwKey, setBusyHwKey] = useState(null);
   const [password, setPassword] = useState(
     () => (typeof window !== 'undefined' && localStorage.getItem(PASSWORD_KEY)) || '0000',
   );
   const [config, setConfig] = useState(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [reading, setReading] = useState(false);
   const [speedKmh, setSpeedKmh] = useState('');
   const [savingSpeed, setSavingSpeed] = useState(false);
   const [phones, setPhones] = useState({ 1: '', 2: '', 3: '' });
   const [rawCmd, setRawCmd] = useState('');
-  const [time1, setTime1] = useState('30');
+  const [time1, setTime1] = useState('20');
   const [time2, setTime2] = useState('180');
+
+  const hairline = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.09)';
+  const surfaceBg = isDark ? '#111722' : '#FFFFFF';
+  const wellBg = isDark ? '#161F2E' : '#F3F6FA';
 
   const deviceList = useMemo(
     () => Object.values(devices).sort((a, b) => String(a.name).localeCompare(String(b.name))),
@@ -187,7 +212,7 @@ const SinotrackCommandPanel = ({
   );
 
   const activeDeviceId = useMemo(() => {
-    if (propDeviceId) return Number(propDeviceId);
+    if (propDeviceId && devices[Number(propDeviceId)]) return Number(propDeviceId);
     if (pickedId != null && devices[pickedId]) return Number(pickedId);
     if (selectedDeviceId != null && devices[selectedDeviceId]) return Number(selectedDeviceId);
     return deviceList[0]?.id != null ? Number(deviceList[0].id) : null;
@@ -198,7 +223,7 @@ const SinotrackCommandPanel = ({
     activeDeviceId != null ? state.session.positions[activeDeviceId] : null,
   );
 
-  const showChips = !propDeviceId || deviceList.length > 1;
+  const showChips = deviceList.length > 1;
   const showSectionA = initialSection === 'all' || initialSection === 'notifications';
   const showSectionB = initialSection === 'all' || initialSection === 'commands';
 
@@ -207,6 +232,62 @@ const SinotrackCommandPanel = ({
       dispatch(messagesActions.push({ message, severity }));
     },
     [dispatch],
+  );
+
+  // Hydrate all UI controls (U1/U2/U3, TIME1, TIME2, PW, switches) from parsed RCONF object
+  const applyHydratedConfig = useCallback(
+    (parsed, syncTime = null) => {
+      if (!parsed) return;
+      setConfig(parsed);
+      if (syncTime) setLastSyncedAt(syncTime);
+      setPhones({
+        1: parsed.U1 || '',
+        2: parsed.U2 || '',
+        3: parsed.U3 || '',
+      });
+      if (parsed.TIME1) {
+        const t1 = String(parsed.TIME1).replace(/[^0-9]/g, '');
+        if (t1) setTime1(t1);
+      }
+      if (parsed.TIME2) {
+        const t2 = String(parsed.TIME2).replace(/[^0-9]/g, '');
+        if (t2) setTime2(t2);
+      }
+      if (parsed.PW && /^\d{4}$/.test(parsed.PW)) {
+        setPassword(parsed.PW);
+      }
+      if (activeDeviceId) {
+        try {
+          localStorage.setItem(
+            `sinotrack_rconf_${activeDeviceId}`,
+            JSON.stringify({ parsed, syncTime: syncTime || new Date().toISOString() }),
+          );
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+    },
+    [activeDeviceId],
+  );
+
+  const updateOptimisticConfig = useCallback(
+    (patch) => {
+      setConfig((prev) => {
+        const next = { ...(prev || {}), ...patch };
+        if (activeDeviceId) {
+          try {
+            localStorage.setItem(
+              `sinotrack_rconf_${activeDeviceId}`,
+              JSON.stringify({ parsed: next, syncTime: new Date().toISOString() }),
+            );
+          } catch {
+            // ignore
+          }
+        }
+        return next;
+      });
+    },
+    [activeDeviceId],
   );
 
   const sendRaw = useCallback(
@@ -231,7 +312,7 @@ const SinotrackCommandPanel = ({
           position,
         });
         if (!silent) {
-          toast(`${title || data} — sent to tracker`);
+          toast(`${title || data} — sent to ${device?.name || 'tracker'}`);
         }
         onCommandSent?.();
         return true;
@@ -240,7 +321,7 @@ const SinotrackCommandPanel = ({
         return false;
       }
     },
-    [activeDeviceId, position, toast, onCommandSent],
+    [activeDeviceId, device?.name, position, toast, onCommandSent],
   );
 
   // ---- Section A: notification rules -------------------------------------
@@ -259,9 +340,7 @@ const SinotrackCommandPanel = ({
       setNotifications(allList);
       if (devRes?.ok) {
         const devData = await devRes.json();
-        const devIds = new Set(
-          (Array.isArray(devData) ? devData : []).map((n) => n.id),
-        );
+        const devIds = new Set((Array.isArray(devData) ? devData : []).map((n) => n.id));
         allList.forEach((n) => {
           if (n.always) devIds.add(n.id);
         });
@@ -270,7 +349,7 @@ const SinotrackCommandPanel = ({
         setDeviceNotifIds(new Set(allList.map((n) => n.id)));
       }
     } catch {
-      // leave last known list; server may be temporarily unreachable
+      // keep last known state
     } finally {
       setLoadingRules(false);
     }
@@ -284,7 +363,7 @@ const SinotrackCommandPanel = ({
     try {
       localStorage.setItem(PASSWORD_KEY, password);
     } catch {
-      // ignore storage errors
+      // ignore
     }
   }, [password]);
 
@@ -344,6 +423,7 @@ const SinotrackCommandPanel = ({
         }
         if (item.key === 'powerCut') {
           await sendRaw(`011${password}`, 'Arm power-cut detection', { silent: true });
+          updateOptimisticConfig({ 'POWER ALARM': 'ON' });
         }
         toast(`${item.label} alerts enabled`);
       } else if (rule) {
@@ -385,21 +465,20 @@ const SinotrackCommandPanel = ({
     );
     const okCount = results.filter(Boolean).length;
     toast(
-      okCount > 0 ? `Test notification sent via ${okCount}/2 channels` : 'Test notification failed',
+      okCount > 0 ? `Test push sent (${okCount}/2 channels)` : 'Test push failed',
       okCount > 0 ? 'success' : 'error',
     );
   };
 
   // ---- Section A: speed limit --------------------------------------------
   const currentSpeedLimitKnots = device?.attributes?.speedLimit;
+  const currentSpeedKmh = currentSpeedLimitKnots
+    ? Math.round(Number(currentSpeedLimitKnots) * KNOTS_PER_KMH)
+    : 0;
 
   useEffect(() => {
-    setSpeedKmh(
-      currentSpeedLimitKnots
-        ? String(Math.round(Number(currentSpeedLimitKnots) * KNOTS_PER_KMH))
-        : '',
-    );
-  }, [currentSpeedLimitKnots, activeDeviceId]);
+    setSpeedKmh(currentSpeedKmh > 0 ? String(currentSpeedKmh) : '');
+  }, [currentSpeedKmh, activeDeviceId]);
 
   const ensureOverspeedRule = async () => {
     try {
@@ -429,7 +508,7 @@ const SinotrackCommandPanel = ({
       }
       await loadNotifications();
     } catch {
-      // speed limit still saved; the rule can be created on next save
+      // ignore
     }
   };
 
@@ -459,7 +538,7 @@ const SinotrackCommandPanel = ({
         const body = await response.json();
         if (body && body.id) saved = body;
       } catch {
-        // Traccar may answer 204 with no body
+        // 204 no body
       }
       dispatch(devicesActions.update([saved]));
       setSpeedKmh(value > 0 ? String(Math.round(value)) : '');
@@ -467,7 +546,7 @@ const SinotrackCommandPanel = ({
         await ensureOverspeedRule();
         toast(`Speed limit set to ${Math.round(value)} km/h`);
       } else {
-        toast('Speed limit alerts turned off');
+        toast('Speed limit turned off');
       }
     } catch (err) {
       toast(err?.message || 'Failed to save speed limit', 'error');
@@ -476,696 +555,1209 @@ const SinotrackCommandPanel = ({
     }
   };
 
-  // ---- Section B: live RCONF status --------------------------------------
+  // ---- Section B: live RCONF state hydration & sync -----------------------
+  const fetchLatestRconfFromEvents = useCallback(async () => {
+    if (!activeDeviceId) return false;
+    try {
+      const fromIso = new Date(Date.now() - 14 * 86400000).toISOString();
+      const toIso = new Date().toISOString();
+      const res = await fetch(
+        `/api/reports/events?deviceId=${activeDeviceId}&from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`,
+        { headers: { Accept: 'application/json' } },
+      );
+      if (!res.ok) return false;
+      const evts = await res.json();
+      if (!Array.isArray(evts)) return false;
+      for (let i = evts.length - 1; i >= 0; i -= 1) {
+        const parsed = parseConfigResult(evts[i]?.attributes?.result);
+        if (parsed) {
+          applyHydratedConfig(parsed, evts[i].eventTime);
+          return true;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  }, [activeDeviceId, applyHydratedConfig]);
+
   useEffect(() => {
     if (!activeDeviceId) return;
     try {
       const saved = localStorage.getItem(`sinotrack_rconf_${activeDeviceId}`);
-      if (saved) setConfig(JSON.parse(saved));
+      if (saved) {
+        const obj = JSON.parse(saved);
+        if (obj?.parsed) {
+          applyHydratedConfig(obj.parsed, obj.syncTime);
+        } else if (obj?.MODE || obj?.ID) {
+          applyHydratedConfig(obj, null);
+        }
+      }
     } catch {
       // ignore
     }
-    const fromIso = new Date(Date.now() - 7 * 86400000).toISOString();
-    const toIso = new Date().toISOString();
-    fetch(
-      `/api/reports/events?deviceId=${activeDeviceId}&from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`,
-      { headers: { Accept: 'application/json' } },
-    )
-      .then((r) => (r.ok ? r.json() : []))
-      .then((evts) => {
-        if (!Array.isArray(evts)) return;
-        for (let i = evts.length - 1; i >= 0; i -= 1) {
-          const parsed = parseConfigResult(evts[i]?.attributes?.result);
-          if (parsed) {
-            setConfig(parsed);
-            try {
-              localStorage.setItem(`sinotrack_rconf_${activeDeviceId}`, JSON.stringify(parsed));
-            } catch {
-              // ignore
-            }
-            break;
-          }
-        }
-      })
-      .catch(() => {});
-  }, [activeDeviceId]);
+    fetchLatestRconfFromEvents();
+  }, [activeDeviceId, applyHydratedConfig, fetchLatestRconfFromEvents]);
 
   useEffect(() => {
     const parsed = parseConfigResult(position?.attributes?.result);
     if (parsed) {
-      setConfig(parsed);
+      applyHydratedConfig(parsed, position?.fixTime || new Date().toISOString());
       setReading(false);
-      if (activeDeviceId) {
-        try {
-          localStorage.setItem(`sinotrack_rconf_${activeDeviceId}`, JSON.stringify(parsed));
-        } catch {
-          // ignore
-        }
-      }
     }
-  }, [position?.attributes?.result, activeDeviceId]);
+  }, [position?.attributes?.result, position?.fixTime, applyHydratedConfig]);
 
   const readConfig = async () => {
     setReading(true);
-    const ok = await sendRaw('RCONF', 'Read tracker configuration (RCONF)');
+    const ok = await sendRaw('RCONF', 'Sync tracker configuration (RCONF)');
     if (!ok) {
       setReading(false);
       return;
     }
-    // ponytail: fixed 30s guard so the spinner clears on non-replying trackers
-    window.setTimeout(() => setReading(false), 30000);
+    setTimeout(() => {
+      fetchLatestRconfFromEvents();
+    }, 3500);
+    setTimeout(() => {
+      fetchLatestRconfFromEvents();
+      setReading(false);
+    }, 7500);
   };
 
+  const handleToggleHardwareSwitch = async (hwItem, nextOn) => {
+    setBusyHwKey(hwItem.rconfKey);
+    const cmd = nextOn ? hwItem.onCmd(password) : hwItem.offCmd(password);
+    const title = `${nextOn ? 'Enable' : 'Disable'} ${hwItem.label}`;
+    const ok = await sendRaw(cmd, title);
+    if (ok) {
+      updateOptimisticConfig({ [hwItem.rconfKey]: nextOn ? 'ON' : 'OFF' });
+      setTimeout(() => sendRaw('RCONF', 'Verify config', { silent: true }), 2500);
+      setTimeout(() => fetchLatestRconfFromEvents(), 6000);
+    }
+    setBusyHwKey(null);
+  };
+
+  // Send phone number AS-IS without auto-converting 03xx <-> 92xx
   const bindPhone = async (slot) => {
-    const normalized = formatSinotrackPhone(phones[slot]);
-    if (!normalized) {
-      toast('Enter a valid phone number to bind', 'error');
+    const rawNum = String(phones[slot] || '')
+      .trim()
+      .replace(/[\s-]/g, '');
+    if (!rawNum) {
+      toast('Enter a phone number to bind', 'error');
       return;
     }
-    const ok = await sendRaw(`${normalized}${password} ${slot}`, `Bind U${slot} → +${normalized}`);
-    if (ok) setPhones((prev) => ({ ...prev, [slot]: normalized }));
+    const ok = await sendRaw(`${rawNum}${password} ${slot}`, `Set U${slot} → ${rawNum}`);
+    if (ok) {
+      updateOptimisticConfig({ [`U${slot}`]: rawNum });
+      setTimeout(() => sendRaw('RCONF', 'Verify U-slot config', { silent: true }), 2500);
+      setTimeout(() => fetchLatestRconfFromEvents(), 6000);
+    }
   };
 
-  const cellSx = { fontSize: compact ? '0.78rem' : '0.82rem' };
+  const clearPhone = async (slot) => {
+    const ok = await sendRaw(`D10${slot}#`, `Clear U${slot} number (D10${slot}#)`);
+    if (ok) {
+      setPhones((prev) => ({ ...prev, [slot]: '' }));
+      updateOptimisticConfig({ [`U${slot}`]: '' });
+      setTimeout(() => sendRaw('RCONF', 'Verify U-slot cleared', { silent: true }), 2500);
+      setTimeout(() => fetchLatestRconfFromEvents(), 6000);
+    }
+  };
+
+  const handleSetTimer = async (which, seconds) => {
+    const sec = Number(seconds);
+    const minSec = which === 1 ? 5 : 10;
+    if (!Number.isFinite(sec) || sec < minSec) {
+      toast(`Minimum interval is ${minSec} seconds`, 'error');
+      return;
+    }
+    const cmdCode = which === 1 ? '805' : '809';
+    const rconfKey = which === 1 ? 'TIME1' : 'TIME2';
+    const label = which === 1 ? 'Driving (TIME1)' : 'Parked (TIME2)';
+    const ok = await sendRaw(`${cmdCode}${password} ${sec}`, `Set ${label} to ${sec}s`);
+    if (ok) {
+      if (which === 1) setTime1(String(sec));
+      else setTime2(String(sec));
+      updateOptimisticConfig({ [rconfKey]: String(sec) });
+      setTimeout(() => sendRaw('RCONF', 'Verify timer interval', { silent: true }), 2500);
+      setTimeout(() => fetchLatestRconfFromEvents(), 6000);
+    }
+  };
+
+  const activeTime1Num = Number(String(config?.TIME1 || '').replace(/[^0-9]/g, '')) || null;
+  const activeTime2Num = Number(String(config?.TIME2 || '').replace(/[^0-9]/g, '')) || null;
+  const activeTz = String(config?.['TIME ZONE'] || '');
 
   return (
     <Box
+      data-testid="sinotrack-command-panel"
       sx={{
         display: 'flex',
         flexDirection: 'column',
-        gap: compact ? 1 : 1.4,
+        gap: compact ? 1.25 : 1.75,
         width: '100%',
         minWidth: 0,
       }}
     >
-      {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-        <SettingsRemoteRoundedIcon sx={{ fontSize: 18, color: 'primary.main' }} />
-        <Typography sx={{ fontWeight: 800, fontSize: compact ? '0.82rem' : '0.92rem' }}>
-          Sinotrack ST-906L Control Center
-        </Typography>
-        {device?.name && (
-          <Typography
-            sx={{
-              fontSize: '0.72rem',
-              color: 'text.secondary',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            · {device.name}
-          </Typography>
-        )}
-        {onClose && (
-          <IconButton size="small" onClick={onClose} sx={{ ml: 'auto' }}>
-            <CloseRoundedIcon sx={{ fontSize: 16 }} />
-          </IconButton>
-        )}
-      </Box>
-
+      {/* Vehicle Selector Pills (when user has multiple vehicles) */}
       {showChips && (
-        <Box sx={{ display: 'flex', gap: 0.6, flexWrap: 'wrap' }}>
-          {deviceList.map((dev) => (
-            <Chip
-              key={dev.id}
-              size="small"
-              label={dev.name}
-              color={Number(dev.id) === Number(activeDeviceId) ? 'primary' : 'default'}
-              variant={Number(dev.id) === Number(activeDeviceId) ? 'filled' : 'outlined'}
-              onClick={() => setPickedId(dev.id)}
-              sx={{ fontSize: '0.7rem' }}
-            />
-          ))}
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.75,
+            overflowX: 'auto',
+            py: 0.25,
+            '&::-webkit-scrollbar': { display: 'none' },
+          }}
+        >
+          {deviceList.map((dev) => {
+            const selected = Number(dev.id) === Number(activeDeviceId);
+            const iconSrc = mapIcons[mapIconKey(dev.category)];
+            return (
+              <Box
+                key={dev.id}
+                component="button"
+                type="button"
+                onClick={() => setPickedId(dev.id)}
+                sx={{
+                  appearance: 'none',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 0.75,
+                  height: 32,
+                  px: 1.4,
+                  borderRadius: 999,
+                  border: selected ? '1.5px solid #38BDF8' : `1px solid ${hairline}`,
+                  backgroundColor: selected ? 'rgba(56, 189, 248, 0.15)' : surfaceBg,
+                  color: selected ? '#38BDF8' : 'text.primary',
+                  fontFamily: 'inherit',
+                  fontSize: '0.78rem',
+                  fontWeight: selected ? 800 : 600,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  transition: 'all 150ms ease',
+                  '&:active': { transform: 'scale(0.95)' },
+                }}
+              >
+                <img
+                  src={iconSrc}
+                  alt=""
+                  style={{
+                    width: 15,
+                    height: 15,
+                    filter: isDark ? 'brightness(0) invert(1)' : 'none',
+                    opacity: selected ? 1 : 0.7,
+                  }}
+                />
+                <span>{dev.name}</span>
+              </Box>
+            );
+          })}
+          {onClose && (
+            <IconButton size="small" onClick={onClose} sx={{ ml: 'auto' }}>
+              <CloseRoundedIcon sx={{ fontSize: 16 }} />
+            </IconButton>
+          )}
         </Box>
       )}
 
-      {activeDeviceId == null && (
-        <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary' }}>
-          No vehicle available for this account.
-        </Typography>
+      {!showChips && onClose && (
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Typography sx={{ fontWeight: 800, fontSize: '0.84rem' }}>
+            {device?.name || 'Vehicle'} Controls
+          </Typography>
+          <IconButton size="small" onClick={onClose}>
+            <CloseRoundedIcon sx={{ fontSize: 16 }} />
+          </IconButton>
+        </Box>
       )}
 
-      {/* ================= SECTION A ================= */}
+      {/* ================= SECTION A: APP PUSH NOTIFICATIONS & SPEED LIMIT ================= */}
       {showSectionA && activeDeviceId != null && (
-        <>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
-            <NotificationsActiveRoundedIcon sx={{ fontSize: 16, color: 'primary.main' }} />
-            <Typography sx={{ fontWeight: 800, fontSize: '0.8rem' }}>
-              Live Notification Toggles
-            </Typography>
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={testNotifications}
-              sx={{ ml: 'auto', fontSize: '0.7rem', px: 1.1, py: 0.2, minWidth: 0 }}
-            >
-              Test 🔔
-            </Button>
-          </Box>
-
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
           <Box
             sx={{
               display: 'flex',
-              flexDirection: 'column',
-              borderRadius: '15px',
-              border: '1px solid',
-              borderColor: 'divider',
-              backgroundColor: 'background.paper',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1,
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <NotificationsActiveRoundedIcon sx={{ fontSize: 17, color: '#38BDF8' }} />
+              <Typography sx={{ fontWeight: 800, fontSize: '0.86rem' }}>
+                App Push Notifications
+              </Typography>
+            </Box>
+
+            <Box
+              component="button"
+              type="button"
+              onClick={testNotifications}
+              sx={{
+                appearance: 'none',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.6,
+                height: 28,
+                px: 1.25,
+                borderRadius: 999,
+                border: `1px solid ${hairline}`,
+                backgroundColor: surfaceBg,
+                color: 'text.primary',
+                fontFamily: 'inherit',
+                fontSize: '0.71rem',
+                fontWeight: 700,
+                transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease',
+                '&:active': { transform: 'scale(0.95)' },
+              }}
+            >
+              <NotificationsActiveRoundedIcon sx={{ fontSize: 14, color: '#38BDF8' }} />
+              <span>Test Push</span>
+            </Box>
+          </Box>
+
+          {/* 6 Push Notification Toggles in Unified Tonal Container */}
+          <Box
+            sx={{
+              borderRadius: '16px',
+              backgroundColor: surfaceBg,
+              border: `1px solid ${hairline}`,
               overflow: 'hidden',
             }}
           >
             {NOTIFICATION_ITEMS.map((item, index) => {
               const on = isNotificationEnabled(item);
               return (
-                <Box key={item.key}>
-                  {index > 0 && <Divider />}
+                <Box
+                  key={item.key}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1.25,
+                    px: 1.75,
+                    py: 1.15,
+                    borderTop: index > 0 ? `1px solid ${hairline}` : 'none',
+                  }}
+                >
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                      <Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }}>
+                        {item.label}
+                      </Typography>
+                      <Box
+                        sx={{
+                          px: 0.75,
+                          py: 0.12,
+                          borderRadius: 999,
+                          fontSize: '0.6rem',
+                          fontWeight: 800,
+                          backgroundColor: on
+                            ? 'rgba(52, 211, 153, 0.15)'
+                            : 'rgba(148, 163, 184, 0.12)',
+                          color: on ? '#34D399' : 'text.secondary',
+                        }}
+                      >
+                        {on ? 'ON' : 'OFF'}
+                      </Box>
+                    </Box>
+                    <Typography
+                      sx={{
+                        fontSize: '0.69rem',
+                        color: 'text.secondary',
+                        mt: 0.25,
+                        lineHeight: 1.3,
+                      }}
+                    >
+                      {item.desc}
+                    </Typography>
+                  </Box>
+
+                  {busyKey === item.key ? (
+                    <CircularProgress size={18} />
+                  ) : (
+                    <Switch
+                      size="small"
+                      checked={on}
+                      onChange={(e) => toggleNotification(item, e.target.checked)}
+                      inputProps={{ 'aria-label': item.label }}
+                    />
+                  )}
+                </Box>
+              );
+            })}
+          </Box>
+
+          {/* Speed Limit (km/h) Card */}
+          <Box
+            sx={{
+              p: 1.75,
+              borderRadius: '16px',
+              backgroundColor: surfaceBg,
+              border: `1px solid ${hairline}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.1,
+            }}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1,
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                <SpeedRoundedIcon sx={{ fontSize: 17, color: '#38BDF8' }} />
+                <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
+                  Speed Limit Alert
+                </Typography>
+              </Box>
+              <Box
+                sx={{
+                  px: 1,
+                  py: 0.2,
+                  borderRadius: 999,
+                  fontSize: '0.66rem',
+                  fontWeight: 800,
+                  fontVariantNumeric: 'tabular-nums',
+                  backgroundColor:
+                    currentSpeedKmh > 0
+                      ? 'rgba(56, 189, 248, 0.15)'
+                      : 'rgba(148, 163, 184, 0.12)',
+                  color: currentSpeedKmh > 0 ? '#38BDF8' : 'text.secondary',
+                }}
+              >
+                {currentSpeedKmh > 0 ? `Active: ${currentSpeedKmh} km/h` : 'Disabled'}
+              </Box>
+            </Box>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, flexWrap: 'wrap' }}>
+              {SPEED_PRESETS.map((preset) => {
+                const active = currentSpeedKmh === preset.kmh;
+                return (
+                  <Box
+                    key={preset.label}
+                    component="button"
+                    type="button"
+                    disabled={savingSpeed}
+                    onClick={() => saveSpeedLimit(preset.kmh)}
+                    sx={{
+                      appearance: 'none',
+                      cursor: 'pointer',
+                      height: 29,
+                      px: 1.25,
+                      borderRadius: 999,
+                      border: active ? '1.5px solid #38BDF8' : `1px solid ${hairline}`,
+                      backgroundColor: active ? 'rgba(56, 189, 248, 0.16)' : wellBg,
+                      color: active ? '#38BDF8' : 'text.primary',
+                      fontFamily: 'inherit',
+                      fontSize: '0.72rem',
+                      fontWeight: active ? 800 : 600,
+                      fontVariantNumeric: 'tabular-nums',
+                      transition: 'all 140ms ease',
+                      '&:active': { transform: 'scale(0.95)' },
+                    }}
+                  >
+                    {preset.label}
+                  </Box>
+                );
+              })}
+            </Box>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.85 }}>
+              <TextField
+                size="small"
+                type="number"
+                placeholder="Custom km/h (e.g. 90)"
+                value={speedKmh}
+                onChange={(e) => setSpeedKmh(e.target.value)}
+                inputProps={{ min: 0 }}
+                sx={{ flex: 1 }}
+              />
+              <Box
+                component="button"
+                type="button"
+                disabled={savingSpeed}
+                onClick={() => saveSpeedLimit(speedKmh || 0)}
+                sx={{
+                  appearance: 'none',
+                  cursor: 'pointer',
+                  height: 36,
+                  px: 2,
+                  borderRadius: 999,
+                  border: 'none',
+                  backgroundColor: '#38BDF8',
+                  color: '#0B111E',
+                  fontFamily: 'inherit',
+                  fontSize: '0.75rem',
+                  fontWeight: 800,
+                  transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  '&:active': { transform: 'scale(0.95)' },
+                }}
+              >
+                {savingSpeed ? 'Saving…' : 'Apply'}
+              </Box>
+            </Box>
+          </Box>
+        </Box>
+      )}
+
+      {/* ================= SECTION B: HARDWARE COMMAND & CONFIG CENTER ================= */}
+      {showSectionB && activeDeviceId != null && (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.35 }}>
+          {/* Top Sync Bar: Tracker Status Summary + Sync RCONF Button */}
+          <Box
+            sx={{
+              p: 1.6,
+              borderRadius: '16px',
+              backgroundColor: wellBg,
+              border: `1px solid ${hairline}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.1,
+            }}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1,
+                flexWrap: 'wrap',
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                <SettingsRemoteRoundedIcon sx={{ fontSize: 18, color: '#38BDF8' }} />
+                <Box>
+                  <Typography sx={{ fontWeight: 800, fontSize: '0.84rem', lineHeight: 1.2 }}>
+                    Tracker Hardware State
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
+                    {config
+                      ? `ID ${config.ID || device?.uniqueId || '—'} · Mode: ${config.MODE || 'GPRS'}${
+                          lastSyncedAt
+                            ? ` · Synced ${new Date(lastSyncedAt).toLocaleTimeString([], {
+                                hour: 'numeric',
+                                minute: '2-digit',
+                              })}`
+                            : ''
+                        }`
+                      : 'Tap Sync Config to read live switches & numbers from tracker'}
+                  </Typography>
+                </Box>
+              </Box>
+
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                <TextField
+                  size="small"
+                  label="Pass"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
+                  inputProps={{
+                    maxLength: 4,
+                    inputMode: 'numeric',
+                    style: {
+                      fontVariantNumeric: 'tabular-nums',
+                      fontWeight: 700,
+                      fontSize: '0.76rem',
+                      padding: '6px 10px',
+                      width: 48,
+                    },
+                  }}
+                />
+                <Box
+                  component="button"
+                  type="button"
+                  disabled={reading}
+                  onClick={readConfig}
+                  sx={{
+                    appearance: 'none',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 0.6,
+                    height: 33,
+                    px: 1.5,
+                    borderRadius: 999,
+                    border: 'none',
+                    backgroundColor: '#38BDF8',
+                    color: '#0B111E',
+                    fontFamily: 'inherit',
+                    fontSize: '0.73rem',
+                    fontWeight: 800,
+                    transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    '&:active': { transform: 'scale(0.95)' },
+                    '&:disabled': { opacity: 0.6 },
+                  }}
+                >
+                  {reading ? (
+                    <CircularProgress size={14} sx={{ color: '#0B111E' }} />
+                  ) : (
+                    <SyncRoundedIcon sx={{ fontSize: 16 }} />
+                  )}
+                  <span>{reading ? 'Reading…' : 'Sync Config'}</span>
+                </Box>
+              </Box>
+            </Box>
+          </Box>
+
+          {/* 1. Hardware Sensor & SIM Alert Switches (Backed by Live RCONF State!) */}
+          <Box
+            sx={{
+              borderRadius: '16px',
+              backgroundColor: surfaceBg,
+              border: `1px solid ${hairline}`,
+              overflow: 'hidden',
+            }}
+          >
+            <Box
+              sx={{
+                px: 1.75,
+                py: 1.1,
+                backgroundColor: wellBg,
+                borderBottom: `1px solid ${hairline}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
+                <SensorsRoundedIcon sx={{ fontSize: 16, color: '#38BDF8' }} />
+                <Typography sx={{ fontWeight: 800, fontSize: '0.79rem' }}>
+                  Hardware Sensors &amp; SIM Alerts
+                </Typography>
+              </Box>
+              <Typography sx={{ fontSize: '0.66rem', color: 'text.secondary', fontWeight: 600 }}>
+                Live Tracker State
+              </Typography>
+            </Box>
+
+            {HARDWARE_SWITCH_ITEMS.map((hw, idx) => {
+              const rawVal = String(config?.[hw.rconfKey] || '').toUpperCase();
+              const isKnown = rawVal === 'ON' || rawVal === 'OFF';
+              const isOn = rawVal === 'ON';
+              return (
+                <Box
+                  key={hw.rconfKey}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1.25,
+                    px: 1.75,
+                    py: 1.15,
+                    borderTop: idx > 0 ? `1px solid ${hairline}` : 'none',
+                  }}
+                >
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+                      <Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }}>
+                        {hw.label}
+                      </Typography>
+                      <Box
+                        sx={{
+                          px: 0.8,
+                          py: 0.14,
+                          borderRadius: 999,
+                          fontSize: '0.6rem',
+                          fontWeight: 800,
+                          fontVariantNumeric: 'tabular-nums',
+                          backgroundColor: !isKnown
+                            ? 'rgba(148, 163, 184, 0.12)'
+                            : isOn
+                              ? 'rgba(52, 211, 153, 0.16)'
+                              : 'rgba(148, 163, 184, 0.12)',
+                          color: !isKnown ? 'text.secondary' : isOn ? '#34D399' : 'text.secondary',
+                        }}
+                      >
+                        {!isKnown ? 'UNSYNCED' : isOn ? 'ON' : 'OFF'}
+                      </Box>
+                    </Box>
+                    <Typography
+                      sx={{
+                        fontSize: '0.68rem',
+                        color: 'text.secondary',
+                        mt: 0.25,
+                        lineHeight: 1.3,
+                      }}
+                    >
+                      {hw.desc}
+                    </Typography>
+                  </Box>
+
+                  {busyHwKey === hw.rconfKey ? (
+                    <CircularProgress size={18} />
+                  ) : (
+                    <Switch
+                      size="small"
+                      checked={isOn}
+                      onChange={(e) => handleToggleHardwareSwitch(hw, e.target.checked)}
+                      inputProps={{ 'aria-label': hw.label }}
+                    />
+                  )}
+                </Box>
+              );
+            })}
+          </Box>
+
+          {/* 2. Upload Cadence (TIME1 Driving & TIME2 Parked — Hydrated from RCONF) */}
+          <Box
+            sx={{
+              p: 1.75,
+              borderRadius: '16px',
+              backgroundColor: surfaceBg,
+              border: `1px solid ${hairline}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.35,
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
+              <TimerRoundedIcon sx={{ fontSize: 17, color: '#38BDF8' }} />
+              <Box>
+                <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
+                  GPS Upload Cadence (TIME1 &amp; TIME2)
+                </Typography>
+                <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>
+                  TIME1 governs driving (ACC ON); TIME2 governs parked heartbeats (ACC OFF).
+                </Typography>
+              </Box>
+            </Box>
+
+            {/* TIME1: Driving */}
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Typography sx={{ fontSize: '0.75rem', fontWeight: 700 }}>
+                  Driving Interval (TIME1)
+                </Typography>
+                <Box
+                  sx={{
+                    px: 0.9,
+                    py: 0.18,
+                    borderRadius: 999,
+                    fontSize: '0.65rem',
+                    fontWeight: 800,
+                    fontVariantNumeric: 'tabular-nums',
+                    backgroundColor: activeTime1Num
+                      ? 'rgba(56, 189, 248, 0.15)'
+                      : 'rgba(148, 163, 184, 0.12)',
+                    color: activeTime1Num ? '#38BDF8' : 'text.secondary',
+                  }}
+                >
+                  {activeTime1Num ? `Active: ${activeTime1Num}s` : 'Not synced'}
+                </Box>
+              </Box>
+
+              <Box sx={{ display: 'flex', gap: 0.55, flexWrap: 'wrap', alignItems: 'center' }}>
+                {[10, 20, 30, 60, 120].map((sec) => {
+                  const active = activeTime1Num === sec;
+                  return (
+                    <Box
+                      key={sec}
+                      component="button"
+                      type="button"
+                      onClick={() => handleSetTimer(1, sec)}
+                      sx={{
+                        appearance: 'none',
+                        cursor: 'pointer',
+                        height: 28,
+                        px: 1.2,
+                        borderRadius: 999,
+                        border: active ? '1.5px solid #38BDF8' : `1px solid ${hairline}`,
+                        backgroundColor: active ? 'rgba(56, 189, 248, 0.16)' : wellBg,
+                        color: active ? '#38BDF8' : 'text.primary',
+                        fontFamily: 'inherit',
+                        fontSize: '0.71rem',
+                        fontWeight: active ? 800 : 600,
+                        fontVariantNumeric: 'tabular-nums',
+                        '&:active': { transform: 'scale(0.95)' },
+                      }}
+                    >
+                      {sec}s
+                    </Box>
+                  );
+                })}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ml: 'auto' }}>
+                  <TextField
+                    size="small"
+                    type="number"
+                    value={time1}
+                    onChange={(e) => setTime1(e.target.value)}
+                    inputProps={{
+                      min: 5,
+                      style: {
+                        width: 58,
+                        padding: '5px 8px',
+                        fontSize: '0.75rem',
+                        fontVariantNumeric: 'tabular-nums',
+                      },
+                    }}
+                  />
+                  <Box
+                    component="button"
+                    type="button"
+                    disabled={!Number(time1) || Number(time1) < 5}
+                    onClick={() => handleSetTimer(1, time1)}
+                    sx={{
+                      appearance: 'none',
+                      cursor: 'pointer',
+                      height: 29,
+                      px: 1.3,
+                      borderRadius: 999,
+                      border: `1px solid ${hairline}`,
+                      backgroundColor: wellBg,
+                      color: 'text.primary',
+                      fontFamily: 'inherit',
+                      fontSize: '0.71rem',
+                      fontWeight: 700,
+                      '&:active': { transform: 'scale(0.95)' },
+                    }}
+                  >
+                    Set
+                  </Box>
+                </Box>
+              </Box>
+            </Box>
+
+            {/* TIME2: Parked */}
+            <Box
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 0.75,
+                pt: 1,
+                borderTop: `1px solid ${hairline}`,
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Typography sx={{ fontSize: '0.75rem', fontWeight: 700 }}>
+                  Parked Interval (TIME2)
+                </Typography>
+                <Box
+                  sx={{
+                    px: 0.9,
+                    py: 0.18,
+                    borderRadius: 999,
+                    fontSize: '0.65rem',
+                    fontWeight: 800,
+                    fontVariantNumeric: 'tabular-nums',
+                    backgroundColor: activeTime2Num
+                      ? 'rgba(56, 189, 248, 0.15)'
+                      : 'rgba(148, 163, 184, 0.12)',
+                    color: activeTime2Num ? '#38BDF8' : 'text.secondary',
+                  }}
+                >
+                  {activeTime2Num ? `Active: ${activeTime2Num}s` : 'Not synced'}
+                </Box>
+              </Box>
+
+              <Box sx={{ display: 'flex', gap: 0.55, flexWrap: 'wrap', alignItems: 'center' }}>
+                {[
+                  { sec: 30, label: '30s' },
+                  { sec: 60, label: '1m (60s)' },
+                  { sec: 180, label: '3m (180s)' },
+                  { sec: 300, label: '5m (300s)' },
+                  { sec: 600, label: '10m (600s)' },
+                ].map((preset) => {
+                  const active = activeTime2Num === preset.sec;
+                  return (
+                    <Box
+                      key={preset.sec}
+                      component="button"
+                      type="button"
+                      onClick={() => handleSetTimer(2, preset.sec)}
+                      sx={{
+                        appearance: 'none',
+                        cursor: 'pointer',
+                        height: 28,
+                        px: 1.15,
+                        borderRadius: 999,
+                        border: active ? '1.5px solid #38BDF8' : `1px solid ${hairline}`,
+                        backgroundColor: active ? 'rgba(56, 189, 248, 0.16)' : wellBg,
+                        color: active ? '#38BDF8' : 'text.primary',
+                        fontFamily: 'inherit',
+                        fontSize: '0.71rem',
+                        fontWeight: active ? 800 : 600,
+                        fontVariantNumeric: 'tabular-nums',
+                        '&:active': { transform: 'scale(0.95)' },
+                      }}
+                    >
+                      {preset.label}
+                    </Box>
+                  );
+                })}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ml: 'auto' }}>
+                  <TextField
+                    size="small"
+                    type="number"
+                    value={time2}
+                    onChange={(e) => setTime2(e.target.value)}
+                    inputProps={{
+                      min: 10,
+                      style: {
+                        width: 58,
+                        padding: '5px 8px',
+                        fontSize: '0.75rem',
+                        fontVariantNumeric: 'tabular-nums',
+                      },
+                    }}
+                  />
+                  <Box
+                    component="button"
+                    type="button"
+                    disabled={!Number(time2) || Number(time2) < 10}
+                    onClick={() => handleSetTimer(2, time2)}
+                    sx={{
+                      appearance: 'none',
+                      cursor: 'pointer',
+                      height: 29,
+                      px: 1.3,
+                      borderRadius: 999,
+                      border: `1px solid ${hairline}`,
+                      backgroundColor: wellBg,
+                      color: 'text.primary',
+                      fontFamily: 'inherit',
+                      fontSize: '0.71rem',
+                      fontWeight: 700,
+                      '&:active': { transform: 'scale(0.95)' },
+                    }}
+                  >
+                    Set
+                  </Box>
+                </Box>
+              </Box>
+            </Box>
+          </Box>
+
+          {/* 3. Authorized Admin & SOS Numbers (U1, U2, U3 — Hydrated from RCONF & Sent As-Is) */}
+          <Box
+            sx={{
+              p: 1.75,
+              borderRadius: '16px',
+              backgroundColor: surfaceBg,
+              border: `1px solid ${hairline}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.15,
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
+              <PhoneForwardedRoundedIcon sx={{ fontSize: 17, color: '#38BDF8' }} />
+              <Box>
+                <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
+                  Admin &amp; SOS Phone Numbers (U1, U2, U3)
+                </Typography>
+                <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>
+                  Populated from tracker RCONF. Sent verbatim in the exact format you enter.
+                </Typography>
+              </Box>
+            </Box>
+
+            {[
+              { slot: 1, title: 'U1 · Primary Admin' },
+              { slot: 2, title: 'U2 · Secondary Admin' },
+              { slot: 3, title: 'U3 · SOS / Alert Number' },
+            ].map(({ slot, title }, idx) => {
+              const boundVal = config?.[`U${slot}`] || '';
+              return (
+                <Box
+                  key={slot}
+                  sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 0.65,
+                    pt: idx > 0 ? 1 : 0,
+                    borderTop: idx > 0 ? `1px solid ${hairline}` : 'none',
+                  }}
+                >
                   <Box
                     sx={{
                       display: 'flex',
                       alignItems: 'center',
+                      justifyContent: 'space-between',
                       gap: 1,
-                      px: compact ? 1.1 : 1.5,
-                      py: compact ? 0.75 : 1,
                     }}
                   >
-                    <Box sx={{ minWidth: 0, flex: 1 }}>
-                      <Typography sx={{ fontWeight: 700, fontSize: '0.78rem' }}>
-                        {item.label}
-                      </Typography>
-                      <Typography sx={{ fontSize: '0.69rem', color: 'text.secondary' }}>
-                        {item.desc}
-                      </Typography>
+                    <Typography sx={{ fontSize: '0.75rem', fontWeight: 700 }}>{title}</Typography>
+                    <Box
+                      sx={{
+                        px: 0.85,
+                        py: 0.15,
+                        borderRadius: 999,
+                        fontSize: '0.64rem',
+                        fontWeight: 800,
+                        fontVariantNumeric: 'tabular-nums',
+                        backgroundColor: boundVal
+                          ? 'rgba(52, 211, 153, 0.15)'
+                          : 'rgba(148, 163, 184, 0.12)',
+                        color: boundVal ? '#34D399' : 'text.secondary',
+                      }}
+                    >
+                      {boundVal ? `Current: ${boundVal}` : 'Empty'}
                     </Box>
-                    {busyKey === item.key ? (
-                      <CircularProgress size={18} />
-                    ) : (
-                      <Switch
-                        size="small"
-                        checked={on}
-                        onChange={(e) => toggleNotification(item, e.target.checked)}
-                        inputProps={{ 'aria-label': item.label }}
-                      />
-                    )}
+                  </Box>
+
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.65 }}>
+                    <TextField
+                      size="small"
+                      placeholder="Enter phone number as-is"
+                      value={phones[slot]}
+                      onChange={(e) => setPhones((prev) => ({ ...prev, [slot]: e.target.value }))}
+                      inputProps={{
+                        style: {
+                          fontVariantNumeric: 'tabular-nums',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                        },
+                      }}
+                      sx={{ flex: 1 }}
+                    />
+                    <Box
+                      component="button"
+                      type="button"
+                      onClick={() => bindPhone(slot)}
+                      sx={{
+                        appearance: 'none',
+                        cursor: 'pointer',
+                        height: 34,
+                        px: 1.5,
+                        borderRadius: 999,
+                        border: 'none',
+                        backgroundColor: '#38BDF8',
+                        color: '#0B111E',
+                        fontFamily: 'inherit',
+                        fontSize: '0.72rem',
+                        fontWeight: 800,
+                        '&:active': { transform: 'scale(0.95)' },
+                      }}
+                    >
+                      Save
+                    </Box>
+                    <Box
+                      component="button"
+                      type="button"
+                      onClick={() => clearPhone(slot)}
+                      sx={{
+                        appearance: 'none',
+                        cursor: 'pointer',
+                        height: 34,
+                        px: 1.3,
+                        borderRadius: 999,
+                        border: '1px solid rgba(251, 113, 133, 0.45)',
+                        backgroundColor: 'rgba(251, 113, 133, 0.1)',
+                        color: '#FB7185',
+                        fontFamily: 'inherit',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        '&:active': { transform: 'scale(0.95)' },
+                      }}
+                    >
+                      Clear
+                    </Box>
                   </Box>
                 </Box>
               );
             })}
           </Box>
 
-          <SectionCard
-            title="Speed Limit (km/h)"
-            desc="Traccar stores the limit in knots; presets convert automatically."
-            compact={compact}
+          {/* 4. System, Timezone & Raw Command */}
+          <Box
+            sx={{
+              p: 1.75,
+              borderRadius: '16px',
+              backgroundColor: surfaceBg,
+              border: `1px solid ${hairline}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.25,
+            }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, flexWrap: 'wrap' }}>
-              <SpeedRoundedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-              {SPEED_PRESETS.map((preset) => {
-                const currentKmh = currentSpeedLimitKnots
-                  ? Math.round(Number(currentSpeedLimitKnots) * KNOTS_PER_KMH)
-                  : 0;
-                const active = currentKmh === preset.kmh;
-                return (
-                  <Chip
-                    key={preset.label}
-                    size="small"
-                    label={preset.label}
-                    color={active ? 'primary' : 'default'}
-                    variant={active ? 'filled' : 'outlined'}
-                    disabled={savingSpeed}
-                    onClick={() => saveSpeedLimit(preset.kmh)}
-                    sx={{ fontSize: '0.7rem' }}
-                  />
-                );
-              })}
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-              <TextField
-                size="small"
-                type="number"
-                label="Custom km/h"
-                value={speedKmh}
-                onChange={(e) => setSpeedKmh(e.target.value)}
-                inputProps={{ min: 0 }}
-                sx={{ width: 130 }}
-              />
-              <Button
-                size="small"
-                variant="contained"
-                disabled={savingSpeed}
-                onClick={() => saveSpeedLimit(speedKmh)}
-                sx={{ fontSize: '0.72rem' }}
-              >
-                {savingSpeed ? 'Saving…' : 'Save'}
-              </Button>
-            </Box>
-          </SectionCard>
-        </>
-      )}
-
-      {/* ================= SECTION B ================= */}
-      {showSectionB && activeDeviceId != null && (
-        <>
-          <Divider />
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
-            <SettingsRemoteRoundedIcon sx={{ fontSize: 16, color: 'primary.main' }} />
-            <Typography sx={{ fontWeight: 800, fontSize: '0.8rem' }}>
-              Hardware Command Center (H02 Data Channel)
-            </Typography>
-          </Box>
-
-          {/* Password + Read Config */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
-            <TextField
-              size="small"
-              label="Tracker Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
-              inputProps={{ maxLength: 4, inputMode: 'numeric' }}
-              sx={{ width: 140 }}
-            />
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={reading ? <CircularProgress size={14} /> : <RefreshRoundedIcon />}
-              disabled={reading}
-              onClick={readConfig}
-              sx={{ fontSize: '0.72rem' }}
+            {/* Timezone Selector */}
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1,
+                flexWrap: 'wrap',
+              }}
             >
-              Read Config (RCONF)
-            </Button>
-          </Box>
-
-          {config && (
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-              {CONFIG_KEYS.filter((key) => config[key] != null).map((key) => (
-                <Chip
-                  key={key}
-                  size="small"
-                  variant="outlined"
-                  color="primary"
-                  label={`${key}: ${config[key]}`}
-                  sx={{ fontSize: '0.68rem' }}
-                />
-              ))}
-            </Box>
-          )}
-
-          {/* 1. Upload cadence */}
-          <SectionCard
-            title="Upload Cadence (TIME1 / TIME2)"
-            desc="TIME1 = GPS interval while Driving (ACC ON). TIME2 = GPS interval while Parked (ACC OFF)."
-            compact={compact}
-          >
-            <Typography sx={{ fontSize: '0.74rem', fontWeight: 700 }}>
-              Driving (TIME1 — 805&lt;pw&gt; &lt;sec&gt;)
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
-              {[10, 20, 30, 60].map((sec) => (
-                <Chip
-                  key={sec}
-                  size="small"
-                  label={`${sec}s`}
-                  variant="outlined"
-                  onClick={() =>
-                    sendRaw(`805${password} ${sec}`, `Driving upload interval ${sec}s (TIME1)`)
-                  }
-                  sx={{ fontSize: '0.7rem' }}
-                />
-              ))}
-              <TextField
-                size="small"
-                type="number"
-                label="Custom sec (min 5)"
-                value={time1}
-                onChange={(e) => setTime1(e.target.value)}
-                inputProps={{ min: 5 }}
-                sx={{ width: 150 }}
-              />
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!Number(time1) || Number(time1) < 5}
-                onClick={() =>
-                  sendRaw(
-                    `805${password} ${Number(time1)}`,
-                    `Driving upload interval ${Number(time1)}s (TIME1)`,
-                  )
-                }
-                sx={{ fontSize: '0.72rem' }}
-              >
-                Set
-              </Button>
-            </Box>
-
-            <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, mt: 0.5 }}>
-              Parked (TIME2 — 809&lt;pw&gt; &lt;sec&gt;)
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
-              {[
-                { sec: 60, label: '60s (1m)' },
-                { sec: 180, label: '180s (3m)' },
-                { sec: 300, label: '300s (5m)' },
-                { sec: 600, label: '600s (10m)' },
-              ].map((preset) => (
-                <Chip
-                  key={preset.sec}
-                  size="small"
-                  label={preset.label}
-                  variant="outlined"
-                  onClick={() =>
-                    sendRaw(
-                      `809${password} ${preset.sec}`,
-                      `Parked upload interval ${preset.label} (TIME2)`,
-                    )
-                  }
-                  sx={{ fontSize: '0.7rem' }}
-                />
-              ))}
-              <TextField
-                size="small"
-                type="number"
-                label="Custom sec (min 10)"
-                value={time2}
-                onChange={(e) => setTime2(e.target.value)}
-                inputProps={{ min: 10 }}
-                sx={{ width: 150 }}
-              />
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!Number(time2) || Number(time2) < 10}
-                onClick={() =>
-                  sendRaw(
-                    `809${password} ${Number(time2)}`,
-                    `Parked upload interval ${Number(time2)}s (TIME2)`,
-                  )
-                }
-                sx={{ fontSize: '0.72rem' }}
-              >
-                Set
-              </Button>
-            </Box>
-          </SectionCard>
-
-          {/* 2. Hardware sensor alarms */}
-          <SectionCard
-            title="Hardware Sensor Alarms (Tracker-Side)"
-            desc="These run inside the tracker even without GPRS data sessions."
-            compact={compact}
-          >
-            <Typography sx={{ fontSize: '0.74rem', fontWeight: 700 }}>
-              Car Battery Cut Sensor (POWER ALARM)
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-              <Button
-                size="small"
-                variant="outlined"
-                color="success"
-                sx={cellSx}
-                onClick={() => sendRaw(`011${password}`, 'Enable power-cut alarm')}
-              >
-                Enable ON (011{password})
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                color="error"
-                sx={cellSx}
-                onClick={() => sendRaw(`010${password}`, 'Disable power-cut alarm')}
-              >
-                Disable OFF (010{password})
-              </Button>
-            </Box>
-
-            <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, mt: 0.5 }}>
-              Vibration / Shake Sensor (SHAKE ALARM)
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-              <Button
-                size="small"
-                variant="outlined"
-                sx={cellSx}
-                onClick={() => sendRaw(`181${password}T10`, 'Enable shake alarm (10s)')}
-              >
-                Enable 10s (181{password}T10)
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                sx={cellSx}
-                onClick={() => sendRaw(`181${password}T20`, 'Enable shake alarm (20s)')}
-              >
-                Enable 20s (181{password}T20)
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                color="error"
-                sx={cellSx}
-                onClick={() => sendRaw(`180${password}`, 'Disable shake alarm')}
-              >
-                Disable OFF (180{password})
-              </Button>
-            </Box>
-
-            <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, mt: 0.5 }}>
-              Hardware Park Geofence (GEOFENCE)
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-              <Button
-                size="small"
-                variant="outlined"
-                sx={cellSx}
-                onClick={() => sendRaw(`211${password}`, 'Enable 1km hardware geofence')}
-              >
-                Enable 1km (211{password})
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                sx={cellSx}
-                onClick={() => sendRaw(`005${password} 1000`, 'Set 1km geofence radius')}
-              >
-                Set 1km Radius (005{password} 1000)
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                color="error"
-                sx={cellSx}
-                onClick={() => sendRaw(`210${password}`, 'Disable hardware geofence')}
-              >
-                Disable OFF (210{password})
-              </Button>
-            </Box>
-          </SectionCard>
-
-          {/* 3. SIM call & SMS alerts */}
-          <SectionCard
-            title="Cellular SIM Call & SMS Alerts"
-            desc="Uses the tracker SIM balance. Disable these if you rely on Traccar push alerts."
-            compact={compact}
-          >
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, mr: 0.5 }}>
-                ACC Ignition SMS (ACCSMS)
-              </Typography>
-              <Button
-                size="small"
-                variant="outlined"
-                color="success"
-                sx={cellSx}
-                onClick={() => sendRaw(`886${password}`, 'Enable ACC ignition SMS alert')}
-              >
-                ON (886{password})
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                color="error"
-                sx={cellSx}
-                onClick={() => sendRaw(`887${password}`, 'Disable ACC ignition SMS alert')}
-              >
-                OFF (887{password})
-              </Button>
-            </Box>
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, mr: 0.5 }}>
-                ACC Ignition Call (ACCCALL)
-              </Typography>
-              <Button
-                size="small"
-                variant="outlined"
-                color="success"
-                sx={cellSx}
-                onClick={() => sendRaw(`888${password}`, 'Enable ACC ignition call alert')}
-              >
-                ON (888{password})
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                color="error"
-                sx={cellSx}
-                onClick={() => sendRaw(`889${password}`, 'Disable ACC ignition call alert')}
-              >
-                OFF (889{password})
-              </Button>
-            </Box>
-          </SectionCard>
-
-          {/* 4. Authorized numbers */}
-          <SectionCard
-            title="Authorized Admin & SOS Numbers"
-            desc="03xx-xxxxxxx numbers are auto-converted to 92 3xx-xxxxxxx so the sender-gate accepts them."
-            compact={compact}
-          >
-            {[1, 2, 3].map((slot) => (
-              <Box
-                key={slot}
-                sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}
-              >
-                <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, width: 168 }}>
-                  {slot === 1
-                    ? 'Slot 1 (U1 Primary Admin)'
-                    : slot === 2
-                      ? 'Slot 2 (U2 Secondary)'
-                      : 'Slot 3 (U3 / SOS Number)'}
+              <Box>
+                <Typography sx={{ fontWeight: 700, fontSize: '0.78rem' }}>
+                  Tracker Timezone
                 </Typography>
-                <TextField
-                  size="small"
-                  label="Phone"
-                  value={phones[slot]}
-                  onChange={(e) => setPhones((prev) => ({ ...prev, [slot]: e.target.value }))}
-                  placeholder="0300 1234567"
-                  sx={{ width: 170 }}
-                />
-                <Button
-                  size="small"
-                  variant="outlined"
-                  onClick={() => bindPhone(slot)}
-                  sx={{ fontSize: '0.72rem' }}
-                >
-                  Bind
-                </Button>
-                <Tooltip title={`Unbind U${slot} — removes this number from the tracker`} arrow>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="error"
-                    onClick={() => sendRaw(`D10${slot}#`, `Unbind U${slot} authorized number`)}
-                    sx={{ fontSize: '0.72rem' }}
-                  >
-                    Clear
-                  </Button>
-                </Tooltip>
+                <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
+                  Current RCONF: {activeTz || '—'}
+                </Typography>
               </Box>
-            ))}
-          </SectionCard>
+              <Box sx={{ display: 'flex', gap: 0.6 }}>
+                {[
+                  { code: 'E00', match: 'E0', label: 'UTC (E0.0)' },
+                  { code: 'E05', match: 'E5', label: 'PKT (E5.0)' },
+                ].map((tz) => {
+                  const active = activeTz.toUpperCase().startsWith(tz.match);
+                  return (
+                    <Box
+                      key={tz.code}
+                      component="button"
+                      type="button"
+                      onClick={async () => {
+                        const ok = await sendRaw(
+                          `896${password}${tz.code}`,
+                          `Set tracker timezone ${tz.label}`,
+                        );
+                        if (ok) {
+                          updateOptimisticConfig({
+                            'TIME ZONE': tz.code === 'E00' ? 'E0.0' : 'E5.0',
+                          });
+                        }
+                      }}
+                      sx={{
+                        appearance: 'none',
+                        cursor: 'pointer',
+                        height: 29,
+                        px: 1.3,
+                        borderRadius: 999,
+                        border: active ? '1.5px solid #38BDF8' : `1px solid ${hairline}`,
+                        backgroundColor: active ? 'rgba(56, 189, 248, 0.16)' : wellBg,
+                        color: active ? '#38BDF8' : 'text.primary',
+                        fontFamily: 'inherit',
+                        fontSize: '0.71rem',
+                        fontWeight: active ? 800 : 600,
+                        '&:active': { transform: 'scale(0.95)' },
+                      }}
+                    >
+                      {tz.label}
+                    </Box>
+                  );
+                })}
+              </Box>
+            </Box>
 
-          {/* 5. System, sleep & timezone */}
-          <SectionCard title="System, Sleep Mode & Timezone" compact={compact}>
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, mr: 0.5 }}>
-                Sleep Mode (SLEEP)
-              </Typography>
-              <Button
-                size="small"
-                variant="outlined"
-                color="success"
-                sx={cellSx}
-                onClick={() => sendRaw(`SLEEP${password} 0`, 'Always awake (no sleep)')}
+            {/* System Action Row: Keep GPRS Active + Reboot Tracker */}
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 0.85,
+                pt: 1,
+                borderTop: `1px solid ${hairline}`,
+              }}
+            >
+              <Box
+                component="button"
+                type="button"
+                onClick={async () => {
+                  const ok = await sendRaw(`710${password}`, 'Enforce GPRS data mode (710)');
+                  if (ok) updateOptimisticConfig({ MODE: 'GPRS' });
+                }}
+                sx={{
+                  appearance: 'none',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 0.6,
+                  height: 36,
+                  px: 1.25,
+                  borderRadius: 999,
+                  border: `1px solid ${hairline}`,
+                  backgroundColor: wellBg,
+                  color: 'text.primary',
+                  fontFamily: 'inherit',
+                  fontSize: '0.73rem',
+                  fontWeight: 700,
+                  '&:active': { transform: 'scale(0.96)' },
+                }}
               >
-                Always Awake (SLEEP{password} 0)
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                sx={cellSx}
-                onClick={() => sendRaw(`SLEEP${password} 5`, 'Sleep after 5m parked')}
-              >
-                Sleep after 5m Parked (SLEEP{password} 5)
-              </Button>
-            </Box>
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, mr: 0.5 }}>
-                Timezone (896)
-              </Typography>
-              <Button
-                size="small"
-                variant="outlined"
-                color="success"
-                sx={cellSx}
-                onClick={() => sendRaw(`896${password}E00`, 'Set tracker timezone UTC (E00)')}
-              >
-                UTC E00 (896{password}E00)
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                sx={cellSx}
-                onClick={() => sendRaw(`896${password}E05`, 'Set tracker timezone PKT (E05)')}
-              >
-                PKT E05 (896{password}E05)
-              </Button>
-            </Box>
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, mr: 0.5 }}>
-                Data Channel
-              </Typography>
-              <Button
-                size="small"
-                variant="outlined"
-                color="success"
-                sx={cellSx}
-                onClick={() => sendRaw(`710${password}`, 'Keep GPRS active')}
-              >
-                Keep GPRS Active (710{password})
-              </Button>
-            </Box>
-            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, mr: 0.5 }}>
-                Maintenance
-              </Typography>
-              <Button
-                size="small"
-                variant="outlined"
-                color="warning"
-                sx={cellSx}
-                onClick={() => sendRaw('RESTART', 'Reboot tracker')}
-              >
-                Reboot Tracker (RESTART)
-              </Button>
-            </Box>
-          </SectionCard>
+                <CellTowerRoundedIcon sx={{ fontSize: 15, color: '#34D399' }} />
+                <span>GPRS Mode ({config?.MODE || 'Active'})</span>
+              </Box>
 
-          {/* Custom raw command */}
-          <SectionCard title="Custom Raw Command" compact={compact}>
-            <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center' }}>
+              <Box
+                component="button"
+                type="button"
+                onClick={() => sendRaw('RESTART', 'Reboot tracker (RESTART)')}
+                sx={{
+                  appearance: 'none',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 0.6,
+                  height: 36,
+                  px: 1.25,
+                  borderRadius: 999,
+                  border: '1px solid rgba(251, 191, 36, 0.4)',
+                  backgroundColor: 'rgba(251, 191, 36, 0.1)',
+                  color: '#FBBF24',
+                  fontFamily: 'inherit',
+                  fontSize: '0.73rem',
+                  fontWeight: 700,
+                  '&:active': { transform: 'scale(0.96)' },
+                }}
+              >
+                <RestartAltRoundedIcon sx={{ fontSize: 16 }} />
+                <span>Reboot Tracker</span>
+              </Box>
+            </Box>
+
+            {/* Custom Raw Command */}
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.75,
+                pt: 1,
+                borderTop: `1px solid ${hairline}`,
+              }}
+            >
               <TextField
                 size="small"
-                placeholder="e.g. RCONF, CXZT#, 8050000 30"
+                placeholder="Custom H02 / SMS command (e.g. CXZT#)"
                 value={rawCmd}
                 onChange={(e) => setRawCmd(e.target.value)}
                 fullWidth
               />
-              <Button
-                size="small"
-                variant="contained"
-                startIcon={<SendRoundedIcon sx={{ fontSize: 14 }} />}
+              <Box
+                component="button"
+                type="button"
                 disabled={!rawCmd.trim()}
                 onClick={async () => {
-                  const ok = await sendRaw(rawCmd.trim(), `Raw command ${rawCmd.trim()}`);
+                  const ok = await sendRaw(rawCmd.trim(), `Custom command: ${rawCmd.trim()}`);
                   if (ok) setRawCmd('');
                 }}
-                sx={{ fontSize: '0.72rem', whiteSpace: 'nowrap' }}
+                sx={{
+                  appearance: 'none',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                  height: 36,
+                  px: 1.75,
+                  borderRadius: 999,
+                  border: 'none',
+                  backgroundColor: '#38BDF8',
+                  color: '#0B111E',
+                  fontFamily: 'inherit',
+                  fontSize: '0.74rem',
+                  fontWeight: 800,
+                  flexShrink: 0,
+                  '&:active': { transform: 'scale(0.95)' },
+                  '&:disabled': { opacity: 0.45, cursor: 'default' },
+                }}
               >
-                Send
-              </Button>
+                <SendRoundedIcon sx={{ fontSize: 14 }} />
+                <span>Send</span>
+              </Box>
             </Box>
-          </SectionCard>
-        </>
+          </Box>
+        </Box>
       )}
 
       {showSectionA && initialSection === 'notifications' && loadingRules && (
