@@ -25,7 +25,7 @@ export const formatCommandLabel = (type, attributes = {}) => {
       };
     case 'custom':
       return {
-        title: 'Command: Custom GPRS / SMS',
+        title: attributes?.title ? `Command: ${attributes.title}` : 'Command: Custom GPRS / SMS',
         code: attributes?.data ? String(attributes.data) : 'custom',
         tone: 'info',
       };

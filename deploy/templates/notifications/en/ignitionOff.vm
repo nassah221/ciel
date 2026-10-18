@@ -1,11 +1,20 @@
-#set($subject = "⚪ $device.name — Engine Off (Parked)")
-#set($t = $dateTool.format("hh:mm a", $event.eventTime, $locale, $timezone))
-#set($st = $position.getString("Status"))
-#set($loc = "")
-#if($position.address)
-#set($loc = " — $position.address")
+#set($t = $dateTool.format("h:mm a", $event.eventTime, $locale, $timezone))
+#if($position && $position.address)
+#set($loc = "📍 $position.address")
+#elseif($position)
+#set($loc = "📍 $numberTool.format('0.0000', $position.latitude), $numberTool.format('0.0000', $position.longitude)")
+#else
+#set($loc = "📍 Location pending")
 #end
-#set($digest = "Ignition OFF at ${t} (${st})${loc}")
+#set($voltStr = "")
+#if($position && $position.getDouble("power") > 0)
+#set($voltStr = " · $numberTool.format('0.0', $position.getDouble('power'))V")
+#elseif($position && $position.getInteger("io7") > 0)
+#set($vCalc = $position.getInteger("io7") / 10.0)
+#set($voltStr = " · $numberTool.format('0.0', $vCalc)V")
+#end
+#set($subject = "🅿️ $device.name · Parked")
+#set($digest = "${loc} · ${t}${voltStr}")
 <!DOCTYPE html>
 <html>
 <body>

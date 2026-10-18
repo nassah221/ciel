@@ -4,10 +4,10 @@ Idempotent REST API provisioner for Traccar + Sinotrack ST-906L fleet setup.
 Recreates 100% of database-backed configuration on any fresh or existing Traccar server:
   1. First-run admin user bootstrap (if fresh DB has 0 users)
   2. Server & User preferences (Google Road/Hybrid map styles, Popup Info tiles, Asia/Karachi timezone, km/h)
-  3. All 8 JEXL Computed Attributes (io5->sat, io6->rssi, io7->power/charge, io8->batteryLevel, Status, Telemetry, color)
+  3. All 9 JEXL Computed Attributes (io5->sat, io6->rssi, io7->power/charge, io8->batteryLevel, alarm, Status, Telemetry, color)
   4. Both Saved Commands (Cut Fuel -> engineStop, Restore Fuel -> engineResume)
-  5. All 3 Push Notification rules (ignitionOn, ignitionOff, commandResult -> web + traccar push)
-  6. Links every registered device to all 8 Computed Attributes, both Saved Commands, and the admin user
+  5. All 7 Push Notification rules (ignitionOn, ignitionOff, commandResult, deviceOverspeed, alarm x3 -> web + traccar push)
+  6. Links every device & user to all Computed Attributes and Notification rules, both Saved Commands, and the admin user
 
 Usage:
   TRACCAR_URL=http://127.0.0.1:8082 TRACCAR_ADMIN_EMAIL=admin@traccar.local TRACCAR_ADMIN_PW=... \
@@ -99,37 +99,43 @@ COMPUTED_ATTRIBUTES = [
     {
         "description": "ST-906L External Car Battery Voltage (io7 / 10)",
         "attribute": "power",
-        "expression": 'io7 ? new("java.lang.Double", io7) / 10.0 : null',
+        "expression": "io7 ? (io7 * 1.0) / 10.0 : null",
         "type": "number",
     },
     {
         "description": "ST-906L Internal Backup Battery % (io8)",
         "attribute": "batteryLevel",
-        "expression": 'io8 ? new("java.lang.Integer", io8) : null',
+        "expression": "io8 ? io8 * 1 : null",
         "type": "number",
     },
     {
         "description": "ST-906L GPS Satellites (io5)",
         "attribute": "sat",
-        "expression": 'io5 ? new("java.lang.Integer", io5) : null',
+        "expression": "io5 ? io5 * 1 : null",
         "type": "number",
     },
     {
         "description": "ST-906L GSM Signal CSQ 0-31 (io6)",
         "attribute": "rssi",
-        "expression": 'io6 ? new("java.lang.Integer", io6) : null',
+        "expression": "io6 ? io6 * 1 : null",
         "type": "number",
     },
     {
         "description": "ST-906L External Power Connected (io7 > 12.0V)",
         "attribute": "charge",
-        "expression": 'io7 ? (new("java.lang.Integer", io7) > 120) : null',
+        "expression": "io7 ? (io7 * 1) > 120 : null",
         "type": "boolean",
     },
     {
         "description": "Compact Status (Ignition, Fuel Cut & Car Voltage)",
         "attribute": "Status",
-        "expression": '((status != null && (status & 134217728) == 0) ? "FUEL CUT · " : "") + (ignition ? "ACC On" : "ACC Off") + (io7 ? " · " + (new("java.lang.Double", io7) / 10.0) + " V" : "")',
+        "expression": '((status != null && (status & 134217728) == 0) ? "FUEL CUT · " : "") + (ignition ? "ACC ON" : "ACC OFF") + ((status != null && (status & 134217728) == 0) ? "" : " · RELAY OK") + (io7 ? " · " + ((io7 * 1.0) / 10.0) + " V" : "")',
+        "type": "string",
+    },
+    {
+        "description": "Sinotrack Power Cut & Low Battery Alarm",
+        "attribute": "alarm",
+        "expression": '(io7 ? (io7 * 1) < 50 : false) ? "powerCut" : ((io8 ? (io8 * 1) <= 20 : false) ? "lowBattery" : (!ignition && (io7 ? ((io7 * 1) >= 50 && (io7 * 1) < 116) : false) ? "lowPower" : null))',
         "type": "string",
     },
     {
@@ -152,10 +158,23 @@ SAVED_COMMANDS = [
 ]
 
 NOTIFICATIONS = [
-    {"type": "ignitionOn", "always": True, "notificators": "web,traccar", "attributes": {}},
-    {"type": "ignitionOff", "always": True, "notificators": "web,traccar", "attributes": {}},
-    {"type": "commandResult", "always": True, "notificators": "web,traccar", "attributes": {}},
+    {"type": "ignitionOn", "always": True, "notificators": "web,traccar", "attributes": {"uiKey": "ignitionOn"}},
+    {"type": "ignitionOff", "always": True, "notificators": "web,traccar", "attributes": {"uiKey": "ignitionOff"}},
+    {"type": "commandResult", "always": True, "notificators": "web,traccar", "attributes": {"uiKey": "commandResult"}},
+    {"type": "deviceOverspeed", "always": True, "notificators": "web,traccar", "attributes": {"uiKey": "deviceOverspeed"}},
+    {"type": "alarm", "always": True, "notificators": "web,traccar", "attributes": {"alarms": "powerCut", "uiKey": "powerCut"}},
+    {"type": "alarm", "always": True, "notificators": "web,traccar", "attributes": {"alarms": "lowBattery,lowPower", "uiKey": "lowBattery"}},
+    {"type": "alarm", "always": True, "notificators": "web,traccar", "attributes": {"alarms": "vibration,sos", "uiKey": "vibration"}},
 ]
+
+
+def notification_key(notification):
+    """Identify a rule by (type, uiKey|alarms) so the three `alarm` rules stay distinct."""
+    attributes = notification.get("attributes") or {}
+    return (
+        notification["type"],
+        attributes.get("uiKey") or attributes.get("alarms") or notification["type"],
+    )
 
 
 def main():
@@ -182,8 +201,10 @@ def main():
         u["attributes"].pop("devicePrimary", None)
         u["attributes"].pop("deviceSecondary", None)
         u["map"] = "googleRoad"
+        if "hassan" in f"{u.get('email', '')} {u.get('name', '')}".lower():
+            u["administrator"] = True
         api("PUT", f"/api/users/{u['id']}", u)
-        print(f"Updated preferences for user {u['email']} (id={u['id']}).")
+        print(f"Updated preferences for user {u['email']} (id={u['id']}, admin={u.get('administrator', False)}).")
 
     # 2. Computed Attributes
     existing_attrs = {a["attribute"]: a for a in api("GET", "/api/attributes/computed?all=true")}
@@ -213,38 +234,55 @@ def main():
             cmd_ids.append(res["id"])
     print(f"Synced {len(cmd_ids)} Saved Commands: {cmd_ids}")
 
-    # 4. Notifications
-    existing_notifs = {n["type"]: n for n in api("GET", "/api/notifications?all=true")}
+    # 4. Notifications (keyed by type + uiKey/alarms so the 3 `alarm` rules stay distinct)
+    existing_notifs = {notification_key(n): n for n in api("GET", "/api/notifications?all=true")}
     for spec in NOTIFICATIONS:
-        cur = existing_notifs.get(spec["type"])
+        cur = existing_notifs.get(notification_key(spec))
         if cur:
             api("PUT", f"/api/notifications/{cur['id']}", {**cur, **spec})
         else:
             api("POST", "/api/notifications", spec)
-    print(f"Synced {len(NOTIFICATIONS)} Push Notification rules.")
+    wanted_notifs = {notification_key(spec) for spec in NOTIFICATIONS}
+    notif_ids = [
+        n["id"] for n in api("GET", "/api/notifications?all=true") if notification_key(n) in wanted_notifs
+    ]
+    print(f"Synced {len(notif_ids)} Push Notification rules: {notif_ids}")
 
-    # 5. Link all devices to admin, all Computed Attributes, and all Saved Commands
+    # 5. Link every device & user to all Computed Attributes, Notification rules and Saved Commands
     devices = api("GET", "/api/devices?all=true")
     for d in devices:
         did = d["id"]
         if not d.get("category"):
             d["category"] = "motorcycle" if "150" in d["name"] else "car"
             api("PUT", f"/api/devices/{did}", d)
-        try:
-            api("POST", "/api/permissions", {"userId": admin["id"], "deviceId": did})
-        except Exception:
-            pass
-        for aid in attr_ids:
+        for link in (
+            [{"deviceId": did, "attributeId": aid} for aid in attr_ids]
+            + [{"deviceId": did, "notificationId": nid} for nid in notif_ids]
+            + [{"deviceId": did, "commandId": cid} for cid in cmd_ids]
+        ):
             try:
-                api("POST", "/api/permissions", {"deviceId": did, "attributeId": aid})
+                api("POST", "/api/permissions", link)
             except Exception:
-                pass
-        for cid in cmd_ids:
+                pass  # duplicate link
+        print(
+            f"Linked device '{d['name']}' (id={did}, uniqueId={d['uniqueId']}) to "
+            f"{len(attr_ids)} attributes, {len(notif_ids)} notifications, and {len(cmd_ids)} commands."
+        )
+
+    for u in users:
+        for link in (
+            [{"userId": u["id"], "deviceId": d["id"]} for d in devices]
+            + [{"userId": u["id"], "attributeId": aid} for aid in attr_ids]
+            + [{"userId": u["id"], "notificationId": nid} for nid in notif_ids]
+        ):
             try:
-                api("POST", "/api/permissions", {"deviceId": did, "commandId": cid})
+                api("POST", "/api/permissions", link)
             except Exception:
-                pass
-        print(f"Linked device '{d['name']}' (id={did}, uniqueId={d['uniqueId']}) to admin, 8 attributes, and 2 commands.")
+                pass  # duplicate link
+        print(
+            f"Linked user {u['email']} (id={u['id']}) to {len(devices)} devices, "
+            f"{len(attr_ids)} attributes, and {len(notif_ids)} notifications."
+        )
 
 
 if __name__ == "__main__":

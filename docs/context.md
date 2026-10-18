@@ -208,5 +208,5 @@ Full design spec: **`ux-plan.md`** (in `docs/ux-plan.md`).
 ## 5. 100% Reproducible VPS Provisioning (`deploy/`)
 - `deploy/.env.example`: All environment variables (`TRACCAR_SSH_HOST`, `TRACCAR_ADMIN_PW`, `TRACCAR_PUSH_KEY`, `SINOTRACK_HOST`).
 - `deploy/bootstrap-vps.sh`: 1-command full VPS setup from zero.
-- `deploy/bootstrap-traccar-config.py`: Idempotent REST API provisioner that seeds all 8 JEXL Computed Attributes, 2 Saved Commands (`Cut Fuel` / `Restore Fuel`), 3 Push Notification rules, Server/User preferences, and Device permissions.
+- `deploy/bootstrap-traccar-config.py`: Idempotent REST API provisioner that seeds all 9 JEXL Computed Attributes, 2 Saved Commands (`Cut Fuel` / `Restore Fuel`), 7 Push Notification rules, Server/User preferences, and Device/User permissions.
 - `deploy/deploy-ui.sh`: 1-command UI builder and rsync deployer.
