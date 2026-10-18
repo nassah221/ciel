@@ -13,6 +13,10 @@ import {
   nativePostMessage,
 } from './common/components/NativeInterface';
 import fetchOrThrow from './common/util/fetchOrThrow';
+import {
+  attachCommandPositionConfirmation,
+  attachCommandReply,
+} from './common/util/commandAuditLog';
 
 const logoutCode = 4000;
 
@@ -62,6 +66,13 @@ const SocketController = () => {
         playAlarm();
       }
       events.forEach((event) => {
+        if (event.type === 'commandResult') {
+          attachCommandReply({
+            deviceId: event.deviceId,
+            resultText: event.attributes?.result || 'OK',
+            eventTime: event.eventTime,
+          });
+        }
         if (event.attributes.message) {
           dispatch(
             messagesActions.push({
@@ -133,6 +144,7 @@ const SocketController = () => {
       }
       if (data.positions) {
         dispatch(sessionActions.updatePositions(data.positions));
+        attachCommandPositionConfirmation(data.positions);
       }
       if (data.events) {
         handleEventsRef.current(data.events);

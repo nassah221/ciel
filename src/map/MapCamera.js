@@ -5,6 +5,7 @@ import { toMapCoordinates } from './core/mapUtil';
 
 const MapCamera = ({ latitude, longitude, positions, coordinates }) => {
   useEffect(() => {
+    map.resize();
     if (coordinates || positions) {
       const coords = coordinates
         ? coordinates.map(([longitude, latitude]) => toMapCoordinates(longitude, latitude))
@@ -15,15 +16,17 @@ const MapCamera = ({ latitude, longitude, positions, coordinates }) => {
           new maplibregl.LngLatBounds(coords[0], coords[0]),
         );
         const canvas = map.getCanvas();
+        const cssMin = Math.min(canvas.clientWidth || 300, canvas.clientHeight || 210);
         map.fitBounds(bounds, {
-          padding: Math.min(canvas.width, canvas.height) * 0.1,
+          padding: Math.max(24, Math.round(cssMin * 0.14)),
+          maxZoom: 16,
           duration: 0,
         });
       }
-    } else {
+    } else if (latitude != null && longitude != null) {
       map.jumpTo({
         center: toMapCoordinates(longitude, latitude),
-        zoom: Math.max(map.getZoom(), 10),
+        zoom: Math.max(map.getZoom(), 15),
       });
     }
   }, [latitude, longitude, positions, coordinates]);

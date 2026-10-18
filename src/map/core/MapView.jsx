@@ -82,7 +82,7 @@ const MapView = ({ children }) => {
   );
   const [selectedStyleId, setSelectedStyleId] = usePersistedState(
     'selectedMapStyle',
-    usePreference('map', 'locationIqStreets'),
+    usePreference('map', 'openFreeMap'),
   );
   const maxZoom = useAttributePreference('web.maxZoom');
 

@@ -19,8 +19,8 @@ const MapRoutePath = ({ positions }) => {
     return null;
   });
 
-  const mapLineWidth = useAttributePreference('mapLineWidth', 2);
-  const mapLineOpacity = useAttributePreference('mapLineOpacity', 1);
+  const mapLineWidth = useAttributePreference('mapLineWidth', 4);
+  const mapLineOpacity = useAttributePreference('mapLineOpacity', 0.92);
 
   const minSpeed = positions.map((p) => p.speed).reduce((a, b) => Math.min(a, b), Infinity);
   const maxSpeed = positions.map((p) => p.speed).reduce((a, b) => Math.max(a, b), -Infinity);

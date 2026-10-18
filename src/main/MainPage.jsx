@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
 import { Paper, IconButton, Tooltip } from '@mui/material';
-import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
+import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import { makeStyles } from 'tss-react/mui';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -14,6 +14,8 @@ import EventsDrawer from './EventsDrawer';
 import useFilter from './useFilter';
 import MainToolbar from './MainToolbar';
 import { useAttributePreference } from '../common/util/preferences';
+import dayjs from 'dayjs';
+import { prefetchReportFast } from '../common/util/reportCache';
 
 const MainMap = lazy(() => import('./MainMap'));
 
@@ -176,6 +178,27 @@ const MainPage = () => {
     }
   }, [desktop, mapOnSelect, selectedDeviceId]);
 
+  // Pre-warm default 7d & today reports in the background so tapping Reports is instant
+  useEffect(() => {
+    if (!selectedDeviceId) return undefined;
+    const timer = setTimeout(() => {
+      const now = dayjs();
+      prefetchReportFast(
+        selectedDeviceId,
+        '7d',
+        now.subtract(6, 'day').startOf('day').toISOString(),
+        now.toISOString(),
+      );
+      prefetchReportFast(
+        selectedDeviceId,
+        'today',
+        now.startOf('day').toISOString(),
+        now.toISOString(),
+      );
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [selectedDeviceId]);
+
   useFilter(
     keyword,
     filter,
@@ -268,7 +291,7 @@ const MainPage = () => {
                 boxShadow: 6,
               }}
             >
-              <MyLocationRoundedIcon sx={{ fontSize: 22 }} />
+              <PlaceRoundedIcon sx={{ fontSize: 22 }} />
             </IconButton>
           </Tooltip>
         )

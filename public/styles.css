@@ -35,11 +35,15 @@ body {
   width: 36px !important;
   height: 36px !important;
   background-color: transparent !important;
-  transition: background-color 150ms ease !important;
+  transition: background-color 150ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 .maplibregl-ctrl-group button:hover {
   background-color: rgba(15, 23, 42, 0.06) !important;
+}
+
+.maplibregl-ctrl-group button:active {
+  transform: scale(0.93) !important;
 }
 
 .maplibregl-ctrl-group button + button {
@@ -106,6 +110,42 @@ body[data-theme="dark"] .maplibregl-ctrl-group button:disabled > span.maplibregl
   .maplibregl-ctrl-group button {
     width: 32px !important;
     height: 32px !important;
+  }
+}
+
+@keyframes sectionReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes barGrowUp {
+  from {
+    transform: scaleY(0.08);
+    opacity: 0.35;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .MuiIconButton-root,
+  .MuiBottomNavigationAction-root,
+  .MuiButton-root,
+  .MuiMenuItem-root {
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease !important;
+  }
+  .MuiIconButton-root:active,
+  .MuiBottomNavigationAction-root:active,
+  .MuiButton-root:active {
+    transform: scale(0.95);
   }
 }
 

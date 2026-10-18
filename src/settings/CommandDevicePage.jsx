@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Accordion,
@@ -18,6 +18,7 @@ import { useCatch } from '../reactHelper';
 import useSettingsStyles from './common/useSettingsStyles';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 import { messagesActions } from '../store';
+import { recordDispatchedCommand } from '../common/util/commandAuditLog';
 
 const CommandDevicePage = () => {
   const navigate = useNavigate();
@@ -26,6 +27,8 @@ const CommandDevicePage = () => {
   const t = useTranslation();
 
   const { id } = useParams();
+  const user = useSelector((state) => state.session.user);
+  const position = useSelector((state) => state.session.positions[Number(id)]);
 
   const [savedId, setSavedId] = useState(0);
   const [item, setItem] = useState({});
@@ -45,6 +48,14 @@ const CommandDevicePage = () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(command),
+    });
+    recordDispatchedCommand({
+      deviceId: command.deviceId,
+      type: command.type,
+      attributes: command.attributes,
+      userName: user?.name || user?.email || 'Admin',
+      queued: response.status === 202,
+      position,
     });
     dispatch(
       messagesActions.push({

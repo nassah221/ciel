@@ -1,7 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { Rnd } from 'react-rnd';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import {
@@ -14,33 +13,25 @@ import {
   CardMedia,
   Button,
   Box,
+  Collapse,
   Dialog,
   DialogTitle,
   DialogContent,
   DialogContentText,
   DialogActions,
   Tooltip,
-  useMediaQuery,
   useTheme,
 } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import RouteRoundedIcon from '@mui/icons-material/RouteRounded';
-import TodayRoundedIcon from '@mui/icons-material/TodayRounded';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
-import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
 import NearMeRoundedIcon from '@mui/icons-material/NearMeRounded';
 import PowerSettingsNewRoundedIcon from '@mui/icons-material/PowerSettingsNewRounded';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import SpeedRoundedIcon from '@mui/icons-material/SpeedRounded';
-import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
-import SatelliteAltRoundedIcon from '@mui/icons-material/SatelliteAltRounded';
-import SignalCellularAltRoundedIcon from '@mui/icons-material/SignalCellularAltRounded';
-import BatteryChargingFullRoundedIcon from '@mui/icons-material/BatteryChargingFullRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
-import AccessTimeRoundedIcon from '@mui/icons-material/AccessTimeRounded';
 import LockRoundedIcon from '@mui/icons-material/LockRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import ShareRoundedIcon from '@mui/icons-material/ShareRounded';
@@ -54,7 +45,7 @@ import usePositionAttributes from '../attributes/usePositionAttributes';
 import { useDeviceReadonly, useRestriction } from '../util/permissions';
 import { useCatch, useCatchCallback } from '../../reactHelper';
 import { useAttributePreference } from '../util/preferences';
-import { formatCourse, formatTime } from '../util/formatter';
+import { formatCourse } from '../util/formatter';
 import {
   distanceFromMeters,
   distanceUnitString,
@@ -64,6 +55,7 @@ import {
 import { map } from '../../map/core/MapView';
 import { toMapCoordinates } from '../../map/core/mapUtil';
 import fetchOrThrow from '../util/fetchOrThrow';
+import { recordDispatchedCommand } from '../util/commandAuditLog';
 
 dayjs.extend(relativeTime);
 
@@ -93,6 +85,35 @@ const formatDurationShort = (sinceTime) => {
   const days = Math.floor(totalHr / 24);
   const remHr = totalHr % 24;
   return remHr > 0 ? `${days}d ${remHr}h` : `${days}d`;
+};
+
+const formatDurationMs = (ms) => {
+  if (!ms || ms <= 0) return '0m';
+  const totalMin = Math.max(1, Math.round(ms / 60000));
+  if (totalMin < 60) return `${totalMin}m`;
+  const hr = Math.floor(totalMin / 60);
+  const remMin = totalMin % 60;
+  return remMin > 0 ? `${hr}h ${remMin}m` : `${hr}h`;
+};
+
+const getCompassCardinal = (course) => {
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  let norm = ((Number(course) || 0) + 22.5) % 360;
+  if (norm < 0) norm += 360;
+  return dirs[Math.floor(norm / 45)];
+};
+
+const estimateBatterySoc = (voltage) => {
+  if (voltage == null) return null;
+  if (voltage >= 12.65) return 100;
+  if (voltage >= 12.55) return 90;
+  if (voltage >= 12.45) return 80;
+  if (voltage >= 12.35) return 70;
+  if (voltage >= 12.25) return 60;
+  if (voltage >= 12.15) return 50;
+  if (voltage >= 12.05) return 40;
+  if (voltage >= 11.95) return 25;
+  return 15;
 };
 
 const getStartOfDayISO = (timeZone = 'Asia/Karachi') => {
@@ -157,6 +178,7 @@ const formatTimestampNice = (time, timeZone = 'Asia/Karachi') => {
 
 const useStyles = makeStyles()((theme, { desktopPadding }) => {
   const isDark = theme.palette.mode === 'dark';
+  const hairline = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.09)';
   return {
     root: {
       pointerEvents: 'none',
@@ -178,70 +200,74 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     card: {
       pointerEvents: 'auto',
       overflow: 'hidden',
-      backgroundColor: isDark ? '#131924' : '#FFFFFF',
-      [theme.breakpoints.up('md')]: {
-        width: 356,
-        maxWidth: '94vw',
-        borderRadius: 20,
-        border: `1px solid ${
-          isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.08)'
-        }`,
-        boxShadow: isDark
-          ? '0 20px 44px -12px rgba(0, 0, 0, 0.72), 0 4px 12px -2px rgba(0, 0, 0, 0.4)'
-          : '0 18px 38px -12px rgba(15, 23, 42, 0.18), 0 4px 10px -2px rgba(15, 23, 42, 0.08)',
-      },
-      [theme.breakpoints.down('md')]: {
-        width: '100%',
-        borderTopLeftRadius: 22,
-        borderTopRightRadius: 22,
-        borderBottomLeftRadius: 0,
-        borderBottomRightRadius: 0,
-        borderTop: `1px solid ${
-          isDark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.08)'
-        }`,
-        boxShadow: isDark
-          ? '0 -8px 24px -6px rgba(0, 0, 0, 0.52)'
-          : '0 -6px 20px -6px rgba(15, 23, 42, 0.12)',
-      },
-    },
-    dragZone: {
+      containerType: 'inline-size',
       touchAction: 'none',
       userSelect: 'none',
       cursor: 'grab',
       '&:active': {
         cursor: 'grabbing',
       },
+      backgroundColor: isDark ? '#111722' : '#FFFFFF',
+      [theme.breakpoints.up('md')]: {
+        width: 'clamp(368px, 32vw, 424px)',
+        maxWidth: '94vw',
+        borderRadius: 24,
+        border: `1px solid ${
+          isDark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.1)'
+        }`,
+        boxShadow: isDark
+          ? '0 22px 48px -12px rgba(0, 0, 0, 0.76), 0 4px 14px -2px rgba(0, 0, 0, 0.45)'
+          : '0 20px 42px -12px rgba(15, 23, 42, 0.18), 0 4px 12px -2px rgba(15, 23, 42, 0.08)',
+      },
+      [theme.breakpoints.down('md')]: {
+        width: '100%',
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+        borderTop: `1px solid ${
+          isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.09)'
+        }`,
+        boxShadow: isDark
+          ? '0 -10px 28px -6px rgba(0, 0, 0, 0.58)'
+          : '0 -8px 24px -6px rgba(15, 23, 42, 0.14)',
+      },
     },
     sheetHandleWrap: {
       display: 'flex',
       justifyContent: 'center',
-      paddingTop: theme.spacing(0.9),
-      paddingBottom: theme.spacing(0.25),
+      paddingTop: 10,
+      paddingBottom: 8,
     },
     sheetHandle: {
-      width: 34,
+      width: 36,
       height: 4,
       borderRadius: 999,
-      backgroundColor: isDark ? 'rgba(148, 163, 184, 0.34)' : 'rgba(15, 23, 42, 0.2)',
+      backgroundColor: isDark ? 'rgba(148, 163, 184, 0.36)' : 'rgba(15, 23, 42, 0.2)',
     },
     floatingCenterFab: {
       pointerEvents: 'auto',
       position: 'absolute',
-      right: theme.spacing(1.5),
+      right: theme.spacing(1.75),
       top: -48,
       width: 38,
       height: 38,
-      borderRadius: 13,
-      backgroundColor: isDark ? 'rgba(19, 25, 36, 0.95)' : 'rgba(255, 255, 255, 0.96)',
+      borderRadius: 12,
+      backgroundColor: isDark ? 'rgba(17, 23, 34, 0.95)' : 'rgba(255, 255, 255, 0.96)',
       border: `1px solid ${
-        isDark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.1)'
+        isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.1)'
       }`,
       boxShadow: isDark
-        ? '0 4px 14px -2px rgba(0, 0, 0, 0.45), 0 2px 5px -1px rgba(0, 0, 0, 0.3)'
+        ? '0 4px 14px -2px rgba(0, 0, 0, 0.48), 0 2px 5px -1px rgba(0, 0, 0, 0.3)'
         : '0 4px 14px -2px rgba(15, 23, 42, 0.14), 0 2px 5px -1px rgba(15, 23, 42, 0.08)',
       backdropFilter: 'blur(10px)',
+      transition:
+        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease',
       '&:hover': {
-        backgroundColor: isDark ? '#1C2433' : '#F1F5F9',
+        backgroundColor: isDark ? '#1A2333' : '#F1F5F9',
+      },
+      '&:active': {
+        transform: 'scale(0.94)',
       },
     },
     media: {
@@ -253,39 +279,74 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     header: {
       display: 'flex',
       flexDirection: 'column',
-      gap: theme.spacing(0.4),
-      padding: theme.spacing(0.35, 1.5, 0.75, 1.5),
-      borderBottom: `1px solid ${theme.palette.divider}`,
-      background: isDark
-        ? 'linear-gradient(180deg, rgba(28, 36, 51, 0.5) 0%, rgba(19, 25, 36, 0) 100%)'
-        : 'linear-gradient(180deg, rgba(241, 245, 249, 0.8) 0%, rgba(255, 255, 255, 0) 100%)',
+      gap: 'clamp(4px, 1.5cqi, 7px)',
+      padding: '0 clamp(10px, 4cqi, 18px) clamp(6px, 2cqi, 10px)',
     },
     headerIconBtn: {
       width: 28,
       height: 28,
       borderRadius: 999,
-      backgroundColor: theme.palette.action.hover,
+      border: `1px solid ${
+        isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.12)'
+      }`,
+      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(15, 23, 42, 0.02)',
+      transition:
+        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease',
       '&:hover': {
-        backgroundColor: theme.palette.action.selected,
+        backgroundColor: theme.palette.action.hover,
+      },
+      '&:active': {
+        transform: 'scale(0.93)',
       },
     },
+    addressRow: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 7,
+      minWidth: 0,
+      marginTop: 1,
+    },
+    addressDot: {
+      width: 7,
+      height: 7,
+      borderRadius: '50%',
+      backgroundColor: theme.palette.info.main,
+      flexShrink: 0,
+    },
+    addressText: {
+      fontSize: 'clamp(0.68rem, 3.4cqi, 0.88rem)',
+      lineHeight: 1.3,
+      fontWeight: 600,
+      color: theme.palette.text.primary,
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      minWidth: 0,
+      flex: 1,
+    },
+    metaRow: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      width: '100%',
+      gap: 8,
+    },
     content: {
-      padding: theme.spacing(1, 1.5, 0.75, 1.5),
+      padding: 'clamp(2px, 0.6cqi, 4px) clamp(10px, 4cqi, 18px) clamp(6px, 2cqi, 10px)',
       '&:last-child': {
-        paddingBottom: theme.spacing(0.75),
+        paddingBottom: 'clamp(6px, 2cqi, 10px)',
       },
     },
     stateDetailBox: {
-      marginBottom: theme.spacing(0.85),
-      padding: theme.spacing(0.85, 1.15),
-      borderRadius: 12,
-      backgroundColor: isDark ? '#1A2230' : '#F1F5F9',
-      border: `1px solid ${
-        isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.07)'
-      }`,
+      marginTop: 4,
+      marginBottom: 8,
+      padding: theme.spacing(0.9, 1.25),
+      borderRadius: 13,
+      backgroundColor: isDark ? '#161F2E' : '#F3F6FA',
+      border: `1px solid ${hairline}`,
       display: 'flex',
       flexDirection: 'column',
-      gap: theme.spacing(0.45),
+      gap: 5,
     },
     stateDetailRow: {
       display: 'flex',
@@ -300,7 +361,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       fontWeight: 600,
       display: 'inline-flex',
       alignItems: 'center',
-      gap: 5,
+      gap: 6,
       flexShrink: 0,
     },
     stateDetailValue: {
@@ -312,111 +373,151 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       textOverflow: 'ellipsis',
       whiteSpace: 'nowrap',
     },
-    grid: {
+    instrumentWell: {
+      borderRadius: 16,
+      backgroundColor: isDark ? '#161F2E' : '#F3F6FA',
+      border: `1px solid ${hairline}`,
+      overflow: 'hidden',
+    },
+    instrumentGrid: {
       display: 'grid',
       gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-      gap: theme.spacing(0.75),
-      maxHeight: '42vh',
+    },
+    extraWrapOuter: {
+      overflow: 'hidden',
+      height: 0,
+      opacity: 0,
+      willChange: 'height, opacity',
+    },
+    extraGridWrap: {
+      borderTop: `1px dashed ${
+        isDark ? 'rgba(148, 163, 184, 0.22)' : 'rgba(15, 23, 42, 0.14)'
+      }`,
+      maxHeight: '34vh',
       overflowY: 'auto',
     },
-    tonalTile: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: theme.spacing(0.9),
-      padding: theme.spacing(0.7, 1),
-      borderRadius: 12,
-      backgroundColor: isDark ? '#1C2433' : '#F1F5F9',
+    instrumentCell: {
+      padding: 'clamp(8px, 2.9cqi, 14px) clamp(8px, 3.3cqi, 16px)',
       minWidth: 0,
-    },
-    tileIconWrap: {
-      width: 28,
-      height: 28,
-      borderRadius: 9,
+      overflow: 'hidden',
       display: 'flex',
-      alignItems: 'center',
+      flexDirection: 'column',
       justifyContent: 'center',
-      flexShrink: 0,
+      position: 'relative',
+    },
+    cellBorderRight: {
+      borderRight: `1px solid ${hairline}`,
+    },
+    cellBorderTop: {
+      borderTop: `1px solid ${hairline}`,
     },
     metricLabel: {
-      fontSize: '0.59rem',
+      fontSize: 'clamp(0.56rem, 2.8cqi, 0.74rem)',
       fontWeight: 600,
       color: theme.palette.text.secondary,
       letterSpacing: '0.01em',
       lineHeight: 1.15,
-      marginBottom: 1,
+      marginBottom: 'clamp(1px, 0.4cqi, 3px)',
       whiteSpace: 'nowrap',
       overflow: 'hidden',
       textOverflow: 'ellipsis',
     },
-    metricPrimary: {
-      fontSize: '0.9rem',
-      fontWeight: 700,
-      fontVariantNumeric: 'tabular-nums',
-      letterSpacing: '-0.02em',
-      lineHeight: 1.15,
-      color: theme.palette.text.primary,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-    },
-    metricUnit: {
-      fontSize: '0.66rem',
-      fontWeight: 600,
-      color: theme.palette.text.secondary,
-      marginLeft: 3,
-    },
-    addressTile: {
-      marginTop: theme.spacing(0.75),
-      padding: theme.spacing(0.6, 1),
-      borderRadius: 11,
-      backgroundColor: isDark ? '#171E2B' : '#F8FAFC',
+    cellValueRow: {
       display: 'flex',
       alignItems: 'center',
-      gap: theme.spacing(0.75),
+      justifyContent: 'space-between',
+      gap: 'clamp(4px, 1.5cqi, 8px)',
+      minWidth: 0,
     },
-    addressText: {
-      fontSize: '0.75rem',
-      lineHeight: 1.25,
-      fontWeight: 500,
+    metricPrimary: {
+      fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+      fontSize: 'clamp(0.84rem, 4.7cqi, 1.32rem)',
+      fontWeight: 800,
+      fontVariantNumeric: 'tabular-nums',
+      letterSpacing: '-0.025em',
+      lineHeight: 1.1,
       color: theme.palette.text.primary,
+      whiteSpace: 'nowrap',
       overflow: 'hidden',
       textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap',
       minWidth: 0,
-      flex: 1,
+    },
+    metricUnit: {
+      fontFamily: theme.typography.fontFamily,
+      fontSize: 'clamp(0.56rem, 2.9cqi, 0.8rem)',
+      fontWeight: 600,
+      color: theme.palette.text.secondary,
+      marginLeft: 'clamp(3px, 0.9cqi, 5px)',
+      letterSpacing: 0,
+    },
+    cellBadge: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 3.5,
+      height: 'clamp(17px, 5.1cqi, 23px)',
+      padding: '0 clamp(4.5px, 1.8cqi, 9px)',
+      borderRadius: 999,
+      fontSize: 'clamp(0.52rem, 2.55cqi, 0.7rem)',
+      fontWeight: 700,
+      fontVariantNumeric: 'tabular-nums',
+      lineHeight: 1,
+      whiteSpace: 'nowrap',
+      flexShrink: 0,
+      border: `1px solid ${hairline}`,
+      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(15, 23, 42, 0.03)',
+      color: theme.palette.text.primary,
+    },
+    cellSubLabel: {
+      marginTop: 'clamp(4px, 1.5cqi, 7px)',
+      fontSize: 'clamp(0.54rem, 2.65cqi, 0.72rem)',
+      fontWeight: 500,
+      color: theme.palette.text.secondary,
+      opacity: 0.86,
+      fontVariantNumeric: 'tabular-nums',
+      lineHeight: 1.35,
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
     },
     actions: {
       display: 'grid',
       gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-      gap: 6,
-      padding: theme.spacing(0.25, 1.5, 1.1, 1.5),
+      gap: 'clamp(4px, 1.8cqi, 9px)',
+      padding: 'clamp(2px, 0.7cqi, 4px) clamp(10px, 4cqi, 18px) clamp(8px, 2.8cqi, 14px)',
     },
     tonalActionBtn: {
       appearance: 'none',
-      border: 'none',
+      border: `1px solid ${
+        isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.12)'
+      }`,
       outline: 'none',
       margin: 0,
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 4,
-      height: 33,
+      gap: 'clamp(3px, 1.2cqi, 5px)',
+      height: 'clamp(30px, 9.2cqi, 39px)',
       width: '100%',
-      padding: '0 6px',
+      padding: '0 clamp(4px, 1.8cqi, 8px)',
       borderRadius: 999,
-      backgroundColor: isDark ? '#1C2433' : '#F1F5F9',
+      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F8FAFC',
       color: theme.palette.text.primary,
       fontFamily: theme.typography.fontFamily,
       fontWeight: 600,
-      fontSize: '0.71rem',
+      fontSize: 'clamp(0.58rem, 3cqi, 0.8rem)',
       lineHeight: 1,
       whiteSpace: 'nowrap',
       cursor: 'pointer',
       textDecoration: 'none',
       boxSizing: 'border-box',
-      transition: 'background-color 150ms ease, opacity 150ms ease',
+      transition:
+        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease',
       '&:hover': {
-        backgroundColor: isDark ? '#263044' : '#E2E8F0',
+        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#EEF2F6',
+      },
+      '&:active': {
+        transform: 'scale(0.96)',
       },
       '&:disabled': {
         opacity: 0.45,
@@ -425,29 +526,33 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     },
     dangerActionBtn: {
       appearance: 'none',
-      border: 'none',
+      border: '1px solid rgba(251, 113, 133, 0.45)',
       outline: 'none',
       margin: 0,
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 4,
-      height: 33,
+      gap: 'clamp(3px, 1.2cqi, 5px)',
+      height: 'clamp(30px, 9.2cqi, 39px)',
       width: '100%',
-      padding: '0 6px',
+      padding: '0 clamp(4px, 1.8cqi, 8px)',
       borderRadius: 999,
-      backgroundColor: 'rgba(251, 113, 133, 0.16)',
+      backgroundColor: isDark ? 'rgba(251, 113, 133, 0.12)' : 'rgba(225, 29, 72, 0.08)',
       color: theme.palette.error.main,
       fontFamily: theme.typography.fontFamily,
       fontWeight: 700,
-      fontSize: '0.71rem',
+      fontSize: 'clamp(0.58rem, 3cqi, 0.8rem)',
       lineHeight: 1,
       whiteSpace: 'nowrap',
       cursor: 'pointer',
       boxSizing: 'border-box',
-      transition: 'background-color 150ms ease, opacity 150ms ease',
+      transition:
+        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, opacity 150ms ease',
       '&:hover': {
-        backgroundColor: 'rgba(251, 113, 133, 0.25)',
+        backgroundColor: 'rgba(251, 113, 133, 0.22)',
+      },
+      '&:active': {
+        transform: 'scale(0.96)',
       },
       '&:disabled': {
         opacity: 0.45,
@@ -462,24 +567,28 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 4,
-      height: 33,
+      gap: 'clamp(3px, 1.2cqi, 5px)',
+      height: 'clamp(30px, 9.2cqi, 39px)',
       width: '100%',
-      padding: '0 6px',
+      padding: '0 clamp(4px, 1.8cqi, 8px)',
       borderRadius: 999,
-      backgroundColor: 'rgba(129, 140, 248, 0.16)',
-      color: theme.palette.primary.main,
+      backgroundColor: '#38BDF8',
+      color: '#0B111E',
       fontFamily: theme.typography.fontFamily,
       fontWeight: 700,
-      fontSize: '0.71rem',
+      fontSize: 'clamp(0.58rem, 3cqi, 0.8rem)',
       lineHeight: 1,
       whiteSpace: 'nowrap',
       cursor: 'pointer',
       textDecoration: 'none',
       boxSizing: 'border-box',
-      transition: 'background-color 150ms ease, opacity 150ms ease',
+      transition:
+        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, opacity 150ms ease',
       '&:hover': {
-        backgroundColor: 'rgba(129, 140, 248, 0.26)',
+        filter: 'brightness(1.08)',
+      },
+      '&:active': {
+        transform: 'scale(0.96)',
       },
       '&:disabled': {
         opacity: 0.45,
@@ -498,12 +607,10 @@ const SinotrackStatusCard = ({
 }) => {
   const { classes, cx } = useStyles({ desktopPadding });
   const theme = useTheme();
-  const desktop = useMediaQuery(theme.breakpoints.up('md'));
   const navigate = useNavigate();
   const t = useTranslation();
 
   const deviceReadonly = useDeviceReadonly();
-  const disableShare = useSelector((state) => state.session.server.attributes.disableShare);
   const user = useSelector((state) => state.session.user);
   const shareDisabled = useRestriction('disableShare');
 
@@ -524,45 +631,127 @@ const SinotrackStatusCard = ({
   const [anchorEl, setAnchorEl] = useState(null);
   const menuOpenedAt = useRef(0);
   const [collapsed, setCollapsed] = useState(false);
+  const [expandedFull, setExpandedFull] = useState(false);
   const [entered, setEntered] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [followMode, setFollowMode] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragOffset, setDragOffset] = useState(0);
-  const [bodyHeight, setBodyHeight] = useState(176);
-  const bodyRef = useRef(null);
-  const dragRef = useRef({ active: false, startY: 0, lastY: 0, startTime: 0 });
+  const [followMode, setFollowMode] = useState(true);
+  const bodyWrapRef = useRef(null);
+  const bodyInnerRef = useRef(null);
+  const extraWrapRef = useRef(null);
+  const extraInnerRef = useRef(null);
+  const settleTimerRef = useRef(null);
+  const dragRef = useRef({
+    active: false,
+    locked: false,
+    mode: null,
+    startX: 0,
+    startY: 0,
+    lastY: 0,
+    startTime: 0,
+    coreFullH: 210,
+    extraFullH: 0,
+    startBodyH: 210,
+    startExtraH: 0,
+  });
+  const suppressClickUntilRef = useRef(0);
   const [confirmFuelModal, setConfirmFuelModal] = useState(false);
   const [sendingFuel, setSendingFuel] = useState(false);
 
-  // Configurable Daily Distance & Parked/Moving Duration state
+  // Configurable Daily Distance, Top Speed, Drive Time & Parked/Moving Duration state
   const [dailySummary, setDailySummary] = useState(null);
   const [activityInfo, setActivityInfo] = useState(null);
   const [statusExpanded, setStatusExpanded] = useState(false);
 
-  // Measure body height dynamically via ResizeObserver so Peek offset is always exact
-  useEffect(() => {
-    const el = bodyRef.current;
-    if (!el) return undefined;
-    const updateHeight = () => {
-      const h = el.offsetHeight;
-      if (h > 40) setBodyHeight(h);
-    };
-    updateHeight();
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(updateHeight);
-      ro.observe(el);
-      return () => ro.disconnect();
-    }
-    return undefined;
-  }, [position, deviceId, positionItems, statusExpanded]);
+  // Parse user-configured positionItems from Map Preferences
+  const configuredItems = (positionItems || 'speed,power,ignition,dailyDistance,address')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const showAddress = configuredItems.includes('address');
+  const metricKeys = configuredItems.filter((k) => k !== 'address');
+  const coreMetricKeys = metricKeys.slice(0, 4);
+  const extraMetricKeys = metricKeys.slice(4);
+  const hasExtraMetrics = extraMetricKeys.length > 0;
 
-  // Slide-up entrance animation whenever a vehicle is selected
-  useEffect(() => {
+  const measureSheetHeights = () => {
+    const extraFullH =
+      hasExtraMetrics && extraInnerRef.current ? extraInnerRef.current.offsetHeight : 0;
+    const curExtraWrapH = extraWrapRef.current ? extraWrapRef.current.offsetHeight : 0;
+    const coreFullH = bodyInnerRef.current
+      ? Math.max(0, bodyInnerRef.current.offsetHeight - curExtraWrapH)
+      : 210;
+    return { coreFullH, extraFullH };
+  };
+
+  const applyDetentStyles = (nextCollapsed, nextExpandedFull, animate = true) => {
+    clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = null;
+    const { coreFullH, extraFullH } = measureSheetHeights();
+    const targetExtraH = !nextCollapsed && nextExpandedFull && hasExtraMetrics ? extraFullH : 0;
+    const ease = '180ms cubic-bezier(0.2, 0, 0, 1)';
+
+    if (extraWrapRef.current) {
+      const curExtraH = extraWrapRef.current.offsetHeight;
+      if (animate && curExtraH !== targetExtraH) {
+        extraWrapRef.current.style.transition = 'none';
+        extraWrapRef.current.style.height = `${curExtraH}px`;
+        // eslint-disable-next-line no-unused-expressions
+        extraWrapRef.current.offsetHeight;
+        extraWrapRef.current.style.transition = `height ${ease}, opacity 150ms ease`;
+      } else if (!animate) {
+        extraWrapRef.current.style.transition = 'none';
+      }
+      extraWrapRef.current.style.height = `${targetExtraH}px`;
+      extraWrapRef.current.style.opacity = targetExtraH > 0 ? '1' : '0';
+    }
+
+    if (bodyWrapRef.current) {
+      const currentH = bodyWrapRef.current.offsetHeight;
+      const isTransitioningCollapse = nextCollapsed || currentH < coreFullH - 2;
+
+      if (!isTransitioningCollapse) {
+        // Between Half Expand and Full Expand: keep bodyWrap height: auto so the bottom
+        // button row stays 100% locked to the bottom of the card without ever jumping!
+        bodyWrapRef.current.style.transition = 'none';
+        bodyWrapRef.current.style.height = 'auto';
+      } else if (animate) {
+        const targetBodyH = nextCollapsed ? 0 : coreFullH + targetExtraH;
+        bodyWrapRef.current.style.transition = 'none';
+        bodyWrapRef.current.style.height = `${currentH}px`;
+        // eslint-disable-next-line no-unused-expressions
+        bodyWrapRef.current.offsetHeight;
+        bodyWrapRef.current.style.transition = `height ${ease}`;
+        bodyWrapRef.current.style.height = `${targetBodyH}px`;
+        if (!nextCollapsed) {
+          settleTimerRef.current = setTimeout(() => {
+            if (bodyWrapRef.current && !dragRef.current.locked) {
+              bodyWrapRef.current.style.transition = 'none';
+              bodyWrapRef.current.style.height = 'auto';
+            }
+          }, 190);
+        }
+      } else {
+        bodyWrapRef.current.style.transition = 'none';
+        bodyWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
+      }
+    }
+  };
+
+  useEffect(
+    () => () => {
+      clearTimeout(settleTimerRef.current);
+    },
+    [],
+  );
+  // Initialize and slide-up entrance animation whenever a vehicle is selected (anchors to Default 4-Cell view)
+  useLayoutEffect(() => {
     setClosing(false);
     setCollapsed(false);
+    setExpandedFull(false);
     setStatusExpanded(false);
+    setFollowMode(true);
     setEntered(false);
+    applyDetentStyles(false, false, false);
     const raf1 = requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         setEntered(true);
@@ -571,7 +760,7 @@ const SinotrackStatusCard = ({
     return () => cancelAnimationFrame(raf1);
   }, [deviceId]);
 
-  // Fetch today's summary (Daily Distance) + 7-day events/stops/trips (Parked/Moving duration)
+  // Fetch today's summary (Daily Distance, Max Speed, Drive Time) + 7-day events/trips/stops
   const ignitionVal = Boolean(position?.attributes?.ignition);
   const movingVal = ignitionVal || (position?.speed || 0) > 1;
   useEffect(() => {
@@ -586,7 +775,7 @@ const SinotrackStatusCard = ({
         const endNow = now.toISOString();
         const headers = { Accept: 'application/json' };
 
-        const [summaryRes, eventsRes] = await Promise.all([
+        const [summaryRes, eventsRes, tripsRes] = await Promise.all([
           fetch(
             `/api/reports/summary?deviceId=${deviceId}&from=${encodeURIComponent(
               startOfDay,
@@ -599,11 +788,20 @@ const SinotrackStatusCard = ({
             )}&to=${encodeURIComponent(endNow)}`,
             { headers },
           ),
+          fetch(
+            `/api/reports/trips?deviceId=${deviceId}&from=${encodeURIComponent(
+              start7d,
+            )}&to=${encodeURIComponent(endNow)}`,
+            { headers },
+          ).catch(() => null),
         ]);
 
         if (cancelled) return;
 
         const events = eventsRes.ok ? await eventsRes.json() : [];
+        const trips = tripsRes?.ok ? await tripsRes.json() : [];
+        const lastTrip = Array.isArray(trips) && trips.length > 0 ? trips[trips.length - 1] : null;
+
         const findLastEvt = (type) => {
           for (let i = events.length - 1; i >= 0; i -= 1) {
             if (events[i].type === type) return events[i].eventTime;
@@ -631,9 +829,11 @@ const SinotrackStatusCard = ({
               ? {
                   distance: !droveToday ? 0 : rawDist,
                   endOdometer: row.endOdometer || 0,
+                  maxSpeed: !droveToday ? 0 : row.maxSpeed || 0,
+                  engineHours: !droveToday ? 0 : row.engineHours || 0,
                   droveToday,
                 }
-              : { distance: 0, endOdometer: 0, droveToday },
+              : { distance: 0, endOdometer: 0, maxSpeed: 0, engineHours: 0, droveToday },
           );
         }
 
@@ -645,7 +845,6 @@ const SinotrackStatusCard = ({
           parkedSince = lastIgnitionOff;
         }
 
-        // Fallback for a stationary tracker with 0 events in last 7d
         if (!parkedSince && !lastIgnitionOn && !lastMovingEvt) {
           const stopsRes = await fetch(
             `/api/reports/stops?deviceId=${deviceId}&from=${encodeURIComponent(
@@ -681,8 +880,10 @@ const SinotrackStatusCard = ({
           movingSince,
           lastIgnitionOn,
           lastIgnitionOff,
-          lastTripStart: lastIgnitionOn || lastMovingEvt,
-          lastTripEnd: lastIgnitionOff || lastStoppedEvt,
+          lastTripStart: lastTrip?.startTime || lastIgnitionOn || lastMovingEvt,
+          lastTripEnd: lastTrip?.endTime || lastIgnitionOff || lastStoppedEvt,
+          lastTripDistance: lastTrip?.distance || null,
+          lastTripDuration: lastTrip?.duration || null,
         });
       } catch {
         // Non-fatal fallback if reports endpoint fails
@@ -695,12 +896,15 @@ const SinotrackStatusCard = ({
     };
   }, [deviceId, movingVal, userTimezone]);
 
-  // Listen for car marker or search-avatar click to slide sheet back up into full view
+  // Listen for car marker or search-avatar click to slide sheet back up into default 4-cell view
   useEffect(() => {
     const onExpandSheet = () => {
       setClosing(false);
       setCollapsed(false);
+      setExpandedFull(false);
+      setFollowMode(true);
       setEntered(true);
+      applyDetentStyles(false, false, true);
     };
     window.addEventListener('traccar-expand-sheet', onExpandSheet);
     return () => window.removeEventListener('traccar-expand-sheet', onExpandSheet);
@@ -711,7 +915,10 @@ const SinotrackStatusCard = ({
     if (!map) return undefined;
     const onDragStart = () => {
       setFollowMode(false);
+      setStatusExpanded(false);
+      setExpandedFull(false);
       setCollapsed(true);
+      applyDetentStyles(true, false, true);
     };
     map.on('dragstart', onDragStart);
     return () => {
@@ -738,81 +945,190 @@ const SinotrackStatusCard = ({
     }, 240);
   };
 
-  // Pure translateY drag physics (works on both mobile touch and mouse without jumping)
-  const startDrag = (clientY, target) => {
-    if (desktop) return false;
-    if (target?.closest?.('.no-drag, button, a')) return false;
+  // Whole-card pointer physics with 6px vertical drag-slop disambiguation
+  // Scrubs sheet height 1:1 via DOM refs at 120fps while keeping bottom 100% anchored to navbar.
+  const beginPointerTrack = (clientX, clientY) => {
+    clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = null;
+    const { coreFullH, extraFullH } = measureSheetHeights();
+    const startExtraH = extraWrapRef.current ? extraWrapRef.current.offsetHeight : 0;
+    const startBodyH = bodyWrapRef.current
+      ? Math.min(coreFullH, bodyWrapRef.current.offsetHeight)
+      : collapsed
+        ? 0
+        : coreFullH;
+
     dragRef.current = {
       active: true,
+      locked: false,
+      mode: null,
+      startX: clientX,
       startY: clientY,
       lastY: clientY,
       startTime: performance.now(),
+      coreFullH,
+      extraFullH,
+      startBodyH,
+      startExtraH,
     };
-    setIsDragging(true);
-    setDragOffset(0);
-    return true;
   };
 
-  const moveDrag = (clientY) => {
-    if (!dragRef.current.active) return;
-    dragRef.current.lastY = clientY;
-    setDragOffset(clientY - dragRef.current.startY);
+  const updatePointerTrack = (clientX, clientY) => {
+    const st = dragRef.current;
+    if (!st.active) return;
+    const dx = clientX - st.startX;
+    const dy = clientY - st.startY;
+
+    if (!st.locked) {
+      if (Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        st.active = false;
+        return;
+      }
+      if (Math.abs(dy) >= 6) {
+        st.locked = true;
+        if (expandedFull || st.startExtraH > 2) {
+          st.mode = 'extra';
+        } else if (collapsed || st.startBodyH < st.coreFullH - 2) {
+          st.mode = 'collapse';
+        } else {
+          st.mode = dy < 0 ? 'extra' : 'collapse';
+        }
+      } else {
+        return;
+      }
+    }
+
+    st.lastY = clientY;
+
+    if (st.mode === 'extra') {
+      // Half Expand <-> Full Expand: bodyWrapRef stays 'auto' so the button row never moves!
+      if (bodyWrapRef.current) {
+        bodyWrapRef.current.style.transition = 'none';
+        bodyWrapRef.current.style.height = 'auto';
+      }
+      if (extraWrapRef.current) {
+        const liveExtraH = Math.max(0, Math.min(st.extraFullH, st.startExtraH - dy));
+        extraWrapRef.current.style.transition = 'none';
+        extraWrapRef.current.style.height = `${liveExtraH}px`;
+        extraWrapRef.current.style.opacity =
+          st.extraFullH > 0 ? `${Math.min(1, liveExtraH / Math.max(1, st.extraFullH * 0.65))}` : '0';
+      }
+    } else {
+      // Half Expand <-> Collapsed (Mini Peek): extraWrapRef stays 0, bodyWrapRef scrubs 0..coreFullH
+      if (extraWrapRef.current) {
+        extraWrapRef.current.style.transition = 'none';
+        extraWrapRef.current.style.height = '0px';
+        extraWrapRef.current.style.opacity = '0';
+      }
+      if (bodyWrapRef.current) {
+        const liveBodyH = Math.max(0, Math.min(st.coreFullH, st.startBodyH - dy));
+        bodyWrapRef.current.style.transition = 'none';
+        bodyWrapRef.current.style.height = `${liveBodyH}px`;
+      }
+    }
   };
 
-  const endDrag = (clientY) => {
-    if (!dragRef.current.active) return;
-    dragRef.current.active = false;
-    const endY = clientY ?? dragRef.current.lastY;
-    const dy = endY - dragRef.current.startY;
-    const dt = Math.max(1, performance.now() - dragRef.current.startTime);
+  const finishPointerTrack = (clientY, target) => {
+    const st = dragRef.current;
+    if (!st.active) return;
+    st.active = false;
+    const wasLocked = st.locked;
+    const mode = st.mode;
+    st.locked = false;
+    st.mode = null;
+
+    const endY = clientY ?? st.lastY;
+    const dy = endY - st.startY;
+    const dt = Math.max(1, performance.now() - st.startTime);
     const vy = dy / dt;
 
-    setIsDragging(false);
-    setDragOffset(0);
-
-    if (!collapsed) {
-      if (dy > 28 || vy > 0.25) {
-        setCollapsed(true);
+    if (!wasLocked) {
+      if (collapsed && !target?.closest?.('button, a, .no-drag')) {
+        setCollapsed(false);
+        setExpandedFull(false);
+        applyDetentStyles(false, false, true);
       }
-    } else if (dy < -20 || vy < -0.2 || Math.abs(dy) < 6) {
-      setCollapsed(false);
-    } else if (dy > 45 || vy > 0.4) {
-      triggerAnimatedDismiss();
+      return;
     }
+
+    // Suppress synthetic click that browsers fire right after dragging on a button/link
+    suppressClickUntilRef.current = performance.now() + 260;
+
+    let nextCollapsed = collapsed;
+    let nextExpandedFull = expandedFull;
+
+    if (mode === 'extra') {
+      nextCollapsed = false;
+      const liveExtraH = Math.max(0, Math.min(st.extraFullH, st.startExtraH - dy));
+      if (expandedFull) {
+        nextExpandedFull = !(dy > 16 || vy > 0.12 || liveExtraH < st.extraFullH * 0.65);
+      } else {
+        nextExpandedFull =
+          hasExtraMetrics && (dy < -16 || vy < -0.12 || liveExtraH > st.extraFullH * 0.25);
+      }
+    } else {
+      nextExpandedFull = false;
+      const liveBodyH = Math.max(0, Math.min(st.coreFullH, st.startBodyH - dy));
+      if (collapsed) {
+        if (dy > 42 || vy > 0.38) {
+          triggerAnimatedDismiss();
+          return;
+        }
+        nextCollapsed = !(dy < -14 || vy < -0.12 || liveBodyH > st.coreFullH * 0.25);
+      } else {
+        nextCollapsed = Boolean(dy > 18 || vy > 0.15 || liveBodyH < st.coreFullH * 0.75);
+        if (nextCollapsed) {
+          setStatusExpanded(false);
+        }
+      }
+    }
+
+    setCollapsed(nextCollapsed);
+    setExpandedFull(nextExpandedFull);
+    applyDetentStyles(nextCollapsed, nextExpandedFull, true);
   };
 
   const handleTouchStart = (e) => {
     if (e.touches?.length === 1) {
-      startDrag(e.touches[0].clientY, e.target);
+      beginPointerTrack(e.touches[0].clientX, e.touches[0].clientY);
     }
   };
 
   const handleTouchMove = (e) => {
     if (dragRef.current.active && e.touches?.length === 1) {
-      moveDrag(e.touches[0].clientY);
+      updatePointerTrack(e.touches[0].clientX, e.touches[0].clientY);
     }
   };
 
   const handleTouchEnd = (e) => {
     if (dragRef.current.active) {
-      endDrag(e.changedTouches?.[0]?.clientY);
+      finishPointerTrack(e.changedTouches?.[0]?.clientY, e.target);
     }
   };
 
   const handleMouseDown = (e) => {
-    if (!startDrag(e.clientY, e.target)) return;
-    const onMove = (ev) => moveDrag(ev.clientY);
+    if (e.button !== 0) return;
+    beginPointerTrack(e.clientX, e.clientY);
+    const onMove = (ev) => updatePointerTrack(ev.clientX, ev.clientY);
     const onUp = (ev) => {
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
-      endDrag(ev.clientY);
+      finishPointerTrack(ev.clientY, ev.target);
     };
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
   };
 
+  const handleClickCapture = (e) => {
+    if (performance.now() < suppressClickUntilRef.current) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  };
+
   const handleCenterOnCar = () => {
     setCollapsed(false);
+    applyDetentStyles(false, expandedFull, true);
     if (position && map) {
       map.easeTo({
         center: toMapCoordinates(position.longitude, position.latitude),
@@ -874,23 +1190,43 @@ const SinotrackStatusCard = ({
         : 0)
     : 0;
 
-  const speedVal = position ? speedFromKnots(position.speed || 0, speedUnit).toFixed(1) : '0.0';
+  const speedNum = position ? speedFromKnots(position.speed || 0, speedUnit) : 0;
+  const speedVal = speedNum.toFixed(1);
   const speedUnitStr = speedUnitString(speedUnit, t);
-  const distVal = distanceFromMeters(totalDist, distanceUnit).toFixed(2);
-  const dailyDistVal = distanceFromMeters(liveDailyMeters, distanceUnit).toFixed(2);
+  const distVal = distanceFromMeters(totalDist, distanceUnit).toFixed(1);
+  const rawDailyDist = distanceFromMeters(liveDailyMeters, distanceUnit);
+  const dailyDistVal = rawDailyDist >= 10 ? rawDailyDist.toFixed(1) : rawDailyDist.toFixed(2);
   const distUnitStr = distanceUnitString(distanceUnit, t);
   const signalPct = rssi != null ? Math.min(100, Math.round((rssi / 31) * 100)) : null;
 
+  const topSpeedKnots = Math.max(dailySummary?.maxSpeed || 0, position?.speed || 0);
+  const topSpeedVal =
+    topSpeedKnots > 0.5 ? Math.round(speedFromKnots(topSpeedKnots, speedUnit)) : null;
+  const todayDriveTimeStr =
+    dailySummary?.engineHours > 0 ? formatDurationMs(dailySummary.engineHours) : null;
+  const lastTripDistVal =
+    activityInfo?.lastTripDistance > 50
+      ? distanceFromMeters(activityInfo.lastTripDistance, distanceUnit).toFixed(1)
+      : null;
+
   const handleFuelToggle = useCatch(async () => {
     setSendingFuel(true);
+    const cmdType = isFuelCut ? 'engineResume' : 'engineStop';
     try {
-      await fetchOrThrow('/api/commands/send', {
+      const response = await fetchOrThrow('/api/commands/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           deviceId,
-          type: isFuelCut ? 'engineResume' : 'engineStop',
+          type: cmdType,
         }),
+      });
+      recordDispatchedCommand({
+        deviceId,
+        type: cmdType,
+        userName: user?.name || user?.email || 'Admin',
+        queued: response.status === 202,
+        position,
       });
     } finally {
       setSendingFuel(false);
@@ -931,735 +1267,823 @@ const SinotrackStatusCard = ({
               bg: 'rgba(56, 189, 248, 0.14)',
             };
 
-  const isLowVoltage = voltage != null && voltage < 12.0;
-  const isChargingVoltage = voltage != null && voltage >= 13.4;
-  const voltageTone = isLowVoltage
-    ? { fg: '#FBBF24', bg: 'rgba(251, 191, 36, 0.15)', tag: 'Low' }
-    : isChargingVoltage
-      ? { fg: '#34D399', bg: 'rgba(52, 211, 153, 0.15)', tag: 'Chg' }
-      : { fg: '#38BDF8', bg: 'rgba(56, 189, 248, 0.14)', tag: 'OK' };
+  // Smart Car Battery / Alternator Diagnosis (cross-checks voltage with ignition state)
+  const estSoc = estimateBatterySoc(voltage);
+  const voltageTone = (() => {
+    if (voltage == null) {
+      return { fg: '#94A3B8', border: 'rgba(148, 163, 184, 0.3)', tag: '—', sub: 'No telemetry' };
+    }
+    if (voltage < 5.0) {
+      return {
+        fg: '#FB7185',
+        border: 'rgba(251, 113, 133, 0.45)',
+        tag: 'Power Cut',
+        sub: 'External supply lost',
+      };
+    }
+    if (ignition) {
+      if (voltage >= 13.4) {
+        return {
+          fg: '#34D399',
+          border: 'rgba(52, 211, 153, 0.45)',
+          tag: 'Charging',
+          sub: 'Alternator normal',
+        };
+      }
+      if (voltage < 13.2) {
+        return {
+          fg: '#FBBF24',
+          border: 'rgba(251, 191, 36, 0.45)',
+          tag: 'Alt Low',
+          sub: 'Not charging battery',
+        };
+      }
+      return {
+        fg: '#34D399',
+        border: 'rgba(52, 211, 153, 0.4)',
+        tag: 'Active',
+        sub: 'Engine running',
+      };
+    }
+    if (voltage < 12.0) {
+      return {
+        fg: '#FBBF24',
+        border: 'rgba(251, 191, 36, 0.45)',
+        tag: 'Weak',
+        sub: `Resting · ~${estSoc}% charge`,
+      };
+    }
+    if (voltage >= 12.4) {
+      return {
+        fg: '#38BDF8',
+        border: 'rgba(56, 189, 248, 0.42)',
+        tag: 'Healthy',
+        sub: `Resting · ~${estSoc}% charge`,
+      };
+    }
+    return {
+      fg: '#38BDF8',
+      border: 'rgba(56, 189, 248, 0.35)',
+      tag: 'Fair',
+      sub: `Resting · ~${estSoc}% charge`,
+    };
+  })();
 
-  // Parse user-configured positionItems from Map Preferences
-  const configuredItems = (positionItems || 'speed,power,ignition,dailyDistance,address')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const showAddress = configuredItems.includes('address');
-  const metricKeys = configuredItems.filter((k) => k !== 'address');
+  const fixAgeSec = position?.fixTime
+    ? Math.max(0, Math.round((Date.now() - new Date(position.fixTime).getTime()) / 1000))
+    : 0;
+  const isFreshFix = device?.status !== 'offline' && fixAgeSec < 300;
 
-  const renderMetricTile = (key, idx, total) => {
+  const renderInstrumentCell = (key, idx, total) => {
     const spanFull = total % 2 === 1 && idx === total - 1 && total > 1;
-    const tileStyle = spanFull ? { gridColumn: '1 / -1' } : undefined;
+    const isLeftCol = !spanFull && idx % 2 === 0;
+    const isBottomRow = idx >= 2;
+    const cellClasses = cx(
+      classes.instrumentCell,
+      isLeftCol && total > 1 && classes.cellBorderRight,
+      isBottomRow && classes.cellBorderTop,
+    );
+    const cellStyle = spanFull ? { gridColumn: '1 / -1' } : undefined;
 
     switch (key) {
-      case 'speed':
+      case 'speed': {
+        const cardinal = getCompassCardinal(position?.course);
+        const arrow = formatCourse(position?.course);
         return (
-          <div key={key} className={classes.tonalTile} style={tileStyle}>
-            <div
-              className={classes.tileIconWrap}
-              style={{
-                backgroundColor: isMoving
-                  ? 'rgba(52, 211, 153, 0.15)'
-                  : 'rgba(56, 189, 248, 0.14)',
-                color: isMoving ? '#34D399' : '#38BDF8',
-              }}
-            >
-              <SpeedRoundedIcon sx={{ fontSize: 15 }} />
-            </div>
-            <Box sx={{ minWidth: 0 }}>
-              <div className={classes.metricLabel}>Speed · Course</div>
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Speed</div>
+            <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
                 {speedVal}
-                <span className={classes.metricUnit}>
-                  {speedUnitStr} {formatCourse(position.course)}
-                </span>
+                <span className={classes.metricUnit}>{speedUnitStr}</span>
               </div>
-            </Box>
+              <span className={classes.cellBadge}>
+                <span style={{ color: stateBadge.fg, fontWeight: 800 }}>{arrow}</span>
+                <span>{cardinal}</span>
+              </span>
+            </div>
+            <div className={classes.cellSubLabel}>
+              {topSpeedVal != null
+                ? `Top today: ${topSpeedVal} ${speedUnitStr}`
+                : `Bearing ${Math.round(position?.course || 0)}° ${cardinal}`}
+            </div>
           </div>
         );
+      }
 
       case 'power':
       case 'battery':
         return (
-          <div key={key} className={classes.tonalTile} style={tileStyle}>
-            <div
-              className={classes.tileIconWrap}
-              style={{
-                backgroundColor: voltageTone.bg,
-                color: voltageTone.fg,
-              }}
-            >
-              <BoltRoundedIcon sx={{ fontSize: 16 }} />
-            </div>
-            <Box sx={{ minWidth: 0 }}>
-              <div className={classes.metricLabel}>Battery · {voltageTone.tag}</div>
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Car Battery</div>
+            <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary} style={{ color: voltageTone.fg }}>
                 {voltage != null ? voltage.toFixed(1) : '—'}
                 <span className={classes.metricUnit}>V</span>
               </div>
-            </Box>
+              <span
+                className={classes.cellBadge}
+                style={{
+                  color: voltageTone.fg,
+                  borderColor: voltageTone.border,
+                }}
+              >
+                {voltageTone.tag}
+              </span>
+            </div>
+            <div className={classes.cellSubLabel}>{voltageTone.sub}</div>
           </div>
         );
 
       case 'ignition':
       case 'status':
-      case 'Status':
+      case 'Status': {
+        const relayColor = isFuelCut ? '#FB7185' : '#34D399';
+        const relayBorder = isFuelCut
+          ? 'rgba(251, 113, 133, 0.45)'
+          : 'rgba(52, 211, 153, 0.42)';
         return (
-          <div key={key} className={classes.tonalTile} style={tileStyle}>
-            <div
-              className={classes.tileIconWrap}
-              style={{
-                backgroundColor: isFuelCut
-                  ? 'rgba(251, 113, 133, 0.16)'
-                  : ignition
-                    ? 'rgba(52, 211, 153, 0.15)'
-                    : 'rgba(148, 163, 184, 0.14)',
-                color: isFuelCut ? '#FB7185' : ignition ? '#34D399' : '#94A3B8',
-              }}
-            >
-              <PowerSettingsNewRoundedIcon sx={{ fontSize: 15 }} />
-            </div>
-            <Box sx={{ minWidth: 0 }}>
-              <div className={classes.metricLabel}>Ignition · Relay</div>
-              <div className={classes.metricPrimary} style={{ fontSize: '0.86rem' }}>
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Ignition</div>
+            <div className={classes.cellValueRow}>
+              <div className={classes.metricPrimary} style={{ fontSize: 'clamp(0.74rem, 3.9cqi, 1.08rem)', flexShrink: 0 }}>
                 {ignition ? 'ACC On' : 'ACC Off'}
-                <span className={classes.metricUnit}>· {isFuelCut ? 'Cut' : 'OK'}</span>
               </div>
-            </Box>
+              <span
+                className={classes.cellBadge}
+                style={{
+                  color: relayColor,
+                  borderColor: relayBorder,
+                }}
+              >
+                {isFuelCut ? 'Fuel Cut' : 'Relay OK'}
+              </span>
+            </div>
+            <div className={classes.cellSubLabel}>
+              {batt != null
+                ? `Backup batt ${batt}%`
+                : isFuelCut
+                  ? 'Fuel supply immobilized'
+                  : 'Starter relay normal'}
+            </div>
           </div>
         );
+      }
 
       case 'dailyDistance':
       case 'distance':
         return (
-          <div key={key} className={classes.tonalTile} style={tileStyle}>
-            <div
-              className={classes.tileIconWrap}
-              style={{
-                backgroundColor: 'rgba(45, 212, 191, 0.15)',
-                color: '#2DD4BF',
-              }}
-            >
-              <TodayRoundedIcon sx={{ fontSize: 15 }} />
-            </div>
-            <Box sx={{ minWidth: 0 }}>
-              <div className={classes.metricLabel}>Daily Distance</div>
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Today&apos;s Drive</div>
+            <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
                 {dailyDistVal}
                 <span className={classes.metricUnit}>{distUnitStr}</span>
               </div>
-            </Box>
+              <span className={classes.cellBadge}>
+                {todayDriveTimeStr || (liveDailyMeters > 0 ? 'Active' : '0m')}
+              </span>
+            </div>
+            <div className={classes.cellSubLabel}>
+              {lastTripDistVal != null
+                ? `Last trip: ${lastTripDistVal} ${distUnitStr}`
+                : totalDist > 0
+                  ? `Total: ${Math.round(distanceFromMeters(totalDist, distanceUnit)).toLocaleString()} ${distUnitStr}`
+                  : 'Since midnight'}
+            </div>
           </div>
         );
 
       case 'totalDistance':
       case 'odometer':
         return (
-          <div key={key} className={classes.tonalTile} style={tileStyle}>
-            <div
-              className={classes.tileIconWrap}
-              style={{
-                backgroundColor: 'rgba(129, 140, 248, 0.15)',
-                color: '#818CF8',
-              }}
-            >
-              <RouteRoundedIcon sx={{ fontSize: 15 }} />
-            </div>
-            <Box sx={{ minWidth: 0 }}>
-              <div className={classes.metricLabel}>Odometer</div>
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Odometer</div>
+            <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {distVal}
+                {Number(distVal).toLocaleString()}
                 <span className={classes.metricUnit}>{distUnitStr}</span>
               </div>
-            </Box>
+            </div>
+            <div className={classes.cellSubLabel}>Total distance</div>
           </div>
         );
 
       case 'sat':
-      case 'Telemetry':
+      case 'Telemetry': {
+        const satGood = (sat ?? 0) >= 7;
         return (
-          <div key={key} className={classes.tonalTile} style={tileStyle}>
-            <div
-              className={classes.tileIconWrap}
-              style={{
-                backgroundColor: 'rgba(56, 189, 248, 0.14)',
-                color: '#38BDF8',
-              }}
-            >
-              <SatelliteAltRoundedIcon sx={{ fontSize: 15 }} />
-            </div>
-            <Box sx={{ minWidth: 0 }}>
-              <div className={classes.metricLabel}>Satellites</div>
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>GPS Satellites</div>
+            <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
                 {sat ?? '—'}
                 <span className={classes.metricUnit}>sat</span>
               </div>
-            </Box>
-          </div>
-        );
-
-      case 'rssi':
-        return (
-          <div key={key} className={classes.tonalTile} style={tileStyle}>
-            <div
-              className={classes.tileIconWrap}
-              style={{
-                backgroundColor: 'rgba(52, 211, 153, 0.15)',
-                color: '#34D399',
-              }}
-            >
-              <SignalCellularAltRoundedIcon sx={{ fontSize: 15 }} />
+              <span
+                className={classes.cellBadge}
+                style={{
+                  color: satGood ? '#38BDF8' : '#FBBF24',
+                  borderColor: satGood
+                    ? 'rgba(56, 189, 248, 0.42)'
+                    : 'rgba(251, 191, 36, 0.42)',
+                }}
+              >
+                {satGood ? 'Locked' : 'Weak'}
+              </span>
             </div>
-            <Box sx={{ minWidth: 0 }}>
-              <div className={classes.metricLabel}>GSM Signal</div>
-              <div className={classes.metricPrimary}>
-                {signalPct != null ? `${signalPct}%` : '—'}
-                {rssi != null && <span className={classes.metricUnit}>({rssi}/31)</span>}
-              </div>
-            </Box>
+            <div className={classes.cellSubLabel}>
+              {satGood ? 'High precision' : 'Limited sky view'}
+            </div>
           </div>
         );
+      }
+
+      case 'rssi': {
+        const gsmStrong = (signalPct ?? 0) >= 65;
+        return (
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>GSM Signal</div>
+            <div className={classes.cellValueRow}>
+              <div className={classes.metricPrimary}>
+                {signalPct != null ? `${signalPct}` : '—'}
+                <span className={classes.metricUnit}>%</span>
+              </div>
+              <span
+                className={classes.cellBadge}
+                style={{
+                  color: gsmStrong ? '#34D399' : '#FBBF24',
+                  borderColor: gsmStrong
+                    ? 'rgba(52, 211, 153, 0.42)'
+                    : 'rgba(251, 191, 36, 0.42)',
+                }}
+              >
+                {gsmStrong ? 'Strong' : 'Fair'}
+              </span>
+            </div>
+            <div className={classes.cellSubLabel}>
+              {rssi != null ? `RSSI: ${rssi}/31 CSQ` : 'Cellular link'}
+            </div>
+          </div>
+        );
+      }
 
       case 'batteryLevel':
         return (
-          <div key={key} className={classes.tonalTile} style={tileStyle}>
-            <div
-              className={classes.tileIconWrap}
-              style={{
-                backgroundColor: 'rgba(52, 211, 153, 0.15)',
-                color: '#34D399',
-              }}
-            >
-              <BatteryChargingFullRoundedIcon sx={{ fontSize: 15 }} />
-            </div>
-            <Box sx={{ minWidth: 0 }}>
-              <div className={classes.metricLabel}>Backup Battery</div>
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Backup Battery</div>
+            <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
                 {batt != null ? `${batt}` : '—'}
                 <span className={classes.metricUnit}>%</span>
               </div>
-            </Box>
+              <span
+                className={classes.cellBadge}
+                style={{
+                  color: '#34D399',
+                  borderColor: 'rgba(52, 211, 153, 0.42)',
+                }}
+              >
+                {batt != null && batt < 90 ? 'Backup' : 'Full'}
+              </span>
+            </div>
+            <div className={classes.cellSubLabel}>Internal Li-ion cell</div>
           </div>
         );
 
       case 'hours': {
         const hrs = attrs.hours != null ? (Number(attrs.hours) / 3600000).toFixed(1) : '0.0';
         return (
-          <div key={key} className={classes.tonalTile} style={tileStyle}>
-            <div
-              className={classes.tileIconWrap}
-              style={{
-                backgroundColor: 'rgba(167, 139, 250, 0.15)',
-                color: '#A78BFA',
-              }}
-            >
-              <AccessTimeRoundedIcon sx={{ fontSize: 15 }} />
-            </div>
-            <Box sx={{ minWidth: 0 }}>
-              <div className={classes.metricLabel}>Engine Hours</div>
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Engine Hours</div>
+            <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
                 {hrs}
                 <span className={classes.metricUnit}>h</span>
               </div>
-            </Box>
+            </div>
+            <div className={classes.cellSubLabel}>Cumulative runtime</div>
           </div>
         );
       }
 
-      case 'course':
+      case 'course': {
+        const cardinal = getCompassCardinal(position?.course);
         return (
-          <div key={key} className={classes.tonalTile} style={tileStyle}>
-            <div
-              className={classes.tileIconWrap}
-              style={{
-                backgroundColor: 'rgba(56, 189, 248, 0.14)',
-                color: '#38BDF8',
-              }}
-            >
-              <NearMeRoundedIcon sx={{ fontSize: 15 }} />
-            </div>
-            <Box sx={{ minWidth: 0 }}>
-              <div className={classes.metricLabel}>Course</div>
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Heading</div>
+            <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {formatCourse(position.course)}
-                <span className={classes.metricUnit}>{Math.round(position.course || 0)}°</span>
+                {Math.round(position?.course || 0)}
+                <span className={classes.metricUnit}>°</span>
               </div>
-            </Box>
+              <span className={classes.cellBadge}>
+                {formatCourse(position?.course)} {cardinal}
+              </span>
+            </div>
+            <div className={classes.cellSubLabel}>Compass bearing</div>
           </div>
         );
+      }
 
       default: {
         const isProp = Object.prototype.hasOwnProperty.call(position, key);
         const label = positionAttributes[key]?.name || key;
         return (
-          <div key={key} className={classes.tonalTile} style={tileStyle}>
-            <div
-              className={classes.tileIconWrap}
-              style={{
-                backgroundColor: 'rgba(148, 163, 184, 0.14)',
-                color: '#94A3B8',
-              }}
-            >
-              <InfoOutlinedIcon sx={{ fontSize: 15 }} />
-            </div>
-            <Box sx={{ minWidth: 0 }}>
-              <div className={classes.metricLabel}>{label}</div>
-              <div className={classes.metricPrimary} style={{ fontSize: '0.82rem' }}>
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>{label}</div>
+            <div className={classes.cellValueRow}>
+              <div className={classes.metricPrimary} style={{ fontSize: 'clamp(0.92rem, 4.1cqi, 1.08rem)' }}>
                 <PositionValue
                   position={position}
                   property={isProp ? key : null}
                   attribute={isProp ? null : key}
                 />
               </div>
-            </Box>
+            </div>
+            <div className={classes.cellSubLabel}>Live telemetry</div>
           </div>
         );
       }
     }
   };
 
-  // Compute single unified translateY (in px) for entrance, expanded, peek, drag, and dismissal
-  const baseTranslateY = !entered || closing ? bodyHeight + 110 : collapsed ? bodyHeight : 0;
-  const currentTranslateY = isDragging
-    ? Math.max(0, Math.min(bodyHeight + 110, baseTranslateY + dragOffset))
-    : baseTranslateY;
-
-  const sheetCard = (
-    <Box
-      sx={{
-        position: 'relative',
-        transform: `translateY(${currentTranslateY}px)`,
-        transition: isDragging
-          ? 'none'
-          : closing
-            ? 'transform 230ms cubic-bezier(0.4, 0, 1, 1)'
-            : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
-        willChange: 'transform',
-      }}
-    >
-      {/* Floating "Center on Selected Car" FAB riding right above the sheet */}
-      {position && (
-        <Tooltip title={`Center map on ${device?.name || 'vehicle'}`}>
-          <IconButton
-            className={classes.floatingCenterFab}
-            aria-label="Center map on selected vehicle"
-            color={followMode ? 'primary' : 'default'}
-            onClick={handleCenterOnCar}
-          >
-            <MyLocationRoundedIcon sx={{ fontSize: 19 }} />
-          </IconButton>
-        </Tooltip>
-      )}
-
-      <Card elevation={0} className={classes.card}>
-        {/* Draggable handle + header zone */}
-        <div
-          className={classes.dragZone}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchEnd}
-          onMouseDown={handleMouseDown}
-        >
-          <div className={classes.sheetHandleWrap} aria-label="Drag vehicle sheet">
-            <div className={classes.sheetHandle} />
-          </div>
-
-          <CardMedia
-            className={cx(deviceImage && classes.media)}
-            image={deviceImage && `/api/media/${device.uniqueId}/${deviceImage}`}
-          >
-            <div className={classes.header}>
-              <Box
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(0, 1fr) auto',
-                  alignItems: 'center',
-                  gap: 1,
-                  width: '100%',
-                }}
-              >
-                <Box
-                  className="draggable-header"
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 0.75,
-                    minWidth: 0,
-                  }}
-                >
-                  <Typography
-                    variant="subtitle1"
-                    sx={{
-                      fontWeight: 700,
-                      lineHeight: 1.2,
-                      fontSize: '0.94rem',
-                      letterSpacing: '-0.015em',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {device.name}
-                  </Typography>
-
-                  <Box
-                    component="button"
-                    type="button"
-                    className="no-drag"
-                    aria-label={`${stateBadge.label}${
-                      stateBadge.duration ? ` ${stateBadge.duration}` : ''
-                    } — tap for timeline details`}
-                    aria-expanded={statusExpanded}
-                    onTouchStart={(e) => e.stopPropagation()}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (collapsed) setCollapsed(false);
-                      setStatusExpanded((prev) => !prev);
-                    }}
-                    sx={{
-                      appearance: 'none',
-                      border: `1px solid ${stateBadge.fg}33`,
-                      outline: 'none',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 0.45,
-                      px: 0.9,
-                      py: 0.22,
-                      borderRadius: 999,
-                      backgroundColor: stateBadge.bg,
-                      color: stateBadge.fg,
-                      fontFamily: 'inherit',
-                      fontSize: '0.65rem',
-                      fontWeight: 700,
-                      letterSpacing: '0.01em',
-                      flexShrink: 0,
-                      transition: 'background-color 150ms ease, transform 120ms ease',
-                      '&:active': {
-                        transform: 'scale(0.97)',
-                      },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        width: 5,
-                        height: 5,
-                        borderRadius: '50%',
-                        backgroundColor: stateBadge.fg,
-                      }}
-                    />
-                    <span>
-                      {stateBadge.label}
-                      {stateBadge.duration ? ` · ${stateBadge.duration}` : ''}
-                    </span>
-                    <KeyboardArrowDownRoundedIcon
-                      sx={{
-                        fontSize: 13,
-                        ml: -0.2,
-                        mr: -0.3,
-                        transition: 'transform 200ms ease',
-                        transform: statusExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                      }}
-                    />
-                  </Box>
-                </Box>
-
-                <Box
-                  className="no-drag"
-                  onTouchStart={(e) => e.stopPropagation()}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}
-                >
-                  <IconButton
-                    size="small"
-                    className={classes.headerIconBtn}
-                    aria-label={t('sharedExtra')}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      menuOpenedAt.current = Date.now();
-                      setAnchorEl(e.currentTarget);
-                    }}
-                  >
-                    <MoreVertRoundedIcon sx={{ fontSize: 16 }} />
-                  </IconButton>
-
-                  <IconButton
-                    size="small"
-                    className={classes.headerIconBtn}
-                    aria-label="Close"
-                    color="inherit"
-                    onClick={triggerAnimatedDismiss}
-                  >
-                    <CloseRoundedIcon sx={{ fontSize: 16 }} />
-                  </IconButton>
-                </Box>
-              </Box>
-
-              {position && (
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    width: '100%',
-                    gap: 1,
-                  }}
-                >
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 0.45,
-                      color: 'text.secondary',
-                      minWidth: 0,
-                    }}
-                  >
-                    <AccessTimeRoundedIcon sx={{ fontSize: 12, opacity: 0.75, flexShrink: 0 }} />
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{
-                        fontSize: '0.69rem',
-                        fontVariantNumeric: 'tabular-nums',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {collapsed
-                        ? `${speedVal} ${speedUnitStr}${
-                            voltage != null ? ` · ${voltage.toFixed(1)}V` : ''
-                          } · ${
-                            position.address ||
-                            `${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}`
-                          }`
-                        : `${formatTime(position.fixTime, 'time')} · ${formatAgeShort(
-                            position.fixTime,
-                          )}`}
-                    </Typography>
-                  </Box>
-
-                  {!collapsed && (sat != null || signalPct != null || batt != null) && (
-                    <Box
-                      sx={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 0.9,
-                        px: 0.9,
-                        py: 0.15,
-                        borderRadius: 999,
-                        backgroundColor: 'action.hover',
-                        color: 'text.secondary',
-                        fontSize: '0.66rem',
-                        fontWeight: 600,
-                        fontVariantNumeric: 'tabular-nums',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {sat != null && (
-                        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.3 }}>
-                          <SatelliteAltRoundedIcon sx={{ fontSize: 12, color: 'info.main' }} />
-                          <span>{sat}</span>
-                        </Box>
-                      )}
-                      {signalPct != null && (
-                        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}>
-                          <SignalCellularAltRoundedIcon
-                            sx={{ fontSize: 12, color: 'success.main' }}
-                          />
-                          <span>{signalPct}%</span>
-                        </Box>
-                      )}
-                      {batt != null && (
-                        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.2 }}>
-                          <BatteryChargingFullRoundedIcon
-                            sx={{ fontSize: 12, color: 'success.main' }}
-                          />
-                          <span>{batt}%</span>
-                        </Box>
-                      )}
-                    </Box>
-                  )}
-                </Box>
-              )}
-            </div>
-          </CardMedia>
-        </div>
-
-        {/* Dynamic body (measured via ResizeObserver and tucked behind BottomMenu when collapsed via pure translateY) */}
-        <div ref={bodyRef}>
-          {position && (
-            <CardContent className={classes.content}>
-              {/* Click-to-Expand Parked / Engine On / Moving Timeline Strip */}
-              {statusExpanded && (
-                <div className={classes.stateDetailBox} data-testid="state-timeline-details">
-                  <div className={classes.stateDetailRow}>
-                    <span className={classes.stateDetailLabel}>
-                      <Box
-                        sx={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: '50%',
-                          backgroundColor: '#38BDF8',
-                        }}
-                      />
-                      Parked since
-                    </span>
-                    <span className={classes.stateDetailValue}>
-                      {isMoving
-                        ? 'Currently active'
-                        : `${formatTimestampNice(activeSinceTime, userTimezone)}${
-                            durationText ? ` (${durationText})` : ''
-                          }`}
-                    </span>
-                  </div>
-                  <div className={classes.stateDetailRow}>
-                    <span className={classes.stateDetailLabel}>
-                      <Box
-                        sx={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: '50%',
-                          backgroundColor: '#34D399',
-                        }}
-                      />
-                      {isMoving ? 'Engine on / Moving since' : 'Last engine on / moving'}
-                    </span>
-                    <span className={classes.stateDetailValue}>
-                      {isMoving
-                        ? `${formatTimestampNice(
-                            activityInfo?.engineOnSince ||
-                              activityInfo?.movingSince ||
-                              position?.fixTime,
-                            userTimezone,
-                          )}${durationText ? ` (${durationText})` : ''}`
-                        : activityInfo?.lastTripStart
-                          ? `${formatTimestampNice(activityInfo.lastTripStart, userTimezone)}${
-                              activityInfo.lastTripEnd
-                                ? ` – ${new Intl.DateTimeFormat('en-US', {
-                                    timeZone: userTimezone,
-                                    hour: 'numeric',
-                                    minute: '2-digit',
-                                    hour12: true,
-                                  }).format(new Date(activityInfo.lastTripEnd))}`
-                                : ''
-                            }`
-                          : 'No recent engine/move events (7d)'}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {isFuelCut && (
-                <Box
-                  sx={{
-                    mb: 0.75,
-                    px: 1.25,
-                    py: 0.5,
-                    borderRadius: 2.5,
-                    backgroundColor: 'rgba(251, 113, 133, 0.16)',
-                    color: 'error.main',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 0.75,
-                    fontWeight: 700,
-                    fontSize: '0.72rem',
-                  }}
-                >
-                  <LockRoundedIcon sx={{ fontSize: 14 }} />
-                  <span>Immobilizer engaged — fuel supply cut</span>
-                </Box>
-              )}
-
-              {metricKeys.length > 0 && (
-                <div className={classes.grid}>
-                  {metricKeys.map((key, idx) => renderMetricTile(key, idx, metricKeys.length))}
-                </div>
-              )}
-
-              {showAddress && (
-                <div className={classes.addressTile}>
-                  <PlaceRoundedIcon
-                    sx={{ fontSize: 14, color: 'primary.main', flexShrink: 0 }}
-                  />
-                  <div className={classes.addressText}>
-                    <AddressValue
-                      latitude={position.latitude}
-                      longitude={position.longitude}
-                      originalAddress={position.address}
-                    />
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          )}
-
-          <div className={classes.actions}>
-            <button
-              type="button"
-              className={classes.tonalActionBtn}
-              onClick={() => navigate(`/replay?deviceId=${deviceId}`)}
-              disabled={disableActions || !position}
-            >
-              <RouteRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
-              <span>Replay</span>
-            </button>
-            <button
-              type="button"
-              className={isFuelCut ? classes.primaryActionBtn : classes.dangerActionBtn}
-              onClick={() => setConfirmFuelModal(true)}
-              disabled={disableActions || deviceReadonly}
-            >
-              <PowerSettingsNewRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
-              <span>{isFuelCut ? 'Restore' : 'Cut Fuel'}</span>
-            </button>
-            <button
-              type="button"
-              className={classes.tonalActionBtn}
-              onClick={() => navigate(`/position/${position?.id}`)}
-              disabled={!position}
-            >
-              <InfoOutlinedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
-              <span>Details</span>
-            </button>
-            <a
-              className={classes.primaryActionBtn}
-              target="_blank"
-              rel="noreferrer"
-              href={
-                position
-                  ? `https://www.google.com/maps/dir/?api=1&destination=${position.latitude}%2C${position.longitude}`
-                  : '#'
-              }
-            >
-              <NearMeRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
-              <span>Navigate</span>
-            </a>
-          </div>
-        </div>
-      </Card>
-    </Box>
-  );
+  // Sheet bottom is ALWAYS anchored to the navbar (translateY = 0 when open).
+  // Only entrance and close dismissal translate the outer container.
+  const sheetTranslateY = !entered || closing ? '105%' : '0px';
+  const linkParts = [];
+  if (sat != null) linkParts.push(`${sat} sat`);
+  if (signalPct != null) linkParts.push(`${signalPct}% GSM`);
+  if (batt != null && (batt < 95 || (voltage != null && voltage < 5))) {
+    linkParts.push(`${batt}% batt`);
+  }
 
   return (
     <>
       <div className={classes.root}>
-        {device &&
-          (desktop ? (
-            <Rnd
-              default={{ x: 0, y: 0, width: 'auto', height: 'auto' }}
-              enableResizing={false}
-              dragHandleClassName="draggable-header"
-              cancel=".no-drag, button, a, .MuiIconButton-root"
-              style={{ position: 'relative' }}
+        {device && (
+          <Box
+            sx={{
+              position: 'relative',
+              transform: `translateY(${sheetTranslateY})`,
+              transition: closing
+                ? 'transform 210ms cubic-bezier(0.4, 0, 1, 1)'
+                : 'transform 240ms cubic-bezier(0.2, 0, 0, 1)',
+              willChange: 'transform',
+            }}
+          >
+            {/* Floating "Center on Selected Car" FAB riding right above the sheet */}
+            {position && (
+              <Tooltip
+                title={
+                  followMode
+                    ? `Following ${device?.name || 'vehicle'} (pan map to unstick)`
+                    : `Center & follow ${device?.name || 'vehicle'}`
+                }
+              >
+                <IconButton
+                  className={classes.floatingCenterFab}
+                  aria-label="Center map on selected vehicle"
+                  onClick={handleCenterOnCar}
+                  sx={{
+                    color: followMode ? '#38BDF8' : 'text.secondary',
+                    borderColor: followMode ? 'rgba(56, 189, 248, 0.5)' : undefined,
+                  }}
+                >
+                  <PlaceRoundedIcon sx={{ fontSize: 20 }} />
+                </IconButton>
+              </Tooltip>
+            )}
+
+            {/* Entire Card surface is draggable with 7px vertical drag-slop disambiguation */}
+            <Card
+              elevation={0}
+              className={classes.card}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              onTouchCancel={handleTouchEnd}
+              onMouseDown={handleMouseDown}
+              onClickCapture={handleClickCapture}
             >
-              {sheetCard}
-            </Rnd>
-          ) : (
-            sheetCard
-          ))}
+              <div className={classes.sheetHandleWrap} aria-label="Drag vehicle sheet">
+                <div className={classes.sheetHandle} />
+              </div>
+
+              <CardMedia
+                className={cx(deviceImage && classes.media)}
+                image={deviceImage && `/api/media/${device.uniqueId}/${deviceImage}`}
+              >
+                <div className={classes.header}>
+                  {/* Row 1: Vehicle Title + Status Pill + Utility Buttons */}
+                  <Box
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1fr) auto',
+                      alignItems: 'center',
+                      gap: 1,
+                      width: '100%',
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 'clamp(4px, 2cqi, 8px)',
+                        minWidth: 0,
+                      }}
+                    >
+                      <Typography
+                        variant="subtitle1"
+                        sx={{
+                          fontWeight: 800,
+                          lineHeight: 1.15,
+                          fontSize: 'clamp(0.88rem, 4.6cqi, 1.28rem)',
+                          letterSpacing: '-0.02em',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {device.name}
+                      </Typography>
+
+                      <Box
+                        component="button"
+                        type="button"
+                        className="no-drag"
+                        aria-label={`${stateBadge.label}${
+                          stateBadge.duration ? ` ${stateBadge.duration}` : ''
+                        } — tap for timeline details`}
+                        aria-expanded={statusExpanded}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (collapsed) {
+                            setCollapsed(false);
+                            setStatusExpanded(true);
+                            applyDetentStyles(false, false, true);
+                          } else {
+                            setStatusExpanded((prev) => !prev);
+                          }
+                        }}
+                        sx={{
+                          appearance: 'none',
+                          border: `1px solid ${stateBadge.fg}55`,
+                          outline: 'none',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 'clamp(3px, 1.4cqi, 6px)',
+                          pl: 'clamp(6px, 2.4cqi, 9px)',
+                          pr: 'clamp(5px, 2cqi, 8px)',
+                          py: 0.32,
+                          borderRadius: 999,
+                          backgroundColor: stateBadge.bg,
+                          color: stateBadge.fg,
+                          fontFamily: 'inherit',
+                          fontSize: 'clamp(0.55rem, 2.8cqi, 0.74rem)',
+                          fontWeight: 700,
+                          letterSpacing: '0.01em',
+                          flexShrink: 0,
+                          transition: 'background-color 150ms ease, transform 120ms ease',
+                          '&:active': {
+                            transform: 'scale(0.97)',
+                          },
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: '50%',
+                            backgroundColor: stateBadge.fg,
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span>
+                          {stateBadge.label}
+                          {stateBadge.duration ? ` · ${stateBadge.duration}` : ''}
+                        </span>
+                        <KeyboardArrowDownRoundedIcon
+                          sx={{
+                            fontSize: 15,
+                            ml: 0.1,
+                            mr: -0.2,
+                            transition: 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+                            transform: statusExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                          }}
+                        />
+                      </Box>
+                    </Box>
+
+                    <Box
+                      className="no-drag"
+                      sx={{ display: 'flex', alignItems: 'center', gap: 0.65, flexShrink: 0 }}
+                    >
+                      <IconButton
+                        size="small"
+                        className={classes.headerIconBtn}
+                        aria-label={t('sharedExtra')}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          menuOpenedAt.current = Date.now();
+                          setAnchorEl(e.currentTarget);
+                        }}
+                      >
+                        <MoreVertRoundedIcon sx={{ fontSize: 16 }} />
+                      </IconButton>
+
+                      <IconButton
+                        size="small"
+                        className={classes.headerIconBtn}
+                        aria-label="Close"
+                        color="inherit"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          triggerAnimatedDismiss();
+                        }}
+                      >
+                        <CloseRoundedIcon sx={{ fontSize: 16 }} />
+                      </IconButton>
+                    </Box>
+                  </Box>
+
+                  {/* Smoothly Animated Status Timeline Drawer */}
+                  {position && (
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateRows: statusExpanded && !collapsed ? '1fr' : '0fr',
+                        opacity: statusExpanded && !collapsed ? 1 : 0,
+                        transition:
+                          'grid-template-rows 180ms cubic-bezier(0.2, 0, 0, 1), opacity 150ms ease',
+                      }}
+                    >
+                      <div style={{ overflow: 'hidden', minHeight: 0 }}>
+                        <div
+                          className={classes.stateDetailBox}
+                          data-testid="state-timeline-details"
+                        >
+                        <div className={classes.stateDetailRow}>
+                          <span className={classes.stateDetailLabel}>
+                            <Box
+                              sx={{
+                                width: 6,
+                                height: 6,
+                                borderRadius: '50%',
+                                backgroundColor: '#38BDF8',
+                              }}
+                            />
+                            Parked since
+                          </span>
+                          <span className={classes.stateDetailValue}>
+                            {isMoving
+                              ? 'Currently active'
+                              : `${formatTimestampNice(activeSinceTime, userTimezone)}${
+                                  durationText ? ` (${durationText})` : ''
+                                }`}
+                          </span>
+                        </div>
+                        <div className={classes.stateDetailRow}>
+                          <span className={classes.stateDetailLabel}>
+                            <Box
+                              sx={{
+                                width: 6,
+                                height: 6,
+                                borderRadius: '50%',
+                                backgroundColor: '#34D399',
+                              }}
+                            />
+                            {isMoving ? 'Engine on / Moving since' : 'Last engine / trip'}
+                          </span>
+                          <span className={classes.stateDetailValue}>
+                            {isMoving
+                              ? `${formatTimestampNice(
+                                  activityInfo?.engineOnSince ||
+                                    activityInfo?.movingSince ||
+                                    position?.fixTime,
+                                  userTimezone,
+                                )}${durationText ? ` (${durationText})` : ''}`
+                              : activityInfo?.lastTripStart
+                                ? `${formatTimestampNice(activityInfo.lastTripStart, userTimezone)}${
+                                    activityInfo.lastTripEnd
+                                      ? ` – ${new Intl.DateTimeFormat('en-US', {
+                                          timeZone: userTimezone,
+                                          hour: 'numeric',
+                                          minute: '2-digit',
+                                          hour12: true,
+                                        }).format(new Date(activityInfo.lastTripEnd))}`
+                                      : ''
+                                  }`
+                                : 'No recent engine/move events (7d)'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    </div>
+                  )}
+
+                  {/* Row 2: Promoted Primary Address Line (when expanded) */}
+                  {position && showAddress && (
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateRows: !collapsed ? '1fr' : '0fr',
+                        opacity: !collapsed ? 1 : 0,
+                        transition:
+                          'grid-template-rows 180ms cubic-bezier(0.2, 0, 0, 1), opacity 150ms ease',
+                      }}
+                    >
+                      <div style={{ overflow: 'hidden', minHeight: 0 }}>
+                        <div className={classes.addressRow}>
+                          <span className={classes.addressDot} />
+                          <div className={classes.addressText}>
+                            <AddressValue
+                              latitude={position.latitude}
+                              longitude={position.longitude}
+                              originalAddress={position.address}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Row 3: Streamlined Link & Freshness Strip (or 1-line summary when collapsed) */}
+                  {position && (
+                    <div className={classes.metaRow}>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 0.65,
+                          color: 'text.secondary',
+                          minWidth: 0,
+                          flex: 1,
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: '50%',
+                            backgroundColor: isFreshFix ? '#34D399' : '#FBBF24',
+                            flexShrink: 0,
+                          }}
+                        />
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{
+                            fontSize: 'clamp(0.68rem, 2.95cqi, 0.76rem)',
+                            fontWeight: 600,
+                            fontVariantNumeric: 'tabular-nums',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {collapsed
+                            ? `${speedVal} ${speedUnitStr}${
+                                voltage != null ? ` · ${voltage.toFixed(1)}V` : ''
+                              } · ${
+                                position.address ||
+                                `${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}`
+                              }`
+                            : `${isFreshFix ? 'Live' : 'Updated'} · ${formatAgeShort(
+                                position.fixTime,
+                              )}`}
+                        </Typography>
+                      </Box>
+
+                      {!collapsed && linkParts.length > 0 && (
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{
+                            fontSize: 'clamp(0.68rem, 2.95cqi, 0.76rem)',
+                            fontWeight: 600,
+                            fontVariantNumeric: 'tabular-nums',
+                            textAlign: 'right',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {linkParts.join('  ·  ')}
+                        </Typography>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </CardMedia>
+
+              {/* Dynamic body anchored at bottom; height scrubs 1:1 with pointer drag */}
+              <div
+                ref={bodyWrapRef}
+                style={{
+                  overflow: 'hidden',
+                  willChange: 'height',
+                }}
+              >
+                <div ref={bodyInnerRef}>
+                  {position && (
+                  <CardContent className={classes.content}>
+                    <Collapse in={Boolean(isFuelCut)} timeout={240}>
+                      <Box
+                        sx={{
+                          mb: 1,
+                          px: 1.25,
+                          py: 0.6,
+                          borderRadius: 2.5,
+                          backgroundColor: 'rgba(251, 113, 133, 0.16)',
+                          color: 'error.main',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 0.75,
+                          fontWeight: 700,
+                          fontSize: '0.73rem',
+                        }}
+                      >
+                        <LockRoundedIcon sx={{ fontSize: 14 }} />
+                        <span>Immobilizer engaged — fuel supply cut</span>
+                      </Box>
+                    </Collapse>
+
+                    {coreMetricKeys.length > 0 && (
+                      <div className={classes.instrumentWell} data-testid="instrument-well">
+                        {/* Default Anchored 2x2 Grid (First 4 Configured Items) */}
+                        <div className={classes.instrumentGrid}>
+                          {coreMetricKeys.map((key, idx) =>
+                            renderInstrumentCell(key, idx, coreMetricKeys.length),
+                          )}
+                        </div>
+
+                        {/* Additional Configured Items (Scrubbed 1:1 on upward drag) */}
+                        {hasExtraMetrics && (
+                          <div ref={extraWrapRef} className={classes.extraWrapOuter}>
+                            <div
+                              ref={extraInnerRef}
+                              className={cx(classes.instrumentGrid, classes.extraGridWrap)}
+                              data-testid="extra-configured-metrics"
+                            >
+                              {extraMetricKeys.map((key, idx) =>
+                                renderInstrumentCell(key, idx, extraMetricKeys.length),
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </CardContent>
+                )}
+
+                <div className={classes.actions}>
+                  <button
+                    type="button"
+                    className={classes.tonalActionBtn}
+                    onClick={() => navigate(`/replay?deviceId=${deviceId}`)}
+                    disabled={disableActions || !position}
+                  >
+                    <RouteRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                    <span>Replay</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={isFuelCut ? classes.primaryActionBtn : classes.dangerActionBtn}
+                    onClick={() => setConfirmFuelModal(true)}
+                    disabled={disableActions || deviceReadonly}
+                  >
+                    <PowerSettingsNewRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                    <span>{isFuelCut ? 'Restore' : 'Cut Fuel'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={classes.tonalActionBtn}
+                    onClick={() => navigate(`/position/${position?.id}`)}
+                    disabled={!position}
+                  >
+                    <InfoOutlinedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                    <span>Details</span>
+                  </button>
+                  <a
+                    className={classes.primaryActionBtn}
+                    target="_blank"
+                    rel="noreferrer"
+                    href={
+                      position
+                        ? `https://www.google.com/maps/dir/?api=1&destination=${position.latitude}%2C${position.longitude}`
+                        : '#'
+                    }
+                  >
+                    <NearMeRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                    <span>Navigate</span>
+                  </a>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </Box>
+        )}
       </div>
 
       {position && (

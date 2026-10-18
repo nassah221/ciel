@@ -9,8 +9,10 @@ import {
   Checkbox,
   TextField,
   Button,
+  Box,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { mapIconKey, mapIcons } from '../map/core/preloadImages';
 import FileInput from '../common/components/FileInput';
 import EditItemView from './components/EditItemView';
 import EditAttributesAccordion from './components/EditAttributesAccordion';
@@ -26,6 +28,21 @@ import useSettingsStyles from './common/useSettingsStyles';
 import QrCodeDialog from '../common/components/QrCodeDialog';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 
+
+const VEHICLE_ICON_OPTIONS = [
+  { id: 'car', label: 'Car' },
+  { id: 'taxi', label: 'Sedan' },
+  { id: 'electricCar', label: 'EV / Sport' },
+  { id: 'van', label: 'SUV / Van' },
+  { id: 'truck', label: 'Truck' },
+  { id: 'motorcycle', label: 'Motorcycle' },
+  { id: 'scooter', label: 'Scooter' },
+  { id: 'bicycle', label: 'Bicycle' },
+  { id: 'bus', label: 'Bus' },
+  { id: 'camper', label: 'Camper' },
+  { id: 'person', label: 'Person' },
+  { id: 'pin', label: 'Pin' },
+];
 const DevicePage = () => {
   const { classes } = useSettingsStyles();
   const t = useTranslation();
@@ -89,6 +106,107 @@ const DevicePage = () => {
               />
             </AccordionDetails>
           </Accordion>
+          <Accordion defaultExpanded>
+            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+              <Typography variant="subtitle1">Vehicle Icon &amp; Map Pin</Typography>
+            </AccordionSummary>
+            <AccordionDetails className={classes.details}>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                  gap: 1,
+                }}
+              >
+                {VEHICLE_ICON_OPTIONS.map((opt) => {
+                  const currentCat = item.category || 'car';
+                  const selected =
+                    currentCat === opt.id || (opt.id === 'pin' && currentCat === 'default');
+                  const iconSrc = mapIcons[mapIconKey(opt.id)];
+                  return (
+                    <Box
+                      key={opt.id}
+                      component="button"
+                      type="button"
+                      onClick={() => setItem({ ...item, category: opt.id })}
+                      sx={(theme) => ({
+                        appearance: 'none',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 0.75,
+                        py: 1.25,
+                        px: 0.75,
+                        borderRadius: 3,
+                        border: selected
+                          ? '1.5px solid #38BDF8'
+                          : `1px solid ${theme.palette.divider}`,
+                        backgroundColor: selected
+                          ? 'rgba(56, 189, 248, 0.14)'
+                          : theme.palette.action.hover,
+                        color: selected ? '#38BDF8' : theme.palette.text.primary,
+                        fontFamily: 'inherit',
+                        transition: 'all 150ms ease',
+                      })}
+                    >
+                      <Box
+                        sx={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: '11px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: selected
+                            ? 'rgba(56, 189, 248, 0.24)'
+                            : 'rgba(148, 163, 184, 0.2)',
+                        }}
+                      >
+                        <img
+                          src={iconSrc}
+                          alt={opt.label}
+                          style={{
+                            width: 20,
+                            height: 20,
+                            filter: 'brightness(0) invert(1)',
+                          }}
+                        />
+                      </Box>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: selected ? 700 : 600,
+                          fontSize: '0.72rem',
+                          lineHeight: 1.15,
+                        }}
+                      >
+                        {opt.label}
+                      </Typography>
+                    </Box>
+                  );
+                })}
+              </Box>
+              <SelectField
+                value={item.attributes?.iconColor || 'auto'}
+                onChange={(event) =>
+                  setItem({
+                    ...item,
+                    attributes: { ...item.attributes, iconColor: event.target.value },
+                  })
+                }
+                data={[
+                  { id: 'auto', name: 'Auto Dynamic (Blue=Parked, Green=Running, Red=Fuel Cut)' },
+                  { id: 'info', name: 'Always Blue' },
+                  { id: 'success', name: 'Always Green' },
+                  { id: 'error', name: 'Always Red' },
+                  { id: 'neutral', name: 'Always Grey' },
+                ]}
+                label="Map Pin Color Mode"
+              />
+            </AccordionDetails>
+          </Accordion>
           <Accordion>
             <AccordionSummary expandIcon={<ExpandMoreIcon />}>
               <Typography variant="subtitle1">{t('sharedExtra')}</Typography>
@@ -116,7 +234,7 @@ const DevicePage = () => {
                 label={t('deviceContact')}
               />
               <SelectField
-                value={item.category || 'default'}
+                value={item.category || 'car'}
                 onChange={(event) => setItem({ ...item, category: event.target.value })}
                 data={deviceCategories
                   .map((category) => ({
@@ -125,23 +243,6 @@ const DevicePage = () => {
                   }))
                   .sort((a, b) => a.name.localeCompare(b.name))}
                 label={t('deviceCategory')}
-              />
-              <SelectField
-                value={item.attributes?.iconColor || 'auto'}
-                onChange={(event) =>
-                  setItem({
-                    ...item,
-                    attributes: { ...item.attributes, iconColor: event.target.value },
-                  })
-                }
-                data={[
-                  { id: 'auto', name: 'Auto Dynamic (Blue=Parked, Green=Running, Red=Fuel Cut)' },
-                  { id: 'info', name: 'Always Blue' },
-                  { id: 'success', name: 'Always Green' },
-                  { id: 'error', name: 'Always Red' },
-                  { id: 'neutral', name: 'Always Grey' },
-                ]}
-                label="Map Pin Color Mode"
               />
               <SelectField
                 value={item.calendarId}

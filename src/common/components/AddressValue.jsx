@@ -1,42 +1,68 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Link } from '@mui/material';
-import { useTranslation } from './LocalizationProvider';
-import { useCatch } from '../../reactHelper';
 import { formatAddress } from '../util/formatter';
 import { usePreference } from '../util/preferences';
-import fetchOrThrow from '../util/fetchOrThrow';
+
+const geocodeCache = new Map();
 
 const AddressValue = ({ latitude, longitude, originalAddress }) => {
-  const t = useTranslation();
-
   const addressEnabled = useSelector((state) => state.session.server.geocoderEnabled);
   const coordinateFormat = usePreference('coordinateFormat');
 
-  const [address, setAddress] = useState();
+  const cacheKey =
+    latitude != null && longitude != null
+      ? `${Number(latitude).toFixed(4)},${Number(longitude).toFixed(4)}`
+      : null;
+
+  const [address, setAddress] = useState(
+    () => originalAddress || (cacheKey && geocodeCache.get(cacheKey)) || '',
+  );
 
   useEffect(() => {
-    setAddress(originalAddress);
-  }, [latitude, longitude, originalAddress]);
+    if (originalAddress) {
+      if (cacheKey) geocodeCache.set(cacheKey, originalAddress);
+      setAddress(originalAddress);
+      return undefined;
+    }
+    if (!cacheKey) {
+      setAddress('');
+      return undefined;
+    }
+    const cached = geocodeCache.get(cacheKey);
+    if (cached) {
+      setAddress(cached);
+      return undefined;
+    }
+    if (!addressEnabled) {
+      setAddress('');
+      return undefined;
+    }
 
-  const showAddress = useCatch(async (event) => {
-    event.preventDefault();
+    let cancelled = false;
     const query = new URLSearchParams({ latitude, longitude });
-    const response = await fetchOrThrow(`/api/server/geocode?${query.toString()}`);
-    setAddress(await response.text());
-  });
+    fetch(`/api/server/geocode?${query.toString()}`)
+      .then((res) => (res.ok ? res.text() : ''))
+      .then((text) => {
+        const trimmed = (text || '').trim();
+        if (trimmed && !cancelled) {
+          geocodeCache.set(cacheKey, trimmed);
+          setAddress(trimmed);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [latitude, longitude, originalAddress, cacheKey, addressEnabled]);
 
   if (address) {
     return address;
   }
-  if (addressEnabled) {
-    return (
-      <Link href="#" onClick={showAddress}>
-        {t('sharedShowAddress')}
-      </Link>
-    );
+  if (latitude != null && longitude != null) {
+    return formatAddress({ latitude, longitude }, coordinateFormat);
   }
-  return formatAddress({ latitude, longitude }, coordinateFormat);
+  return '—';
 };
 
 export default AddressValue;
