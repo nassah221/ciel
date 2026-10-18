@@ -14,6 +14,7 @@ import HelpIcon from '@mui/icons-material/Help';
 import PaymentIcon from '@mui/icons-material/Payment';
 import CampaignIcon from '@mui/icons-material/Campaign';
 import CalculateIcon from '@mui/icons-material/Calculate';
+import SettingsRemoteRoundedIcon from '@mui/icons-material/SettingsRemoteRounded';
 import { useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useTranslation } from '../../common/components/LocalizationProvider';
@@ -50,6 +51,15 @@ const SettingsMenu = () => {
               link="/settings/notifications"
               icon={<NotificationsIcon />}
               selected={location.pathname.startsWith('/settings/notification')}
+            />
+            <MenuItem
+              title="Tracker Control"
+              link="/settings/tracker-control"
+              icon={<SettingsRemoteRoundedIcon />}
+              selected={
+                location.pathname === '/settings/tracker-control' ||
+                location.pathname.endsWith('/command')
+              }
             />
             <MenuItem
               title={t('settingsUser')}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Box,
   AppBar,
   Breadcrumbs,
   Divider,
@@ -14,7 +15,7 @@ import { makeStyles } from 'tss-react/mui';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import MenuIcon from '@mui/icons-material/Menu';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from './LocalizationProvider';
 import BackIcon from './BackIcon';
 
@@ -106,6 +107,25 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
   const theme = useTheme();
   const navigate = useNavigate();
 
+  const location = useLocation();
+  const isDark = theme.palette.mode === 'dark';
+  const isSettingsSection = breadcrumbs?.[0] === 'settingsTitle';
+
+  const settingsSubtabs = [
+    { label: 'Preferences', path: '/settings/preferences', match: (p) => p === '/settings/preferences' },
+    { label: 'Notifications', path: '/settings/notifications', match: (p) => p.startsWith('/settings/notification') },
+    {
+      label: 'Tracker Control',
+      path: '/settings/tracker-control',
+      match: (p) => p === '/settings/tracker-control' || p.endsWith('/command'),
+    },
+    {
+      label: 'Vehicles',
+      path: '/settings/devices',
+      match: (p) => p.startsWith('/settings/device') && !p.endsWith('/command'),
+    },
+    { label: 'Geofences', path: '/geofences', match: (p) => p.startsWith('/geofence') || p.startsWith('/settings/geofence') },
+  ];
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
 
   const [searchParams] = useSearchParams();
@@ -175,6 +195,64 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
             </IconButton>
             <PageTitle breadcrumbs={breadcrumbs} />
           </Toolbar>
+          {isSettingsSection && (
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.65,
+                overflowX: 'auto',
+                overflowY: 'hidden',
+                touchAction: 'pan-x',
+                overscrollBehaviorX: 'contain',
+                px: 1.5,
+                pb: 1,
+                borderBottom: `1px solid ${
+                  isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)'
+                }`,
+                '&::-webkit-scrollbar': { display: 'none' },
+              }}
+            >
+              {settingsSubtabs.map((tab) => {
+                const active = tab.match(location.pathname);
+                return (
+                  <Box
+                    key={tab.path}
+                    component="button"
+                    type="button"
+                    onClick={() => navigate(tab.path)}
+                    sx={{
+                      appearance: 'none',
+                      cursor: 'pointer',
+                      height: 29,
+                      px: 1.35,
+                      borderRadius: 999,
+                      border: active
+                        ? '1.5px solid #38BDF8'
+                        : `1px solid ${
+                            isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.1)'
+                          }`,
+                      backgroundColor: active
+                        ? 'rgba(56, 189, 248, 0.16)'
+                        : isDark
+                          ? '#161F2E'
+                          : '#F3F6FA',
+                      color: active ? '#38BDF8' : 'text.secondary',
+                      fontFamily: 'inherit',
+                      fontSize: '0.73rem',
+                      fontWeight: active ? 800 : 600,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      transition: 'all 140ms ease',
+                      '&:active': { transform: 'scale(0.95)' },
+                    }}
+                  >
+                    {tab.label}
+                  </Box>
+                );
+              })}
+            </Box>
+          )}
         </AppBar>
       )}
       <div className={classes.content}>{children}</div>
