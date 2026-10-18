@@ -1,27 +1,42 @@
-#set($res = $position.getString("result"))
-#set($st = $position.getString("Status"))
-#set($t = $dateTool.format("hh:mm:ss a", $event.eventTime, $locale, $timezone))
-#set($loc = "")
-#if($position.address)
-#set($loc = " — $position.address")
-#end
-#if($res.startsWith("S20,OK"))
-#if($st && $st.contains("FUEL CUT"))
-#set($subject = "🛑 $device.name — Fuel Cut Off")
-#set($digest = "Immobilizer engaged (fuel cut) at ${t}${loc}")
+#set($t = $dateTool.format("h:mm a", $event.eventTime, $locale, $timezone))
+#if($position && $position.address)
+#set($loc = "📍 $position.address")
+#elseif($position)
+#set($loc = "📍 $numberTool.format('0.0000', $position.latitude), $numberTool.format('0.0000', $position.longitude)")
 #else
-#set($subject = "🟢 $device.name — Fuel Restored")
-#set($digest = "Immobilizer off (ready to drive) at ${t}${loc}")
+#set($loc = "📍 Location pending")
+#end
+#set($voltStr = "")
+#if($position && $position.getDouble("power") > 0)
+#set($voltStr = " · $numberTool.format('0.0', $position.getDouble('power'))V")
+#elseif($position && $position.getInteger("io7") > 0)
+#set($vCalc = $position.getInteger("io7") / 10.0)
+#set($voltStr = " · $numberTool.format('0.0', $vCalc)V")
+#end
+#set($res = $event.getString("result"))
+#if(!$res && $position)
+#set($res = $position.getString("result"))
+#end
+#if($res && $res.startsWith("S20,OK"))
+#if($position && $position.getString("Status") && $position.getString("Status").contains("FUEL CUT"))
+#set($subject = "🛑 $device.name · Fuel Cut Engaged")
+#set($digest = "${loc} · ${t} · Immobilized")
+#else
+#set($subject = "🟢 $device.name · Fuel Restored")
+#set($digest = "${loc} · ${t} · Ready to drive")
 #end
 #elseif($res == "SET OK")
-#set($subject = "✅ $device.name — Setting Saved")
-#set($digest = "Tracker confirmed SET OK at ${t}")
+#set($subject = "✅ $device.name · Setting Saved")
+#set($digest = "Tracker confirmed SET OK · ${t}")
 #elseif($res == "SYSTEM RESET OK")
-#set($subject = "🔄 $device.name — Tracker Restarted")
-#set($digest = "Tracker rebooted at ${t}")
+#set($subject = "🔄 $device.name · Tracker Restarted")
+#set($digest = "Tracker rebooted · ${t}")
+#elseif($res && ($res.contains("ID:") || $res.contains("MODE:")))
+#set($subject = "📋 $device.name · Config Readback")
+#set($digest = "${res}")
 #else
-#set($subject = "💬 $device.name — Command Reply")
-#set($digest = "${res} (${t})")
+#set($subject = "⚡ $device.name · Command Reply")
+#set($digest = "${res} · ${t}")
 #end
 <!DOCTYPE html>
 <html>

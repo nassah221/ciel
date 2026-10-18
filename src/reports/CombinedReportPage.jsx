@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import {
@@ -15,7 +15,6 @@ import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
-import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
@@ -40,15 +39,9 @@ import MapRoutePath from '../map/MapRoutePath';
 import MapRoutePoints from '../map/MapRoutePoints';
 import MapCamera from '../map/MapCamera';
 import MapScale from '../map/MapScale';
-import fetchOrThrow from '../common/util/fetchOrThrow';
 import { deviceEquality } from '../common/util/deviceEquality';
-import { messagesActions } from '../store';
-import {
-  COMMAND_AUDIT_EVENT,
-  formatCommandLabel,
-  getRecordedCommands,
-  recordDispatchedCommand,
-} from '../common/util/commandAuditLog';
+import SinotrackCommandPanel from '../common/components/SinotrackCommandPanel';
+import { COMMAND_AUDIT_EVENT, getRecordedCommands } from '../common/util/commandAuditLog';
 import {
   buildReportCacheKey,
   getCachedReport,
@@ -152,7 +145,6 @@ const CombinedReportPage = () => {
   const isDark = theme.palette.mode === 'dark';
   const navigate = useNavigate();
   const location = useLocation();
-  const dispatch = useDispatch();
   const t = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -259,9 +251,6 @@ const CombinedReportPage = () => {
   }, [openMapKey, renderedMapKey]);
   // Inline Quick Command Drawer state
   const [commandOpen, setCommandOpen] = useState(false);
-  const [commandPreset, setCommandPreset] = useState('engineStop');
-  const [customCmdText, setCustomCmdText] = useState('');
-  const [sendingCmd, setSendingCmd] = useState(false);
 
   const bounds = useMemo(
     () =>
@@ -795,63 +784,6 @@ const CombinedReportPage = () => {
     }),
     [unifiedEvents],
   );
-
-  // Send inline command from Events tab
-  const handleSendQuickCommand = async () => {
-    if (!activeDeviceId) return;
-    setSendingCmd(true);
-    try {
-      const payload =
-        commandPreset === 'custom'
-          ? {
-              deviceId: Number(activeDeviceId),
-              type: 'custom',
-              attributes: { data: customCmdText.trim() },
-            }
-          : {
-              deviceId: Number(activeDeviceId),
-              type: commandPreset,
-            };
-
-      const res = await fetchOrThrow('/api/commands/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      const livePos = positionsByDevice?.[activeDeviceId] || routePositions[routePositions.length - 1] || null;
-      recordDispatchedCommand({
-        deviceId: activeDeviceId,
-        type: payload.type,
-        attributes: payload.attributes,
-        userName: user?.name || user?.email || 'Admin',
-        queued: res.status === 202,
-        position: livePos,
-      });
-
-      setLocalCommandsVersion((v) => v + 1);
-      setCustomCmdText('');
-      setCommandOpen(false);
-      dispatch(
-        messagesActions.push({
-          message:
-            res.status === 202
-              ? 'Command queued for delivery'
-              : `${formatCommandLabel(payload.type, payload.attributes).title} sent`,
-          severity: 'success',
-        }),
-      );
-    } catch (err) {
-      dispatch(
-        messagesActions.push({
-          message: err?.message || 'Failed to send command',
-          severity: 'error',
-        }),
-      );
-    } finally {
-      setSendingCmd(false);
-    }
-  };
 
   // CSV Export of current active tab
   const handleExportCsv = () => {
@@ -2363,7 +2295,7 @@ const CombinedReportPage = () => {
                 </Box>
               </Box>
 
-              {/* Smoothly Animated Inline Send Command Console Sub-container */}
+              {/* Smoothly Animated Inline Sinotrack Command & Alert Console */}
               <div
                 style={{
                   display: 'grid',
@@ -2381,119 +2313,14 @@ const CombinedReportPage = () => {
                       borderRadius: '15px',
                       backgroundColor: surfaceBg,
                       border: '1.5px solid rgba(56, 189, 248, 0.5)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 1.1,
                     }}
                   >
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                      }}
-                    >
-                      <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
-                        Send Command to {devices[activeDeviceId]?.name || 'Vehicle'}
-                      </Typography>
-                      <IconButton size="small" onClick={() => setCommandOpen(false)}>
-                        <CloseRoundedIcon sx={{ fontSize: 16 }} />
-                      </IconButton>
-                    </Box>
-
-                    <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-                      {[
-                        { id: 'engineStop', label: 'Cut Fuel (S20,0)', color: '#FB7185' },
-                        { id: 'engineResume', label: 'Restore Fuel (S20,1)', color: '#34D399' },
-                        { id: 'positionSingle', label: 'Request Position', color: '#38BDF8' },
-                        { id: 'custom', label: 'Custom GPRS/SMS', color: '#38BDF8' },
-                      ].map((preset) => {
-                        const sel = commandPreset === preset.id;
-                        return (
-                          <Box
-                            key={preset.id}
-                            component="button"
-                            type="button"
-                            onClick={() => setCommandPreset(preset.id)}
-                            sx={{
-                              appearance: 'none',
-                              cursor: 'pointer',
-                              height: 28,
-                              px: 1.2,
-                              borderRadius: 999,
-                              border: sel
-                                ? `1.5px solid ${preset.color}`
-                                : `1px solid ${hairline}`,
-                              backgroundColor: sel ? `${preset.color}22` : 'transparent',
-                              color: sel ? preset.color : 'text.primary',
-                              fontFamily: 'inherit',
-                              fontSize: '0.72rem',
-                              fontWeight: sel ? 800 : 600,
-                              transition:
-                                'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease',
-                              '&:active': { transform: 'scale(0.95)' },
-                            }}
-                          >
-                            {preset.label}
-                          </Box>
-                        );
-                      })}
-                    </Box>
-
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateRows: commandPreset === 'custom' ? '1fr' : '0fr',
-                        opacity: commandPreset === 'custom' ? 1 : 0,
-                        transition:
-                          'grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 170ms ease',
-                      }}
-                    >
-                      <div style={{ overflow: 'hidden', minHeight: 0 }}>
-                        <TextField
-                          size="small"
-                          placeholder="Enter raw command (e.g. RCONF# or CXZT#)"
-                          value={customCmdText}
-                          onChange={(e) => setCustomCmdText(e.target.value)}
-                          fullWidth
-                          sx={{ mt: 0.25 }}
-                        />
-                      </div>
-                    </div>
-
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-                      <Box
-                        component="button"
-                        type="button"
-                        disabled={
-                          sendingCmd || (commandPreset === 'custom' && !customCmdText.trim())
-                        }
-                        onClick={handleSendQuickCommand}
-                        sx={{
-                          appearance: 'none',
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 0.6,
-                          height: 32,
-                          px: 1.75,
-                          borderRadius: 999,
-                          border: 'none',
-                          backgroundColor: '#38BDF8',
-                          color: '#0B111E',
-                          fontFamily: 'inherit',
-                          fontSize: '0.75rem',
-                          fontWeight: 800,
-                          transition:
-                            'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease',
-                          '&:active': { transform: 'scale(0.95)' },
-                          '&:disabled': { opacity: 0.45, cursor: 'default' },
-                        }}
-                      >
-                        <SendRoundedIcon sx={{ fontSize: 14 }} />
-                        <span>{sendingCmd ? 'Sending...' : 'Dispatch Command'}</span>
-                      </Box>
-                    </Box>
+                    <SinotrackCommandPanel
+                      deviceId={activeDeviceId}
+                      compact
+                      onCommandSent={() => setLocalCommandsVersion((v) => v + 1)}
+                      onClose={() => setCommandOpen(false)}
+                    />
                   </Box>
                 </div>
               </div>

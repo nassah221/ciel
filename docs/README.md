@@ -21,11 +21,11 @@ Self-hosted, 100% reproducible **Traccar 6 + Sinotrack ST-906L (`*HQ` / `h02`)**
 | `deploy/traccar.xml.example` | Sanitized Traccar server config (`h02.ack=true`, `web.cacheControl=no-cache`, `coordinates.filter=true`, `coordinates.minError=25`) |
 | `deploy/docker-compose.yml` | Portable relative-path Docker Compose stack |
 | `deploy/bootstrap-vps.sh` | **1-Command Full VPS Provisioner** (sets up a brand-new VPS from zero) |
-| `deploy/bootstrap-traccar-config.py` | **Idempotent REST API Database Provisioner** (creates all 8 JEXL Computed Attributes, 2 Saved Commands, 3 Push Notification rules, Server/User preferences, and Device permissions) |
+| `deploy/bootstrap-traccar-config.py` | **Idempotent REST API Database Provisioner** (creates all 9 JEXL Computed Attributes, 2 Saved Commands, 7 Push Notification rules, Server/User preferences, and Device permissions) |
 | `deploy/deploy-ui.sh` | **1-Command UI Builder & Deployer** (`npm run build` + `rsync` + `toggle-web.sh custom`) |
 | `deploy/scripts/sinotrack-tee.py` | Bidirectional Traccar ↔ Sinotrack bridge with `2.5s` `R12` ACK watchdog |
 | `deploy/scripts/tc-cmd.sh` | Send raw TCP commands (`RCONF`, `8040000`, `RESTART`) to any tracker over its data socket without SMS |
-| `deploy/templates/notifications/en/` | Custom Velocity push notification templates (`ignitionOn.vm`, `ignitionOff.vm`, `commandResult.vm`) |
+| `deploy/templates/notifications/en/` | Custom Velocity push notification templates (`ignitionOn.vm`, `ignitionOff.vm`, `commandResult.vm`, `deviceOverspeed.vm`, `alarm.vm`) |
 | `docs/context.md` & `docs/ux-plan.md` | Full protocol forensics, ST-906L frame anatomy, JEXL rules, and UX architecture |
 
 ---
