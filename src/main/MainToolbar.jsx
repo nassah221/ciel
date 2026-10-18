@@ -133,6 +133,9 @@ const MainToolbar = ({
   const geofences = useSelector((state) => state.geofences.items);
 
   const toolbarRef = useRef();
+  const avatarInnerRef = useRef(null);
+  const avatarSwipeRef = useRef({ active: false, swiping: false, startY: 0, lastY: 0 });
+  const avatarSuppressClickUntilRef = useRef(0);
   const [filterAnchorEl, setFilterAnchorEl] = useState(null);
   const [devicesAnchorEl, setDevicesAnchorEl] = useState(null);
 
@@ -155,6 +158,7 @@ const MainToolbar = ({
           : '#38BDF8';
 
   const handleSelectedCarAvatarClick = () => {
+    if (performance.now() < avatarSuppressClickUntilRef.current) return;
     if (!selectedDevice) return;
     dispatch(devicesActions.selectId(selectedDevice.id));
     window.dispatchEvent(
@@ -167,6 +171,117 @@ const MainToolbar = ({
         duration: 650,
       });
     }
+  };
+
+  const beginAvatarSwipe = (clientY) => {
+    avatarSwipeRef.current = {
+      active: true,
+      swiping: false,
+      startY: clientY,
+      lastY: clientY,
+    };
+  };
+
+  const updateAvatarSwipe = (clientY) => {
+    const st = avatarSwipeRef.current;
+    if (!st.active) return;
+    const dy = clientY - st.startY;
+    st.lastY = clientY;
+
+    if (!st.swiping && Math.abs(dy) >= 4) {
+      st.swiping = true;
+    }
+    if (!st.swiping || !avatarInnerRef.current) return;
+
+    const maxPull = deviceList.length <= 1 ? 12 : 16;
+    const offsetY =
+      Math.sign(dy) * Math.min(maxPull, Math.pow(Math.abs(dy), 0.78));
+    avatarInnerRef.current.style.transition = 'none';
+    avatarInnerRef.current.style.transform = `translateY(${offsetY.toFixed(1)}px) scale(0.94)`;
+  };
+
+  const finishAvatarSwipe = (clientY) => {
+    const st = avatarSwipeRef.current;
+    if (!st.active) return;
+    st.active = false;
+    const wasSwiping = st.swiping;
+    st.swiping = false;
+
+    const dy = (clientY ?? st.lastY) - st.startY;
+    const el = avatarInnerRef.current;
+    if (!wasSwiping || !el) return;
+
+    avatarSuppressClickUntilRef.current = performance.now() + 260;
+
+    // Single device or short pull -> elastic spring-back in direction of gesture
+    if (deviceList.length <= 1 || Math.abs(dy) < 11) {
+      const peak = Math.sign(dy || 1) * Math.max(8, Math.min(12, Math.abs(dy) * 0.55));
+      el.style.transition = 'transform 75ms cubic-bezier(0.2, 0, 0, 1)';
+      el.style.transform = `translateY(${peak.toFixed(1)}px) scale(0.94)`;
+      setTimeout(() => {
+        if (!avatarInnerRef.current) return;
+        avatarInnerRef.current.style.transition =
+          'transform 240ms cubic-bezier(0.34, 1.65, 0.64, 1)';
+        avatarInnerRef.current.style.transform = 'translateY(0px) scale(1)';
+      }, 70);
+      return;
+    }
+
+    // Multiple devices -> slot-reel slide out + switch device + spring in from opposite side
+    const dir = dy < 0 ? 1 : -1; // swipe UP (dy < 0) -> next device; swipe DOWN (dy > 0) -> prev device
+    const curIdx = Math.max(
+      0,
+      deviceList.findIndex((d) => d.id === selectedDevice?.id),
+    );
+    const nextIdx = (curIdx + dir + deviceList.length) % deviceList.length;
+    const nextDevice = deviceList[nextIdx];
+    const exitY = dir > 0 ? -20 : 20;
+    const enterY = dir > 0 ? 20 : -20;
+
+    el.style.transition =
+      'transform 85ms cubic-bezier(0.4, 0, 1, 1), opacity 75ms ease';
+    el.style.transform = `translateY(${exitY}px) scale(0.82)`;
+    el.style.opacity = '0';
+
+    setTimeout(() => {
+      if (nextDevice) {
+        dispatch(devicesActions.selectId(nextDevice.id));
+        window.dispatchEvent(
+          new CustomEvent('traccar-expand-sheet', { detail: { deviceId: nextDevice.id } }),
+        );
+        const nextPos = positions[nextDevice.id];
+        if (nextPos && map) {
+          map.easeTo({
+            center: toMapCoordinates(nextPos.longitude, nextPos.latitude),
+            zoom: Math.max(map.getZoom(), 16),
+            duration: 550,
+          });
+        }
+      }
+      if (!avatarInnerRef.current) return;
+      avatarInnerRef.current.style.transition = 'none';
+      avatarInnerRef.current.style.transform = `translateY(${enterY}px) scale(0.84)`;
+      // eslint-disable-next-line no-unused-expressions
+      avatarInnerRef.current.offsetHeight;
+      avatarInnerRef.current.style.transition =
+        'transform 190ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease';
+      avatarInnerRef.current.style.transform = 'translateY(0px) scale(1)';
+      avatarInnerRef.current.style.opacity = '1';
+    }, 85);
+  };
+
+  const handleAvatarMouseDown = (e) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    beginAvatarSwipe(e.clientY);
+    const onMove = (ev) => updateAvatarSwipe(ev.clientY);
+    const onUp = (ev) => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      finishAvatarSwipe(ev.clientY);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
   };
 
   const deviceStatusCount = (status) => deviceList.filter((d) => d.status === status).length;
@@ -243,27 +358,65 @@ const MainToolbar = ({
 
         {/* Google-Maps-style Selected Car Avatar Ring inside right end of search pill */}
         {selectedDevice && (
-          <Tooltip title={`Center on ${selectedDevice.name}`}>
+          <Tooltip
+            title={
+              deviceList.length > 1
+                ? `${selectedDevice.name} (tap to center · swipe ↑/↓ to switch)`
+                : `Center on ${selectedDevice.name}`
+            }
+          >
             <IconButton
               size="small"
               aria-label={`Selected vehicle: ${selectedDevice.name}`}
               onClick={handleSelectedCarAvatarClick}
-              sx={{ p: 0.25, ml: 0.25, flexShrink: 0 }}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                if (e.touches?.length === 1) beginAvatarSwipe(e.touches[0].clientY);
+              }}
+              onTouchMove={(e) => {
+                if (e.touches?.length === 1) updateAvatarSwipe(e.touches[0].clientY);
+              }}
+              onTouchEnd={(e) => {
+                finishAvatarSwipe(e.changedTouches?.[0]?.clientY);
+              }}
+              onTouchCancel={(e) => {
+                finishAvatarSwipe(e.changedTouches?.[0]?.clientY);
+              }}
+              onMouseDown={handleAvatarMouseDown}
+              sx={{
+                p: 0.25,
+                ml: 0.25,
+                flexShrink: 0,
+                overflow: 'hidden',
+                touchAction: 'none',
+                userSelect: 'none',
+              }}
             >
-              <Avatar
-                sx={{
-                  width: 34,
-                  height: 34,
-                  backgroundColor: `${ringColor}28`,
-                  border: `2px solid ${ringColor}`,
+              <div
+                ref={avatarInnerRef}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  willChange: 'transform, opacity',
                 }}
               >
-                <img
-                  className={classes.carAvatarIcon}
-                  src={mapIcons[mapIconKey(selectedDevice.category)]}
-                  alt={selectedDevice.name}
-                />
-              </Avatar>
+                <Avatar
+                  sx={{
+                    width: 34,
+                    height: 34,
+                    backgroundColor: `${ringColor}28`,
+                    border: `2px solid ${ringColor}`,
+                    transition: 'border-color 180ms ease, background-color 180ms ease',
+                  }}
+                >
+                  <img
+                    className={classes.carAvatarIcon}
+                    src={mapIcons[mapIconKey(selectedDevice.category)]}
+                    alt={selectedDevice.name}
+                  />
+                </Avatar>
+              </div>
             </IconButton>
           </Tooltip>
         )}

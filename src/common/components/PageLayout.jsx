@@ -21,6 +21,9 @@ import BackIcon from './BackIcon';
 const useStyles = makeStyles()((theme, { miniVariant }) => ({
   root: {
     height: '100%',
+    width: '100%',
+    maxWidth: '100vw',
+    overflowX: 'hidden',
     display: 'flex',
     [theme.breakpoints.down('md')]: {
       flexDirection: 'column',
@@ -59,10 +62,14 @@ const useStyles = makeStyles()((theme, { miniVariant }) => ({
   },
   content: {
     flexGrow: 1,
+    minWidth: 0,
+    width: '100%',
+    maxWidth: '100%',
     alignItems: 'stretch',
     display: 'flex',
     flexDirection: 'column',
     overflowY: 'auto',
+    overflowX: 'hidden',
   },
 }));
 

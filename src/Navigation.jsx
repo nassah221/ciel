@@ -182,13 +182,13 @@ const Navigation = () => {
 
           <Route path="reports">
             <Route path="combined" element={<CombinedReportPage />} />
-            <Route path="chart" element={<ChartReportPage />} />
-            <Route path="events" element={<EventReportPage />} />
+            <Route path="chart" element={<CombinedReportPage />} />
+            <Route path="events" element={<CombinedReportPage />} />
             <Route path="geofences" element={<GeofenceReportPage />} />
             <Route path="route" element={<PositionsReportPage />} />
-            <Route path="stops" element={<StopReportPage />} />
-            <Route path="summary" element={<SummaryReportPage />} />
-            <Route path="trips" element={<TripReportPage />} />
+            <Route path="stops" element={<CombinedReportPage />} />
+            <Route path="summary" element={<CombinedReportPage />} />
+            <Route path="trips" element={<CombinedReportPage />} />
             <Route path="scheduled" element={<ScheduledPage />} />
             <Route path="statistics" element={<StatisticsPage />} />
             <Route path="device-statistics" element={<DeviceStatisticsPage />} />

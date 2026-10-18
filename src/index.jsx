@@ -14,6 +14,12 @@ import AppThemeProvider from './AppThemeProvider';
 
 preloadImages();
 
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then((regs) => {
+    regs.forEach((reg) => reg.update().catch(() => {}));
+  });
+}
+
 const root = createRoot(document.getElementById('root'));
 root.render(
   <ErrorBoundary>

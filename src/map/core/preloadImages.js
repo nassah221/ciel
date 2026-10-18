@@ -9,6 +9,8 @@ import bicycleSvg from '@material-symbols/svg-600/outlined/directions_bike.svg';
 import boatSvg from '@material-symbols/svg-600/outlined/sailing.svg';
 import busSvg from '@material-symbols/svg-600/outlined/directions_bus.svg';
 import carSvg from '@material-symbols/svg-600/outlined/directions_car.svg';
+import electricCarSvg from '@material-symbols/svg-600/outlined/electric_car.svg';
+import taxiSvg from '@material-symbols/svg-600/outlined/local_taxi.svg';
 import camperSvg from '@material-symbols/svg-600/outlined/rv_hookup.svg';
 import craneSvg from '@material-symbols/svg-600/outlined/precision_manufacturing.svg';
 import defaultSvg from '@material-symbols/svg-600/outlined/location_on.svg';
@@ -50,6 +52,9 @@ export const mapIcons = {
   boat: boatSvg,
   bus: busSvg,
   car: carSvg,
+  electricCar: electricCarSvg,
+  taxi: taxiSvg,
+  pin: defaultSvg,
   camper: camperSvg,
   crane: craneSvg,
   default: defaultSvg,
@@ -70,14 +75,17 @@ export const mapIcons = {
 };
 
 export const mapIconKey = (category) => {
+  if (!category) return 'car';
   switch (category) {
     case 'offroad':
     case 'pickup':
       return 'car';
     case 'trolleybus':
       return 'bus';
+    case 'pin':
+      return 'default';
     default:
-      return mapIcons.hasOwnProperty(category) ? category : 'default';
+      return mapIcons.hasOwnProperty(category) ? category : 'car';
   }
 };
 
