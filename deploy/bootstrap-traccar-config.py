@@ -158,13 +158,13 @@ SAVED_COMMANDS = [
 ]
 
 NOTIFICATIONS = [
-    {"type": "ignitionOn", "always": True, "notificators": "web,traccar", "attributes": {"uiKey": "ignitionOn"}},
-    {"type": "ignitionOff", "always": True, "notificators": "web,traccar", "attributes": {"uiKey": "ignitionOff"}},
-    {"type": "commandResult", "always": True, "notificators": "web,traccar", "attributes": {"uiKey": "commandResult"}},
-    {"type": "deviceOverspeed", "always": True, "notificators": "web,traccar", "attributes": {"uiKey": "deviceOverspeed"}},
-    {"type": "alarm", "always": True, "notificators": "web,traccar", "attributes": {"alarms": "powerCut", "uiKey": "powerCut"}},
-    {"type": "alarm", "always": True, "notificators": "web,traccar", "attributes": {"alarms": "lowBattery,lowPower", "uiKey": "lowBattery"}},
-    {"type": "alarm", "always": True, "notificators": "web,traccar", "attributes": {"alarms": "vibration,sos", "uiKey": "vibration"}},
+    {"type": "ignitionOn", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "ignitionOn"}},
+    {"type": "ignitionOff", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "ignitionOff"}},
+    {"type": "commandResult", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "commandResult"}},
+    {"type": "deviceOverspeed", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "deviceOverspeed"}},
+    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "powerCut", "uiKey": "powerCut"}},
+    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "lowBattery,lowPower", "uiKey": "lowBattery"}},
+    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "vibration,sos", "uiKey": "vibration"}},
 ]
 
 
@@ -201,8 +201,6 @@ def main():
         u["attributes"].pop("devicePrimary", None)
         u["attributes"].pop("deviceSecondary", None)
         u["map"] = "googleRoad"
-        if "hassan" in f"{u.get('email', '')} {u.get('name', '')}".lower():
-            u["administrator"] = True
         api("PUT", f"/api/users/{u['id']}", u)
         print(f"Updated preferences for user {u['email']} (id={u['id']}, admin={u.get('administrator', False)}).")
 
@@ -271,8 +269,7 @@ def main():
 
     for u in users:
         for link in (
-            [{"userId": u["id"], "deviceId": d["id"]} for d in devices]
-            + [{"userId": u["id"], "attributeId": aid} for aid in attr_ids]
+            [{"userId": u["id"], "attributeId": aid} for aid in attr_ids]
             + [{"userId": u["id"], "notificationId": nid} for nid in notif_ids]
         ):
             try:
@@ -280,8 +277,8 @@ def main():
             except Exception:
                 pass  # duplicate link
         print(
-            f"Linked user {u['email']} (id={u['id']}) to {len(devices)} devices, "
-            f"{len(attr_ids)} attributes, and {len(notif_ids)} notifications."
+            f"Linked user {u['email']} (id={u['id']}) to "
+            f"{len(attr_ids)} attributes and {len(notif_ids)} notifications."
         )
 
 

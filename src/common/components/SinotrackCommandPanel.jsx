@@ -93,7 +93,9 @@ const CONFIG_KEYS = [
   'ACCCALL',
   'SLEEP',
   'SHAKE ALARM',
-  'GEOFENCE',
+  'GEO FENCE',
+  'OVER SPEED',
+  'VOICE',
   'U1',
   'U2',
   'U3',
@@ -164,6 +166,7 @@ const SinotrackCommandPanel = ({
 
   const [pickedId, setPickedId] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  const [deviceNotifIds, setDeviceNotifIds] = useState(() => new Set());
   const [loadingRules, setLoadingRules] = useState(true);
   const [busyKey, setBusyKey] = useState(null);
   const [password, setPassword] = useState(
@@ -243,15 +246,35 @@ const SinotrackCommandPanel = ({
   // ---- Section A: notification rules -------------------------------------
   const loadNotifications = useCallback(async () => {
     try {
-      const response = await fetchOrThrow('/api/notifications');
-      const data = await response.json();
-      setNotifications(Array.isArray(data) ? data : []);
+      const [allRes, devRes] = await Promise.all([
+        fetchOrThrow('/api/notifications'),
+        activeDeviceId != null
+          ? fetch(`/api/notifications?deviceId=${activeDeviceId}`, {
+              headers: { Accept: 'application/json' },
+            }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      const allData = await allRes.json();
+      const allList = Array.isArray(allData) ? allData : [];
+      setNotifications(allList);
+      if (devRes?.ok) {
+        const devData = await devRes.json();
+        const devIds = new Set(
+          (Array.isArray(devData) ? devData : []).map((n) => n.id),
+        );
+        allList.forEach((n) => {
+          if (n.always) devIds.add(n.id);
+        });
+        setDeviceNotifIds(devIds);
+      } else {
+        setDeviceNotifIds(new Set(allList.map((n) => n.id)));
+      }
     } catch {
       // leave last known list; server may be temporarily unreachable
     } finally {
       setLoadingRules(false);
     }
-  }, []);
+  }, [activeDeviceId]);
 
   useEffect(() => {
     loadNotifications();
@@ -282,44 +305,63 @@ const SinotrackCommandPanel = ({
     [notifications],
   );
 
+  const isNotificationEnabled = useCallback(
+    (item) => {
+      const rule = findRule(item);
+      return Boolean(rule && (deviceNotifIds.has(rule.id) || rule.always));
+    },
+    [findRule, deviceNotifIds],
+  );
+
   const toggleNotification = async (item, nextOn) => {
     if (activeDeviceId == null) return;
     setBusyKey(item.key);
     try {
-      const rule = findRule(item);
+      let rule = findRule(item);
       if (nextOn) {
-        if (rule) {
-          await fetchOrThrow(`/api/notifications/${rule.id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              ...rule,
-              type: item.type,
-              always: true,
-              notificators: 'web,traccar',
-              attributes: { ...(rule.attributes || {}), ...item.attributes },
-            }),
-          });
-        } else {
-          await fetchOrThrow('/api/notifications', {
+        if (!rule) {
+          const res = await fetchOrThrow('/api/notifications', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               type: item.type,
-              always: true,
+              always: false,
               notificators: 'web,traccar',
               attributes: item.attributes,
             }),
           });
+          rule = await res.json();
         }
-        // Power-cut alerts need the tracker-side detector armed to ever fire
+        if (rule?.id) {
+          await fetch('/api/permissions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              deviceId: Number(activeDeviceId),
+              notificationId: Number(rule.id),
+            }),
+          });
+        }
         if (item.key === 'powerCut') {
           await sendRaw(`011${password}`, 'Arm power-cut detection', { silent: true });
         }
         toast(`${item.label} alerts enabled`);
       } else if (rule) {
-        // Traccar rejects empty `notificators`, so the rule is deleted cleanly and re-created on toggle ON
-        await fetchOrThrow(`/api/notifications/${rule.id}`, { method: 'DELETE' });
+        if (rule.always) {
+          await fetchOrThrow(`/api/notifications/${rule.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...rule, always: false }),
+          }).catch(() => {});
+        }
+        await fetchOrThrow('/api/permissions', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            deviceId: Number(activeDeviceId),
+            notificationId: Number(rule.id),
+          }),
+        });
         toast(`${item.label} alerts disabled`);
       }
       await loadNotifications();
@@ -360,18 +402,31 @@ const SinotrackCommandPanel = ({
   }, [currentSpeedLimitKnots, activeDeviceId]);
 
   const ensureOverspeedRule = async () => {
-    if (findRule({ type: 'deviceOverspeed' })) return;
     try {
-      await fetchOrThrow('/api/notifications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'deviceOverspeed',
-          always: true,
-          notificators: 'web,traccar',
-          attributes: { uiKey: 'deviceOverspeed' },
-        }),
-      });
+      let rule = findRule({ type: 'deviceOverspeed' });
+      if (!rule) {
+        const res = await fetchOrThrow('/api/notifications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'deviceOverspeed',
+            always: false,
+            notificators: 'web,traccar',
+            attributes: { uiKey: 'deviceOverspeed' },
+          }),
+        });
+        rule = await res.json();
+      }
+      if (rule?.id && activeDeviceId != null) {
+        await fetch('/api/permissions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            deviceId: Number(activeDeviceId),
+            notificationId: Number(rule.id),
+          }),
+        });
+      }
       await loadNotifications();
     } catch {
       // speed limit still saved; the rule can be created on next save
@@ -423,12 +478,52 @@ const SinotrackCommandPanel = ({
 
   // ---- Section B: live RCONF status --------------------------------------
   useEffect(() => {
+    if (!activeDeviceId) return;
+    try {
+      const saved = localStorage.getItem(`sinotrack_rconf_${activeDeviceId}`);
+      if (saved) setConfig(JSON.parse(saved));
+    } catch {
+      // ignore
+    }
+    const fromIso = new Date(Date.now() - 7 * 86400000).toISOString();
+    const toIso = new Date().toISOString();
+    fetch(
+      `/api/reports/events?deviceId=${activeDeviceId}&from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`,
+      { headers: { Accept: 'application/json' } },
+    )
+      .then((r) => (r.ok ? r.json() : []))
+      .then((evts) => {
+        if (!Array.isArray(evts)) return;
+        for (let i = evts.length - 1; i >= 0; i -= 1) {
+          const parsed = parseConfigResult(evts[i]?.attributes?.result);
+          if (parsed) {
+            setConfig(parsed);
+            try {
+              localStorage.setItem(`sinotrack_rconf_${activeDeviceId}`, JSON.stringify(parsed));
+            } catch {
+              // ignore
+            }
+            break;
+          }
+        }
+      })
+      .catch(() => {});
+  }, [activeDeviceId]);
+
+  useEffect(() => {
     const parsed = parseConfigResult(position?.attributes?.result);
     if (parsed) {
       setConfig(parsed);
       setReading(false);
+      if (activeDeviceId) {
+        try {
+          localStorage.setItem(`sinotrack_rconf_${activeDeviceId}`, JSON.stringify(parsed));
+        } catch {
+          // ignore
+        }
+      }
     }
-  }, [position?.attributes?.result]);
+  }, [position?.attributes?.result, activeDeviceId]);
 
   const readConfig = async () => {
     setReading(true);
@@ -541,7 +636,7 @@ const SinotrackCommandPanel = ({
             }}
           >
             {NOTIFICATION_ITEMS.map((item, index) => {
-              const on = Boolean(findRule(item));
+              const on = isNotificationEnabled(item);
               return (
                 <Box key={item.key}>
                   {index > 0 && <Divider />}
