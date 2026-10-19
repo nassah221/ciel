@@ -28,6 +28,14 @@ export default defineConfig(() => ({
         cleanupOutdatedCaches: true,
         navigateFallbackDenylist: [/^\/api/],
         globPatterns: ['**/*.{js,css,html,woff,woff2,mp3}'],
+        globIgnores: [
+          '**/exceljs.min-*.js',
+          '**/StreamPage-*.js',
+          '**/ChartReportPage-*.js',
+          '**/assets/??-*.js',
+          '**/assets/??_??-*.js',
+          '**/assets/??-??-*.js',
+        ],
       },
       manifest: {
         short_name: '${title}',

@@ -4,6 +4,27 @@ export default {
       noSsr: true,
     },
   },
+  MuiButtonBase: {
+    defaultProps: {
+      disableRipple: true,
+      disableTouchRipple: true,
+    },
+  },
+  MuiIconButton: {
+    defaultProps: {
+      disableRipple: true,
+    },
+  },
+  MuiTab: {
+    defaultProps: {
+      disableRipple: true,
+    },
+  },
+  MuiMenuItem: {
+    defaultProps: {
+      disableRipple: true,
+    },
+  },
   MuiPaper: {
     styleOverrides: {
       root: {
@@ -29,6 +50,9 @@ export default {
     },
   },
   MuiButton: {
+    defaultProps: {
+      disableRipple: true,
+    },
     styleOverrides: {
       root: {
         borderRadius: 999,
@@ -74,6 +98,9 @@ export default {
     },
   },
   MuiBottomNavigationAction: {
+    defaultProps: {
+      disableRipple: true,
+    },
     styleOverrides: {
       root: ({ theme }) => ({
         fontWeight: 600,
