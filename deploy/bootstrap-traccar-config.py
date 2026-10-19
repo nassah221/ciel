@@ -150,6 +150,13 @@ COMPUTED_ATTRIBUTES = [
         "expression": '(status != null && (status & 134217728) == 0) ? "error" : (ignition || speed > 1) ? "success" : "info"',
         "type": "string",
     },
+    {
+        "description": "Trip Motion Driven by Ignition ACC State (Only ACC OFF > 5m ends trip)",
+        "attribute": "motion",
+        "expression": "ignition != null ? ignition : speed > 1.0",
+        "type": "boolean",
+        "priority": -1,
+    },
 ]
 
 SAVED_COMMANDS = [

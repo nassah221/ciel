@@ -56,6 +56,10 @@ import { map } from '../../map/core/MapView';
 import { toMapCoordinates } from '../../map/core/mapUtil';
 import fetchOrThrow from '../util/fetchOrThrow';
 import { recordDispatchedCommand } from '../util/commandAuditLog';
+import {
+  coalesceTripsAndStops,
+  computeContinuousIgnitionTiming,
+} from '../util/reportCache';
 
 dayjs.extend(relativeTime);
 
@@ -799,8 +803,16 @@ const SinotrackStatusCard = ({
         if (cancelled) return;
 
         const events = eventsRes.ok ? await eventsRes.json() : [];
-        const trips = tripsRes?.ok ? await tripsRes.json() : [];
-        const lastTrip = Array.isArray(trips) && trips.length > 0 ? trips[trips.length - 1] : null;
+        const rawTrips = tripsRes?.ok ? await tripsRes.json() : [];
+        // Coalesce trips so traffic stops (deviceStopped with ACC ON) or <5m stops never split a trip
+        const { trips: coalescedDesc } = coalesceTripsAndStops(rawTrips, [], events);
+        const lastTrip = coalescedDesc.length > 0 ? coalescedDesc[0] : null;
+
+        const {
+          lastIgnitionOn,
+          lastIgnitionOff,
+          continuousDriveStart,
+        } = computeContinuousIgnitionTiming(events);
 
         const findLastEvt = (type) => {
           for (let i = events.length - 1; i >= 0; i -= 1) {
@@ -808,12 +820,8 @@ const SinotrackStatusCard = ({
           }
           return null;
         };
-
-        const lastIgnitionOn = findLastEvt('ignitionOn');
-        const lastIgnitionOff = findLastEvt('ignitionOff');
         const lastMovingEvt = findLastEvt('deviceMoving');
         const lastStoppedEvt = findLastEvt('deviceStopped');
-
         const droveToday = Boolean(
           movingVal ||
             (lastIgnitionOn && new Date(lastIgnitionOn) >= new Date(startOfDay)) ||
@@ -837,14 +845,14 @@ const SinotrackStatusCard = ({
           );
         }
 
-        let parkedSince = lastStoppedEvt || lastIgnitionOff;
+        // Only ACC OFF ends a driving trip (never deviceStopped while ACC is ON)
+        let parkedSince = lastIgnitionOff || lastStoppedEvt;
         if (
           lastIgnitionOff &&
           (!lastIgnitionOn || new Date(lastIgnitionOff) >= new Date(lastIgnitionOn))
         ) {
           parkedSince = lastIgnitionOff;
         }
-
         if (!parkedSince && !lastIgnitionOn && !lastMovingEvt) {
           const stopsRes = await fetch(
             `/api/reports/stops?deviceId=${deviceId}&from=${encodeURIComponent(
@@ -862,18 +870,9 @@ const SinotrackStatusCard = ({
 
         if (cancelled) return;
 
-        const engineOnSince =
-          lastIgnitionOn &&
-          (!lastIgnitionOff || new Date(lastIgnitionOn) >= new Date(lastIgnitionOff))
-            ? lastIgnitionOn
-            : lastMovingEvt || lastIgnitionOn;
-
-        const movingSince =
-          lastMovingEvt &&
-          (!lastStoppedEvt || new Date(lastMovingEvt) >= new Date(lastStoppedEvt))
-            ? lastMovingEvt
-            : engineOnSince;
-
+        // Active trip start is the continuous ignition session start (never reset by traffic deviceStopped/deviceMoving)
+        const engineOnSince = continuousDriveStart || lastIgnitionOn || lastMovingEvt;
+        const movingSince = engineOnSince;
         setActivityInfo({
           parkedSince,
           engineOnSince,
@@ -1164,7 +1163,19 @@ const SinotrackStatusCard = ({
     (typeof rawStatus === 'number' && (rawStatus & 134217728) === 0) ||
     (typeof attrs.Status === 'string' && attrs.Status.includes('FUEL CUT'));
   const ignition = Boolean(attrs.ignition);
-  const isMoving = ignition || (position?.speed || 0) > 1;
+  const recentIgnitionOffMs = activityInfo?.lastIgnitionOff
+    ? Date.now() - new Date(activityInfo.lastIgnitionOff).getTime()
+    : Infinity;
+  const recentIgnitionOnMs = activityInfo?.lastIgnitionOn
+    ? Date.now() - new Date(activityInfo.lastIgnitionOn).getTime()
+    : Infinity;
+  // If ACC turned off < 5m ago after an active drive, the driving trip hasn't ended yet
+  const withinShortAccOffGrace =
+    !ignition &&
+    recentIgnitionOffMs >= 0 &&
+    recentIgnitionOffMs < 5 * 60 * 1000 &&
+    recentIgnitionOffMs < recentIgnitionOnMs;
+  const isMoving = ignition || (position?.speed || 0) > 1 || withinShortAccOffGrace;
   const voltage =
     attrs.power != null
       ? Number(attrs.power)
