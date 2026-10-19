@@ -11,11 +11,11 @@ import Replay5RoundedIcon from '@mui/icons-material/Replay5Rounded';
 import Forward5RoundedIcon from '@mui/icons-material/Forward5Rounded';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import dayjs from 'dayjs';
 import MapView from '../map/core/MapView';
 import MapRoutePath from '../map/MapRoutePath';
 import MapRoutePoints from '../map/MapRoutePoints';
 import MapPositionMarkers from '../map/MapPositionMarkers';
-import { formatTime } from '../common/util/formatter';
 import { speedFromKnots, speedUnitString } from '../common/util/converter';
 import { useAttributePreference } from '../common/util/preferences';
 import ReportFilter from '../reports/components/ReportFilter';
@@ -32,7 +32,7 @@ import MapOverlay from '../map/overlay/MapOverlay';
 const BASE_INTERVAL_MS = 500;
 const SEEK_SECONDS = 5;
 const MAX_SPEED = 64;
-const SPEED_PRESETS = [1, 1.5, 2, 3, 4, 8, 16];
+const SPEED_PRESETS = [1, 1.5, 2, 4, 8, 16];
 
 const useStyles = makeStyles()((theme) => {
   const isDark = theme.palette.mode === 'dark';
@@ -153,13 +153,12 @@ const useStyles = makeStyles()((theme) => {
     },
     timeValue: {
       fontVariantNumeric: 'tabular-nums',
-      fontSize: '1rem',
-      fontWeight: 700,
-      lineHeight: 1.1,
+      fontSize: '1.1rem',
+      fontWeight: 800,
+      lineHeight: 1.15,
+      letterSpacing: '-0.02em',
       color: theme.palette.text.primary,
       whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
     },
     slider: {
       width: '100%',
@@ -202,16 +201,17 @@ const useStyles = makeStyles()((theme) => {
     speedBar: {
       display: 'flex',
       alignItems: 'center',
-      gap: 6,
-      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      gap: 4,
+      flexWrap: 'nowrap',
     },
     speedPill: {
       cursor: 'pointer',
       borderRadius: 999,
-      padding: '5px 10px',
+      padding: '5px 8px',
       lineHeight: 1,
       fontFamily: 'inherit',
-      fontSize: '0.72rem',
+      fontSize: '0.7rem',
       fontWeight: 700,
       fontVariantNumeric: 'tabular-nums',
       color: theme.palette.text.secondary,
@@ -236,14 +236,14 @@ const useStyles = makeStyles()((theme) => {
     customWrap: {
       display: 'inline-flex',
       alignItems: 'center',
-      gap: 3,
-      marginLeft: 'auto',
-      padding: '3px 9px',
+      gap: 2,
+      padding: '4px 8px',
       borderRadius: 999,
+      backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
     },
     customInput: {
-      width: 40,
+      width: 28,
       padding: 0,
       border: 'none',
       outline: 'none',
@@ -489,10 +489,12 @@ const ReplayPage = () => {
                 </div>
                 <div className={classes.wellDivider} />
                 <div className={classes.metric}>
-                  <div className={classes.metricLabel}>Time</div>
+                  <div className={classes.metricLabel}>
+                    {`Time · ${dayjs(currentPosition.fixTime).format('MMM D')}`}
+                  </div>
                   <div className={classes.metricRow}>
                     <span className={classes.timeValue}>
-                      {formatTime(currentPosition.fixTime, 'seconds')}
+                      {dayjs(currentPosition.fixTime).format('h:mm:ss A')}
                     </span>
                   </div>
                 </div>
