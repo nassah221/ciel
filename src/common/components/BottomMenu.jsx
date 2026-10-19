@@ -96,14 +96,7 @@ const BottomMenu = () => {
         navigate('/');
         break;
       case 'reports': {
-        let id = selectedDeviceId;
-        if (id == null) {
-          const deviceIds = Object.keys(devices);
-          if (deviceIds.length === 1) {
-            id = deviceIds[0];
-          }
-        }
-
+        const id = selectedDeviceId ?? Object.keys(devices)[0];
         if (id != null) {
           navigate(`/reports/combined?deviceId=${id}`);
         } else {

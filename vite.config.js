@@ -27,14 +27,13 @@ export default defineConfig(() => ({
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         navigateFallbackDenylist: [/^\/api/],
-        globPatterns: ['**/*.{js,css,html,woff,woff2,mp3}'],
-        globIgnores: [
-          '**/exceljs.min-*.js',
-          '**/StreamPage-*.js',
-          '**/ChartReportPage-*.js',
-          '**/assets/??-*.js',
-          '**/assets/??_??-*.js',
-          '**/assets/??-??-*.js',
+        globPatterns: [
+          'index.html',
+          'assets/index-*.js',
+          'assets/mui-*.js',
+          'assets/preloadImages-*.js',
+          'assets/maplibre-gl-worker-*.js',
+          '**/*.{css,woff,woff2,mp3}',
         ],
       },
       manifest: {
