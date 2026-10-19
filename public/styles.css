@@ -1,7 +1,25 @@
+*, *::before, *::after {
+  -webkit-tap-highlight-color: transparent !important;
+}
+
 html, body {
   height: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+button, a, [role="button"], [role="tab"], .MuiButtonBase-root, .MuiIconButton-root, .MuiTab-root, .MuiBottomNavigationAction-root, .MuiMenuItem-root {
+  -webkit-tap-highlight-color: transparent !important;
+  -webkit-touch-callout: none;
+}
+
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+[role="button"]:focus:not(:focus-visible),
+[role="tab"]:focus:not(:focus-visible),
+.MuiButtonBase-root:focus:not(:focus-visible) {
+  outline: none !important;
 }
 
 body {
