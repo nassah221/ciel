@@ -29,6 +29,7 @@ import { useCatchCallback } from '../reactHelper';
 import MapCamera from '../map/MapCamera';
 import MapGeofence from '../map/MapGeofence';
 import AddressValue from '../common/components/AddressValue';
+import M3DatePickerModal from '../common/components/M3DatePickerModal';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 import MapOverlay from '../map/overlay/MapOverlay';
 
@@ -329,16 +330,17 @@ const useStyles = makeStyles()((theme) => {
         cursor: 'default',
       },
     },
-    dateCenterLabel: {
-      position: 'relative',
+    dateCenterBtn: {
       cursor: 'pointer',
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
       height: '100%',
       padding: '0 10px',
+      border: 'none',
       borderLeft: `1px solid ${hairline}`,
       borderRight: `1px solid ${hairline}`,
+      background: 'transparent',
       color: theme.palette.text.primary,
       fontFamily: 'inherit',
       fontSize: '0.72rem',
@@ -346,18 +348,13 @@ const useStyles = makeStyles()((theme) => {
       fontVariantNumeric: 'tabular-nums',
       whiteSpace: 'nowrap',
       userSelect: 'none',
+      transition: 'background-color 120ms ease, transform 120ms ease',
       '&:hover': {
         backgroundColor: isDark ? 'rgba(148, 163, 184, 0.08)' : 'rgba(15, 23, 42, 0.04)',
       },
-    },
-    dateNativeInput: {
-      position: 'absolute',
-      inset: 0,
-      opacity: 0,
-      width: '100%',
-      height: '100%',
-      cursor: 'pointer',
-      border: 'none',
+      '&:active': {
+        transform: 'scale(0.96)',
+      },
     },
     /* Clean, Less-Dense Telemetry + Chapter Row (Unboxed status on left, Next: Drive pill on right) */
     telemetryStrip: {
@@ -584,7 +581,7 @@ const useStyles = makeStyles()((theme) => {
       flex: 1,
       display: 'flex',
       alignItems: 'center',
-      height: 20,
+      height: 22,
     },
     chapterSegmentsBar: {
       position: 'absolute',
@@ -592,10 +589,10 @@ const useStyles = makeStyles()((theme) => {
       right: 0,
       top: '50%',
       transform: 'translateY(-50%)',
-      height: 6,
+      height: 5,
       display: 'flex',
       alignItems: 'center',
-      gap: 2,
+      gap: 3,
       pointerEvents: 'none',
       zIndex: 1,
     },
@@ -603,48 +600,43 @@ const useStyles = makeStyles()((theme) => {
       position: 'relative',
       height: '100%',
       borderRadius: 999,
-      transition: 'opacity 150ms ease',
+      overflow: 'hidden',
+      transformOrigin: 'center center',
+      willChange: 'transform',
+      transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease',
     },
-    chapterBookmarkTick: {
-      position: 'absolute',
-      left: 0,
-      top: -3,
-      width: 2.5,
-      height: 12,
+    chapterSegmentFill: {
+      height: '100%',
       borderRadius: 999,
-      backgroundColor: amber,
+      transition: 'width 120ms linear, background-color 180ms ease',
     },
     slider: {
       flex: 1,
       zIndex: 2,
-      padding: '7px 0 !important',
+      padding: '8px 0 !important',
       color: accent,
       '& .MuiSlider-rail': {
-        height: 6,
+        height: 5,
         borderRadius: 999,
         opacity: 0,
       },
       '& .MuiSlider-track': {
-        height: 6,
+        height: 5,
         borderRadius: 999,
         border: 'none',
-        backgroundColor: accent,
-        opacity: 0.9,
+        opacity: 0,
       },
       '& .MuiSlider-mark': {
         display: 'none',
       },
       '& .MuiSlider-thumb': {
-        width: 14,
-        height: 14,
-        backgroundColor: accent,
+        width: 15,
+        height: 15,
         border: `2px solid ${surfaceBg}`,
-        boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
+        boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
+        transition: 'background-color 180ms ease, box-shadow 180ms ease',
         '&:before': {
           boxShadow: 'none',
-        },
-        '&:hover, &.Mui-focusVisible': {
-          boxShadow: `0 0 0 5px ${isDark ? 'rgba(56, 189, 248, 0.22)' : 'rgba(2, 132, 199, 0.16)'}`,
         },
       },
     },
@@ -790,6 +782,7 @@ const ReplayPage = () => {
 
   const [selectedDeviceId, setSelectedDeviceId] = useState(firstAvailableDeviceId);
   const [showCard, setShowCard] = useState(false);
+  const [dateModalOpen, setDateModalOpen] = useState(false);
   const from = searchParams.get('from');
   const to = searchParams.get('to');
   const [playing, setPlaying] = useState(false);
@@ -1156,17 +1149,15 @@ const ReplayPage = () => {
                 >
                   <ChevronLeftRoundedIcon sx={{ fontSize: 16 }} />
                 </button>
-                <label className={classes.dateCenterLabel} title="Tap to pick date">
+                <button
+                  type="button"
+                  data-testid="replay-date-picker-toggle"
+                  className={classes.dateCenterBtn}
+                  onClick={() => setDateModalOpen(true)}
+                  title="Select replay date"
+                >
                   <span>{formatReplayDateLabel(from)}</span>
-                  <input
-                    type="date"
-                    data-testid="replay-date-input"
-                    className={classes.dateNativeInput}
-                    max={dayjs().format('YYYY-MM-DD')}
-                    value={from ? dayjs(from).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD')}
-                    onChange={(e) => selectDateString(e.target.value)}
-                  />
-                </label>
+                </button>
                 <button
                   type="button"
                   data-testid="replay-next-day"
@@ -1390,22 +1381,54 @@ const ReplayPage = () => {
                     ).map((ch) => {
                       const span = Math.max(1, ch.endIdx - ch.startIdx + 1);
                       const isParked = ch.type === 'parked';
+                      const isActive = clampedIndex >= ch.startIdx && clampedIndex <= ch.endIdx;
+                      const isPast = clampedIndex > ch.endIdx;
+                      const fillPct = isPast
+                        ? 100
+                        : isActive
+                          ? Math.min(
+                              100,
+                              Math.max(
+                                6,
+                                ((clampedIndex - ch.startIdx) /
+                                  Math.max(1, ch.endIdx - ch.startIdx)) *
+                                  100,
+                              ),
+                            )
+                          : 0;
+                      const baseColor = isParked
+                        ? isDark
+                          ? 'rgba(251, 191, 36, 0.3)'
+                          : 'rgba(217, 119, 6, 0.25)'
+                        : isDark
+                          ? 'rgba(56, 189, 248, 0.25)'
+                          : 'rgba(2, 132, 199, 0.2)';
+                      const fillColor = isParked
+                        ? isDark
+                          ? '#FBBF24'
+                          : '#D97706'
+                        : isDark
+                          ? '#38BDF8'
+                          : '#0284C7';
                       return (
                         <div
                           key={`${ch.type}-${ch.startIdx}`}
+                          data-testid={`replay-chapter-seg-${ch.type}`}
+                          data-active={isActive ? 'true' : 'false'}
                           className={classes.chapterSegment}
                           style={{
                             flexGrow: span,
-                            backgroundColor: isParked
-                              ? isDark
-                                ? 'rgba(251, 191, 36, 0.78)'
-                                : 'rgba(217, 119, 6, 0.72)'
-                              : isDark
-                                ? 'rgba(56, 189, 248, 0.28)'
-                                : 'rgba(2, 132, 199, 0.22)',
+                            backgroundColor: baseColor,
+                            transform: isActive ? 'scaleY(1.75)' : 'scaleY(1)',
                           }}
                         >
-                          {isParked && <span className={classes.chapterBookmarkTick} />}
+                          <div
+                            className={classes.chapterSegmentFill}
+                            style={{
+                              width: `${fillPct}%`,
+                              backgroundColor: fillColor,
+                            }}
+                          />
                         </div>
                       );
                     })}
@@ -1416,6 +1439,22 @@ const ReplayPage = () => {
                     step={1}
                     value={clampedIndex}
                     onChange={(_, value) => setIndex(value)}
+                    sx={{
+                      '& .MuiSlider-thumb': {
+                        backgroundColor: activeParkedChapter
+                          ? isDark
+                            ? '#FBBF24'
+                            : '#D97706'
+                          : isDark
+                            ? '#38BDF8'
+                            : '#0284C7',
+                        '&:hover, &.Mui-focusVisible': {
+                          boxShadow: activeParkedChapter
+                            ? '0 0 0 5px rgba(251, 191, 36, 0.24)'
+                            : '0 0 0 5px rgba(56, 189, 248, 0.24)',
+                        },
+                      },
+                    }}
                   />
                 </div>
               </div>
@@ -1495,6 +1534,13 @@ const ReplayPage = () => {
           )}
         </div>
       </div>
+      <M3DatePickerModal
+        open={dateModalOpen}
+        value={from}
+        maxDate={dayjs().format('YYYY-MM-DD')}
+        onClose={() => setDateModalOpen(false)}
+        onSelect={selectDateString}
+      />
     </div>
   );
 };
