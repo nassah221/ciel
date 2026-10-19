@@ -16,14 +16,9 @@ export const nativePostMessage = (message) => {
   }
 };
 
-// A valid FCM registration token is ~142 chars ("<22-char-fid>:APA91b...").
-// Reject bare 22-char Firebase Installation IDs (from traccar-manager 6.2.1 bug) so they never pollute notificationTokens.
-export const isValidFcmRegistrationToken = (token) =>
-  typeof token === 'string' && token.trim().length > 100 && token.includes(':APA91b');
-
 /**
  * Triggers an OS-level notification banner via the active Service Worker (PWA / mobile browser)
- * or the Web Notification API so the user receives both in-app toast + OS notification.
+ * or the Web Notification API when supported.
  */
 export const triggerOsNotification = async (title, body, tag = 'traccar-event') => {
   if (typeof window === 'undefined' || !('Notification' in window)) return false;
@@ -84,7 +79,7 @@ window.handleLoginToken = (token) => {
 let pendingNativeToken = null;
 const updateNotificationTokenListeners = new Set();
 window.updateNotificationToken = (token) => {
-  if (isValidFcmRegistrationToken(token)) {
+  if (token && typeof token === 'string' && token.trim()) {
     pendingNativeToken = token.trim();
     try {
       window.localStorage.setItem('notificationToken', pendingNativeToken);
@@ -92,17 +87,64 @@ window.updateNotificationToken = (token) => {
       // ignore storage errors
     }
     updateNotificationTokenListeners.forEach((listener) => listener(pendingNativeToken));
-  } else {
-    // Purge invalid/truncated 22-char Installation ID from localStorage
-    try {
-      const existing = window.localStorage.getItem('notificationToken');
-      if (existing && !isValidFcmRegistrationToken(existing)) {
-        window.localStorage.removeItem('notificationToken');
+  }
+};
+
+/**
+ * Requests a fresh push token from the native Traccar Manager wrapper via `login|<sessionToken>`
+ * and persists it to the current user's `attributes.notificationTokens` on the server.
+ */
+export const ensureNativePushTokenSynced = async (user, dispatch) => {
+  if (!user) return null;
+  let token = pendingNativeToken || window.localStorage.getItem('notificationToken') || null;
+
+  if (nativeEnvironment) {
+    const freshTokenPromise = new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        updateNotificationTokenListeners.delete(onToken);
+        resolve(null);
+      }, 2500);
+      function onToken(received) {
+        window.clearTimeout(timer);
+        updateNotificationTokenListeners.delete(onToken);
+        resolve(received);
       }
-    } catch {
-      // ignore
+      updateNotificationTokenListeners.add(onToken);
+    });
+    await generateLoginToken();
+    const fresh = await freshTokenPromise;
+    if (fresh) {
+      token = fresh;
     }
   }
+
+  if (!token) return null;
+
+  const existingTokens =
+    user.attributes?.notificationTokens
+      ?.split(',')
+      .map((t) => t.trim())
+      .filter(Boolean) || [];
+
+  if (!existingTokens.includes(token)) {
+    const updatedUser = {
+      ...user,
+      attributes: {
+        ...user.attributes,
+        notificationTokens: [...existingTokens.slice(-2), token].join(','),
+      },
+    };
+    const response = await fetchOrThrow(`/api/users/${user.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updatedUser),
+    });
+    const saved = await response.json();
+    if (dispatch) {
+      dispatch(sessionActions.updateUser(saved));
+    }
+  }
+  return token;
 };
 
 export const handleNativeNotificationListeners = new Set();
@@ -115,14 +157,9 @@ const NativeInterface = () => {
 
   const user = useSelector((state) => state.session.user);
   const [notificationToken, setNotificationToken] = useState(() => {
-    if (isValidFcmRegistrationToken(pendingNativeToken)) return pendingNativeToken;
+    if (pendingNativeToken) return pendingNativeToken;
     try {
-      const stored = window.localStorage.getItem('notificationToken');
-      if (stored && !isValidFcmRegistrationToken(stored)) {
-        window.localStorage.removeItem('notificationToken');
-        return null;
-      }
-      return isValidFcmRegistrationToken(stored) ? stored.trim() : null;
+      return window.localStorage.getItem('notificationToken') || null;
     } catch {
       return null;
     }
@@ -130,30 +167,27 @@ const NativeInterface = () => {
 
   useEffect(() => {
     const listener = (token) => {
-      if (isValidFcmRegistrationToken(token)) {
-        setNotificationToken(token.trim());
-      }
+      if (token) setNotificationToken(token.trim());
     };
     updateNotificationTokenListeners.add(listener);
-    if (isValidFcmRegistrationToken(pendingNativeToken)) {
+    if (pendingNativeToken) {
       setNotificationToken(pendingNativeToken);
     }
     return () => updateNotificationTokenListeners.delete(listener);
   }, []);
 
+  // Always trigger the `login|<token>` native handshake when inside the native mobile app
+  // if the server user profile has no notificationTokens registered.
+  useEffect(() => {
+    if (!user || !nativeEnvironment) return;
+    if (!user.attributes?.notificationTokens) {
+      generateLoginToken();
+    }
+  }, [user]);
+
   useAsyncTask(
     async ({ signal }) => {
-      if (!user) return;
-
-      const rawServerList =
-        user.attributes?.notificationTokens
-          ?.split(',')
-          .map((t) => t.trim())
-          .filter(Boolean) || [];
-      const validServerTokens = rawServerList.filter(isValidFcmRegistrationToken);
-      const hasInvalidOnServer = validServerTokens.length !== rawServerList.length;
-
-      if (isValidFcmRegistrationToken(notificationToken)) {
+      if (user && notificationToken) {
         pendingNativeToken = null;
         try {
           window.localStorage.setItem('notificationToken', notificationToken);
@@ -161,16 +195,17 @@ const NativeInterface = () => {
           // ignore
         }
 
-        if (!validServerTokens.includes(notificationToken) || hasInvalidOnServer) {
-          const nextTokens = [
-            ...validServerTokens.filter((t) => t !== notificationToken).slice(-2),
-            notificationToken,
-          ].join(',');
+        const tokens =
+          user.attributes?.notificationTokens
+            ?.split(',')
+            .map((t) => t.trim())
+            .filter(Boolean) || [];
+        if (!tokens.includes(notificationToken)) {
           const updatedUser = {
             ...user,
             attributes: {
               ...user.attributes,
-              notificationTokens: nextTokens,
+              notificationTokens: [...tokens.slice(-2), notificationToken].join(','),
             },
           };
 
@@ -183,25 +218,6 @@ const NativeInterface = () => {
           dispatch(sessionActions.updateUser(await response.json()));
         }
         setNotificationToken(null);
-      } else if (hasInvalidOnServer) {
-        // Automatically purge any invalid 22-char Installation IDs from the user's server profile
-        const nextAttributes = { ...user.attributes };
-        if (validServerTokens.length > 0) {
-          nextAttributes.notificationTokens = validServerTokens.join(',');
-        } else {
-          delete nextAttributes.notificationTokens;
-        }
-        const updatedUser = {
-          ...user,
-          attributes: nextAttributes,
-        };
-        const response = await fetchOrThrow(`/api/users/${user.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updatedUser),
-          signal,
-        });
-        dispatch(sessionActions.updateUser(await response.json()));
       }
     },
     [user, notificationToken, setNotificationToken, dispatch],

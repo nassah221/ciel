@@ -26,9 +26,10 @@ import PublicRoundedIcon from '@mui/icons-material/PublicRounded';
 import TerminalRoundedIcon from '@mui/icons-material/TerminalRounded';
 
 import fetchOrThrow from '../util/fetchOrThrow';
-import { devicesActions, messagesActions } from '../../store';
-import { triggerOsNotification } from './NativeInterface';
-import { recordDispatchedCommand } from '../util/commandAuditLog';
+import {
+  ensureNativePushTokenSynced,
+  triggerOsNotification,
+} from './NativeInterface';
 import { mapIconKey, mapIcons } from '../../map/core/preloadImages';
 
 const PASSWORD_KEY = 'sinotrack_tracker_password';
@@ -207,6 +208,7 @@ const SinotrackCommandPanel = ({
   const dispatch = useDispatch();
   const devices = useSelector((state) => state.devices.items);
   const selectedDeviceId = useSelector((state) => state.devices.selectedId);
+  const currentUser = useSelector((state) => state.session.user);
 
   const [pickedId, setPickedId] = useState(null);
   const [notifications, setNotifications] = useState([]);
@@ -480,6 +482,7 @@ const SinotrackCommandPanel = ({
   const testNotifications = async () => {
     const title = `${device?.name || 'My Passo'} · Test Alert`;
     const body = 'In-app + OS notification active';
+    await ensureNativePushTokenSynced(currentUser, dispatch).catch(() => null);
     const [, results] = await Promise.all([
       triggerOsNotification(title, body, `test-push-${Date.now()}`),
       Promise.all(
@@ -493,16 +496,14 @@ const SinotrackCommandPanel = ({
         }),
       ),
     ]);
-    // Also schedule a 4-second delayed push so if the user locks/backgrounds the app right after tapping Test Push,
-    // iOS/Android displays the lock-screen / system banner too.
     window.setTimeout(() => {
       fetch('/api/notifications/test/traccar', { method: 'POST' }).catch(() => {});
       triggerOsNotification(title, `${body} (background check)`, `test-push-bg-${Date.now()}`);
-    }, 4000);
+    }, 3500);
     const okCount = results.filter(Boolean).length;
     toast(
       okCount > 0
-        ? 'Test notification sent (in-app + OS — lock screen within 4s to test background banner)'
+        ? 'Push sent — swipe home or lock screen now (background push arrives in 3.5s)'
         : 'Test notification failed',
       okCount > 0 ? 'success' : 'error',
     );
