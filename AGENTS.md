@@ -1,0 +1,28 @@
+# Agent Index & Lazy-Load Router (`traccar-sinotrack`)
+
+> **Context Discipline:** Keep this file short. Do **not** dump protocol tables or component specs here—lazy-load only the scoped `docs/*.md` file matching your current task.
+
+## Non-Negotiable Session Gates (Read First)
+
+1. **Mockup First for UI Changes:** Before editing layout/UI code, iterate with inline ` ```svg ` mockups (e.g. Collapsed vs. Expanded, Option A vs. B) and get user agreement on the visual structure.
+2. **Never Deploy Blindly (`./deploy/deploy-ui.sh` Gate):**
+   - **NEVER** run `./deploy/deploy-ui.sh` or push UI changes to production before running the local QA gate **and** receiving explicit user sign-off (`"LGTM"` / `"ship it"`).
+3. **Mandatory Local QA Gate (`npm run build` + Local Vite + Browser `eval`):**
+   - Verify every UI change against a local Vite server (`npx vite --port <port> --host 127.0.0.1`) using real Karachi coordinates + worst-case strings (`Parked · 7h 52m`, `12:00:12 AM`).
+   - Assert geometry mechanically via `getBoundingClientRect()` (`bottomGapPx === 0`, `centerOffsetPx === 0`, symmetric flank gaps, zero text/card overlap) and inspect real screenshots across states before presenting.
+4. **Evidence-First Performance:** Measure bundle chunks, precache size, or frame timings before optimizing. Push back with numbers when a proposed optimization targets code that is already lazy-loaded or fast.
+
+---
+
+## Lazy-Load Documentation Bookmarks
+
+Read **only** the document(s) needed for your active task:
+
+| Task / Domain | Scoped Doc to Read | Primary Source Files |
+|---|---|---|
+| **Workflow, Mockups & Local QA Gates** | [`docs/workflow-and-qa.md`](docs/workflow-and-qa.md) | `vite.config.js`, `deploy/deploy-ui.sh` |
+| **Material 3 Expressive UI, Tokens & GPU Animations** | [`docs/ui-design-system.md`](docs/ui-design-system.md) | `public/styles.css`, `src/common/theme/components.js`, `src/common/components/SinotrackStatusCard.jsx`, `src/other/ReplayPage.jsx`, `src/common/components/M3DatePickerModal.jsx` |
+| **Reports Hub, SWR Cache & Inline Map Previews** | [`docs/ui-design-system.md`](docs/ui-design-system.md) (§4) | `src/reports/CombinedReportPage.jsx`, `src/common/util/reportCache.js`, `src/common/util/commandAuditLog.js` |
+| **ST-906L Commands, `RCONF`, Notifications & Tenant Isolation** | [`docs/tracker-protocol-and-backend.md`](docs/tracker-protocol-and-backend.md) | `src/common/components/SinotrackCommandPanel.jsx`, `deploy/bootstrap-traccar-config.py`, `deploy/templates/notifications/en/*.vm`, `deploy/scripts/tc-cmd.sh` |
+| **Deep Protocol Forensics & Historical Context** | [`docs/context.md`](docs/context.md) | `deploy/scripts/sinotrack-tee.py`, `deploy/scripts/traccar-analyze.py` |
+| **VPS Bootstrap, Migration & Rollback Runbook** | [`docs/README.md`](docs/README.md) | `deploy/bootstrap-vps.sh`, `deploy/scripts/toggle-web.sh` |
