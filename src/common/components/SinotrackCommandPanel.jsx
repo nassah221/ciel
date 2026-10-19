@@ -27,6 +27,7 @@ import TerminalRoundedIcon from '@mui/icons-material/TerminalRounded';
 
 import fetchOrThrow from '../util/fetchOrThrow';
 import { devicesActions, messagesActions } from '../../store';
+import { triggerOsNotification } from './NativeInterface';
 import { recordDispatchedCommand } from '../util/commandAuditLog';
 import { mapIconKey, mapIcons } from '../../map/core/preloadImages';
 
@@ -477,19 +478,32 @@ const SinotrackCommandPanel = ({
   };
 
   const testNotifications = async () => {
-    const results = await Promise.all(
-      ['traccar', 'web'].map(async (notificator) => {
-        try {
-          await fetchOrThrow(`/api/notifications/test/${notificator}`, { method: 'POST' });
-          return true;
-        } catch {
-          return false;
-        }
-      }),
-    );
+    const title = `${device?.name || 'My Passo'} · Test Alert`;
+    const body = 'In-app + OS notification active';
+    const [, results] = await Promise.all([
+      triggerOsNotification(title, body, `test-push-${Date.now()}`),
+      Promise.all(
+        ['traccar', 'web'].map(async (notificator) => {
+          try {
+            await fetchOrThrow(`/api/notifications/test/${notificator}`, { method: 'POST' });
+            return true;
+          } catch {
+            return false;
+          }
+        }),
+      ),
+    ]);
+    // Also schedule a 4-second delayed push so if the user locks/backgrounds the app right after tapping Test Push,
+    // iOS/Android displays the lock-screen / system banner too.
+    window.setTimeout(() => {
+      fetch('/api/notifications/test/traccar', { method: 'POST' }).catch(() => {});
+      triggerOsNotification(title, `${body} (background check)`, `test-push-bg-${Date.now()}`);
+    }, 4000);
     const okCount = results.filter(Boolean).length;
     toast(
-      okCount > 0 ? `Test push sent (${okCount}/2 channels)` : 'Test push failed',
+      okCount > 0
+        ? 'Test notification sent (in-app + OS — lock screen within 4s to test background banner)'
+        : 'Test notification failed',
       okCount > 0 ? 'success' : 'error',
     );
   };

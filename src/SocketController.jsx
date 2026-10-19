@@ -11,6 +11,7 @@ import { useAttributePreference } from './common/util/preferences';
 import {
   handleNativeNotificationListeners,
   nativePostMessage,
+  triggerOsNotification,
 } from './common/components/NativeInterface';
 import fetchOrThrow from './common/util/fetchOrThrow';
 import {
@@ -80,6 +81,11 @@ const SocketController = () => {
               severity: 'info',
               duration: snackBarDurationLongMs,
             }),
+          );
+          triggerOsNotification(
+            'Vehicle Alert',
+            event.attributes.message,
+            `traccar-evt-${event.id || Date.now()}`,
           );
         }
       });
