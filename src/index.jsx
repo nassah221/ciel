@@ -15,9 +15,11 @@ import AppThemeProvider from './AppThemeProvider';
 preloadImages();
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then((regs) => {
-    regs.forEach((reg) => reg.update().catch(() => {}));
-  });
+  window.setTimeout(() => {
+    navigator.serviceWorker.getRegistrations().then((regs) => {
+      regs.forEach((reg) => reg.update().catch(() => {}));
+    });
+  }, 10000);
 }
 
 const root = createRoot(document.getElementById('root'));

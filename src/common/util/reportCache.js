@@ -1,7 +1,9 @@
+import dayjs from 'dayjs';
+
 const memCache = new Map();
 const tripRouteCache = new Map();
+const inFlightMap = new Map();
 const SESSION_PREFIX = 'traccar_report_swr_v1:';
-
 export const buildReportCacheKey = (deviceId, period, fromIso, toIso) =>
   `${deviceId}:${period}:${(fromIso || '').slice(0, 13)}:${(toIso || '').slice(0, 13)}`;
 
@@ -62,42 +64,74 @@ export const prefetchReportFast = async (deviceId, period, fromIso, toIso) => {
   if (existing && Date.now() - (existing.updatedAt || 0) < 45000) {
     return existing;
   }
-
-  const qBase = new URLSearchParams({
-    deviceId: String(deviceId),
-    from: fromIso,
-    to: toIso,
-  });
-  const qDaily = new URLSearchParams({
-    deviceId: String(deviceId),
-    from: fromIso,
-    to: toIso,
-    daily: 'true',
-  });
-  const headers = { Accept: 'application/json' };
-
-  try {
-    const [tripsRes, dailyRes, stopsRes, eventsRes] = await Promise.all([
-      fetch(`/api/reports/trips?${qBase.toString()}`, { headers }).catch(() => null),
-      fetch(`/api/reports/summary?${qDaily.toString()}`, { headers }).catch(() => null),
-      fetch(`/api/reports/stops?${qBase.toString()}`, { headers }).catch(() => null),
-      fetch(`/api/reports/events?${qBase.toString()}`, { headers }).catch(() => null),
-    ]);
-
-    const [tripsData, dailyData, stopsData, eventsData] = await Promise.all([
-      tripsRes?.ok ? tripsRes.json().catch(() => []) : [],
-      dailyRes?.ok ? dailyRes.json().catch(() => []) : [],
-      stopsRes?.ok ? stopsRes.json().catch(() => []) : [],
-      eventsRes?.ok ? eventsRes.json().catch(() => []) : [],
-    ]);
-
-    return setCachedReport(key, {
-      trips: Array.isArray(tripsData) ? [...tripsData].reverse() : [],
-      dailyRows: Array.isArray(dailyData) ? [...dailyData].reverse() : [],
-      stops: Array.isArray(stopsData) ? [...stopsData].reverse() : [],
-      events: Array.isArray(eventsData) ? [...eventsData].reverse() : [],
-    });
-  } catch {
-    return null;
+  if (inFlightMap.has(key)) {
+    return inFlightMap.get(key);
   }
+
+  const promise = (async () => {
+    const qBase = new URLSearchParams({
+      deviceId: String(deviceId),
+      from: fromIso,
+      to: toIso,
+    });
+    const qDaily = new URLSearchParams({
+      deviceId: String(deviceId),
+      from: fromIso,
+      to: toIso,
+      daily: 'true',
+    });
+    const headers = { Accept: 'application/json' };
+
+    try {
+      const [tripsRes, dailyRes, stopsRes, eventsRes] = await Promise.all([
+        fetch(`/api/reports/trips?${qBase.toString()}`, { headers }).catch(() => null),
+        fetch(`/api/reports/summary?${qDaily.toString()}`, { headers }).catch(() => null),
+        fetch(`/api/reports/stops?${qBase.toString()}`, { headers }).catch(() => null),
+        fetch(`/api/reports/events?${qBase.toString()}`, { headers }).catch(() => null),
+      ]);
+
+      const [tripsData, dailyData, stopsData, eventsData] = await Promise.all([
+        tripsRes?.ok ? tripsRes.json().catch(() => []) : [],
+        dailyRes?.ok ? dailyRes.json().catch(() => []) : [],
+        stopsRes?.ok ? stopsRes.json().catch(() => []) : [],
+        eventsRes?.ok ? eventsRes.json().catch(() => []) : [],
+      ]);
+
+      const trips = Array.isArray(tripsData) ? [...tripsData].reverse() : [];
+      const dailyRows = Array.isArray(dailyData) ? [...dailyData].reverse() : [];
+      const stops = Array.isArray(stopsData) ? [...stopsData].reverse() : [];
+      const events = Array.isArray(eventsData) ? [...eventsData].reverse() : [];
+
+      const saved = setCachedReport(key, {
+        trips,
+        dailyRows,
+        stops,
+        events,
+      });
+
+      // When '7d' finishes, derive 'today' in memory with 0 extra HTTP requests!
+      if (period === '7d') {
+        const startOfTodayIso = dayjs().startOf('day').toISOString();
+        const startOfTodayMs = new Date(startOfTodayIso).getTime();
+        const todayKey = buildReportCacheKey(deviceId, 'today', startOfTodayIso, toIso);
+        setCachedReport(todayKey, {
+          trips: trips.filter((t) => new Date(t.endTime || t.startTime).getTime() >= startOfTodayMs),
+          dailyRows: dailyRows.filter(
+            (r) => new Date(r.startTime).getTime() >= startOfTodayMs - 3600000,
+          ),
+          stops: stops.filter((s) => new Date(s.endTime || s.startTime).getTime() >= startOfTodayMs),
+          events: events.filter((e) => new Date(e.eventTime).getTime() >= startOfTodayMs),
+        });
+      }
+
+      return saved;
+    } catch {
+      return null;
+    } finally {
+      inFlightMap.delete(key);
+    }
+  })();
+
+  inFlightMap.set(key, promise);
+  return promise;
 };

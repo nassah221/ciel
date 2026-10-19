@@ -178,7 +178,7 @@ const MainPage = () => {
     }
   }, [desktop, mapOnSelect, selectedDeviceId]);
 
-  // Pre-warm default 7d & today reports in the background so tapping Reports is instant
+  // Pre-warm 7d & today reports in one pass after initial view settles
   useEffect(() => {
     if (!selectedDeviceId) return undefined;
     const timer = setTimeout(() => {
@@ -189,13 +189,7 @@ const MainPage = () => {
         now.subtract(6, 'day').startOf('day').toISOString(),
         now.toISOString(),
       );
-      prefetchReportFast(
-        selectedDeviceId,
-        'today',
-        now.startOf('day').toISOString(),
-        now.toISOString(),
-      );
-    }, 1200);
+    }, 2000);
     return () => clearTimeout(timer);
   }, [selectedDeviceId]);
 

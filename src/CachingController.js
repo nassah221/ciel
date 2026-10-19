@@ -25,44 +25,25 @@ const CachingController = () => {
 
   useAsyncTask(
     async ({ signal }) => {
-      if (authenticated) {
-        const response = await fetchOrThrow('/api/groups', { signal });
-        dispatch(groupsActions.refresh(await response.json()));
-      }
+      if (!authenticated) return;
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 3500);
+        signal?.addEventListener('abort', () => clearTimeout(timer), { once: true });
+      });
+      if (signal?.aborted) return;
+      const [groupsRes, driversRes, maintRes, calRes] = await Promise.all([
+        fetch('/api/groups', { signal }).catch(() => null),
+        fetch('/api/drivers', { signal }).catch(() => null),
+        fetch('/api/maintenance', { signal }).catch(() => null),
+        fetch('/api/calendars', { signal }).catch(() => null),
+      ]);
+      if (groupsRes?.ok) dispatch(groupsActions.refresh(await groupsRes.json()));
+      if (driversRes?.ok) dispatch(driversActions.refresh(await driversRes.json()));
+      if (maintRes?.ok) dispatch(maintenancesActions.refresh(await maintRes.json()));
+      if (calRes?.ok) dispatch(calendarsActions.refresh(await calRes.json()));
     },
     [authenticated, dispatch],
   );
-
-  useAsyncTask(
-    async ({ signal }) => {
-      if (authenticated) {
-        const response = await fetchOrThrow('/api/drivers', { signal });
-        dispatch(driversActions.refresh(await response.json()));
-      }
-    },
-    [authenticated, dispatch],
-  );
-
-  useAsyncTask(
-    async ({ signal }) => {
-      if (authenticated) {
-        const response = await fetchOrThrow('/api/maintenance', { signal });
-        dispatch(maintenancesActions.refresh(await response.json()));
-      }
-    },
-    [authenticated, dispatch],
-  );
-
-  useAsyncTask(
-    async ({ signal }) => {
-      if (authenticated) {
-        const response = await fetchOrThrow('/api/calendars', { signal });
-        dispatch(calendarsActions.refresh(await response.json()));
-      }
-    },
-    [authenticated, dispatch],
-  );
-
   return null;
 };
 
