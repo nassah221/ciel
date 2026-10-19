@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { IconButton, Slider, Tooltip } from '@mui/material';
+import { IconButton, Slider, Tooltip, CircularProgress } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
-import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import PauseRoundedIcon from '@mui/icons-material/PauseRounded';
@@ -11,8 +10,8 @@ import Replay5RoundedIcon from '@mui/icons-material/Replay5Rounded';
 import Forward5RoundedIcon from '@mui/icons-material/Forward5Rounded';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import FastForwardRoundedIcon from '@mui/icons-material/FastForwardRounded';
-import LocalParkingRoundedIcon from '@mui/icons-material/LocalParkingRounded';
-import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
+import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
+import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import NearMeRoundedIcon from '@mui/icons-material/NearMeRounded';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -25,7 +24,6 @@ import MapRoutePoints from '../map/MapRoutePoints';
 import MapPositionMarkers from '../map/MapPositionMarkers';
 import { speedFromKnots, speedUnitString } from '../common/util/converter';
 import { useAttributePreference } from '../common/util/preferences';
-import ReportFilter from '../reports/components/ReportFilter';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { useCatchCallback } from '../reactHelper';
 import MapCamera from '../map/MapCamera';
@@ -36,8 +34,7 @@ import MapOverlay from '../map/overlay/MapOverlay';
 
 const BASE_INTERVAL_MS = 500;
 const SEEK_SECONDS = 5;
-const MAX_SPEED = 64;
-const SPEED_PRESETS = [1, 1.5, 2, 3, 4, 8, 16];
+const SPEED_CYCLE = [1, 2, 4, 8];
 const PARKED_MIN_MS = 5 * 60 * 1000; // 5 minutes threshold for Parked chapters
 
 const COMPASS_DIRS = [
@@ -71,9 +68,20 @@ const formatDurationShort = (ms) => {
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
 };
 
+const formatReplayDateLabel = (isoFrom) => {
+  const d = isoFrom ? dayjs(isoFrom) : dayjs();
+  if (!d.isValid()) return 'Today';
+  const today = dayjs().startOf('day');
+  const target = d.startOf('day');
+  const diffDays = today.diff(target, 'day');
+  if (diffDays === 0) return `Today · ${d.format('MMM D')}`;
+  if (diffDays === 1) return `Yesterday · ${d.format('MMM D')}`;
+  return d.format('ddd, MMM D');
+};
+
 const buildReplayChapters = (positions) => {
   if (!Array.isArray(positions) || positions.length < 2) {
-    return { chapters: [], parkedChapters: [], sliderMarks: [] };
+    return { chapters: [], parkedChapters: [] };
   }
 
   const parkedChapters = [];
@@ -144,20 +152,7 @@ const buildReplayChapters = (positions) => {
     });
   }
 
-  const markSet = new Set();
-  const sliderMarks = [];
-  parkedChapters.forEach((park) => {
-    if (!markSet.has(park.startIdx)) {
-      markSet.add(park.startIdx);
-      sliderMarks.push({ value: park.startIdx });
-    }
-    if (!markSet.has(park.resumeIdx)) {
-      markSet.add(park.resumeIdx);
-      sliderMarks.push({ value: park.resumeIdx });
-    }
-  });
-
-  return { chapters, parkedChapters, sliderMarks };
+  return { chapters, parkedChapters };
 };
 
 const useStyles = makeStyles()((theme) => {
@@ -174,6 +169,11 @@ const useStyles = makeStyles()((theme) => {
     root: {
       height: '100%',
       position: 'relative',
+      /* Fix top-right MapLibre controls on ReplayPage (no top search bar on this route) */
+      '& .maplibregl-ctrl-top-right': {
+        top: '12px !important',
+        right: '10px !important',
+      },
     },
     bottomDockWrap: {
       position: 'fixed',
@@ -197,12 +197,11 @@ const useStyles = makeStyles()((theme) => {
       pointerEvents: 'auto',
       containerType: 'inline-size',
       backgroundColor: surfaceBg,
-      /* Derived directly from SinotrackStatusCard horizontal/vertical padding relations */
-      padding: '8px clamp(14px, 4.2cqi, 18px) clamp(12px, 3.8cqi, 16px)',
+      padding: '8px clamp(14px, 4.2cqi, 18px) 14px',
       boxSizing: 'border-box',
       display: 'flex',
       flexDirection: 'column',
-      gap: 6,
+      gap: 8,
       touchAction: 'manipulation',
       [theme.breakpoints.up('md')]: {
         borderRadius: 24,
@@ -228,7 +227,7 @@ const useStyles = makeStyles()((theme) => {
       display: 'flex',
       justifyContent: 'center',
       paddingTop: 2,
-      paddingBottom: 4,
+      paddingBottom: 2,
       cursor: 'pointer',
     },
     sheetHandle: {
@@ -271,11 +270,6 @@ const useStyles = makeStyles()((theme) => {
         transform: 'scale(0.93)',
       },
     },
-    iconBtnActive: {
-      color: accent,
-      borderColor: isDark ? 'rgba(56, 189, 248, 0.4)' : 'rgba(2, 132, 199, 0.35)',
-      backgroundColor: isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(2, 132, 199, 0.1)',
-    },
     deviceTitleBtn: {
       cursor: 'pointer',
       display: 'inline-flex',
@@ -289,57 +283,9 @@ const useStyles = makeStyles()((theme) => {
       letterSpacing: '-0.02em',
       color: theme.palette.text.primary,
       whiteSpace: 'nowrap',
-      flexShrink: 0,
-    },
-    stateBadgeDriving: {
-      display: 'inline-flex',
-      alignItems: 'baseline',
-      gap: 3,
-      padding: '3px 9px',
-      borderRadius: 999,
-      backgroundColor: isDark ? 'rgba(52, 211, 153, 0.14)' : 'rgba(5, 150, 105, 0.1)',
-      border: `1px solid ${isDark ? 'rgba(52, 211, 153, 0.32)' : 'rgba(5, 150, 105, 0.25)'}`,
-      flexShrink: 0,
-    },
-    stateBadgeParked: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 4,
-      padding: '3px 9px',
-      borderRadius: 999,
-      backgroundColor: isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(217, 119, 6, 0.1)',
-      border: `1px solid ${isDark ? 'rgba(251, 191, 36, 0.35)' : 'rgba(217, 119, 6, 0.28)'}`,
-      color: amber,
-      fontSize: '0.7rem',
-      fontWeight: 700,
-      fontVariantNumeric: 'tabular-nums',
-      flexShrink: 0,
-    },
-    stateBadgeRest: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 4,
-      padding: '3px 9px',
-      borderRadius: 999,
-      backgroundColor: wellBg,
-      border: `1px solid ${hairline}`,
-      color: accent,
-      fontSize: '0.7rem',
-      fontWeight: 700,
-      fontVariantNumeric: 'tabular-nums',
-      flexShrink: 0,
-    },
-    speedValue: {
-      fontVariantNumeric: 'tabular-nums',
-      fontWeight: 800,
-      fontSize: '0.76rem',
-      color: emerald,
-    },
-    speedUnit: {
-      fontSize: '0.6rem',
-      fontWeight: 600,
-      color: emerald,
-      opacity: 0.85,
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      minWidth: 0,
     },
     headerRight: {
       display: 'flex',
@@ -348,14 +294,141 @@ const useStyles = makeStyles()((theme) => {
       gap: 6,
       flexShrink: 0,
     },
+    /* Discoverable 1-Tap Date Stepper + Native Date Picker [ ‹ | Today · Oct 19 | › ] */
+    dateStepperWrap: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      height: 30,
+      borderRadius: 999,
+      backgroundColor: wellBg,
+      border: `1px solid ${hairline}`,
+      overflow: 'hidden',
+      flexShrink: 0,
+    },
+    dateStepArrowBtn: {
+      cursor: 'pointer',
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: 26,
+      height: '100%',
+      padding: 0,
+      border: 'none',
+      background: 'transparent',
+      color: theme.palette.text.secondary,
+      transition: 'color 120ms ease, background-color 120ms ease',
+      '&:hover:not(:disabled)': {
+        color: theme.palette.text.primary,
+        backgroundColor: isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)',
+      },
+      '&:active:not(:disabled)': {
+        transform: 'scale(0.92)',
+      },
+      '&:disabled': {
+        opacity: 0.3,
+        cursor: 'default',
+      },
+    },
+    dateCenterLabel: {
+      position: 'relative',
+      cursor: 'pointer',
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      height: '100%',
+      padding: '0 10px',
+      borderLeft: `1px solid ${hairline}`,
+      borderRight: `1px solid ${hairline}`,
+      color: theme.palette.text.primary,
+      fontFamily: 'inherit',
+      fontSize: '0.72rem',
+      fontWeight: 700,
+      fontVariantNumeric: 'tabular-nums',
+      whiteSpace: 'nowrap',
+      userSelect: 'none',
+      '&:hover': {
+        backgroundColor: isDark ? 'rgba(148, 163, 184, 0.08)' : 'rgba(15, 23, 42, 0.04)',
+      },
+    },
+    dateNativeInput: {
+      position: 'absolute',
+      inset: 0,
+      opacity: 0,
+      width: '100%',
+      height: '100%',
+      cursor: 'pointer',
+      border: 'none',
+    },
+    /* Clean, Less-Dense Telemetry + Chapter Row (Unboxed status on left, Next: Drive pill on right) */
+    telemetryStrip: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      minWidth: 0,
+      padding: '0 2px',
+    },
+    telemetryLeft: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 6,
+      minWidth: 0,
+      flex: 1,
+      overflow: 'hidden',
+    },
+    statusDot: {
+      width: 7,
+      height: 7,
+      borderRadius: '50%',
+      flexShrink: 0,
+    },
+    stateTextPrimary: {
+      fontVariantNumeric: 'tabular-nums',
+      fontSize: '0.78rem',
+      fontWeight: 700,
+      color: theme.palette.text.primary,
+      whiteSpace: 'nowrap',
+      flexShrink: 0,
+    },
+    stateSeparator: {
+      fontSize: '0.72rem',
+      color: theme.palette.text.secondary,
+      opacity: 0.6,
+      flexShrink: 0,
+    },
     timestampText: {
       fontVariantNumeric: 'tabular-nums',
-      fontSize: '0.72rem',
+      fontSize: '0.74rem',
       fontWeight: 600,
       color: theme.palette.text.secondary,
       whiteSpace: 'nowrap',
+      flexShrink: 0,
     },
-    /* Smooth Integrated Advanced Info Popup Drawer (unfolds inside the dock — zero overlap!) */
+    chapterNextJumpBtn: {
+      cursor: 'pointer',
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 4,
+      height: 22,
+      padding: '0 9px',
+      borderRadius: 999,
+      border: `1px solid ${isDark ? 'rgba(251, 191, 36, 0.32)' : 'rgba(217, 119, 6, 0.28)'}`,
+      backgroundColor: isDark ? 'rgba(251, 191, 36, 0.13)' : 'rgba(217, 119, 6, 0.1)',
+      color: amber,
+      fontFamily: 'inherit',
+      fontSize: '0.66rem',
+      fontWeight: 700,
+      fontVariantNumeric: 'tabular-nums',
+      flexShrink: 0,
+      transition: 'transform 120ms ease, background-color 120ms ease',
+      '&:hover': {
+        backgroundColor: isDark ? 'rgba(251, 191, 36, 0.2)' : 'rgba(217, 119, 6, 0.16)',
+      },
+      '&:active': {
+        transform: 'scale(0.95)',
+      },
+    },
+    /* Smooth Integrated Advanced Info Popup Drawer */
     infoDrawer: {
       display: 'grid',
       transition: 'grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
@@ -368,14 +441,22 @@ const useStyles = makeStyles()((theme) => {
       display: 'flex',
       flexDirection: 'column',
       gap: 8,
-      paddingTop: 4,
+      paddingTop: 2,
       paddingBottom: 4,
     },
     addressLine: {
       display: 'flex',
       alignItems: 'center',
+      justifyContent: 'space-between',
       gap: 7,
       minWidth: 0,
+    },
+    addressLeft: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 7,
+      minWidth: 0,
+      flex: 1,
     },
     addressDot: {
       width: 6,
@@ -394,20 +475,26 @@ const useStyles = makeStyles()((theme) => {
       minWidth: 0,
       flex: 1,
     },
+    miniLinkGroup: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 5,
+      flexShrink: 0,
+    },
     miniLinkPill: {
       cursor: 'pointer',
       display: 'inline-flex',
       alignItems: 'center',
       gap: 3,
-      height: 28,
-      padding: '0 9px',
+      height: 24,
+      padding: '0 8px',
       borderRadius: 999,
       border: `1px solid ${hairline}`,
       backgroundColor: wellBg,
       color: theme.palette.text.secondary,
       textDecoration: 'none',
       fontFamily: 'inherit',
-      fontSize: '0.68rem',
+      fontSize: '0.66rem',
       fontWeight: 700,
       flexShrink: 0,
       transition: 'transform 120ms ease, color 120ms ease',
@@ -486,17 +573,10 @@ const useStyles = makeStyles()((theme) => {
       backgroundColor: isDark ? 'rgba(251, 113, 133, 0.16)' : 'rgba(225, 29, 72, 0.1)',
       color: crimson,
     },
-    /* Color-Coded Segmented Chapter Seekbar */
-    seekSection: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 2,
-      paddingTop: 2,
-    },
+    /* Full-Width Color-Coded Segmented Chapter Seekbar */
     scrubberRow: {
       display: 'flex',
       alignItems: 'center',
-      gap: 10,
       padding: '0 2px',
     },
     segmentedTrackWrap: {
@@ -504,7 +584,7 @@ const useStyles = makeStyles()((theme) => {
       flex: 1,
       display: 'flex',
       alignItems: 'center',
-      height: 22,
+      height: 20,
     },
     chapterSegmentsBar: {
       position: 'absolute',
@@ -537,7 +617,7 @@ const useStyles = makeStyles()((theme) => {
     slider: {
       flex: 1,
       zIndex: 2,
-      padding: '8px 0 !important',
+      padding: '7px 0 !important',
       color: accent,
       '& .MuiSlider-rail': {
         height: 6,
@@ -568,73 +648,14 @@ const useStyles = makeStyles()((theme) => {
         },
       },
     },
-    counterText: {
-      fontVariantNumeric: 'tabular-nums',
-      fontSize: '0.68rem',
-      fontWeight: 700,
-      color: theme.palette.text.secondary,
-      flexShrink: 0,
-      minWidth: 38,
-      textAlign: 'right',
-    },
-    chapterMetaStrip: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 8,
-      padding: '0 2px',
-      minHeight: 16,
-    },
-    chapterCurrentInfo: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 5,
-      fontSize: '0.68rem',
-      fontWeight: 600,
-      fontVariantNumeric: 'tabular-nums',
-      color: theme.palette.text.secondary,
-      minWidth: 0,
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap',
-    },
-    chapterDot: {
-      width: 6,
-      height: 6,
-      borderRadius: '50%',
-      flexShrink: 0,
-    },
-    chapterNextJumpBtn: {
-      cursor: 'pointer',
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 4,
-      padding: '1px 7px',
-      borderRadius: 999,
-      border: 'none',
-      backgroundColor: isDark ? 'rgba(251, 191, 36, 0.12)' : 'rgba(217, 119, 6, 0.1)',
-      color: amber,
-      fontFamily: 'inherit',
-      fontSize: '0.66rem',
-      fontWeight: 700,
-      fontVariantNumeric: 'tabular-nums',
-      flexShrink: 0,
-      transition: 'transform 120ms ease, background-color 120ms ease',
-      '&:hover': {
-        backgroundColor: isDark ? 'rgba(251, 191, 36, 0.2)' : 'rgba(217, 119, 6, 0.16)',
-      },
-      '&:active': {
-        transform: 'scale(0.95)',
-      },
-    },
-    /* Generous top & bottom breathing room around the player controls */
+    /* Bottom Transport Row — Non-Tappable Counter Pill on Left | M3 Stadium Play Pill | 1x Cycle Pill on Right */
     controlsRow: {
       display: 'grid',
       gridTemplateColumns: '1fr auto 1fr',
       alignItems: 'center',
       gap: 8,
-      paddingTop: 8,
-      paddingBottom: 4,
+      paddingTop: 4,
+      paddingBottom: 2,
     },
     controlsLeftSlot: {
       display: 'flex',
@@ -648,53 +669,28 @@ const useStyles = makeStyles()((theme) => {
       justifySelf: 'end',
       minWidth: 0,
     },
-    autoSkipChip: {
-      cursor: 'pointer',
+    counterPill: {
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 4,
-      height: 30,
+      height: 34,
       minWidth: 58,
-      padding: '0 9px',
+      padding: '0 10px',
       borderRadius: 999,
       flexShrink: 0,
       border: `1px solid ${hairline}`,
       backgroundColor: wellBg,
       color: theme.palette.text.secondary,
-      fontFamily: 'inherit',
-      fontSize: '0.68rem',
+      fontSize: '0.7rem',
       fontWeight: 700,
-      transition: 'transform 120ms ease, border-color 120ms ease, color 120ms ease',
-      '&:active': {
-        transform: 'scale(0.94)',
-      },
-    },
-    autoSkipChipActive: {
-      borderColor: isDark ? 'rgba(52, 211, 153, 0.4)' : 'rgba(5, 150, 105, 0.35)',
-      backgroundColor: isDark ? 'rgba(52, 211, 153, 0.13)' : 'rgba(5, 150, 105, 0.09)',
-      color: emerald,
-    },
-    parkingSignGlyph: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      width: 14,
-      height: 14,
-      borderRadius: 3.5,
-      border: `1.4px solid ${amber}`,
-      backgroundColor: isDark ? 'rgba(251, 191, 36, 0.16)' : 'rgba(217, 119, 6, 0.12)',
-      color: amber,
-      fontSize: '0.56rem',
-      fontWeight: 900,
-      lineHeight: 1,
-      flexShrink: 0,
+      fontVariantNumeric: 'tabular-nums',
+      userSelect: 'none',
     },
     transportGroup: {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 7,
+      gap: 6,
     },
     circleControlBtn: {
       width: 34,
@@ -715,9 +711,10 @@ const useStyles = makeStyles()((theme) => {
         opacity: 0.35,
       },
     },
+    /* Material 3 Expressive Stadium Pill Play/Pause Button (56x36px) */
     playBtn: {
-      width: 40,
-      height: 40,
+      width: 56,
+      height: 36,
       padding: 0,
       borderRadius: 999,
       backgroundColor: accent,
@@ -728,107 +725,43 @@ const useStyles = makeStyles()((theme) => {
         filter: 'brightness(1.08)',
       },
       '&:active': {
-        transform: 'scale(0.93)',
+        transform: 'scale(0.94)',
       },
     },
-    speedTriggerBtn: {
+    speedCycleBtn: {
       cursor: 'pointer',
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 2,
-      height: 30,
+      height: 34,
       minWidth: 58,
-      padding: '0 9px',
+      padding: '0 10px',
       borderRadius: 999,
       border: `1px solid ${isDark ? 'rgba(56, 189, 248, 0.4)' : 'rgba(2, 132, 199, 0.35)'}`,
       backgroundColor: isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(2, 132, 199, 0.1)',
       color: accent,
       fontFamily: 'inherit',
-      fontSize: '0.72rem',
+      fontSize: '0.76rem',
       fontWeight: 800,
       fontVariantNumeric: 'tabular-nums',
       flexShrink: 0,
-      transition: 'transform 120ms ease',
+      transition: 'transform 120ms ease, background-color 120ms ease',
       '&:active': {
         transform: 'scale(0.94)',
       },
     },
-    speedChip: {
-      cursor: 'pointer',
-      height: 28,
-      padding: '0 8px',
-      borderRadius: 999,
-      border: `1px solid ${hairline}`,
-      backgroundColor: 'transparent',
-      color: theme.palette.text.secondary,
-      fontFamily: 'inherit',
-      fontSize: '0.68rem',
-      fontWeight: 700,
-      fontVariantNumeric: 'tabular-nums',
-      transition: 'transform 120ms ease, background-color 120ms ease, color 120ms ease',
-      '&:hover': {
-        color: theme.palette.text.primary,
-      },
-      '&:active': {
-        transform: 'scale(0.94)',
-      },
-    },
-    speedChipActive: {
-      backgroundColor: isDark ? 'rgba(56, 189, 248, 0.16)' : 'rgba(2, 132, 199, 0.12)',
-      borderColor: isDark ? 'rgba(56, 189, 248, 0.45)' : 'rgba(2, 132, 199, 0.4)',
-      color: accent,
-    },
-    customSpeedBox: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      height: 28,
-      padding: '0 7px',
-      borderRadius: 999,
-      backgroundColor: wellBg,
-      border: `1px solid ${hairline}`,
-      gap: 1,
-    },
-    customSpeedInput: {
-      width: 24,
-      border: 'none',
-      outline: 'none',
-      background: 'transparent',
-      padding: 0,
-      fontFamily: 'inherit',
-      fontSize: '0.68rem',
-      fontWeight: 700,
-      fontVariantNumeric: 'tabular-nums',
-      textAlign: 'right',
-      color: theme.palette.text.primary,
-    },
-    customSpeedSuffix: {
-      fontSize: '0.64rem',
-      fontWeight: 700,
-      color: theme.palette.text.secondary,
-    },
-    speedExpandDrawer: {
-      display: 'grid',
-      transition: 'grid-template-rows 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease',
-    },
-    speedExpandInner: {
-      overflow: 'hidden',
-      minHeight: 0,
-    },
-    speedDrawerRow: {
+    emptyDayBox: {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 4,
-      paddingTop: 6,
-    },
-    filterCollapse: {
-      display: 'grid',
-      transition: 'grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
-    },
-    filterInner: {
-      overflow: 'hidden',
-      minHeight: 0,
+      gap: 8,
+      padding: '10px 12px',
+      borderRadius: 14,
+      backgroundColor: wellBg,
+      border: `1px solid ${hairline}`,
+      color: theme.palette.text.secondary,
+      fontSize: '0.75rem',
+      fontWeight: 600,
     },
   };
 });
@@ -843,39 +776,107 @@ const ReplayPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const defaultDeviceId = useSelector((state) => state.devices.selectedId);
+  const devices = useSelector((state) => state.devices.items);
 
   const [positions, setPositions] = useState([]);
   const [index, setIndex] = useState(0);
-  const [selectedDeviceId, setSelectedDeviceId] = useState(
-    Number(searchParams.get('deviceId')) || defaultDeviceId,
-  );
-  // Default mode: minimal replay dock (showCard = false). Advanced info popup unfolds on demand.
+  const firstAvailableDeviceId = useMemo(() => {
+    const fromParam = Number(searchParams.get('deviceId'));
+    if (fromParam) return fromParam;
+    if (defaultDeviceId) return defaultDeviceId;
+    const keys = Object.keys(devices || {});
+    return keys.length > 0 ? Number(keys[0]) : null;
+  }, [searchParams, defaultDeviceId, devices]);
+
+  const [selectedDeviceId, setSelectedDeviceId] = useState(firstAvailableDeviceId);
   const [showCard, setShowCard] = useState(false);
   const from = searchParams.get('from');
   const to = searchParams.get('to');
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [filterOpen, setFilterOpen] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [customSpeed, setCustomSpeed] = useState('1');
-  const [speedDrawerOpen, setSpeedDrawerOpen] = useState(false);
-  const [skipParked, setSkipParked] = useState(true);
 
   const speedUnit = useAttributePreference('speedUnit');
 
-  const loaded = Boolean(from && to && !loading && positions.length);
+  const loaded = Boolean(from && to && !loading && positions.length > 0);
 
-  // Auto-populate Today's range if user navigated to /replay?deviceId=X without from/to
   useEffect(() => {
-    if (!from && !to && (searchParams.get('deviceId') || defaultDeviceId)) {
-      const devId = searchParams.get('deviceId') || defaultDeviceId;
+    if (!selectedDeviceId && firstAvailableDeviceId) {
+      setSelectedDeviceId(firstAvailableDeviceId);
+    }
+  }, [selectedDeviceId, firstAvailableDeviceId]);
+
+  // Auto-populate Today's range if user navigated to /replay without from/to
+  useEffect(() => {
+    if (!from && !to && firstAvailableDeviceId) {
       const next = new URLSearchParams(searchParams);
-      next.set('deviceId', String(devId));
+      next.set('deviceId', String(firstAvailableDeviceId));
       next.set('from', dayjs().startOf('day').toISOString());
       next.set('to', dayjs().endOf('day').toISOString());
       setSearchParams(next, { replace: true });
     }
-  }, [from, to, searchParams, defaultDeviceId, setSearchParams]);
+  }, [from, to, firstAvailableDeviceId, searchParams, setSearchParams]);
+
+  const fetchReplayPositions = useCatchCallback(
+    async (devId, queryFrom, queryTo) => {
+      if (!devId || !queryFrom || !queryTo) return;
+      setLoading(true);
+      setPlaying(false);
+      try {
+        const query = new URLSearchParams({ deviceId: devId, from: queryFrom, to: queryTo });
+        const response = await fetchOrThrow(`/api/positions?${query.toString()}`);
+        const data = await response.json();
+        setIndex(0);
+        setPositions(Array.isArray(data) ? data : []);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const devId = Number(searchParams.get('deviceId')) || selectedDeviceId || firstAvailableDeviceId;
+    if (devId && from && to) {
+      setSelectedDeviceId(devId);
+      fetchReplayPositions(devId, from, to);
+    }
+  }, [searchParams, from, to, selectedDeviceId, firstAvailableDeviceId, fetchReplayPositions]);
+
+  const stepDay = useCallback(
+    (deltaDays) => {
+      const base = from ? dayjs(from) : dayjs();
+      const target = base.add(deltaDays, 'day');
+      if (target.startOf('day').isAfter(dayjs().startOf('day'))) return;
+      const devId = selectedDeviceId || firstAvailableDeviceId;
+      const next = new URLSearchParams(searchParams);
+      if (devId) next.set('deviceId', String(devId));
+      next.set('from', target.startOf('day').toISOString());
+      next.set('to', target.endOf('day').toISOString());
+      setSearchParams(next, { replace: true });
+    },
+    [from, selectedDeviceId, firstAvailableDeviceId, searchParams, setSearchParams],
+  );
+
+  const selectDateString = useCallback(
+    (yyyyMmDd) => {
+      if (!yyyyMmDd) return;
+      const target = dayjs(yyyyMmDd);
+      if (!target.isValid()) return;
+      const devId = selectedDeviceId || firstAvailableDeviceId;
+      const next = new URLSearchParams(searchParams);
+      if (devId) next.set('deviceId', String(devId));
+      next.set('from', target.startOf('day').toISOString());
+      next.set('to', target.endOf('day').toISOString());
+      setSearchParams(next, { replace: true });
+    },
+    [selectedDeviceId, firstAvailableDeviceId, searchParams, setSearchParams],
+  );
+
+  const isTodaySelected = useMemo(() => {
+    if (!from) return true;
+    return dayjs(from).isSame(dayjs(), 'day');
+  }, [from]);
 
   const deviceName = useSelector((state) => {
     if (selectedDeviceId) {
@@ -893,35 +894,18 @@ const ReplayPage = () => {
   );
 
   useEffect(() => {
-    if (!from && !to) {
-      setPositions([]);
-    }
-  }, [from, to]);
-
-  useEffect(() => {
     if (playing && positions.length > 0) {
       const interval = Math.max(40, Math.round(BASE_INTERVAL_MS / speed));
       const stepPerTick = Math.max(1, Math.round(speed / 10));
       timerRef.current = setInterval(() => {
-        setIndex((prev) => {
-          if (skipParked && parkedChapters.length > 0) {
-            const park = parkedChapters.find((c) => prev >= c.startIdx && prev < c.endIdx);
-            if (park) {
-              if (prev === park.startIdx && park.endIdx - park.startIdx > 1) {
-                return park.endIdx;
-              }
-              return park.resumeIdx;
-            }
-          }
-          return Math.min(prev + stepPerTick, positions.length - 1);
-        });
+        setIndex((prev) => Math.min(prev + stepPerTick, positions.length - 1));
       }, interval);
     } else {
       clearInterval(timerRef.current);
     }
 
     return () => clearInterval(timerRef.current);
-  }, [playing, speed, positions, skipParked, parkedChapters]);
+  }, [playing, speed, positions]);
 
   useEffect(() => {
     if (index >= positions.length - 1) {
@@ -970,6 +954,7 @@ const ReplayPage = () => {
     );
     return () => clearTimeout(timer);
   }, [currentPosition, showCard]);
+
   const activeParkedChapter = useMemo(
     () => parkedChapters.find((c) => clampedIndex >= c.startIdx && clampedIndex <= c.endIdx),
     [parkedChapters, clampedIndex],
@@ -980,7 +965,6 @@ const ReplayPage = () => {
     [chapters, clampedIndex],
   );
 
-  const currentChapter = activeChapterIdx >= 0 ? chapters[activeChapterIdx] : null;
   const nextChapter =
     activeChapterIdx >= 0 && activeChapterIdx + 1 < chapters.length
       ? chapters[activeChapterIdx + 1]
@@ -1033,17 +1017,11 @@ const ReplayPage = () => {
   const seekBy = useCallback(
     (direction) => {
       setIndex((prev) => {
-        if (direction > 0 && skipParked) {
-          const park = parkedChapters.find((c) => prev >= c.startIdx && prev < c.resumeIdx);
-          if (park) {
-            return park.resumeIdx;
-          }
-        }
         const target = prev + direction * seekFrames;
         return Math.min(Math.max(target, 0), positions.length - 1);
       });
     },
-    [seekFrames, positions.length, skipParked, parkedChapters],
+    [seekFrames, positions.length],
   );
 
   const togglePlay = useCallback(() => {
@@ -1055,17 +1033,11 @@ const ReplayPage = () => {
     }
   }, [playing, index, positions.length]);
 
-  const applySpeed = useCallback((value) => {
-    setCustomSpeed(value);
-    const parsed = parseFloat(value);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      setSpeed(Math.min(parsed, MAX_SPEED));
-    }
-  }, []);
-
-  const selectSpeed = useCallback((value) => {
-    setSpeed(value);
-    setCustomSpeed(String(value));
+  const cycleSpeed = useCallback(() => {
+    setSpeed((prev) => {
+      const idx = SPEED_CYCLE.indexOf(prev);
+      return SPEED_CYCLE[(idx + 1) % SPEED_CYCLE.length];
+    });
   }, []);
 
   useEffect(() => {
@@ -1096,30 +1068,6 @@ const ReplayPage = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [loaded, seekBy, togglePlay]);
 
-  const onShow = useCatchCallback(
-    async ({ deviceIds, from: queryFrom, to: queryTo }) => {
-      const deviceId = deviceIds.find(() => true) || selectedDeviceId || defaultDeviceId;
-      if (!deviceId) return;
-      setLoading(true);
-      setSelectedDeviceId(deviceId);
-      const query = new URLSearchParams({ deviceId, from: queryFrom, to: queryTo });
-      try {
-        const response = await fetchOrThrow(`/api/positions?${query.toString()}`);
-        setIndex(0);
-        const data = await response.json();
-        setPositions(data);
-        if (!data.length) {
-          setFilterOpen(true);
-          throw Error(t('sharedNoData'));
-        }
-        setFilterOpen(false);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [t, selectedDeviceId, defaultDeviceId],
-  );
-
   const handleDownload = () => {
     const query = new URLSearchParams({ deviceId: selectedDeviceId, from, to });
     window.location.assign(`/api/positions/kml?${query.toString()}`);
@@ -1128,7 +1076,7 @@ const ReplayPage = () => {
   // Whole-dock vertical swipe to expand/collapse Advanced Info Popup
   const dragRef = useRef({ active: false, startY: 0 });
   const onPointerDown = (e) => {
-    if (e.target.closest('button, input, a, .MuiSlider-root')) return;
+    if (e.target.closest('button, input, label, a, .MuiSlider-root')) return;
     const y = e.touches ? e.touches[0].clientY : e.clientY;
     dragRef.current = { active: true, startY: y };
   };
@@ -1166,7 +1114,7 @@ const ReplayPage = () => {
           onMouseDown={onPointerDown}
           onMouseUp={onPointerUp}
         >
-          {loaded && !filterOpen && (
+          {loaded && (
             <div
               className={classes.sheetHandleWrap}
               onClick={() => setShowCard((s) => !s)}
@@ -1176,7 +1124,7 @@ const ReplayPage = () => {
             </div>
           )}
 
-          {/* Row 1: Header (No caret; speed/parked badge shown ONLY in collapsed mode) */}
+          {/* Row 1: Vehicle Title + [ ‹ | Today · Oct 19 | › ] Direct Day/Date Picker + Download */}
           <div className={classes.headerRow}>
             <div className={classes.headerLeft}>
               <IconButton
@@ -1195,55 +1143,42 @@ const ReplayPage = () => {
               >
                 <span>{deviceName || t('reportReplay')}</span>
               </button>
-              {loaded && currentPosition && !showCard && (
-                <>
-                  {activeParkedChapter ? (
-                    <span className={classes.stateBadgeParked} data-testid="replay-parked-badge">
-                      <LocalParkingRoundedIcon sx={{ fontSize: 11 }} />
-                      <span>{`Parked · ${formatDurationShort(activeParkedChapter.durationMs)}`}</span>
-                    </span>
-                  ) : isCurrentlyAtRest ? (
-                    <span className={classes.stateBadgeRest} data-testid="replay-parked-badge">
-                      <LocalParkingRoundedIcon sx={{ fontSize: 11 }} />
-                      <span>Parked</span>
-                    </span>
-                  ) : (
-                    <span className={classes.stateBadgeDriving} data-testid="replay-speed-badge">
-                      <span className={classes.speedValue}>{speedNumeric}</span>
-                      <span className={classes.speedUnit}>{speedUnitStr}</span>
-                    </span>
-                  )}
-                </>
-              )}
             </div>
 
             <div className={classes.headerRight}>
-              {loaded && currentPosition && !showCard && (
-                <span className={classes.timestampText}>
-                  {dayjs(currentPosition.fixTime).format('h:mm:ss A')}
-                </span>
-              )}
-              {loaded && currentPosition && showCard && (
-                <>
-                  <button
-                    type="button"
-                    className={classes.miniLinkPill}
-                    onClick={() => navigate(`/position/${currentPosition.id}`)}
-                  >
-                    <InfoOutlinedIcon sx={{ fontSize: 12 }} />
-                    <span>Details</span>
-                  </button>
-                  <a
-                    className={classes.miniLinkPill}
-                    target="_blank"
-                    rel="noreferrer"
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${currentPosition.latitude}%2C${currentPosition.longitude}`}
-                  >
-                    <NearMeRoundedIcon sx={{ fontSize: 12 }} />
-                    <span>Maps</span>
-                  </a>
-                </>
-              )}
+              <div className={classes.dateStepperWrap} data-testid="replay-date-stepper">
+                <button
+                  type="button"
+                  data-testid="replay-prev-day"
+                  className={classes.dateStepArrowBtn}
+                  onClick={() => stepDay(-1)}
+                  title="Previous day"
+                >
+                  <ChevronLeftRoundedIcon sx={{ fontSize: 16 }} />
+                </button>
+                <label className={classes.dateCenterLabel} title="Tap to pick date">
+                  <span>{formatReplayDateLabel(from)}</span>
+                  <input
+                    type="date"
+                    data-testid="replay-date-input"
+                    className={classes.dateNativeInput}
+                    max={dayjs().format('YYYY-MM-DD')}
+                    value={from ? dayjs(from).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD')}
+                    onChange={(e) => selectDateString(e.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  data-testid="replay-next-day"
+                  className={classes.dateStepArrowBtn}
+                  onClick={() => stepDay(1)}
+                  disabled={isTodaySelected}
+                  title="Next day"
+                >
+                  <ChevronRightRoundedIcon sx={{ fontSize: 16 }} />
+                </button>
+              </div>
+
               {loaded && (
                 <Tooltip title="Download KML">
                   <IconButton
@@ -1255,19 +1190,30 @@ const ReplayPage = () => {
                   </IconButton>
                 </Tooltip>
               )}
-              <Tooltip title="Filter Range">
-                <IconButton
-                  className={cx(classes.iconBtnSmall, filterOpen && classes.iconBtnActive)}
-                  onClick={() => setFilterOpen((open) => !open)}
-                  size="small"
-                >
-                  <TuneRoundedIcon sx={{ fontSize: 15 }} />
-                </IconButton>
-              </Tooltip>
             </div>
           </div>
 
-          {loaded && !filterOpen && (
+          {loading && (
+            <div className={classes.emptyDayBox}>
+              <span>{`Loading ${formatReplayDateLabel(from)}…`}</span>
+              <CircularProgress size={16} />
+            </div>
+          )}
+
+          {!loading && !loaded && (
+            <div className={classes.emptyDayBox} data-testid="replay-empty-day">
+              <span>{`No recorded trips on ${formatReplayDateLabel(from)}.`}</span>
+              <button
+                type="button"
+                className={classes.chapterNextJumpBtn}
+                onClick={() => stepDay(-1)}
+              >
+                <span>Try previous day</span>
+              </button>
+            </div>
+          )}
+
+          {loaded && (
             <>
               {/* Integrated Non-Overlapping Advanced Info Popup */}
               <div
@@ -1282,13 +1228,34 @@ const ReplayPage = () => {
                   {currentPosition && (
                     <div className={classes.infoDrawerContent}>
                       <div className={classes.addressLine}>
-                        <span className={classes.addressDot} />
-                        <div className={classes.addressText}>
-                          <AddressValue
-                            latitude={currentPosition.latitude}
-                            longitude={currentPosition.longitude}
-                            originalAddress={currentPosition.address}
-                          />
+                        <div className={classes.addressLeft}>
+                          <span className={classes.addressDot} />
+                          <div className={classes.addressText}>
+                            <AddressValue
+                              latitude={currentPosition.latitude}
+                              longitude={currentPosition.longitude}
+                              originalAddress={currentPosition.address}
+                            />
+                          </div>
+                        </div>
+                        <div className={classes.miniLinkGroup}>
+                          <button
+                            type="button"
+                            className={classes.miniLinkPill}
+                            onClick={() => navigate(`/position/${currentPosition.id}`)}
+                          >
+                            <InfoOutlinedIcon sx={{ fontSize: 12 }} />
+                            <span>Details</span>
+                          </button>
+                          <a
+                            className={classes.miniLinkPill}
+                            target="_blank"
+                            rel="noreferrer"
+                            href={`https://www.google.com/maps/dir/?api=1&destination=${currentPosition.latitude}%2C${currentPosition.longitude}`}
+                          >
+                            <NearMeRoundedIcon sx={{ fontSize: 12 }} />
+                            <span>Maps</span>
+                          </a>
                         </div>
                       </div>
 
@@ -1364,108 +1331,101 @@ const ReplayPage = () => {
                 </div>
               </div>
 
-              {/* Row 2: Color-Coded Segmented Chapter Seekbar + Inline Chapter Context */}
-              <div className={classes.seekSection}>
-                <div className={classes.scrubberRow}>
-                  <div className={classes.segmentedTrackWrap} data-testid="replay-segmented-seekbar">
-                    <div className={classes.chapterSegmentsBar}>
-                      {(chapters.length > 0
-                        ? chapters
-                        : [{ type: 'drive', startIdx: 0, endIdx: Math.max(1, positions.length - 1) }]
-                      ).map((ch) => {
-                        const span = Math.max(1, ch.endIdx - ch.startIdx + 1);
-                        const isParked = ch.type === 'parked';
-                        return (
-                          <div
-                            key={`${ch.type}-${ch.startIdx}`}
-                            className={classes.chapterSegment}
-                            style={{
-                              flexGrow: span,
-                              backgroundColor: isParked
-                                ? isDark
-                                  ? 'rgba(251, 191, 36, 0.78)'
-                                  : 'rgba(217, 119, 6, 0.72)'
-                                : isDark
-                                  ? 'rgba(56, 189, 248, 0.28)'
-                                  : 'rgba(2, 132, 199, 0.22)',
-                            }}
-                          >
-                            {isParked && <span className={classes.chapterBookmarkTick} />}
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <Slider
-                      className={classes.slider}
-                      max={positions.length - 1}
-                      step={1}
-                      value={clampedIndex}
-                      onChange={(_, value) => setIndex(value)}
+              {/* Row 2: Clean, Less-Dense Telemetry Row (Unboxed status + quiet time on left; Next: Drive skip button on right) */}
+              {currentPosition && (
+                <div className={classes.telemetryStrip} data-testid="replay-telemetry-strip">
+                  <div className={classes.telemetryLeft}>
+                    <span
+                      className={classes.statusDot}
+                      style={{
+                        backgroundColor: activeParkedChapter
+                          ? '#FBBF24'
+                          : isCurrentlyAtRest
+                            ? '#38BDF8'
+                            : '#34D399',
+                      }}
                     />
-                  </div>
-                  <span className={classes.counterText}>
-                    {`${clampedIndex + 1}/${positions.length}`}
-                  </span>
-                </div>
-
-                {chapters.length > 1 && currentChapter && (
-                  <div className={classes.chapterMetaStrip} data-testid="replay-chapter-meta">
-                    <span className={classes.chapterCurrentInfo}>
-                      <span
-                        className={classes.chapterDot}
-                        style={{
-                          backgroundColor:
-                            currentChapter.type === 'parked' ? '#FBBF24' : '#38BDF8',
-                        }}
-                      />
-                      <span>
-                        {currentChapter.type === 'parked'
-                          ? `Parked ${formatDurationShort(currentChapter.durationMs)} (${dayjs(
-                              currentChapter.startTime,
-                            ).format('h:mm A')} – ${dayjs(currentChapter.endTime).format(
-                              'h:mm A',
-                            )})`
-                          : `Drive · ${dayjs(currentChapter.startTime).format('h:mm A')}`}
-                      </span>
-                    </span>
-
-                    {nextChapter && (
-                      <button
-                        type="button"
-                        data-testid="replay-next-chapter"
-                        className={classes.chapterNextJumpBtn}
-                        onClick={() => setIndex(nextChapter.startIdx)}
-                      >
-                        <span>
-                          {nextChapter.type === 'parked'
-                            ? `Next: Parked ${formatDurationShort(nextChapter.durationMs)}`
-                            : `Next: Drive ${dayjs(nextChapter.startTime).format('h:mm A')}`}
+                    {!showCard && (
+                      <>
+                        <span className={classes.stateTextPrimary} data-testid="replay-state-text">
+                          {activeParkedChapter
+                            ? `Parked · ${formatDurationShort(activeParkedChapter.durationMs)}`
+                            : isCurrentlyAtRest
+                              ? 'Parked'
+                              : `${speedNumeric} ${speedUnitStr}`}
                         </span>
-                        <FastForwardRoundedIcon sx={{ fontSize: 11 }} />
-                      </button>
+                        <span className={classes.stateSeparator}>·</span>
+                      </>
                     )}
+                    <span className={classes.timestampText} data-testid="replay-timestamp">
+                      {dayjs(currentPosition.fixTime).format('h:mm A')}
+                    </span>
                   </div>
-                )}
+
+                  {nextChapter && (
+                    <button
+                      type="button"
+                      data-testid="replay-next-chapter"
+                      className={classes.chapterNextJumpBtn}
+                      onClick={() => setIndex(nextChapter.startIdx)}
+                    >
+                      <span>
+                        {nextChapter.type === 'parked'
+                          ? `Next: Parked ${formatDurationShort(nextChapter.durationMs)}`
+                          : `Next: Drive ${dayjs(nextChapter.startTime).format('h:mm A')}`}
+                      </span>
+                      <FastForwardRoundedIcon sx={{ fontSize: 11 }} />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Row 3: Full-Width Color-Coded Segmented Chapter Seekbar */}
+              <div className={classes.scrubberRow}>
+                <div className={classes.segmentedTrackWrap} data-testid="replay-segmented-seekbar">
+                  <div className={classes.chapterSegmentsBar}>
+                    {(chapters.length > 0
+                      ? chapters
+                      : [{ type: 'drive', startIdx: 0, endIdx: Math.max(1, positions.length - 1) }]
+                    ).map((ch) => {
+                      const span = Math.max(1, ch.endIdx - ch.startIdx + 1);
+                      const isParked = ch.type === 'parked';
+                      return (
+                        <div
+                          key={`${ch.type}-${ch.startIdx}`}
+                          className={classes.chapterSegment}
+                          style={{
+                            flexGrow: span,
+                            backgroundColor: isParked
+                              ? isDark
+                                ? 'rgba(251, 191, 36, 0.78)'
+                                : 'rgba(217, 119, 6, 0.72)'
+                              : isDark
+                                ? 'rgba(56, 189, 248, 0.28)'
+                                : 'rgba(2, 132, 199, 0.22)',
+                          }}
+                        >
+                          {isParked && <span className={classes.chapterBookmarkTick} />}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <Slider
+                    className={classes.slider}
+                    max={positions.length - 1}
+                    step={1}
+                    value={clampedIndex}
+                    onChange={(_, value) => setIndex(value)}
+                  />
+                </div>
               </div>
 
-              {/* Row 3: Balanced Bottom Transport Row (Left: Skip Park | Center: Uniform Circular Controls | Right: Speed) */}
+              {/* Row 4: Bottom Transport Row — Non-Tappable Counter Pill | M3 Stadium Pill Play | 1-Tap Cycle Speed */}
               <div className={classes.controlsRow}>
                 <div className={classes.controlsLeftSlot}>
-                  <button
-                    type="button"
-                    data-testid="replay-autoskip-toggle"
-                    className={cx(
-                      classes.autoSkipChip,
-                      skipParked && classes.autoSkipChipActive,
-                    )}
-                    onClick={() => setSkipParked((s) => !s)}
-                    title="Automatically fast-forward parked stretches longer than 5 minutes"
-                  >
-                    <span>Skip</span>
-                    <span className={classes.parkingSignGlyph} aria-hidden="true">
-                      P
-                    </span>
-                  </button>
+                  <span className={classes.counterPill} data-testid="replay-counter-pill">
+                    {`${clampedIndex + 1}/${positions.length}`}
+                  </span>
                 </div>
 
                 <div className={classes.transportGroup} data-testid="replay-transport-group">
@@ -1522,78 +1482,17 @@ const ReplayPage = () => {
                 <div className={classes.controlsRightSlot}>
                   <button
                     type="button"
-                    data-testid="replay-speed-trigger"
-                    className={classes.speedTriggerBtn}
-                    onClick={() => setSpeedDrawerOpen((o) => !o)}
+                    data-testid="replay-speed-cycle"
+                    className={classes.speedCycleBtn}
+                    onClick={cycleSpeed}
+                    title="Tap to cycle playback speed (1x → 2x → 4x → 8x)"
                   >
                     <span>{`${speed}x`}</span>
-                    <KeyboardArrowDownRoundedIcon
-                      sx={{
-                        fontSize: 14,
-                        transition: 'transform 180ms ease',
-                        transform: speedDrawerOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                      }}
-                    />
                   </button>
-                </div>
-              </div>
-
-              {/* Smoothly Expandable Speed Presets (1x, 1.5x, 2x, 3x, 4x, 8x, 16x) + Custom Nx Input */}
-              <div
-                className={classes.speedExpandDrawer}
-                data-testid="replay-speed-selector"
-                style={{
-                  gridTemplateRows: speedDrawerOpen ? '1fr' : '0fr',
-                  opacity: speedDrawerOpen ? 1 : 0,
-                }}
-              >
-                <div className={classes.speedExpandInner}>
-                  <div className={classes.speedDrawerRow}>
-                    {SPEED_PRESETS.map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        className={cx(
-                          classes.speedChip,
-                          speed === preset && classes.speedChipActive,
-                        )}
-                        onClick={() => selectSpeed(preset)}
-                      >
-                        {`${preset}x`}
-                      </button>
-                    ))}
-                    <label className={classes.customSpeedBox}>
-                      <input
-                        className={classes.customSpeedInput}
-                        type="text"
-                        inputMode="decimal"
-                        aria-label="Custom playback speed"
-                        value={customSpeed}
-                        onChange={(event) => applySpeed(event.target.value)}
-                        onBlur={() => setCustomSpeed(String(speed))}
-                      />
-                      <span className={classes.customSpeedSuffix}>x</span>
-                    </label>
-                  </div>
                 </div>
               </div>
             </>
           )}
-
-          {/* Expandable Filter Panel when !loaded or filterOpen */}
-          <div
-            className={classes.filterCollapse}
-            style={{
-              gridTemplateRows: !loaded || filterOpen ? '1fr' : '0fr',
-              opacity: !loaded || filterOpen ? 1 : 0,
-            }}
-          >
-            <div className={classes.filterInner}>
-              <div style={{ paddingTop: 6 }}>
-                <ReportFilter onShow={onShow} deviceType="single" loading={loading} />
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </div>
