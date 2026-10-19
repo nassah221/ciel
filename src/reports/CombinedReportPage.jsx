@@ -44,6 +44,7 @@ import SinotrackCommandPanel from '../common/components/SinotrackCommandPanel';
 import { COMMAND_AUDIT_EVENT, getRecordedCommands } from '../common/util/commandAuditLog';
 import {
   buildReportCacheKey,
+  coalesceTripsAndStops,
   getCachedReport,
   getCachedTripRoute,
   setCachedReport,
@@ -333,11 +334,13 @@ const CombinedReportPage = () => {
 
         if (cancelled) return;
 
-        const safeTrips = Array.isArray(tripsData) ? [...tripsData].reverse() : [];
+        const { trips: safeTrips, stops: safeStops } = coalesceTripsAndStops(
+          tripsData,
+          stopsData,
+          eventsData,
+        );
         const safeDaily = Array.isArray(dailyData) ? [...dailyData].reverse() : [];
-        const safeStops = Array.isArray(stopsData) ? [...stopsData].reverse() : [];
         const safeEvents = Array.isArray(eventsData) ? [...eventsData].reverse() : [];
-
         setTrips(safeTrips);
         setDailyRows(safeDaily);
         setStops(safeStops);
@@ -2017,7 +2020,12 @@ const CombinedReportPage = () => {
               ) : (
                 dailyRows.map((row, idx) => {
                   const distVal = distanceFromMeters(row.distance || 0, distanceUnit).toFixed(1);
-                  const maxSpd = Math.round(speedFromKnots(row.maxSpeed || 0, speedUnit));
+                  const dayTripsMaxKnots = trips
+                    .filter((tr) => dayjs(tr.startTime).isSame(dayjs(row.startTime), 'day'))
+                    .reduce((mx, tr) => Math.max(mx, tr.maxSpeed || 0), 0);
+                  const maxSpd = Math.round(
+                    speedFromKnots(Math.max(row.maxSpeed || 0, dayTripsMaxKnots), speedUnit),
+                  );
                   const avgSpd = Math.round(speedFromKnots(row.averageSpeed || 0, speedUnit));
                   const isToday = dayjs(row.startTime).isSame(dayjs(), 'day');
                   return (

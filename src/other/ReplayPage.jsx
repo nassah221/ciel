@@ -57,8 +57,10 @@ const getCompassCardinal = (deg) => {
 
 const isPositionAtRest = (pos) => {
   if (!pos) return false;
+  // While ACC (ignition) is ON, the vehicle is in an active driving trip even if stopped in traffic
+  if (pos.attributes?.ignition === true) return false;
   const speedKmh = (pos.speed || 0) * 1.852;
-  return speedKmh < 1.5;
+  return pos.attributes?.ignition === false || speedKmh < 1.5;
 };
 
 const formatDurationShort = (ms) => {

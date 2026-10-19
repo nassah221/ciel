@@ -30,4 +30,12 @@
     <!-- Stationary GPS jitter filter (< 25m drift between heartbeats snaps to last valid coordinate) -->
     <entry key="coordinates.filter">true</entry>
     <entry key="coordinates.minError">25</entry>
+
+    <!-- Trip & Stop Detection: Always compute real maxSpeed (fastThreshold=1yr) and only end trip after 5m (300s) ACC OFF -->
+    <entry key="report.fastThreshold">31536000</entry>
+    <entry key="report.trip.newLogic">false</entry>
+    <entry key="report.trip.useIgnition">false</entry>
+    <entry key="report.trip.minimalParkingDuration">300</entry>
+    <entry key="report.trip.minimalTripDuration">60</entry>
+    <entry key="report.trip.minimalTripDistance">100</entry>
 </properties>
