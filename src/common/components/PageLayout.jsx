@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -19,6 +19,9 @@ import MenuIcon from '@mui/icons-material/Menu';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from './LocalizationProvider';
 import BackIcon from './BackIcon';
+
+// WCAG 2.5.5 / Material: minimum touch target.
+const MIN_TAP_SIZE = 44;
 
 const useStyles = makeStyles()((theme, { miniVariant }) => ({
   root: {
@@ -144,6 +147,58 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
 
   const toggleDrawer = () => setMiniVariant(!miniVariant);
 
+  // --- Settings sub-tab strip -------------------------------------------
+  // The strip is a horizontal scroller on narrow phones. Track which edges
+  // still hide content so only those edges get a fade, and keep the active
+  // tab scrolled into view when the route changes.
+  const stripRef = useRef(null);
+  const [stripEdges, setStripEdges] = useState({ start: false, end: false });
+
+  useEffect(() => {
+    const el = stripRef.current;
+    if (!el) return undefined;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      setStripEdges({ start: el.scrollLeft > 2, end: max > 2 && el.scrollLeft < max - 2 });
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    Array.from(el.children).forEach((child) => observer.observe(child));
+    return () => {
+      el.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  }, [isSettingsSection, desktop, settingsSubtabs.length]);
+
+  useEffect(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    const active = el.querySelector('[data-active="true"]');
+    if (!active) return;
+    const stripRect = el.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    let delta = 0;
+    if (activeRect.left < stripRect.left + 8) {
+      delta = activeRect.left - stripRect.left - 8;
+    } else if (activeRect.right > stripRect.right - 8) {
+      delta = activeRect.right - stripRect.right + 8;
+    }
+    if (delta !== 0) {
+      el.scrollBy({ left: delta, behavior: 'smooth' });
+    }
+  }, [location.pathname]);
+
+  const stripMask = [
+    stripEdges.start
+      ? 'linear-gradient(to right, transparent 0, #000 28px)'
+      : 'linear-gradient(to right, #000 0, #000 100%)',
+    stripEdges.end
+      ? 'linear-gradient(to right, #000 calc(100% - 32px), transparent 100%)'
+      : 'linear-gradient(to right, #000 0, #000 100%)',
+  ].join(', ');
+
   return (
     <div className={classes.root}>
       {desktop ? (
@@ -158,7 +213,9 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                 <IconButton
                   color="inherit"
                   edge="start"
-                  sx={{ mr: 2 }}
+                  aria-label="Back to map"
+                  title="Back to map"
+                  sx={{ mr: 2, width: MIN_TAP_SIZE, height: MIN_TAP_SIZE }}
                   onClick={() => navigate('/')}
                 >
                   <BackIcon />
@@ -169,7 +226,13 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
             <IconButton
               color="inherit"
               edge="start"
-              sx={{ ml: miniVariant ? -2 : 'auto' }}
+              aria-label={miniVariant ? 'Expand navigation drawer' : 'Collapse navigation drawer'}
+              title={miniVariant ? 'Expand navigation drawer' : 'Collapse navigation drawer'}
+              sx={{
+                ml: miniVariant ? -2 : 'auto',
+                width: MIN_TAP_SIZE,
+                height: MIN_TAP_SIZE,
+              }}
               onClick={toggleDrawer}
             >
               {miniVariant !== (theme.direction === 'rtl') ? (
@@ -198,7 +261,9 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
             <IconButton
               color="inherit"
               edge="start"
-              sx={{ mr: 2 }}
+              aria-label="Open navigation menu"
+              title="Open navigation menu"
+              sx={{ mr: 2, width: MIN_TAP_SIZE, height: MIN_TAP_SIZE }}
               onClick={() => setOpenDrawer(true)}
             >
               <MenuIcon />
@@ -207,18 +272,25 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
           </Toolbar>
           {isSettingsSection && (
             <Box
+              ref={stripRef}
+              data-testid="settings-subtabs"
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 0.65,
+                gap: 0.5,
                 overflowX: 'auto',
                 overflowY: 'hidden',
                 touchAction: 'pan-x',
                 overscrollBehaviorX: 'contain',
-                px: 1.5,
-                pb: 1,
+                scrollPaddingInline: 8,
+                px: 1,
+                py: 0.5,
                 borderBottom: `1px solid ${tok.hairline}`,
                 '&::-webkit-scrollbar': { display: 'none' },
+                // Edge fade: only the side that still has hidden content is
+                // masked, so the strip visibly reads as scrollable.
+                WebkitMaskImage: stripMask,
+                maskImage: stripMask,
               }}
             >
               {settingsSubtabs.map((tab) => {
@@ -228,12 +300,14 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                     key={tab.path}
                     component="button"
                     type="button"
+                    data-active={active ? 'true' : 'false'}
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => navigate(tab.path)}
                     sx={{
                       appearance: 'none',
                       cursor: 'pointer',
-                      height: 29,
-                      px: 1.35,
+                      minHeight: MIN_TAP_SIZE,
+                      px: 1.15,
                       borderRadius: 999,
                       border: active
                         ? `1.5px solid ${tok.accent.text}`

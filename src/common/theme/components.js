@@ -1,4 +1,5 @@
 import { switchClasses } from '@mui/material/Switch';
+import { snackbarClasses } from '@mui/material/Snackbar';
 
 export default {
   MuiUseMediaQuery: {
@@ -37,7 +38,7 @@ export default {
   MuiOutlinedInput: {
     styleOverrides: {
       root: ({ theme }) => ({
-        borderRadius: 14,
+        borderRadius: 16,
         backgroundColor:
           theme.palette.mode === 'dark'
             ? 'rgba(255, 255, 255, 0.04)'
@@ -63,7 +64,8 @@ export default {
         letterSpacing: '-0.01em',
       },
       sizeMedium: {
-        height: '40px',
+        // 44px = 44px minimum touch target (WCAG 2.5.5 / Material a11y).
+        height: '44px',
       },
       // Every filled button in the app uses the brand fill + near-black label
       // (8.99:1) so custom buttons and stock MUI buttons are visually identical.
@@ -83,18 +85,26 @@ export default {
   },
   MuiSwitch: {
     styleOverrides: {
-      // Stateful control tone: a deeper step of the brand hue so the white
-      // thumb stays legible in both modes (4.10:1 dark / 5.93:1 light).
+      // Stateful control tone: a deeper step of the brand hue so the white thumb
+      // stays legible in both modes (4.10:1 dark / 5.93:1 light).
+      //
+      // MUI v9 DOM shape:
+      //   span.MuiSwitch-root
+      //     span.MuiSwitch-switchBase.Mui-checked   <- the thumb wrapper
+      //       span.MuiSwitch-thumb                  <- the visible circle
+      //     span.MuiSwitch-track                    <- sibling of the switchBase
+      // The `checked` class lives on the switchBase, NOT on the root, and the
+      // track is a sibling of it — so both rules have to be anchored there.
       root: ({ theme }) => ({
-        [`&.${switchClasses.checked}`]: {
+        [`& .${switchClasses.switchBase}.${switchClasses.checked} + .${switchClasses.track}`]: {
+          backgroundColor: theme.tokens.accent.control,
+          opacity: 1,
+        },
+      }),
+      switchBase: ({ theme }) => ({
+        [`&.${switchClasses.checked} .${switchClasses.thumb}`]: {
+          backgroundColor: theme.tokens.accent.onControl,
           color: theme.tokens.accent.onControl,
-          [`& .${switchClasses.thumb}`]: {
-            color: theme.tokens.accent.onControl,
-          },
-          [`& .${switchClasses.track}`]: {
-            backgroundColor: theme.tokens.accent.control,
-            opacity: 1,
-          },
         },
       }),
     },
@@ -159,6 +169,22 @@ export default {
         vertical: 'bottom',
         horizontal: 'center',
       },
+    },
+    styleOverrides: {
+      // On mobile the bottom navigation is `dimensions.bottomBarHeight` tall and
+      // sits flush with the viewport bottom, so a bottom-anchored snackbar ends
+      // up *behind* the nav bar. Lift the whole snackbar root by the nav height
+      // on small screens; from `md` up there is no bottom nav, so MUI's default
+      // offset (24px from `sm`) is kept.
+      // Scoped to the bottom anchor class so a future top-anchored snackbar
+      // does not get both `top` and `bottom` set (which would stretch it).
+      root: ({ theme }) => ({
+        [`&.${snackbarClasses.anchorOriginBottomCenter}`]: {
+          [theme.breakpoints.down('md')]: {
+            bottom: `${theme.dimensions.bottomBarHeight}px`,
+          },
+        },
+      }),
     },
   },
   MuiTooltip: {

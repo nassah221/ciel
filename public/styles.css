@@ -50,8 +50,8 @@ body {
 }
 
 .maplibregl-ctrl-group button {
-  width: 36px !important;
-  height: 36px !important;
+  width: 44px !important;
+  height: 44px !important;
   background-color: transparent !important;
   transition: background-color 150ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
@@ -126,9 +126,101 @@ body[data-theme="dark"] .maplibregl-ctrl-group button:disabled > span.maplibregl
     margin-top: 6px !important;
   }
   .maplibregl-ctrl-group button {
-    width: 32px !important;
-    height: 32px !important;
+    width: 44px !important;
+    height: 44px !important;
   }
+}
+
+/* ==========================================================================
+   Reduced motion
+   ==========================================================================
+   `prefers-reduced-motion: reduce` has to disable *large surface* motion,
+   not just the tactile press feedback:
+     - the bottom sheet drag physics (the whole sheet tracks the finger)
+     - the `grid-template-rows: 0fr -> 1fr` drawer unfolds (180-280ms)
+     - the Replay chapter-seekbar `scaleY(1.75)` inflation
+     - the `sectionReveal` / `barGrowUp` keyframes
+
+   Why `0.01ms` and not `none` / `0s`:
+     MUI's Grow / Fade / Dialog wait for a `transitionend` (or `animationend`)
+     event before they consider themselves "entered". `transition: none`
+     swallows that event and leaves dialogs, menus and popovers stuck
+     half-open. A 0.01ms transition still fires the event, it just completes
+     instantly.
+
+   Why `!important`:
+     The app writes inline `style.transition` / `style.animation` values (the
+     bottom sheet scrubs its own height, the drawers set their own
+     `grid-template-rows` transition). Inline declarations beat a normal
+     stylesheet rule, so the reset has to be `!important` to reach them.
+
+   The sheet drag keeps working: the drag itself writes `style.height`
+   directly with `transition: none`, and the detent snap afterwards is
+   reduced to an instant jump instead of a 180ms slide.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  /* The MapLibre control pills carry their own `!important` transition, which
+     out-specifies the universal reset above. Restate it here (same file, same
+     specificity, later in source order) and drop the press-scale so the map
+     controls do not zoom under the finger either. */
+  .maplibregl-ctrl-group button {
+    transition-duration: 0.01ms !important;
+  }
+
+  .maplibregl-ctrl-group button:active {
+    transform: none !important;
+  }
+
+  /* A loading spinner still has to say "working", so MUI's CircularProgress
+     keeps a (slower) rotation instead of freezing into a static arc. Same
+     decision as the boot loader in index.html. */
+  .MuiCircularProgress-root {
+    animation-duration: 3s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* ==========================================================================
+   Keyboard focus visibility
+   ==========================================================================
+   MUI's ButtonBase resets the user-agent focus ring with `outline: 0`, and
+   this app disables ripples (`disableRipple`), so a keyboard-focused
+   Button / IconButton / Tab had *no* visible focus indicator at all.
+   Paint an explicit brand-cyan ring instead.
+
+   The ring is inset on Tabs because `MuiTabs` clips its overflow and an
+   outset ring would be cut in half.
+   ========================================================================== */
+.MuiButton-root:focus-visible,
+.MuiIconButton-root:focus-visible,
+.MuiButtonBase-root:focus-visible,
+.MuiMenuItem-root:focus-visible,
+.MuiTab-root:focus-visible,
+button:focus-visible,
+a:focus-visible,
+[role='button']:focus-visible,
+[role='tab']:focus-visible,
+[role='menuitem']:focus-visible {
+  outline: 2px solid #38bdf8 !important;
+  outline-offset: 2px !important;
+}
+
+.MuiTab-root:focus-visible {
+  outline-offset: -2px !important;
 }
 
 @keyframes sectionReveal {

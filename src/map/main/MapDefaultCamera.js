@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { usePreference } from '../../common/util/preferences';
 import { map } from '../core/MapView';
 import { toMapCoordinates } from '../core/mapUtil';
+import { openingZoom } from '../core/mapZoom';
 
 const MapDefaultCamera = ({ filteredPositions }) => {
   const selectedDeviceId = useSelector((state) => state.devices.selectedId);
@@ -22,7 +23,7 @@ const MapDefaultCamera = ({ filteredPositions }) => {
       if (position) {
         map.jumpTo({
           center: toMapCoordinates(position.longitude, position.latitude),
-          zoom: Math.max(defaultZoom > 0 ? defaultZoom : map.getZoom(), 10),
+          zoom: openingZoom(defaultZoom > 0 ? defaultZoom : map.getZoom()),
         });
         setInitialized(true);
       }
@@ -52,7 +53,7 @@ const MapDefaultCamera = ({ filteredPositions }) => {
           const [individual] = coordinates;
           map.jumpTo({
             center: individual,
-            zoom: Math.max(defaultZoom > 0 ? defaultZoom : map.getZoom(), 10),
+            zoom: openingZoom(defaultZoom > 0 ? defaultZoom : map.getZoom()),
           });
           setInitialized(true);
         }

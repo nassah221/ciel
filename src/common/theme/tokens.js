@@ -62,6 +62,7 @@ export const buildTokens = (darkMode) => {
         fill: '#34D399',
         text: '#34D399',
         soft: 'rgba(52, 211, 153, 0.15)',
+        softHover: 'rgba(52, 211, 153, 0.24)',
         border: 'rgba(52, 211, 153, 0.40)',
       }
     : {
@@ -70,6 +71,7 @@ export const buildTokens = (darkMode) => {
         fill: '#059669',
         text: '#047857',
         soft: 'rgba(5, 150, 105, 0.10)',
+        softHover: 'rgba(5, 150, 105, 0.18)',
         border: 'rgba(5, 150, 105, 0.32)',
       };
 
@@ -80,6 +82,7 @@ export const buildTokens = (darkMode) => {
         fill: '#FBBF24',
         text: '#FBBF24',
         soft: 'rgba(251, 191, 36, 0.15)',
+        softHover: 'rgba(251, 191, 36, 0.24)',
         border: 'rgba(251, 191, 36, 0.38)',
       }
     : {
@@ -88,6 +91,7 @@ export const buildTokens = (darkMode) => {
         fill: '#D97706',
         text: '#92400E',
         soft: 'rgba(217, 119, 6, 0.10)',
+        softHover: 'rgba(217, 119, 6, 0.18)',
         border: 'rgba(217, 119, 6, 0.32)',
       };
 
@@ -98,6 +102,7 @@ export const buildTokens = (darkMode) => {
         fill: '#FB7185',
         text: '#FB7185',
         soft: 'rgba(251, 113, 133, 0.16)',
+        softHover: 'rgba(251, 113, 133, 0.25)',
         border: 'rgba(251, 113, 133, 0.40)',
       }
     : {
@@ -106,6 +111,7 @@ export const buildTokens = (darkMode) => {
         fill: '#E11D48',
         text: '#BE123C',
         soft: 'rgba(225, 29, 72, 0.10)',
+        softHover: 'rgba(225, 29, 72, 0.18)',
         border: 'rgba(225, 29, 72, 0.32)',
       };
 
@@ -115,6 +121,7 @@ export const buildTokens = (darkMode) => {
         onSolid: ink,
         text: '#94A3B8',
         soft: 'rgba(148, 163, 184, 0.14)',
+        softHover: 'rgba(148, 163, 184, 0.22)',
         border: 'rgba(148, 163, 184, 0.26)',
       }
     : {
@@ -122,6 +129,7 @@ export const buildTokens = (darkMode) => {
         onSolid: paper,
         text: '#64748B',
         soft: 'rgba(100, 116, 139, 0.12)',
+        softHover: 'rgba(100, 116, 139, 0.20)',
         border: 'rgba(100, 116, 139, 0.28)',
       };
 

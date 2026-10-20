@@ -30,6 +30,35 @@ const styleCustom = ({ tiles, minZoom, maxZoom, attribution, scheme }) => {
   };
 };
 
+/**
+ * The dark counterpart of a light map style.
+ *
+ * A bright Google/OSM road map inside a dark app is a flashbang — it is the single
+ * loudest thing on screen and it breaks the tonal system the rest of the UI holds.
+ * `locationIqDark` is a true dark vector style (it needs no API key of our own —
+ * `useMapStyles` ships a public default), so it is the dark counterpart for every
+ * light road style.
+ *
+ * Satellite and hybrid are already dark by nature and need no variant.
+ */
+export const DARK_MAP_STYLE_ID = 'locationIqDark';
+
+export const darkVariantOfStyle = (styleId) => {
+  switch (styleId) {
+    case 'googleRoad':
+    case 'locationIqStreets':
+    case 'osm':
+    case 'openFreeMap':
+    case 'openTopoMap':
+    case 'mapTilerBasic':
+    case 'mapTilerHybrid':
+      return DARK_MAP_STYLE_ID;
+    default:
+      // satellite / hybrid / locationIqDark / custom — already dark or unmatched
+      return styleId;
+  }
+};
+
 export default () => {
   const t = useTranslation();
 

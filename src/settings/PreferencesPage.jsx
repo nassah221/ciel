@@ -22,6 +22,7 @@ import {
   TextField,
   createFilterOptions,
   Button,
+  Switch,
   useTheme,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -51,6 +52,25 @@ const deviceFields = [
   { id: 'driverUniqueId', name: 'sharedDriver' },
   { id: 'motion', name: 'positionMotion' },
 ];
+
+// WCAG 2.5.5 / Material: minimum touch target.
+const MIN_TAP_SIZE = 44;
+
+// Form controls are rendered at MUI's `small` size by default (40px tall).
+// Grow them to a 44px touch target without changing the field proportions.
+// `&&` is required to win the specificity battle against MUI's own
+// `.MuiSelect-select { min-height: 1.4375em }` rule.
+const fieldSx = {
+  '&& .MuiSelect-select': {
+    minHeight: MIN_TAP_SIZE,
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
+  '&& .MuiInputBase-input': {
+    minHeight: MIN_TAP_SIZE,
+  },
+};
 
 const PreferencesPage = () => {
   const { classes } = useSettingsStyles();
@@ -138,7 +158,7 @@ const PreferencesPage = () => {
             size="small"
             disableElevation
             startIcon={<CachedIcon fontSize="small" />}
-            sx={{ whiteSpace: 'nowrap', flexShrink: 0, ml: 1.5 }}
+            sx={{ whiteSpace: 'nowrap', flexShrink: 0, ml: 1.5, minHeight: MIN_TAP_SIZE }}
             onClick={() => {
               window.location.href = `/?v=${Date.now()}`;
             }}
@@ -174,6 +194,7 @@ const PreferencesPage = () => {
                       }
                     }}
                     multiple
+                    sx={fieldSx}
                   >
                     {mapStyles.map((style) => (
                       <MenuItem key={style.id} value={style.id}>
@@ -205,6 +226,7 @@ const PreferencesPage = () => {
                       }
                     }}
                     multiple
+                    sx={fieldSx}
                   >
                     {mapOverlays.map((overlay) => (
                       <MenuItem key={overlay.id} value={overlay.id}>
@@ -259,6 +281,10 @@ const PreferencesPage = () => {
                   renderInput={(params) => (
                     <TextField {...params} label={t('attributePopupInfo')} />
                   )}
+                  sx={{
+                    '&& .MuiChip-root': { minHeight: MIN_TAP_SIZE },
+                    '&& .MuiInputBase-input': { minHeight: MIN_TAP_SIZE },
+                  }}
                 />
                 <FormControl>
                   <InputLabel>{t('mapLiveRoutes')}</InputLabel>
@@ -268,6 +294,7 @@ const PreferencesPage = () => {
                     onChange={(e) =>
                       setAttributes({ ...attributes, mapLiveRoutes: e.target.value })
                     }
+                    sx={fieldSx}
                   >
                     <MenuItem value="none">{t('sharedDisabled')}</MenuItem>
                     <MenuItem value="selected">{t('deviceSelected')}</MenuItem>
@@ -280,6 +307,7 @@ const PreferencesPage = () => {
                     label={t('mapDirection')}
                     value={attributes.mapDirection || 'selected'}
                     onChange={(e) => setAttributes({ ...attributes, mapDirection: e.target.value })}
+                    sx={fieldSx}
                   >
                     <MenuItem value="none">{t('sharedDisabled')}</MenuItem>
                     <MenuItem value="selected">{t('deviceSelected')}</MenuItem>
@@ -290,6 +318,7 @@ const PreferencesPage = () => {
                   <FormControlLabel
                     control={
                       <Checkbox
+                        sx={{ minWidth: MIN_TAP_SIZE, minHeight: MIN_TAP_SIZE }}
                         checked={
                           attributes.hasOwnProperty('mapFollow') ? attributes.mapFollow : false
                         }
@@ -303,6 +332,7 @@ const PreferencesPage = () => {
                   <FormControlLabel
                     control={
                       <Checkbox
+                        sx={{ minWidth: MIN_TAP_SIZE, minHeight: MIN_TAP_SIZE }}
                         checked={
                           attributes.hasOwnProperty('mapCluster') ? attributes.mapCluster : true
                         }
@@ -316,6 +346,7 @@ const PreferencesPage = () => {
                   <FormControlLabel
                     control={
                       <Checkbox
+                        sx={{ minWidth: MIN_TAP_SIZE, minHeight: MIN_TAP_SIZE }}
                         checked={
                           attributes.hasOwnProperty('mapOnSelect') ? attributes.mapOnSelect : true
                         }
@@ -327,6 +358,18 @@ const PreferencesPage = () => {
                     label={t('mapOnSelect')}
                   />
                 </FormGroup>
+                <FormControlLabel
+                  sx={{ mt: 1 }}
+                  control={
+                    <Switch
+                      sx={{ minWidth: MIN_TAP_SIZE, minHeight: MIN_TAP_SIZE }}
+                      checked={attributes.hasOwnProperty('mapDark') ? attributes.mapDark : true}
+                      onChange={(e) => setAttributes({ ...attributes, mapDark: e.target.checked })}
+                      slotProps={{ input: { 'aria-label': 'Dark map in dark mode' } }}
+                    />
+                  }
+                  label="Dark map in dark mode"
+                />
               </AccordionDetails>
             </Accordion>
             <Accordion>
@@ -395,6 +438,7 @@ const PreferencesPage = () => {
                 setTokenExpiration(e.target.value);
                 setToken(null);
               }}
+              sx={{ '& .MuiInputBase-input': { minHeight: MIN_TAP_SIZE } }}
             />
             <FormControl>
               <OutlinedInput
@@ -409,6 +453,9 @@ const PreferencesPage = () => {
                       <IconButton
                         size="small"
                         edge="end"
+                        aria-label="Generate API token"
+                        title="Generate API token"
+                        sx={{ width: MIN_TAP_SIZE, height: MIN_TAP_SIZE }}
                         onClick={generateToken}
                         disabled={!!token}
                       >
@@ -417,6 +464,9 @@ const PreferencesPage = () => {
                       <IconButton
                         size="small"
                         edge="end"
+                        aria-label="Copy API token"
+                        title="Copy API token"
+                        sx={{ width: MIN_TAP_SIZE, height: MIN_TAP_SIZE }}
                         onClick={() => navigator.clipboard.writeText(token)}
                         disabled={!token}
                       >
@@ -447,21 +497,43 @@ const PreferencesPage = () => {
                   label={t('settingsConnection')}
                   disabled
                 />
-                <Button variant="outlined" color="primary" onClick={() => navigate('/emulator')}>
+                <Button
+                  variant="outlined"
+                  color="primary"
+                  sx={{ minHeight: MIN_TAP_SIZE }}
+                  onClick={() => navigate('/emulator')}
+                >
                   {t('sharedEmulator')}
                 </Button>
                 {admin && (
-                  <Button variant="outlined" color="error" onClick={handleReboot}>
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    sx={{ minHeight: MIN_TAP_SIZE }}
+                    onClick={handleReboot}
+                  >
                     {t('serverReboot')}
                   </Button>
                 )}
               </AccordionDetails>
             </Accordion>
             <div className={classes.buttons}>
-              <Button type="button" color="primary" variant="outlined" onClick={() => navigate(-1)}>
+              <Button
+                type="button"
+                color="primary"
+                variant="outlined"
+                sx={{ minHeight: MIN_TAP_SIZE }}
+                onClick={() => navigate(-1)}
+              >
                 {t('sharedCancel')}
               </Button>
-              <Button type="button" color="primary" variant="contained" onClick={handleSave}>
+              <Button
+                type="button"
+                color="primary"
+                variant="contained"
+                sx={{ minHeight: MIN_TAP_SIZE }}
+                onClick={handleSave}
+              >
                 {t('sharedSave')}
               </Button>
             </div>

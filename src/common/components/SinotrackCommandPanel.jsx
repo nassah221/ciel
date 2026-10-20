@@ -35,6 +35,52 @@ import { mapIconKey, mapIcons } from '../../map/core/preloadImages';
 const PASSWORD_KEY = 'sinotrack_tracker_password';
 const KNOTS_PER_KMH = 1.852;
 
+/**
+ * WCAG 2.5.5 / Material — 44x44 minimum touch target.
+ *
+ * The visual box of these controls is intentionally dense, so the *hit* area is
+ * grown with a transparent pseudo-element instead of padding the button (which
+ * would change the layout). The pseudo-element is centred on the control, so a
+ * control only needs to be 44px wide in one axis to be compliant.
+ */
+const HIT_44 = {
+  position: 'relative',
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    width: 'max(100%, 44px)',
+    height: 44,
+    transform: 'translate(-50%, -50%)',
+  },
+};
+
+/** 44px tall input (MUI small inputs are 40px). */
+const INPUT_44 = {
+  '& .MuiInputBase-root': { minHeight: 44 },
+  '& .MuiInputBase-input': { height: 44, boxSizing: 'border-box' },
+};
+
+/** WCAG 2.5.5 — the switch track is 24px tall, so grow the hit area only. */
+const SWITCH_44 = {
+  '&.MuiSwitch-root': {
+    position: 'relative',
+    /* MUI clips the switch root (overflow: hidden) — unclip it so the
+       transparent hit area below is not cropped. */
+    overflow: 'visible',
+    '&::after': {
+      content: '""',
+      position: 'absolute',
+      top: '50%',
+      left: '50%',
+      width: 'max(100%, 44px)',
+      height: 44,
+      transform: 'translate(-50%, -50%)',
+    },
+  },
+};
+
 const NOTIFICATION_ITEMS = [
   {
     key: 'ignitionOn',
@@ -727,6 +773,17 @@ const SinotrackCommandPanel = ({
   const activeTime2Num = Number(String(config?.TIME2 || '').replace(/[^0-9]/g, '')) || null;
   const activeTz = String(config?.['TIME ZONE'] || '');
 
+  const configSummary = config
+    ? `ID ${config.ID || device?.uniqueId || '—'} · ${config.MODE || 'GPRS'}${
+        lastSyncedAt
+          ? ` · Synced ${new Date(lastSyncedAt).toLocaleTimeString([], {
+              hour: 'numeric',
+              minute: '2-digit',
+            })}`
+          : ''
+      }`
+    : 'Tap Sync to read live switches & numbers';
+
   return (
     <Box
       data-testid="sinotrack-command-panel"
@@ -759,20 +816,22 @@ const SinotrackCommandPanel = ({
                 component="button"
                 type="button"
                 onClick={() => setPickedId(dev.id)}
+                aria-pressed={selected}
                 sx={{
                   appearance: 'none',
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 0.75,
-                  height: 32,
+                  /* 44px tall — the scroll container clips any pseudo-element. */
+                  height: 44,
                   px: 1.4,
                   borderRadius: 999,
                   border: selected ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
                   backgroundColor: selected ? tok.accent.soft : surfaceBg,
                   color: selected ? tok.accent.text : 'text.primary',
                   fontFamily: 'inherit',
-                  fontSize: '0.78rem',
+                  fontSize: '0.8rem',
                   fontWeight: selected ? 800 : 600,
                   whiteSpace: 'nowrap',
                   flexShrink: 0,
@@ -784,8 +843,8 @@ const SinotrackCommandPanel = ({
                   src={iconSrc}
                   alt=""
                   style={{
-                    width: 15,
-                    height: 15,
+                    width: 18,
+                    height: 18,
                     filter: isDark ? 'brightness(0) invert(1)' : 'none',
                     opacity: selected ? 1 : 0.7,
                   }}
@@ -795,8 +854,13 @@ const SinotrackCommandPanel = ({
             );
           })}
           {onClose && (
-            <IconButton size="small" onClick={onClose} sx={{ ml: 'auto' }}>
-              <CloseRoundedIcon sx={{ fontSize: 16 }} />
+            <IconButton
+              size="small"
+              onClick={onClose}
+              aria-label="Close tracker controls"
+              sx={{ ml: 'auto', width: 44, height: 44 }}
+            >
+              <CloseRoundedIcon sx={{ fontSize: 18 }} />
             </IconButton>
           )}
         </Box>
@@ -807,8 +871,13 @@ const SinotrackCommandPanel = ({
           <Typography sx={{ fontWeight: 800, fontSize: '0.84rem' }}>
             {device?.name || 'Vehicle'} Controls
           </Typography>
-          <IconButton size="small" onClick={onClose}>
-            <CloseRoundedIcon sx={{ fontSize: 16 }} />
+          <IconButton
+            size="small"
+            onClick={onClose}
+            aria-label="Close tracker controls"
+            sx={{ width: 44, height: 44 }}
+          >
+            <CloseRoundedIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Box>
       )}
@@ -841,7 +910,7 @@ const SinotrackCommandPanel = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 0.6,
-                height: 28,
+                height: 36,
                 px: 1.25,
                 borderRadius: 999,
                 border: `1px solid ${hairline}`,
@@ -852,6 +921,7 @@ const SinotrackCommandPanel = ({
                 fontWeight: 700,
                 transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease',
                 '&:active': { transform: 'scale(0.95)' },
+                ...HIT_44,
               }}
             >
               <NotificationsActiveRoundedIcon sx={{ fontSize: 14, color: tok.accent.text }} />
@@ -939,7 +1009,8 @@ const SinotrackCommandPanel = ({
                       disabled={hwOff}
                       checked={effectiveOn}
                       onChange={(e) => toggleNotification(item, e.target.checked)}
-                      inputProps={{ 'aria-label': item.label }}
+                      slotProps={{ input: { 'aria-label': item.label } }}
+                      sx={SWITCH_44}
                     />
                   )}
                 </Box>
@@ -989,7 +1060,9 @@ const SinotrackCommandPanel = ({
               </Box>
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, flexWrap: 'wrap' }}>
+            <Box
+              sx={{ display: 'flex', alignItems: 'center', gap: 0.6, flexWrap: 'wrap', rowGap: 1 }}
+            >
               {SPEED_PRESETS.map((preset) => {
                 const active = currentSpeedKmh === preset.kmh;
                 return (
@@ -1002,7 +1075,7 @@ const SinotrackCommandPanel = ({
                     sx={{
                       appearance: 'none',
                       cursor: 'pointer',
-                      height: 29,
+                      height: 36,
                       px: 1.25,
                       borderRadius: 999,
                       border: active ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
@@ -1014,6 +1087,7 @@ const SinotrackCommandPanel = ({
                       fontVariantNumeric: 'tabular-nums',
                       transition: 'all 140ms ease',
                       '&:active': { transform: 'scale(0.95)' },
+                      ...HIT_44,
                     }}
                   >
                     {preset.label}
@@ -1029,8 +1103,8 @@ const SinotrackCommandPanel = ({
                 placeholder="Custom km/h (e.g. 90)"
                 value={speedKmh}
                 onChange={(e) => setSpeedKmh(e.target.value)}
-                inputProps={{ min: 0 }}
-                sx={{ flex: 1 }}
+                slotProps={{ htmlInput: { min: 0, 'aria-label': 'Custom speed limit in km/h' } }}
+                sx={{ flex: 1, ...INPUT_44 }}
               />
               <Box
                 component="button"
@@ -1040,7 +1114,7 @@ const SinotrackCommandPanel = ({
                 sx={{
                   appearance: 'none',
                   cursor: 'pointer',
-                  height: 36,
+                  height: 44,
                   px: 2,
                   borderRadius: 999,
                   border: 'none',
@@ -1049,6 +1123,7 @@ const SinotrackCommandPanel = ({
                   fontFamily: 'inherit',
                   fontSize: '0.75rem',
                   fontWeight: 800,
+                  flexShrink: 0,
                   transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
                   '&:active': { transform: 'scale(0.95)' },
                 }}
@@ -1082,7 +1157,7 @@ const SinotrackCommandPanel = ({
                 sx={{
                   width: 34,
                   height: 34,
-                  borderRadius: '10px',
+                  borderRadius: 999,
                   backgroundColor: tok.accent.soft,
                   display: 'flex',
                   alignItems: 'center',
@@ -1097,6 +1172,7 @@ const SinotrackCommandPanel = ({
                   Tracker Hardware State
                 </Typography>
                 <Typography
+                  title={configSummary}
                   sx={{
                     fontSize: '0.68rem',
                     color: 'text.secondary',
@@ -1106,16 +1182,7 @@ const SinotrackCommandPanel = ({
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {config
-                    ? `ID ${config.ID || device?.uniqueId || '—'} · ${config.MODE || 'GPRS'}${
-                        lastSyncedAt
-                          ? ` · Synced ${new Date(lastSyncedAt).toLocaleTimeString([], {
-                              hour: 'numeric',
-                              minute: '2-digit',
-                            })}`
-                          : ''
-                      }`
-                    : 'Tap Sync to read live switches & numbers'}
+                  {configSummary}
                 </Typography>
               </Box>
             </Box>
@@ -1131,7 +1198,7 @@ const SinotrackCommandPanel = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 0.6,
-                height: 31,
+                height: 36,
                 px: 1.35,
                 borderRadius: 999,
                 border: `1px solid ${tok.accent.border}`,
@@ -1145,6 +1212,7 @@ const SinotrackCommandPanel = ({
                 '&:hover': { backgroundColor: tok.accent.softHover },
                 '&:active': { transform: 'scale(0.95)' },
                 '&:disabled': { opacity: 0.6 },
+                ...HIT_44,
               }}
             >
               {reading ? (
@@ -1251,7 +1319,8 @@ const SinotrackCommandPanel = ({
                       size="small"
                       checked={isOn}
                       onChange={(e) => handleToggleHardwareSwitch(hw, e.target.checked)}
-                      inputProps={{ 'aria-label': hw.label }}
+                      slotProps={{ input: { 'aria-label': hw.label } }}
+                      sx={SWITCH_44}
                     />
                   )}
                 </Box>
@@ -1305,7 +1374,15 @@ const SinotrackCommandPanel = ({
                 </Box>
               </Box>
 
-              <Box sx={{ display: 'flex', gap: 0.55, flexWrap: 'wrap', alignItems: 'center' }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  gap: 0.55,
+                  flexWrap: 'wrap',
+                  rowGap: 1,
+                  alignItems: 'center',
+                }}
+              >
                 {[10, 20, 30, 60, 120].map((sec) => {
                   const active = activeTime1Num === sec;
                   return (
@@ -1317,7 +1394,7 @@ const SinotrackCommandPanel = ({
                       sx={{
                         appearance: 'none',
                         cursor: 'pointer',
-                        height: 28,
+                        height: 36,
                         px: 1.2,
                         borderRadius: 999,
                         border: active ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
@@ -1328,6 +1405,7 @@ const SinotrackCommandPanel = ({
                         fontWeight: active ? 800 : 600,
                         fontVariantNumeric: 'tabular-nums',
                         '&:active': { transform: 'scale(0.95)' },
+                        ...HIT_44,
                       }}
                     >
                       {sec}s
@@ -1340,15 +1418,19 @@ const SinotrackCommandPanel = ({
                     type="number"
                     value={time1}
                     onChange={(e) => setTime1(e.target.value)}
-                    inputProps={{
-                      min: 5,
-                      style: {
-                        width: 58,
-                        padding: '5px 8px',
-                        fontSize: '0.75rem',
-                        fontVariantNumeric: 'tabular-nums',
+                    slotProps={{
+                      htmlInput: {
+                        min: 5,
+                        'aria-label': 'Custom driving interval (TIME1) in seconds',
+                        style: {
+                          width: 58,
+                          padding: '5px 8px',
+                          fontSize: '0.75rem',
+                          fontVariantNumeric: 'tabular-nums',
+                        },
                       },
                     }}
+                    sx={INPUT_44}
                   />
                   <Box
                     component="button"
@@ -1358,7 +1440,7 @@ const SinotrackCommandPanel = ({
                     sx={{
                       appearance: 'none',
                       cursor: 'pointer',
-                      height: 29,
+                      height: 36,
                       px: 1.3,
                       borderRadius: 999,
                       border: `1px solid ${hairline}`,
@@ -1367,7 +1449,9 @@ const SinotrackCommandPanel = ({
                       fontFamily: 'inherit',
                       fontSize: '0.71rem',
                       fontWeight: 700,
+                      flexShrink: 0,
                       '&:active': { transform: 'scale(0.95)' },
+                      ...HIT_44,
                     }}
                   >
                     Set
@@ -1408,7 +1492,15 @@ const SinotrackCommandPanel = ({
                 </Box>
               </Box>
 
-              <Box sx={{ display: 'flex', gap: 0.55, flexWrap: 'wrap', alignItems: 'center' }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  gap: 0.55,
+                  flexWrap: 'wrap',
+                  rowGap: 1,
+                  alignItems: 'center',
+                }}
+              >
                 {[
                   { sec: 30, label: '30s' },
                   { sec: 60, label: '1m (60s)' },
@@ -1426,7 +1518,7 @@ const SinotrackCommandPanel = ({
                       sx={{
                         appearance: 'none',
                         cursor: 'pointer',
-                        height: 28,
+                        height: 36,
                         px: 1.15,
                         borderRadius: 999,
                         border: active ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
@@ -1437,6 +1529,7 @@ const SinotrackCommandPanel = ({
                         fontWeight: active ? 800 : 600,
                         fontVariantNumeric: 'tabular-nums',
                         '&:active': { transform: 'scale(0.95)' },
+                        ...HIT_44,
                       }}
                     >
                       {preset.label}
@@ -1449,15 +1542,19 @@ const SinotrackCommandPanel = ({
                     type="number"
                     value={time2}
                     onChange={(e) => setTime2(e.target.value)}
-                    inputProps={{
-                      min: 10,
-                      style: {
-                        width: 58,
-                        padding: '5px 8px',
-                        fontSize: '0.75rem',
-                        fontVariantNumeric: 'tabular-nums',
+                    slotProps={{
+                      htmlInput: {
+                        min: 10,
+                        'aria-label': 'Custom parked interval (TIME2) in seconds',
+                        style: {
+                          width: 58,
+                          padding: '5px 8px',
+                          fontSize: '0.75rem',
+                          fontVariantNumeric: 'tabular-nums',
+                        },
                       },
                     }}
+                    sx={INPUT_44}
                   />
                   <Box
                     component="button"
@@ -1467,7 +1564,7 @@ const SinotrackCommandPanel = ({
                     sx={{
                       appearance: 'none',
                       cursor: 'pointer',
-                      height: 29,
+                      height: 36,
                       px: 1.3,
                       borderRadius: 999,
                       border: `1px solid ${hairline}`,
@@ -1476,7 +1573,9 @@ const SinotrackCommandPanel = ({
                       fontFamily: 'inherit',
                       fontSize: '0.71rem',
                       fontWeight: 700,
+                      flexShrink: 0,
                       '&:active': { transform: 'scale(0.95)' },
+                      ...HIT_44,
                     }}
                   >
                     Set
@@ -1558,14 +1657,17 @@ const SinotrackCommandPanel = ({
                       placeholder="Enter phone number as-is"
                       value={phones[slot]}
                       onChange={(e) => setPhones((prev) => ({ ...prev, [slot]: e.target.value }))}
-                      inputProps={{
-                        style: {
-                          fontVariantNumeric: 'tabular-nums',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
+                      slotProps={{
+                        htmlInput: {
+                          'aria-label': `${title} phone number`,
+                          style: {
+                            fontVariantNumeric: 'tabular-nums',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                          },
                         },
                       }}
-                      sx={{ flex: 1 }}
+                      sx={{ flex: 1, ...INPUT_44 }}
                     />
                     <Box
                       component="button"
@@ -1574,7 +1676,7 @@ const SinotrackCommandPanel = ({
                       sx={{
                         appearance: 'none',
                         cursor: 'pointer',
-                        height: 34,
+                        height: 44,
                         px: 1.5,
                         borderRadius: 999,
                         border: 'none',
@@ -1583,6 +1685,7 @@ const SinotrackCommandPanel = ({
                         fontFamily: 'inherit',
                         fontSize: '0.72rem',
                         fontWeight: 800,
+                        flexShrink: 0,
                         '&:active': { transform: 'scale(0.95)' },
                       }}
                     >
@@ -1595,7 +1698,7 @@ const SinotrackCommandPanel = ({
                       sx={{
                         appearance: 'none',
                         cursor: 'pointer',
-                        height: 34,
+                        height: 44,
                         px: 1.3,
                         borderRadius: 999,
                         border: `1px solid ${tok.crimson.border}`,
@@ -1604,6 +1707,7 @@ const SinotrackCommandPanel = ({
                         fontFamily: 'inherit',
                         fontSize: '0.72rem',
                         fontWeight: 700,
+                        flexShrink: 0,
                         '&:active': { transform: 'scale(0.95)' },
                       }}
                     >
@@ -1666,6 +1770,7 @@ const SinotrackCommandPanel = ({
             <Select
               size="small"
               fullWidth
+              aria-label="Tracker timezone"
               value={
                 TIMEZONE_OPTIONS.find((tz) =>
                   activeTz.toUpperCase().startsWith(tz.match),
@@ -1685,10 +1790,17 @@ const SinotrackCommandPanel = ({
                 }
               }}
               sx={{
-                borderRadius: '11px',
+                borderRadius: 16,
                 fontSize: '0.78rem',
                 fontWeight: 600,
                 backgroundColor: wellBg,
+                '& .MuiSelect-select.MuiInputBase-input': {
+                  boxSizing: 'border-box',
+                  height: 44,
+                  minHeight: 44,
+                  display: 'flex',
+                  alignItems: 'center',
+                },
               }}
             >
               {TIMEZONE_OPTIONS.map((tz) => (
@@ -1739,19 +1851,20 @@ const SinotrackCommandPanel = ({
                   size="small"
                   value={password}
                   onChange={(e) => setPassword(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
-                  inputProps={{
-                    maxLength: 4,
-                    inputMode: 'numeric',
-                    'aria-label': 'Tracker 4-digit password',
-                    style: {
-                      fontVariantNumeric: 'tabular-nums',
-                      fontWeight: 700,
-                      fontSize: '0.75rem',
-                      padding: '4px 8px',
-                      width: 44,
-                      textAlign: 'center',
+                  slotProps={{
+                    htmlInput: {
+                      maxLength: 4,
+                      inputMode: 'numeric',
+                      'aria-label': 'Tracker 4-digit password',
+                      style: {
+                        width: 58,
+                        padding: '5px 8px',
+                        fontVariantNumeric: 'tabular-nums',
+                        fontWeight: 700,
+                      },
                     },
                   }}
+                  sx={{ ...INPUT_44 }}
                 />
               </Box>
             </Box>
@@ -1777,7 +1890,7 @@ const SinotrackCommandPanel = ({
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 0.6,
-                  height: 36,
+                  height: 44,
                   px: 1.25,
                   borderRadius: 999,
                   border: `1px solid ${hairline}`,
@@ -1804,7 +1917,7 @@ const SinotrackCommandPanel = ({
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 0.6,
-                  height: 36,
+                  height: 44,
                   px: 1.25,
                   borderRadius: 999,
                   border: `1px solid ${tok.amber.border}`,
@@ -1852,7 +1965,9 @@ const SinotrackCommandPanel = ({
                 placeholder="e.g. CXZT# or 6690000"
                 value={rawCmd}
                 onChange={(e) => setRawCmd(e.target.value)}
+                slotProps={{ htmlInput: { 'aria-label': 'Custom raw tracker command' } }}
                 fullWidth
+                sx={INPUT_44}
               />
               <Box
                 component="button"
@@ -1868,7 +1983,7 @@ const SinotrackCommandPanel = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 0.5,
-                  height: 36,
+                  height: 44,
                   px: 1.75,
                   borderRadius: 999,
                   border: 'none',

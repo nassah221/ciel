@@ -5,6 +5,7 @@ import { map } from '../core/MapView';
 import { usePrevious } from '../../reactHelper';
 import { useAttributePreference } from '../../common/util/preferences';
 import { toMapCoordinates } from '../core/mapUtil';
+import { followZoom, MAP_ZOOM_CONTEXT } from '../core/mapZoom';
 
 const MapSelectedDevice = () => {
   const currentTime = useSelector((state) => state.devices.selectTime);
@@ -14,6 +15,9 @@ const MapSelectedDevice = () => {
 
   const selectZoom = useAttributePreference('web.selectZoom', 10);
   const mapFollow = useAttributePreference('mapFollow', false);
+  // The server-configured minimum for a device selection, capped so it can never
+  // fight the context zoom.
+  const followFloor = Math.min(Math.max(selectZoom || 0, 0), MAP_ZOOM_CONTEXT);
 
   const position = useSelector((state) => state.session.positions[currentId]);
 
@@ -34,7 +38,7 @@ const MapSelectedDevice = () => {
     ) {
       map.easeTo({
         center: toMapCoordinates(position.longitude, position.latitude),
-        zoom: Math.max(map.getZoom(), selectZoom),
+        zoom: Math.max(followZoom(map.getZoom()), followFloor),
         offset: [0, -dimensions.popupMapOffset / 2],
       });
     }
@@ -47,6 +51,7 @@ const MapSelectedDevice = () => {
     position,
     previousPosition,
     selectZoom,
+    followFloor,
   ]);
 
   return null;
