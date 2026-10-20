@@ -10,6 +10,7 @@ const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
+  const tok = theme.tokens;
 
   const selectedDay = useMemo(() => (value ? dayjs(value).startOf('day') : dayjs().startOf('day')), [value]);
   const maxAllowed = useMemo(() => (maxDate ? dayjs(maxDate).startOf('day') : dayjs().startOf('day')), [maxDate]);
@@ -40,11 +41,11 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
 
   const canGoNextMonth = viewMonth.add(1, 'month').startOf('month').isBefore(maxAllowed.add(1, 'day'));
 
-  const surfaceBg = isDark ? '#131B2B' : '#FFFFFF';
-  const wellBg = isDark ? '#1A2438' : '#F3F6FA';
-  const hairline = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
-  const accent = isDark ? '#38BDF8' : '#0284C7';
-  const emerald = isDark ? '#34D399' : '#059669';
+  const surfaceBg = tok.surface.deck;
+  const wellBg = tok.surface.well;
+  const hairline = tok.hairline;
+  const accent = tok.accent.text;
+  const emerald = tok.emerald.text;
 
   const handlePickDay = (dayObj) => {
     if (!dayObj || dayObj.isAfter(maxAllowed, 'day')) return;
@@ -72,7 +73,7 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
             borderRadius: '28px',
             backgroundColor: surfaceBg,
             backgroundImage: 'none',
-            border: `1px solid ${isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.08)'}`,
+            border: `1px solid ${tok.hairlineStrong}`,
             boxShadow: isDark
               ? '0 24px 56px -12px rgba(0, 0, 0, 0.82)'
               : '0 20px 48px -12px rgba(15, 23, 42, 0.22)',
@@ -141,16 +142,11 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
                   height: 28,
                   padding: '0 10px',
                   borderRadius: 999,
-                  border: `1px solid ${
-                    isActive
-                      ? isDark
-                        ? 'rgba(52, 211, 153, 0.45)'
-                        : 'rgba(5, 150, 105, 0.4)'
-                      : hairline
+                  border: `1px solid ${isActive ? tok.emerald.border : hairline}
                   }`,
                   backgroundColor: isActive
                     ? isDark
-                      ? 'rgba(52, 211, 153, 0.14)'
+                      ? tok.emerald.soft
                       : 'rgba(5, 150, 105, 0.1)'
                     : wellBg,
                   color: isActive ? emerald : theme.palette.text.secondary,
@@ -289,11 +285,9 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
                   !isSelected && isToday
                     ? `1.5px solid ${accent}`
                     : '1.5px solid transparent',
-                backgroundColor: isSelected ? accent : 'transparent',
+                backgroundColor: isSelected ? tok.accent.solid : 'transparent',
                 color: isSelected
-                  ? isDark
-                    ? '#0B0F17'
-                    : '#FFFFFF'
+                  ? tok.accent.onSolid
                   : isToday
                     ? accent
                     : theme.palette.text.primary,

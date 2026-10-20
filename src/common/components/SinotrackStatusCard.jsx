@@ -182,7 +182,8 @@ const formatTimestampNice = (time, timeZone = 'Asia/Karachi') => {
 
 const useStyles = makeStyles()((theme, { desktopPadding }) => {
   const isDark = theme.palette.mode === 'dark';
-  const hairline = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.09)';
+  const t = theme.tokens;
+  const hairline = t.hairline;
   return {
     root: {
       pointerEvents: 'none',
@@ -211,14 +212,12 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       '&:active': {
         cursor: 'grabbing',
       },
-      backgroundColor: isDark ? '#111722' : '#FFFFFF',
+      backgroundColor: t.surface.deck,
       [theme.breakpoints.up('md')]: {
         width: 'clamp(368px, 32vw, 424px)',
         maxWidth: '94vw',
         borderRadius: 24,
-        border: `1px solid ${
-          isDark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.1)'
-        }`,
+        border: `1px solid ${t.hairlineStrong}`,
         boxShadow: isDark
           ? '0 22px 48px -12px rgba(0, 0, 0, 0.76), 0 4px 14px -2px rgba(0, 0, 0, 0.45)'
           : '0 20px 42px -12px rgba(15, 23, 42, 0.18), 0 4px 12px -2px rgba(15, 23, 42, 0.08)',
@@ -229,9 +228,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
         borderTopRightRadius: 24,
         borderBottomLeftRadius: 0,
         borderBottomRightRadius: 0,
-        borderTop: `1px solid ${
-          isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.09)'
-        }`,
+        borderTop: `1px solid ${t.hairlineStrong}`,
         boxShadow: isDark
           ? '0 -10px 28px -6px rgba(0, 0, 0, 0.58)'
           : '0 -8px 24px -6px rgba(15, 23, 42, 0.14)',
@@ -247,7 +244,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       width: 36,
       height: 4,
       borderRadius: 999,
-      backgroundColor: isDark ? 'rgba(148, 163, 184, 0.36)' : 'rgba(15, 23, 42, 0.2)',
+      backgroundColor: t.surface.handle,
     },
     floatingCenterFab: {
       pointerEvents: 'auto',
@@ -257,10 +254,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       width: 38,
       height: 38,
       borderRadius: 12,
-      backgroundColor: isDark ? 'rgba(17, 23, 34, 0.95)' : 'rgba(255, 255, 255, 0.96)',
-      border: `1px solid ${
-        isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.1)'
-      }`,
+      backgroundColor: t.surface.glass,
+      border: `1px solid ${t.hairlineStrong}`,
       boxShadow: isDark
         ? '0 4px 14px -2px rgba(0, 0, 0, 0.48), 0 2px 5px -1px rgba(0, 0, 0, 0.3)'
         : '0 4px 14px -2px rgba(15, 23, 42, 0.14), 0 2px 5px -1px rgba(15, 23, 42, 0.08)',
@@ -268,7 +263,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       transition:
         'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease',
       '&:hover': {
-        backgroundColor: isDark ? '#1A2333' : '#F1F5F9',
+        backgroundColor: t.surface.hover,
       },
       '&:active': {
         transform: 'scale(0.94)',
@@ -346,7 +341,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       marginBottom: 8,
       padding: theme.spacing(0.9, 1.25),
       borderRadius: 13,
-      backgroundColor: isDark ? '#161F2E' : '#F3F6FA',
+      backgroundColor: t.surface.well,
       border: `1px solid ${hairline}`,
       display: 'flex',
       flexDirection: 'column',
@@ -379,7 +374,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     },
     instrumentWell: {
       borderRadius: 16,
-      backgroundColor: isDark ? '#161F2E' : '#F3F6FA',
+      backgroundColor: t.surface.well,
       border: `1px solid ${hairline}`,
       overflow: 'hidden',
     },
@@ -492,9 +487,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     },
     tonalActionBtn: {
       appearance: 'none',
-      border: `1px solid ${
-        isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.12)'
-      }`,
+      border: `1px solid ${t.hairlineStrong}`,
       outline: 'none',
       margin: 0,
       display: 'inline-flex',
@@ -505,7 +498,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       width: '100%',
       padding: '0 clamp(4px, 1.8cqi, 8px)',
       borderRadius: 999,
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F8FAFC',
+      backgroundColor: t.surface.subtle,
       color: theme.palette.text.primary,
       fontFamily: theme.typography.fontFamily,
       fontWeight: 600,
@@ -518,7 +511,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       transition:
         'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease',
       '&:hover': {
-        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#EEF2F6',
+        backgroundColor: t.surface.hoverSoft,
       },
       '&:active': {
         transform: 'scale(0.96)',
@@ -576,8 +569,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       width: '100%',
       padding: '0 clamp(4px, 1.8cqi, 8px)',
       borderRadius: 999,
-      backgroundColor: '#38BDF8',
-      color: '#0B111E',
+      backgroundColor: t.accent.solid,
+      color: t.accent.onSolid,
       fontFamily: theme.typography.fontFamily,
       fontWeight: 700,
       fontSize: 'clamp(0.58rem, 3cqi, 0.8rem)',
@@ -611,6 +604,7 @@ const SinotrackStatusCard = ({
 }) => {
   const { classes, cx } = useStyles({ desktopPadding });
   const theme = useTheme();
+  const tok = theme.tokens;
   const navigate = useNavigate();
   const t = useTranslation();
 
@@ -1256,38 +1250,43 @@ const SinotrackStatusCard = ({
 
   const stateBadge =
     device?.status === 'offline'
-      ? { label: 'Offline', duration: '', fg: '#94A3B8', bg: 'rgba(148, 163, 184, 0.14)' }
+      ? { label: 'Offline', duration: '', fg: tok.neutral.text, bg: tok.neutral.soft }
       : isFuelCut
         ? {
             label: 'Immobilized',
             duration: durationText,
-            fg: '#FB7185',
-            bg: 'rgba(251, 113, 133, 0.16)',
+            fg: tok.crimson.text,
+            bg: tok.crimson.soft,
           }
         : isMoving
           ? {
               label: (position?.speed || 0) > 1 ? 'Driving' : 'ACC On',
               duration: durationText,
-              fg: '#34D399',
-              bg: 'rgba(52, 211, 153, 0.15)',
+              fg: tok.emerald.text,
+              bg: tok.emerald.soft,
             }
           : {
               label: 'Parked',
               duration: durationText,
-              fg: '#38BDF8',
-              bg: 'rgba(56, 189, 248, 0.14)',
+              fg: tok.accent.text,
+              bg: tok.accent.soft,
             };
 
   // Smart Car Battery / Alternator Diagnosis (cross-checks voltage with ignition state)
   const estSoc = estimateBatterySoc(voltage);
   const voltageTone = (() => {
     if (voltage == null) {
-      return { fg: '#94A3B8', border: 'rgba(148, 163, 184, 0.3)', tag: '—', sub: 'No telemetry' };
+      return {
+        fg: tok.neutral.text,
+        border: tok.neutral.border,
+        tag: '—',
+        sub: 'No telemetry',
+      };
     }
     if (voltage < 5.0) {
       return {
-        fg: '#FB7185',
-        border: 'rgba(251, 113, 133, 0.45)',
+        fg: tok.crimson.text,
+        border: tok.crimson.border,
         tag: 'Power Cut',
         sub: 'External supply lost',
       };
@@ -1295,46 +1294,46 @@ const SinotrackStatusCard = ({
     if (ignition) {
       if (voltage >= 13.4) {
         return {
-          fg: '#34D399',
-          border: 'rgba(52, 211, 153, 0.45)',
+          fg: tok.emerald.text,
+          border: tok.emerald.border,
           tag: 'Charging',
           sub: 'Alternator normal',
         };
       }
       if (voltage < 13.2) {
         return {
-          fg: '#FBBF24',
-          border: 'rgba(251, 191, 36, 0.45)',
+          fg: tok.amber.text,
+          border: tok.amber.border,
           tag: 'Alt Low',
           sub: 'Not charging battery',
         };
       }
       return {
-        fg: '#34D399',
-        border: 'rgba(52, 211, 153, 0.4)',
+        fg: tok.emerald.text,
+        border: tok.emerald.border,
         tag: 'Active',
         sub: 'Engine running',
       };
     }
     if (voltage < 12.0) {
       return {
-        fg: '#FBBF24',
-        border: 'rgba(251, 191, 36, 0.45)',
+        fg: tok.amber.text,
+        border: tok.amber.border,
         tag: 'Weak',
         sub: `Resting · ~${estSoc}% charge`,
       };
     }
     if (voltage >= 12.4) {
       return {
-        fg: '#38BDF8',
-        border: 'rgba(56, 189, 248, 0.42)',
+        fg: tok.accent.text,
+        border: tok.accent.border,
         tag: 'Healthy',
         sub: `Resting · ~${estSoc}% charge`,
       };
     }
     return {
-      fg: '#38BDF8',
-      border: 'rgba(56, 189, 248, 0.35)',
+      fg: tok.accent.text,
+      border: tok.accent.border,
       tag: 'Fair',
       sub: `Resting · ~${estSoc}% charge`,
     };
@@ -1409,7 +1408,7 @@ const SinotrackStatusCard = ({
       case 'ignition':
       case 'status':
       case 'Status': {
-        const relayColor = isFuelCut ? '#FB7185' : '#34D399';
+        const relayColor = isFuelCut ? tok.crimson.text : tok.emerald.text;
         const relayBorder = isFuelCut
           ? 'rgba(251, 113, 133, 0.45)'
           : 'rgba(52, 211, 153, 0.42)';
@@ -1494,7 +1493,7 @@ const SinotrackStatusCard = ({
               <span
                 className={classes.cellBadge}
                 style={{
-                  color: satGood ? '#38BDF8' : '#FBBF24',
+                  color: satGood ? tok.accent.text : tok.amber.text,
                   borderColor: satGood
                     ? 'rgba(56, 189, 248, 0.42)'
                     : 'rgba(251, 191, 36, 0.42)',
@@ -1523,7 +1522,7 @@ const SinotrackStatusCard = ({
               <span
                 className={classes.cellBadge}
                 style={{
-                  color: gsmStrong ? '#34D399' : '#FBBF24',
+                  color: gsmStrong ? tok.emerald.text : tok.amber.text,
                   borderColor: gsmStrong
                     ? 'rgba(52, 211, 153, 0.42)'
                     : 'rgba(251, 191, 36, 0.42)',
@@ -1551,7 +1550,7 @@ const SinotrackStatusCard = ({
               <span
                 className={classes.cellBadge}
                 style={{
-                  color: '#34D399',
+                  color: tok.emerald.text,
                   borderColor: 'rgba(52, 211, 153, 0.42)',
                 }}
               >
@@ -1657,7 +1656,7 @@ const SinotrackStatusCard = ({
                   aria-label="Center map on selected vehicle"
                   onClick={handleCenterOnCar}
                   sx={{
-                    color: followMode ? '#38BDF8' : 'text.secondary',
+                    color: followMode ? tok.accent.text : 'text.secondary',
                     borderColor: followMode ? 'rgba(56, 189, 248, 0.5)' : undefined,
                   }}
                 >
@@ -1842,7 +1841,7 @@ const SinotrackStatusCard = ({
                                 width: 6,
                                 height: 6,
                                 borderRadius: '50%',
-                                backgroundColor: '#38BDF8',
+                                backgroundColor: tok.accent.solid,
                               }}
                             />
                             Parked since
@@ -1862,7 +1861,7 @@ const SinotrackStatusCard = ({
                                 width: 6,
                                 height: 6,
                                 borderRadius: '50%',
-                                backgroundColor: '#34D399',
+                                backgroundColor: tok.emerald.solid,
                               }}
                             />
                             {isMoving ? 'Engine on / Moving since' : 'Last engine / trip'}
@@ -1938,7 +1937,7 @@ const SinotrackStatusCard = ({
                             width: 6,
                             height: 6,
                             borderRadius: '50%',
-                            backgroundColor: isFreshFix ? '#34D399' : '#FBBF24',
+                            backgroundColor: isFreshFix ? tok.emerald.solid : tok.amber.solid,
                             flexShrink: 0,
                           }}
                         />

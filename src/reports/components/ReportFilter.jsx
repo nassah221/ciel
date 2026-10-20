@@ -326,7 +326,7 @@ const ReportFilter = ({ children, onShow, onExport, onSchedule, deviceType, load
           <Button
             fullWidth
             variant="outlined"
-            color="secondary"
+            color="primary"
             disabled={disabled}
             onClick={onClick}
           >
@@ -338,7 +338,7 @@ const ReportFilter = ({ children, onShow, onExport, onSchedule, deviceType, load
           <SplitButton
             fullWidth
             variant="outlined"
-            color="secondary"
+            color="primary"
             disabled={disabled}
             onClick={onClick}
             selected={selectedOption}

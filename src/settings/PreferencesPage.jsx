@@ -22,6 +22,7 @@ import {
   TextField,
   createFilterOptions,
   Button,
+  useTheme,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import CachedIcon from '@mui/icons-material/Cached';
@@ -53,6 +54,7 @@ const deviceFields = [
 
 const PreferencesPage = () => {
   const { classes } = useSettingsStyles();
+  const theme = useTheme();
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const t = useTranslation();
@@ -118,8 +120,8 @@ const PreferencesPage = () => {
             justifyContent: 'space-between',
             padding: '12px 16px',
             borderRadius: 16,
-            border: '1px solid rgba(148, 163, 184, 0.16)',
-            backgroundColor: 'rgba(129, 140, 248, 0.08)',
+            border: `1px solid ${theme.tokens.hairlineStrong}`,
+            backgroundColor: theme.tokens.accent.soft,
             marginBottom: 8,
           }}
         >

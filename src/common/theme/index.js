@@ -3,6 +3,7 @@ import { createTheme } from '@mui/material/styles';
 import palette from './palette';
 import dimensions from './dimensions';
 import components from './components';
+import { buildTokens } from './tokens';
 
 export default (server, darkMode, direction) =>
   useMemo(() => {
@@ -37,5 +38,6 @@ export default (server, darkMode, direction) =>
         direction,
         dimensions,
         components,
+        tokens: buildTokens(darkMode),
     });
   }, [server, darkMode, direction]);

@@ -144,6 +144,7 @@ const inferInitialTab = (pathname, searchParams) => {
 const CombinedReportPage = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
+  const tok = theme.tokens;
   const navigate = useNavigate();
   const location = useLocation();
   const t = useTranslation();
@@ -910,20 +911,20 @@ const CombinedReportPage = () => {
     };
   }, [routePositions, speedUnit]);
 
-  const hairline = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.09)';
-  const surfaceBg = isDark ? '#111722' : '#FFFFFF';
-  const wellBg = isDark ? '#161F2E' : '#F3F6FA';
+  const hairline = tok.hairline;
+  const surfaceBg = tok.surface.deck;
+  const wellBg = tok.surface.well;
 
   const toneColor = (tone) => {
     switch (tone) {
       case 'error':
-        return '#FB7185';
+        return tok.crimson.text;
       case 'success':
-        return '#34D399';
+        return tok.emerald.text;
       case 'warning':
-        return '#FBBF24';
+        return tok.amber.text;
       default:
-        return '#38BDF8';
+        return tok.accent.text;
     }
   };
   const tabIndex = Math.max(0, ['trips', 'daily', 'stops', 'events'].indexOf(activeTab));
@@ -951,7 +952,7 @@ const CombinedReportPage = () => {
               height: 'clamp(230px, 34vh, 285px)',
               borderRadius: '12px',
               overflow: 'hidden',
-              border: `1px solid ${isOpen ? 'rgba(56, 189, 248, 0.45)' : hairline}`,
+              border: `1px solid ${isOpen ? tok.accent.border : hairline}`,
               transform: isOpen ? 'scale(1)' : 'scale(0.985)',
               transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
@@ -1022,9 +1023,9 @@ const CombinedReportPage = () => {
                     top: 8,
                     right: 8,
                     backgroundColor: 'rgba(17, 23, 34, 0.85)',
-                    color: '#fff',
+                    color: tok.surface.onOverlay,
                     border: `1px solid ${hairline}`,
-                    '&:hover': { backgroundColor: '#111722' },
+                    '&:hover': { backgroundColor: '#0B111E' },
                   }}
                 >
                   <CloseRoundedIcon sx={{ fontSize: 16 }} />
@@ -1048,7 +1049,7 @@ const CombinedReportPage = () => {
           overflowX: 'hidden',
           overscrollBehaviorX: 'none',
           boxSizing: 'border-box',
-          backgroundColor: isDark ? '#0B0F17' : '#F8FAFC',
+          backgroundColor: tok.surface.page,
           px: { xs: 1.5, sm: 2.5 },
           py: 1.75,
           pb: 10,
@@ -1117,9 +1118,9 @@ const CombinedReportPage = () => {
                       height: 32,
                       px: 1.4,
                       borderRadius: 999,
-                      border: selected ? '1.5px solid #38BDF8' : `1px solid ${hairline}`,
-                      backgroundColor: selected ? 'rgba(56, 189, 248, 0.15)' : surfaceBg,
-                      color: selected ? '#38BDF8' : 'text.primary',
+                      border: selected ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
+                      backgroundColor: selected ? tok.accent.soft : surfaceBg,
+                      color: selected ? tok.accent.text : 'text.primary',
                       fontFamily: 'inherit',
                       fontSize: '0.78rem',
                       fontWeight: selected ? 800 : 600,
@@ -1224,8 +1225,8 @@ const CombinedReportPage = () => {
                         px: 1.35,
                         borderRadius: 999,
                         border: active ? 'none' : `1px solid ${hairline}`,
-                        backgroundColor: active ? '#38BDF8' : surfaceBg,
-                        color: active ? '#0B111E' : 'text.secondary',
+                        backgroundColor: active ? tok.accent.solid : surfaceBg,
+                        color: active ? tok.accent.onSolid : 'text.secondary',
                         fontFamily: 'inherit',
                         fontSize: '0.73rem',
                         fontWeight: active ? 800 : 600,
@@ -1438,7 +1439,7 @@ const CombinedReportPage = () => {
                   fontWeight: 800,
                   fontVariantNumeric: 'tabular-nums',
                   lineHeight: 1.15,
-                  color: '#38BDF8',
+                  color: tok.accent.text,
                   mt: 0.2,
                 }}
               >
@@ -1523,8 +1524,8 @@ const CombinedReportPage = () => {
                 left: 4,
                 width: 'calc((100% - 8px) / 4)',
                 borderRadius: '9px',
-                backgroundColor: 'rgba(56, 189, 248, 0.16)',
-                border: '1px solid rgba(56, 189, 248, 0.45)',
+                backgroundColor: tok.accent.soft,
+                border: `1px solid ${tok.accent.border}`,
                 transform: `translateX(${tabIndex * 100}%)`,
                 transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
                 pointerEvents: 'none',
@@ -1561,7 +1562,7 @@ const CombinedReportPage = () => {
                     borderRadius: '9px',
                     border: 'none',
                     backgroundColor: 'transparent',
-                    color: active ? '#38BDF8' : 'text.secondary',
+                    color: active ? tok.accent.text : 'text.secondary',
                     fontFamily: 'inherit',
                     fontSize: 'clamp(0.66rem, 2.7cqi, 0.76rem)',
                     fontWeight: active ? 800 : 600,
@@ -1640,9 +1641,7 @@ const CombinedReportPage = () => {
                         p: '12px 14px',
                         borderRadius: '15px',
                         backgroundColor: surfaceBg,
-                        border: isSel
-                          ? '1.5px solid #38BDF8'
-                          : `1px solid ${hairline}`,
+                        border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
@@ -1677,9 +1676,9 @@ const CombinedReportPage = () => {
                               px: 1.1,
                               py: 0.25,
                               borderRadius: 999,
-                              backgroundColor: 'rgba(56, 189, 248, 0.15)',
-                              border: '1px solid rgba(56, 189, 248, 0.4)',
-                              color: '#38BDF8',
+                              backgroundColor: tok.accent.soft,
+                              border: `1px solid ${tok.accent.border}`,
+                              color: tok.accent.text,
                               fontWeight: 800,
                               fontSize: '0.72rem',
                               fontVariantNumeric: 'tabular-nums',
@@ -1691,7 +1690,7 @@ const CombinedReportPage = () => {
                           <KeyboardArrowDownRoundedIcon
                             sx={{
                               fontSize: 18,
-                              color: isSel ? '#38BDF8' : 'text.secondary',
+                              color: isSel ? tok.accent.text : 'text.secondary',
                               transform: isSel ? 'rotate(180deg)' : 'rotate(0deg)',
                               transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
                             }}
@@ -1707,7 +1706,7 @@ const CombinedReportPage = () => {
                               width: 7,
                               height: 7,
                               borderRadius: '50%',
-                              backgroundColor: '#34D399',
+                              backgroundColor: tok.emerald.solid,
                               flexShrink: 0,
                             }}
                           />
@@ -1733,7 +1732,7 @@ const CombinedReportPage = () => {
                               width: 7,
                               height: 7,
                               borderRadius: '50%',
-                              backgroundColor: '#FB7185',
+                              backgroundColor: tok.crimson.solid,
                               flexShrink: 0,
                             }}
                           />
@@ -1801,8 +1800,8 @@ const CombinedReportPage = () => {
                             px: 1.1,
                             borderRadius: 999,
                             border: 'none',
-                            backgroundColor: '#38BDF8',
-                            color: '#0B111E',
+                            backgroundColor: tok.accent.solid,
+                            color: tok.accent.onSolid,
                             fontFamily: 'inherit',
                             fontSize: '0.69rem',
                             fontWeight: 800,
@@ -1887,7 +1886,7 @@ const CombinedReportPage = () => {
                               sx={{
                                 fontSize: '0.62rem',
                                 fontWeight: 700,
-                                color: isToday ? '#34D399' : 'text.secondary',
+                                color: isToday ? tok.emerald.text : 'text.secondary',
                                 fontVariantNumeric: 'tabular-nums',
                               }}
                             >
@@ -1899,7 +1898,7 @@ const CombinedReportPage = () => {
                                 maxWidth: 28,
                                 height: `${pct}%`,
                                 borderRadius: '6px',
-                                backgroundColor: isToday ? '#34D399' : '#38BDF8',
+                                backgroundColor: isToday ? tok.emerald.solid : tok.accent.solid,
                                 opacity: isToday ? 0.95 : 0.72,
                                 transformOrigin: 'bottom',
                                 animation: 'barGrowUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both',
@@ -1961,7 +1960,7 @@ const CombinedReportPage = () => {
                     />
                     <polyline
                       fill="none"
-                      stroke="#38BDF8"
+                      stroke={tok.accent.text}
                       strokeWidth="2"
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -1970,7 +1969,7 @@ const CombinedReportPage = () => {
                     {telemetryChartData.voltPoints && (
                       <polyline
                         fill="none"
-                        stroke="#34D399"
+                        stroke={tok.emerald.text}
                         strokeWidth="1.75"
                         strokeDasharray="4 3"
                         strokeLinecap="round"
@@ -1990,11 +1989,15 @@ const CombinedReportPage = () => {
                       mt: 0.5,
                     }}
                   >
-                    <Typography sx={{ fontSize: '0.68rem', fontWeight: 700, color: '#38BDF8' }}>
+                    <Typography
+                      sx={{ fontSize: '0.68rem', fontWeight: 700, color: tok.accent.text }}
+                    >
                       ── Speed (peak {telemetryChartData.maxSpd} {spdUnitStr})
                     </Typography>
                     {telemetryChartData.minVolt && (
-                      <Typography sx={{ fontSize: '0.68rem', fontWeight: 700, color: '#34D399' }}>
+                      <Typography
+                        sx={{ fontSize: '0.68rem', fontWeight: 700, color: tok.emerald.text }}
+                      >
                         - - Battery ({telemetryChartData.minVolt}V – {telemetryChartData.maxVolt}V)
                       </Typography>
                     )}
@@ -2065,7 +2068,7 @@ const CombinedReportPage = () => {
                           fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
                           fontWeight: 800,
                           fontSize: '1.08rem',
-                          color: isToday ? '#34D399' : 'text.primary',
+                          color: isToday ? tok.emerald.text : 'text.primary',
                           fontVariantNumeric: 'tabular-nums',
                           flexShrink: 0,
                         }}
@@ -2117,7 +2120,7 @@ const CombinedReportPage = () => {
                         p: '12px 14px',
                         borderRadius: '14px',
                         backgroundColor: surfaceBg,
-                        border: isSel ? '1.5px solid #38BDF8' : `1px solid ${hairline}`,
+                        border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
@@ -2151,9 +2154,9 @@ const CombinedReportPage = () => {
                             px: 1.05,
                             py: 0.22,
                             borderRadius: 999,
-                            backgroundColor: 'rgba(56, 189, 248, 0.14)',
-                            border: '1px solid rgba(56, 189, 248, 0.38)',
-                            color: '#38BDF8',
+                            backgroundColor: tok.accent.soft,
+                            border: `1px solid ${tok.accent.border}`,
+                            color: tok.accent.text,
                             fontWeight: 700,
                             fontSize: '0.69rem',
                             fontVariantNumeric: 'tabular-nums',
@@ -2164,7 +2167,9 @@ const CombinedReportPage = () => {
                       </Box>
 
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-                        <PlaceRoundedIcon sx={{ fontSize: 16, color: '#38BDF8', flexShrink: 0 }} />
+                        <PlaceRoundedIcon
+                          sx={{ fontSize: 16, color: tok.accent.text, flexShrink: 0 }}
+                        />
                         <Typography
                           sx={{
                             fontSize: '0.78rem',
@@ -2249,9 +2254,9 @@ const CombinedReportPage = () => {
                           height: 26,
                           px: 1.15,
                           borderRadius: 999,
-                          border: active ? '1px solid #38BDF8' : `1px solid ${hairline}`,
-                          backgroundColor: active ? 'rgba(56, 189, 248, 0.15)' : surfaceBg,
-                          color: active ? '#38BDF8' : 'text.secondary',
+                          border: active ? `1px solid ${tok.accent.text}` : `1px solid ${hairline}`,
+                          backgroundColor: active ? tok.accent.soft : surfaceBg,
+                          color: active ? tok.accent.text : 'text.secondary',
                           fontFamily: 'inherit',
                           fontSize: '0.69rem',
                           fontWeight: active ? 800 : 600,
@@ -2281,8 +2286,8 @@ const CombinedReportPage = () => {
                     px: 1.2,
                     borderRadius: 999,
                     border: 'none',
-                    backgroundColor: '#38BDF8',
-                    color: '#0B111E',
+                    backgroundColor: tok.accent.solid,
+                    color: tok.accent.onSolid,
                     fontFamily: 'inherit',
                     fontSize: '0.7rem',
                     fontWeight: 800,
@@ -2320,7 +2325,7 @@ const CombinedReportPage = () => {
                       p: 1.5,
                       borderRadius: '15px',
                       backgroundColor: surfaceBg,
-                      border: '1.5px solid rgba(56, 189, 248, 0.5)',
+                      border: `1.5px solid ${tok.accent.text}`,
                     }}
                   >
                     <SinotrackCommandPanel
@@ -2382,7 +2387,7 @@ const CombinedReportPage = () => {
                         p: '12px 14px',
                         borderRadius: '15px',
                         backgroundColor: surfaceBg,
-                        border: isSel ? '1.5px solid #38BDF8' : `1px solid ${hairline}`,
+                        border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
                         cursor: hasCoords ? 'pointer' : 'default',
                         display: 'flex',
                         flexDirection: 'column',
@@ -2474,10 +2479,8 @@ const CombinedReportPage = () => {
                                 py: 0.15,
                                 borderRadius: 999,
                                 backgroundColor:
-                                  ev.deliveryStatus === 'ACK'
-                                    ? 'rgba(52, 211, 153, 0.16)'
-                                    : 'rgba(56, 189, 248, 0.15)',
-                                color: ev.deliveryStatus === 'ACK' ? '#34D399' : '#38BDF8',
+                                  ev.deliveryStatus === 'ACK' ? tok.emerald.soft : tok.accent.soft,
+                                color: ev.deliveryStatus === 'ACK' ? tok.emerald.text : tok.accent.text,
                                 fontSize: '0.62rem',
                                 fontWeight: 800,
                               }}
@@ -2489,7 +2492,7 @@ const CombinedReportPage = () => {
                           <Typography
                             sx={{
                               fontSize: '0.71rem',
-                              color: ev.replyText ? '#34D399' : 'text.secondary',
+                              color: ev.replyText ? tok.emerald.text : 'text.secondary',
                               fontWeight: ev.replyText ? 700 : 500,
                             }}
                           >
@@ -2516,7 +2519,7 @@ const CombinedReportPage = () => {
                             sx={{ display: 'flex', alignItems: 'center', gap: 0.6, minWidth: 0 }}
                           >
                             <PlaceRoundedIcon
-                              sx={{ fontSize: 15, color: '#38BDF8', flexShrink: 0 }}
+                              sx={{ fontSize: 15, color: tok.accent.text, flexShrink: 0 }}
                             />
                             <Typography
                               sx={{
