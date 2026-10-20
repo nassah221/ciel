@@ -787,12 +787,9 @@ const SinotrackCommandPanel = ({
   return (
     <Box
       data-testid="sinotrack-command-panel"
+      className="card-stack"
       sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: compact ? 1.25 : 1.75,
-        width: '100%',
-        minWidth: 0,
+        gap: 'var(--card-gap, 12px)',
       }}
     >
       {/* Vehicle Selector Pills (when user has multiple vehicles) */}
@@ -884,7 +881,7 @@ const SinotrackCommandPanel = ({
 
       {/* ================= SECTION A: APP PUSH NOTIFICATIONS & SPEED LIMIT ================= */}
       {showSectionA && activeDeviceId != null && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+        <Box className="card-stack">
           <Box
             sx={{
               display: 'flex',
@@ -1137,7 +1134,7 @@ const SinotrackCommandPanel = ({
 
       {/* ================= SECTION B: HARDWARE COMMAND & CONFIG CENTER ================= */}
       {showSectionB && activeDeviceId != null && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.35 }}>
+        <Box className="card-stack">
           {/* Top Sync Bar: Clean 1-Row Status Header + Tonal Sync Button */}
           <Box
             sx={{

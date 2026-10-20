@@ -291,7 +291,6 @@ const PreferencesPage = () => {
             borderRadius: 16,
             border: `1px solid ${tok.hairlineStrong}`,
             backgroundColor: tok.accent.soft,
-            marginBottom: 12,
           }}
         >
           <div>
