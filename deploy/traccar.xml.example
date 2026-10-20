@@ -38,4 +38,16 @@
     <entry key="report.trip.minimalParkingDuration">300</entry>
     <entry key="report.trip.minimalTripDuration">60</entry>
     <entry key="report.trip.minimalTripDistance">100</entry>
+
+    <!-- Password-reset email (templates/notifications/en/passwordReset.vm -> /reset-password?passwordReset=$token).
+         Port 2525 because DigitalOcean blocks 587. Sender address defaults to the SMTP username;
+         uncomment mail.smtp.from/fromName to override. The sign-up + 2FA sidecar reads SMTP_* from .env
+         directly and does not use these entries. -->
+    <entry key="mail.smtp.host">${SMTP_HOST}</entry>
+    <entry key="mail.smtp.port">${SMTP_PORT}</entry>
+    <entry key="mail.smtp.starttls.enable">true</entry>
+    <entry key="mail.smtp.username">${SMTP_USER}</entry>
+    <entry key="mail.smtp.password">${SMTP_PASS}</entry>
+    <!-- <entry key="mail.smtp.from">noreply@yourdomain.com</entry> -->
+    <!-- <entry key="mail.smtp.fromName">SinoTrack GPS</entry> -->
 </properties>
