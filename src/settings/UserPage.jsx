@@ -180,7 +180,6 @@ const UserPage = () => {
                 borderRadius: 16,
                 border: '1px solid rgba(148, 163, 184, 0.16)',
                 backgroundColor: 'rgba(251, 113, 133, 0.08)',
-                marginBottom: 8,
               }}
             >
               <div>
@@ -193,10 +192,19 @@ const UserPage = () => {
               </div>
               <Button
                 variant="contained"
-                color="error"
-                size="small"
                 disableElevation
                 startIcon={<ExitToAppIcon fontSize="small" />}
+                sx={{
+                  position: 'relative',
+                  whiteSpace: 'nowrap',
+                  height: 36,
+                  minHeight: 36,
+                  px: 2,
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  borderRadius: 999,
+                  '&::after': { content: '""', position: 'absolute', inset: '-4px 0' },
+                }}
                 onClick={handleLogout}
               >
                 {t('loginLogout')}

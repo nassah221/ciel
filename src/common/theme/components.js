@@ -175,7 +175,10 @@ export default {
         borderRadius: '16px !important',
         border: `1px solid ${theme.tokens.hairline}`,
         backgroundColor: theme.palette.background.paper,
-        marginBottom: theme.spacing(1.5),
+        margin: '0 !important',
+        '&.Mui-expanded': {
+          margin: '0 !important',
+        },
         overflow: 'hidden',
         '&::before': {
           display: 'none',

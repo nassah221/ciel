@@ -1096,31 +1096,15 @@ const CombinedReportPage = () => {
   return (
     <PageLayout menu={<ReportsMenu />} breadcrumbs={['reportTitle']}>
       <Box
+        className="page-scroll-shell"
         sx={{
-          height: '100%',
-          width: '100%',
-          maxWidth: '100vw',
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          overscrollBehaviorX: 'none',
-          boxSizing: 'border-box',
           backgroundColor: pageBg,
-          px: { xs: 1.5, sm: 2.5 },
-          py: 1.75,
-          pb: 10,
         }}
       >
         <Box
+          className="page-card-stack"
           sx={{
-            width: '100%',
-            maxWidth: 680,
-            minWidth: 0,
-            mx: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 1.5,
             overflowX: 'hidden',
-            boxSizing: 'border-box',
             containerType: 'inline-size',
           }}
         >
@@ -1720,12 +1704,8 @@ const CombinedReportPage = () => {
           {/* ================= TAB 1: TRIPS ================= */}
           {!loading && activeTab === 'trips' && (
             <Box
+              className="card-stack"
               sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1.1,
-                width: '100%',
-                minWidth: 0,
                 animation: 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both',
               }}
             >
@@ -1963,12 +1943,8 @@ const CombinedReportPage = () => {
           {/* ================= TAB 2: DAILY & CHART ================= */}
           {!loading && activeTab === 'daily' && (
             <Box
+              className="card-stack"
               sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1.25,
-                width: '100%',
-                minWidth: 0,
                 animation: 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both',
               }}
             >
@@ -2222,12 +2198,8 @@ const CombinedReportPage = () => {
           {/* ================= TAB 3: STOPS ================= */}
           {!loading && activeTab === 'stops' && (
             <Box
+              className="card-stack"
               sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1,
-                width: '100%',
-                minWidth: 0,
                 animation: 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both',
               }}
             >
@@ -2335,12 +2307,8 @@ const CombinedReportPage = () => {
           {/* ================= TAB 4: EVENTS (Command Audit + Alarms + Ignition) ================= */}
           {!loading && activeTab === 'events' && (
             <Box
+              className="card-stack"
               sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1.1,
-                width: '100%',
-                minWidth: 0,
                 animation: 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both',
               }}
             >
