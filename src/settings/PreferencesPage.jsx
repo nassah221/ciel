@@ -57,38 +57,40 @@ const VEHICLE_ICON_OPTIONS = [
 ];
 
 const VEHICLE_COLOR_OPTIONS = [
-  { id: 'auto', label: 'Auto (Blue Parked · Green Moving)', fill: MARKER_PALETTE.info.fill },
+  {
+    id: 'auto',
+    label: 'Auto',
+    background: `linear-gradient(135deg, ${MARKER_PALETTE.info.fill} 50%, ${MARKER_PALETTE.success.fill} 50%)`,
+  },
   ...['info', 'cobalt', 'success', 'warning', 'error'].map((id) => ({
     id,
     label: MARKER_PALETTE[id].label,
-    fill: MARKER_PALETTE[id].fill,
+    background: MARKER_PALETTE[id].fill,
   })),
 ];
 
-// SinoTrack telemetry exposed in the bottom vehicle status sheet.
 const POSITION_ITEMS = [
   { id: 'speed', label: 'Speed' },
-  { id: 'power', label: 'Battery Voltage' },
+  { id: 'power', label: 'Voltage' },
   { id: 'ignition', label: 'Ignition' },
-  { id: 'dailyDistance', label: "Today's Distance" },
+  { id: 'dailyDistance', label: 'Today km' },
   { id: 'address', label: 'Address' },
-  { id: 'totalDistance', label: 'Total Odometer' },
+  { id: 'totalDistance', label: 'Odometer' },
   { id: 'satVisible', label: 'Satellites' },
-  { id: 'rssi', label: 'GSM Signal' },
+  { id: 'rssi', label: 'Signal' },
 ];
 
 const ROUTE_TRAIL_OPTIONS = [
   { id: 'none', label: 'Off' },
-  { id: 'selected', label: 'Selected Vehicle' },
-  { id: 'all', label: 'All Vehicles' },
+  { id: 'selected', label: 'Selected' },
+  { id: 'all', label: 'All' },
 ];
 
 const DIRECTION_OPTIONS = [
   { id: 'none', label: 'Off' },
-  { id: 'selected', label: 'Moving / Selected' },
+  { id: 'selected', label: 'Selected' },
   { id: 'all', label: 'Always' },
 ];
-
 const Subtitle = ({ children }) => (
   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.3 }}>
     {children}
@@ -289,15 +291,15 @@ const PreferencesPage = () => {
             borderRadius: 16,
             border: `1px solid ${tok.hairlineStrong}`,
             backgroundColor: tok.accent.soft,
-            marginBottom: 8,
+            marginBottom: 12,
           }}
         >
           <div>
             <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              App Interface
+              Interface
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Pull latest UI bundle without clearing app data
+              Pull latest UI bundle
             </Typography>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
@@ -347,12 +349,11 @@ const PreferencesPage = () => {
           <>
             <Accordion defaultExpanded>
               <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1">Map &amp; Appearance</Typography>
+                <Typography variant="subtitle1">Map</Typography>
               </AccordionSummary>
               <AccordionDetails className={classes.details}>
                 <SettingRow
                   title="Auto Night Map"
-                  subtitle="Switch the map to dark tiles when dark mode is on"
                   control={
                     <Switch
                       checked={attributes.hasOwnProperty('mapDark') ? attributes.mapDark : true}
@@ -363,7 +364,7 @@ const PreferencesPage = () => {
                 />
                 <Box>
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
-                    Available Map Styles
+                    Styles
                   </Typography>
                   <PillGroup
                     value={null}
@@ -378,45 +379,33 @@ const PreferencesPage = () => {
                   />
                 </Box>
                 <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    Live Route Trail
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                    Trail
                   </Typography>
-                  <Subtitle>
-                    Draw a live breadcrumb trail behind moving vehicles on the main map
-                  </Subtitle>
-                  <Box sx={{ mt: 1 }}>
-                    <PillGroup
-                      value={attributes.mapLiveRoutes || 'none'}
-                      onChange={(value) => persist({ mapLiveRoutes: value })}
-                      options={ROUTE_TRAIL_OPTIONS}
-                    />
-                  </Box>
+                  <PillGroup
+                    value={attributes.mapLiveRoutes || 'none'}
+                    onChange={(value) => persist({ mapLiveRoutes: value })}
+                    options={ROUTE_TRAIL_OPTIONS}
+                  />
                 </Box>
                 <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    Heading Pointer
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                    Heading
                   </Typography>
-                  <Subtitle>Show directional heading nose on the vehicle marker</Subtitle>
-                  <Box sx={{ mt: 1 }}>
-                    <PillGroup
-                      value={attributes.mapDirection || 'selected'}
-                      onChange={(value) => persist({ mapDirection: value })}
-                      options={DIRECTION_OPTIONS}
-                    />
-                  </Box>
+                  <PillGroup
+                    value={attributes.mapDirection || 'selected'}
+                    onChange={(value) => persist({ mapDirection: value })}
+                    options={DIRECTION_OPTIONS}
+                  />
                 </Box>
               </AccordionDetails>
             </Accordion>
             <Accordion defaultExpanded>
               <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1">Vehicle Pointer &amp; Status</Typography>
+                <Typography variant="subtitle1">Vehicle</Typography>
               </AccordionSummary>
               <AccordionDetails className={classes.details}>
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
-                    Vehicle Pointer Icon
-                  </Typography>
-                  <Box
+                <Box
                     sx={{
                       display: 'grid',
                       gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
@@ -476,60 +465,66 @@ const PreferencesPage = () => {
                       );
                     })}
                   </Box>
+                <Box
+                  role="radiogroup"
+                  aria-label="Vehicle pointer color"
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-around',
+                    py: 0.5,
+                  }}
+                >
+                  {VEHICLE_COLOR_OPTIONS.map((option) => {
+                    const selected = currentColor === option.id;
+                    return (
+                      <Box
+                        key={option.id}
+                        component="button"
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        aria-label={option.label}
+                        title={option.label}
+                        onClick={() =>
+                          persist(
+                            { vehicleColor: option.id },
+                            device && {
+                              ...device,
+                              attributes: { ...device.attributes, iconColor: option.id },
+                            },
+                          )
+                        }
+                        sx={{
+                          position: 'relative',
+                          appearance: 'none',
+                          cursor: 'pointer',
+                          width: 30,
+                          height: 30,
+                          p: 0,
+                          borderRadius: '50%',
+                          background: option.background,
+                          border: '2.5px solid #FFFFFF',
+                          boxShadow: selected
+                            ? `0 0 0 2.5px ${tok.accent.solid}, 0 2px 6px rgba(15, 23, 42, 0.35)`
+                            : `0 0 0 1px ${tok.hairlineStrong}, 0 1px 3px rgba(15, 23, 42, 0.25)`,
+                          transform: selected ? 'scale(1.12)' : 'scale(1)',
+                          transition: 'transform 150ms ease, box-shadow 150ms ease',
+                          '&::after': {
+                            content: '""',
+                            position: 'absolute',
+                            inset: -7,
+                          },
+                        }}
+                      />
+                    );
+                  })}
                 </Box>
                 <Box>
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
-                    Vehicle Pointer Color
+                    Telemetry
                   </Typography>
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-                    {VEHICLE_COLOR_OPTIONS.map((option) => {
-                      const selected = currentColor === option.id;
-                      return (
-                        <Pill
-                          key={option.id}
-                          selected={selected}
-                          onClick={() =>
-                            persist(
-                              { vehicleColor: option.id },
-                              device && {
-                                ...device,
-                                attributes: { ...device.attributes, iconColor: option.id },
-                              },
-                            )
-                          }
-                          sx={{
-                            width: '100%',
-                            minHeight: MIN_TAP_SIZE,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 1,
-                            justifyContent: 'flex-start',
-                            fontSize: '0.85rem',
-                          }}
-                        >
-                          <Box
-                            sx={{
-                              width: 16,
-                              height: 16,
-                              borderRadius: '50%',
-                              backgroundColor: option.fill,
-                              border: '2px solid #FFFFFF',
-                              boxShadow: `0 0 0 1px ${tok.hairlineStrong}`,
-                              flexShrink: 0,
-                            }}
-                          />
-                          {option.label}
-                        </Pill>
-                      );
-                    })}
-                  </Box>
-                </Box>
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    Popup Card Telemetry
-                  </Typography>
-                  <Subtitle>Metrics shown when expanding the bottom vehicle status sheet</Subtitle>
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
                     {POSITION_ITEMS.map((item) => (
                       <Pill
                         key={item.id}
@@ -547,7 +542,7 @@ const PreferencesPage = () => {
         )}
         <Accordion>
           <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-            <Typography variant="subtitle1">Developer &amp; System Info</Typography>
+            <Typography variant="subtitle1">Developer</Typography>
           </AccordionSummary>
           <AccordionDetails className={classes.details}>
             <TextField
