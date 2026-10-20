@@ -219,6 +219,7 @@ def send_email(to_email: str, subject: str, text: str) -> None:
                 "api-key": BREVO_API_KEY,
                 "Content-Type": "application/json",
                 "Accept": "application/json",
+                "User-Agent": "sinotrack-auth/1.0",
             },
             method="POST",
         )
