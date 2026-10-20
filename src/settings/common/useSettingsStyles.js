@@ -10,6 +10,7 @@ export default makeStyles()((theme) => ({
   },
   container: {
     marginTop: theme.spacing(2),
+    paddingBottom: theme.spacing(2.5),
   },
   buttons: {
     marginTop: theme.spacing(2),

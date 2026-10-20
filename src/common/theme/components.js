@@ -165,6 +165,38 @@ export default {
       }),
     },
   },
+  MuiAccordion: {
+    defaultProps: {
+      disableGutters: true,
+      elevation: 0,
+    },
+    styleOverrides: {
+      root: ({ theme }) => ({
+        borderRadius: '16px !important',
+        border: `1px solid ${theme.tokens.hairline}`,
+        backgroundColor: theme.palette.background.paper,
+        marginBottom: theme.spacing(1.5),
+        overflow: 'hidden',
+        '&::before': {
+          display: 'none',
+        },
+      }),
+    },
+  },
+  MuiAccordionSummary: {
+    styleOverrides: {
+      root: {
+        minHeight: 52,
+        padding: '0 16px',
+        '& .MuiTypography-root': {
+          fontWeight: 700,
+        },
+      },
+      content: {
+        margin: '12px 0',
+      },
+    },
+  },
   MuiBottomNavigation: {
     styleOverrides: {
       root: ({ theme }) => ({

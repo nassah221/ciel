@@ -75,6 +75,9 @@ const useStyles = makeStyles()((theme, { miniVariant }) => ({
     flexDirection: 'column',
     overflowY: 'auto',
     overflowX: 'hidden',
+    [theme.breakpoints.down('md')]: {
+      paddingBottom: 'calc(64px + env(safe-area-inset-bottom, 0px))',
+    },
   },
 }));
 
