@@ -138,6 +138,7 @@ export const buildTokens = (darkMode) => {
     emerald,
     amber,
     crimson,
+    red: crimson,
     neutral,
 
     surface: {
