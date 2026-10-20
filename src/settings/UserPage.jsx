@@ -192,6 +192,7 @@ const UserPage = () => {
               </div>
               <Button
                 variant="contained"
+                color="error"
                 disableElevation
                 startIcon={<ExitToAppIcon fontSize="small" />}
                 sx={{

@@ -78,20 +78,23 @@ export default {
       },
       // Every filled button in the app uses the brand fill + near-black label
       // (8.99:1) so custom buttons and stock MUI buttons are visually identical.
-      contained: ({ theme }) => ({
-        backgroundColor: theme.tokens.accent.solid,
-        color: theme.tokens.accent.onSolid,
-        '@media (hover: hover)': {
-          '&:hover': {
-            backgroundColor: theme.tokens.accent.solid,
-            filter: 'brightness(1.08)',
+      contained: ({ theme, ownerState }) => {
+        const tone = ownerState.color === 'error' ? theme.tokens.red : theme.tokens.accent;
+        return {
+          backgroundColor: tone.solid,
+          color: tone.onSolid,
+          '@media (hover: hover)': {
+            '&:hover': {
+              backgroundColor: tone.solid,
+              filter: 'brightness(1.08)',
+            },
           },
-        },
-        '&:active': {
-          backgroundColor: theme.tokens.accent.solid,
-          filter: 'brightness(0.94)',
-        },
-      }),
+          '&:active': {
+            backgroundColor: tone.solid,
+            filter: 'brightness(0.94)',
+          },
+        };
+      },
     },
   },
   MuiSwitch: {
