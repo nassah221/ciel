@@ -160,13 +160,14 @@ const buildReplayChapters = (positions) => {
 
 const useStyles = makeStyles()((theme) => {
   const isDark = theme.palette.mode === 'dark';
-  const surfaceBg = isDark ? '#111722' : '#FFFFFF';
-  const wellBg = isDark ? '#171F2E' : '#F3F6FA';
-  const hairline = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
-  const accent = isDark ? '#38BDF8' : '#0284C7';
-  const emerald = isDark ? '#34D399' : '#059669';
-  const amber = isDark ? '#FBBF24' : '#D97706';
-  const crimson = isDark ? '#FB7185' : '#E11D48';
+  const tok = theme.tokens;
+  const surfaceBg = tok.surface.deck;
+  const wellBg = tok.surface.well;
+  const hairline = tok.hairline;
+  const accent = tok.accent.text;
+  const emerald = tok.emerald.text;
+  const amber = tok.amber.text;
+  const crimson = tok.crimson.text;
 
   return {
     root: {
@@ -219,7 +220,7 @@ const useStyles = makeStyles()((theme) => {
         borderBottomLeftRadius: 0,
         borderBottomRightRadius: 0,
         borderTop: `1px solid ${
-          isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.09)'
+          tok.hairlineStrong
         }`,
         boxShadow: isDark
           ? '0 -10px 28px -6px rgba(0, 0, 0, 0.58)'
@@ -237,7 +238,7 @@ const useStyles = makeStyles()((theme) => {
       width: 36,
       height: 4,
       borderRadius: 999,
-      backgroundColor: isDark ? 'rgba(148, 163, 184, 0.36)' : 'rgba(15, 23, 42, 0.2)',
+      backgroundColor: tok.surface.handle,
     },
     headerRow: {
       display: 'flex',
@@ -322,7 +323,7 @@ const useStyles = makeStyles()((theme) => {
       transition: 'color 120ms ease, background-color 120ms ease',
       '&:hover:not(:disabled)': {
         color: theme.palette.text.primary,
-        backgroundColor: isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)',
+        backgroundColor: tok.neutral.soft,
       },
       '&:active:not(:disabled)': {
         transform: 'scale(0.92)',
@@ -352,7 +353,7 @@ const useStyles = makeStyles()((theme) => {
       userSelect: 'none',
       transition: 'background-color 120ms ease, transform 120ms ease',
       '&:hover': {
-        backgroundColor: isDark ? 'rgba(148, 163, 184, 0.08)' : 'rgba(15, 23, 42, 0.04)',
+        backgroundColor: tok.neutral.soft,
       },
       '&:active': {
         transform: 'scale(0.96)',
@@ -411,8 +412,8 @@ const useStyles = makeStyles()((theme) => {
       height: 22,
       padding: '0 9px',
       borderRadius: 999,
-      border: `1px solid ${isDark ? 'rgba(251, 191, 36, 0.32)' : 'rgba(217, 119, 6, 0.28)'}`,
-      backgroundColor: isDark ? 'rgba(251, 191, 36, 0.13)' : 'rgba(217, 119, 6, 0.1)',
+      border: `1px solid ${tok.amber.border}`,
+      backgroundColor: tok.amber.soft,
       color: amber,
       fontFamily: 'inherit',
       fontSize: '0.66rem',
@@ -421,7 +422,7 @@ const useStyles = makeStyles()((theme) => {
       flexShrink: 0,
       transition: 'transform 120ms ease, background-color 120ms ease',
       '&:hover': {
-        backgroundColor: isDark ? 'rgba(251, 191, 36, 0.2)' : 'rgba(217, 119, 6, 0.16)',
+        backgroundColor: tok.amber.softHover,
       },
       '&:active': {
         transform: 'scale(0.95)',
@@ -557,15 +558,15 @@ const useStyles = makeStyles()((theme) => {
       padding: '2px 7px',
       borderRadius: 999,
       flexShrink: 0,
-      backgroundColor: isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)',
+      backgroundColor: tok.neutral.soft,
       color: theme.palette.text.secondary,
     },
     cellBadgeEmerald: {
-      backgroundColor: isDark ? 'rgba(52, 211, 153, 0.14)' : 'rgba(5, 150, 105, 0.1)',
+      backgroundColor: tok.emerald.soft,
       color: emerald,
     },
     cellBadgeCyan: {
-      backgroundColor: isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(2, 132, 199, 0.1)',
+      backgroundColor: tok.accent.soft,
       color: accent,
     },
     cellBadgeCrimson: {
@@ -696,7 +697,7 @@ const useStyles = makeStyles()((theme) => {
       border: `1px solid ${hairline}`,
       transition: 'transform 120ms ease, background-color 120ms ease',
       '&:hover': {
-        backgroundColor: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.06)',
+        backgroundColor: tok.neutral.soft,
       },
       '&:active': {
         transform: 'scale(0.93)',
@@ -711,11 +712,11 @@ const useStyles = makeStyles()((theme) => {
       height: 36,
       padding: 0,
       borderRadius: 999,
-      backgroundColor: accent,
-      color: isDark ? '#0B0F17' : '#FFFFFF',
+      backgroundColor: tok.accent.solid,
+      color: tok.accent.onSolid,
       transition: 'transform 120ms ease, filter 120ms ease',
       '&:hover': {
-        backgroundColor: accent,
+        backgroundColor: tok.accent.solid,
         filter: 'brightness(1.08)',
       },
       '&:active': {
@@ -731,8 +732,8 @@ const useStyles = makeStyles()((theme) => {
       minWidth: 58,
       padding: '0 10px',
       borderRadius: 999,
-      border: `1px solid ${isDark ? 'rgba(56, 189, 248, 0.4)' : 'rgba(2, 132, 199, 0.35)'}`,
-      backgroundColor: isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(2, 132, 199, 0.1)',
+      border: `1px solid ${tok.accent.border}`,
+      backgroundColor: tok.accent.soft,
       color: accent,
       fontFamily: 'inherit',
       fontSize: '0.76rem',
@@ -764,6 +765,7 @@ const ReplayPage = () => {
   const t = useTranslation();
   const { classes, cx, theme } = useStyles();
   const isDark = theme.palette.mode === 'dark';
+  const tok = theme.tokens;
   const navigate = useNavigate();
   const timerRef = useRef();
 
@@ -1332,10 +1334,10 @@ const ReplayPage = () => {
                       className={classes.statusDot}
                       style={{
                         backgroundColor: activeParkedChapter
-                          ? '#FBBF24'
+                          ? tok.amber.fill
                           : isCurrentlyAtRest
-                            ? '#38BDF8'
-                            : '#34D399',
+                            ? tok.accent.solid
+                            : tok.emerald.fill,
                       }}
                     />
                     {!showCard && (
@@ -1400,18 +1402,12 @@ const ReplayPage = () => {
                           : 0;
                       const baseColor = isParked
                         ? isDark
-                          ? 'rgba(251, 191, 36, 0.3)'
+                          ? tok.amber.border
                           : 'rgba(217, 119, 6, 0.25)'
                         : isDark
-                          ? 'rgba(56, 189, 248, 0.25)'
+                          ? tok.accent.border
                           : 'rgba(2, 132, 199, 0.2)';
-                      const fillColor = isParked
-                        ? isDark
-                          ? '#FBBF24'
-                          : '#D97706'
-                        : isDark
-                          ? '#38BDF8'
-                          : '#0284C7';
+                      const fillColor = isParked ? tok.amber.fill : tok.accent.solid;
                       return (
                         <div
                           key={`${ch.type}-${ch.startIdx}`}
@@ -1443,17 +1439,11 @@ const ReplayPage = () => {
                     onChange={(_, value) => setIndex(value)}
                     sx={{
                       '& .MuiSlider-thumb': {
-                        backgroundColor: activeParkedChapter
-                          ? isDark
-                            ? '#FBBF24'
-                            : '#D97706'
-                          : isDark
-                            ? '#38BDF8'
-                            : '#0284C7',
+                        backgroundColor: activeParkedChapter ? tok.amber.fill : tok.accent.solid,
                         '&:hover, &.Mui-focusVisible': {
                           boxShadow: activeParkedChapter
-                            ? '0 0 0 5px rgba(251, 191, 36, 0.24)'
-                            : '0 0 0 5px rgba(56, 189, 248, 0.24)',
+                            ? '0 0 0 5px rgba(217, 119, 6, 0.24)'
+                            : '0 0 0 5px rgba(2, 132, 199, 0.24)',
                         },
                       },
                     }}

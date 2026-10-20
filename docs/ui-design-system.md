@@ -1,10 +1,57 @@
 # Material 3 Expressive UI & Animation System
 
+## 0. Token System — the single source of truth (`src/common/theme/tokens.js`)
+
+**Rule: no component hardcodes a hex.** Every mobile surface reads from `theme.tokens`
+(`accent`, `emerald`, `amber`, `crimson`, `neutral`, `surface`, `hairline`, `text`, `shadow`).
+`palette.js` mirrors the tokens into the MUI palette; `components.js` wires the MUI overrides.
+
+### One accent: Sky
+
+| Role | Token | Dark | Light |
+|---|---|---|---|
+| Filled surface (buttons, active pills) | `accent.solid` | `#38BDF8` | `#38BDF8` |
+| Label on a filled surface | `accent.onSolid` | `#0B111E` | `#0B111E` |
+| Accent **text / icons / borders** | `accent.text` | `#38BDF8` | `#0369A1` |
+| Accent graphic fill (chapter segments) | `accent.fill` | `#38BDF8` | `#0284C7` |
+| Stateful control track (Switch, Checkbox) | `accent.control` | `#0284C7` | `#0369A1` |
+| Tinted container | `accent.soft` | `rgba(56,189,248,.15)` | `rgba(2,132,199,.10)` |
+
+**Why two cyan tones:** the bright fill + near-black label reads at **8.99:1** in *both* modes and
+is the app's signature. But `#38BDF8` as *text* on white is only **4.10:1** — so light mode uses
+the deeper `sky-700 #0369A1` for text (5.93:1) and keeps the bright tone for fills only.
+
+### Semantic hues (emerald / amber / crimson / neutral)
+
+Each exposes `solid` (graphic fill), `text`, `soft` (tinted container), `border`.
+Light mode uses the darker `text` tone so it clears AA on its own tint:
+
+| | dark `text` | light `text` | light `soft` | measured on tint |
+|---|---|---|---|---|
+| emerald | `#34D399` | `#047857` | `rgba(5,150,105,.10)` | 4.93:1 |
+| amber | `#FBBF24` | `#92400E` | `rgba(217,119,6,.10)` | 6.37:1 |
+| crimson | `#FB7185` | `#BE123C` | `rgba(225,29,72,.10)` | 5.36:1 |
+| neutral | `#94A3B8` | `#64748B` | `rgba(100,116,139,.12)` | — |
+
+**Indigo is banned.** It was the old MUI `primary`, and it made the bottom-nav label, Switch
+knob, Checkbox and login CTA disagree with every custom surface. `palette.primary` is now the
+brand cyan, so stock MUI components and custom ones are the same colour.
+
+### Surfaces
+
+`surface.page` · `surface.deck` (sheet/card) · `surface.well` (recessed instrument well) ·
+`surface.raised` · `surface.hover` · `surface.hoverSoft` · `surface.subtle` · `surface.input` ·
+`surface.glass` · `surface.overlay` · `surface.handle`.
+One value per role — there is no longer a second "instrument well" dark or a second "sheet deck" dark.
+
+---
+
 ## 1. Core Visual & Anti-Slop Principles (`ui-taste`)
 - **Surface Palette:**
   - `Sheet Deck`: `#111722` (dark) / `#FFFFFF` (light), `24px` top radius, `1px` subtle specular border.
   - `Instrument Well`: `#171F2E` (dark) / `#F3F6FA` (light), `16px` radius recessed container divided by hairline cross-hairs (`rgba(148, 163, 184, 0.14)`).
   - `Semantic Accents`: Telemetry Cyan (`#38BDF8` / `#0284C7`), Ignition Emerald (`#34D399` / `#059669`), Parked/Warning Amber (`#FBBF24` / `#D97706`), Immobilizer Crimson (`#FB7185` / `#E11D48`).
+    *(Those are the **graphic fill** tones; accent text uses the deeper light-mode tone from §0.)*
 - **Typography & Numerals:**
   - `Plus Jakarta Sans` (`700–800`, `-0.02em`) for vehicle titles and primary telemetry numerals.
   - `Inter` (`font-variant-numeric: tabular-nums`) for all speeds, voltages, timestamps, and counters.

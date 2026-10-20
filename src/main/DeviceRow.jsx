@@ -75,10 +75,7 @@ const useStyles = makeStyles()((theme) => ({
     color: theme.palette.neutral.main,
   },
   selected: {
-    backgroundColor:
-      theme.palette.mode === 'dark'
-        ? 'rgba(129, 140, 248, 0.14)'
-        : 'rgba(79, 70, 229, 0.08)',
+    backgroundColor: theme.tokens.accent.soft,
   },
 }));
 

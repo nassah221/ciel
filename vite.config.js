@@ -12,6 +12,15 @@ export default defineConfig(() => ({
       '/api': 'http://localhost:8082',
     },
   },
+  // Lets the QA gate smoke-test the real production bundle (not just the dev server)
+  // against a live API: `npx vite preview --port 3006`
+  preview: {
+    port: 3006,
+    proxy: {
+      '/api/socket': 'ws://localhost:8082',
+      '/api': 'http://localhost:8082',
+    },
+  },
   build: {
     outDir: 'build',
     chunkSizeWarningLimit: 1100,

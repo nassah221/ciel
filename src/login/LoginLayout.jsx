@@ -15,8 +15,8 @@ const useStyles = makeStyles()((theme) => ({
     alignItems: 'center',
     background:
       theme.palette.mode === 'dark'
-        ? 'linear-gradient(145deg, #1E1B4B 0%, #0F172A 100%)'
-        : 'linear-gradient(145deg, #4F46E5 0%, #1E1B4B 100%)',
+        ? 'linear-gradient(145deg, #0C4A6E 0%, #0F172A 100%)'
+        : 'linear-gradient(145deg, #0284C7 0%, #0C4A6E 100%)',
     paddingBottom: theme.spacing(5),
     width: theme.dimensions.sidebarWidth,
     [theme.breakpoints.down('lg')]: {

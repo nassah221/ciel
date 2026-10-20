@@ -19,6 +19,7 @@ import {
   Box,
   Collapse,
   Avatar,
+  useTheme,
 } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
@@ -35,6 +36,7 @@ import DeviceRow from './DeviceRow';
 
 const useStyles = makeStyles()((theme, { devicesOpen }) => {
   const isDark = theme.palette.mode === 'dark';
+  const tok = theme.tokens;
   return {
     wrapper: {
       padding: devicesOpen ? theme.spacing(1.25, 1.5, 1, 1.5) : theme.spacing(1, 1.5),
@@ -47,13 +49,13 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       borderRadius: 999,
       backgroundColor: devicesOpen
         ? isDark
-          ? '#1C2433'
-          : '#F1F5F9'
+          ? tok.surface.raised
+          : tok.surface.hover
         : isDark
           ? 'rgba(19, 25, 36, 0.96)'
           : 'rgba(255, 255, 255, 0.96)',
       border: `1px solid ${
-        isDark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.1)'
+        tok.hairlineStrong
       }`,
       boxShadow: devicesOpen
         ? 'none'
@@ -93,9 +95,9 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       borderRadius: 22,
       marginTop: 8,
       padding: theme.spacing(0.75, 0),
-      backgroundColor: isDark ? '#131924' : '#FFFFFF',
+      backgroundColor: tok.surface.deck,
       border: `1px solid ${
-        isDark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.1)'
+        tok.hairlineStrong
       }`,
       boxShadow: isDark
         ? '0 20px 44px -10px rgba(0, 0, 0, 0.72)'
@@ -119,6 +121,8 @@ const MainToolbar = ({
   setFilterMap,
 }) => {
   const { classes } = useStyles({ devicesOpen });
+  const theme = useTheme();
+  const tok = theme.tokens;
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const t = useTranslation();
@@ -150,12 +154,12 @@ const MainToolbar = ({
     (selectedPos.attributes.status & 134217728) === 0;
   const ringColor =
     selectedDevice?.status === 'offline'
-      ? '#94A3B8'
+      ? tok.neutral.text
       : isSelectedFuelCut
-        ? '#FB7185'
+        ? tok.crimson.text
         : isSelectedMoving
-          ? '#34D399'
-          : '#38BDF8';
+          ? tok.emerald.text
+          : tok.accent.text;
 
   const handleSelectedCarAvatarClick = () => {
     if (performance.now() < avatarSuppressClickUntilRef.current) return;
@@ -553,7 +557,7 @@ const MainToolbar = ({
               borderRadius: 999,
               cursor: 'pointer',
               backgroundColor:
-                filter.statuses.length === 0 ? 'rgba(129, 140, 248, 0.18)' : 'action.hover',
+                filter.statuses.length === 0 ? theme.tokens.accent.soft : 'action.hover',
               color: filter.statuses.length === 0 ? 'primary.main' : 'text.secondary',
               fontSize: '0.72rem',
               fontWeight: 700,
@@ -571,7 +575,7 @@ const MainToolbar = ({
               px: 1.2,
               py: 0.4,
               borderRadius: 999,
-              backgroundColor: 'rgba(52, 211, 153, 0.13)',
+              backgroundColor: tok.emerald.soft,
               color: 'success.main',
               fontSize: '0.72rem',
               fontWeight: 600,
@@ -590,7 +594,7 @@ const MainToolbar = ({
               px: 1.2,
               py: 0.4,
               borderRadius: 999,
-              backgroundColor: 'rgba(56, 189, 248, 0.13)',
+              backgroundColor: tok.accent.soft,
               color: 'info.main',
               fontSize: '0.72rem',
               fontWeight: 600,
@@ -610,7 +614,7 @@ const MainToolbar = ({
                 px: 1.2,
                 py: 0.4,
                 borderRadius: 999,
-                backgroundColor: 'rgba(148, 163, 184, 0.14)',
+                backgroundColor: tok.neutral.soft,
                 color: 'text.secondary',
                 fontSize: '0.72rem',
                 fontWeight: 600,

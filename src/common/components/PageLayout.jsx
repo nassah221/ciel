@@ -110,7 +110,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
 
   const location = useLocation();
   const userId = useSelector((state) => state.session.user?.id);
-  const isDark = theme.palette.mode === 'dark';
+  const tok = theme.tokens;
   const isSettingsSection = breadcrumbs?.[0] === 'settingsTitle';
 
   const settingsSubtabs = [
@@ -217,9 +217,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                 overscrollBehaviorX: 'contain',
                 px: 1.5,
                 pb: 1,
-                borderBottom: `1px solid ${
-                  isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)'
-                }`,
+                borderBottom: `1px solid ${tok.hairline}`,
                 '&::-webkit-scrollbar': { display: 'none' },
               }}
             >
@@ -238,16 +236,10 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                       px: 1.35,
                       borderRadius: 999,
                       border: active
-                        ? '1.5px solid #38BDF8'
-                        : `1px solid ${
-                            isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.1)'
-                          }`,
-                      backgroundColor: active
-                        ? 'rgba(56, 189, 248, 0.16)'
-                        : isDark
-                          ? '#161F2E'
-                          : '#F3F6FA',
-                      color: active ? '#38BDF8' : 'text.secondary',
+                        ? `1.5px solid ${tok.accent.text}`
+                        : `1px solid ${tok.hairlineStrong}`,
+                      backgroundColor: active ? tok.accent.soft : tok.surface.well,
+                      color: active ? tok.accent.text : 'text.secondary',
                       fontFamily: 'inherit',
                       fontSize: '0.73rem',
                       fontWeight: active ? 800 : 600,

@@ -1,3 +1,5 @@
+import { switchClasses } from '@mui/material/Switch';
+
 export default {
   MuiUseMediaQuery: {
     defaultProps: {
@@ -63,6 +65,38 @@ export default {
       sizeMedium: {
         height: '40px',
       },
+      // Every filled button in the app uses the brand fill + near-black label
+      // (8.99:1) so custom buttons and stock MUI buttons are visually identical.
+      contained: ({ theme }) => ({
+        backgroundColor: theme.tokens.accent.solid,
+        color: theme.tokens.accent.onSolid,
+        '&:hover': {
+          backgroundColor: theme.tokens.accent.solid,
+          filter: 'brightness(1.08)',
+        },
+        '&:active': {
+          backgroundColor: theme.tokens.accent.solid,
+          filter: 'brightness(0.94)',
+        },
+      }),
+    },
+  },
+  MuiSwitch: {
+    styleOverrides: {
+      // Stateful control tone: a deeper step of the brand hue so the white
+      // thumb stays legible in both modes (4.10:1 dark / 5.93:1 light).
+      root: ({ theme }) => ({
+        [`&.${switchClasses.checked}`]: {
+          color: theme.tokens.accent.onControl,
+          [`& .${switchClasses.thumb}`]: {
+            color: theme.tokens.accent.onControl,
+          },
+          [`& .${switchClasses.track}`]: {
+            backgroundColor: theme.tokens.accent.control,
+            opacity: 1,
+          },
+        },
+      }),
     },
   },
   MuiDialog: {
@@ -105,10 +139,7 @@ export default {
       root: ({ theme }) => ({
         fontWeight: 600,
         '&.Mui-selected .MuiSvgIcon-root': {
-          backgroundColor:
-            theme.palette.mode === 'dark'
-              ? 'rgba(129, 140, 248, 0.18)'
-              : 'rgba(79, 70, 229, 0.12)',
+          backgroundColor: theme.tokens.accent.soft,
           borderRadius: 999,
           padding: '3px 16px',
           boxSizing: 'content-box',
