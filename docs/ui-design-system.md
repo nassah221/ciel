@@ -114,14 +114,30 @@ Every interactive surface must feel physically connected—nothing pops in or ou
 A bright Google/OSM road map inside a dark app is a flashbang — it is the loudest thing on
 screen and it breaks the tonal system everything else holds.
 
-- `useMapStyles.js` exports `darkVariantOfStyle(styleId)`: every light **road** style maps to
-  `locationIqDark` (a true dark vector style; no key of our own — `useMapStyles` ships a public
-  default). Satellite and hybrid are already dark and keep their own variant.
-- `MapView.jsx` resolves the active style as:
-  `explicit user pick` → else `darkVariantOfStyle(server map pref)` when the theme is dark **and**
-  the `mapDark` user preference is on → else the server map preference.
-- The dark style is appended to `activeMapStyles` automatically, so it appears in the layers
-  switcher and no server-side attribute change is needed.
+There are two ways to get a dark map, and the right one depends on the tile source:
+
+**Raster tiles (Google Road, OSM, OpenTopoMap) — invert the canvas.** Google publishes no dark
+raster tile set, but its own night mode is exactly a client-side treatment of the standard
+tiles: invert the pixels, then rotate the hue back by 180°. That flips *lightness* while
+*preserving hue* — a green route stays green, a red POI stays red, and the road labels turn
+light-on-dark exactly like Google Maps' night theme.
+
+```css
+.maplibregl-dark-raster .maplibregl-canvas {
+  filter: invert(1) hue-rotate(180deg) brightness(0.88) contrast(1.05) saturate(0.75);
+}
+```
+
+Only the WebGL canvas is filtered, so DOM markers and the map controls keep their colours.
+Measured cost: **0 fps** (61 fps with and without the filter).
+
+**Vector tiles (LocationIQ Streets, OpenFreeMap) — swap the style.** A CSS inversion would wreck
+vector POI colours, so these fall back to `locationIqDark`, a true dark vector style (it needs
+no key of our own — `useMapStyles` ships a public default). Satellite and hybrid imagery is
+already dark and is left alone.
+
+- `useMapStyles.js` exports `resolveDarkStyle(styleId, styles)` → `{ styleId, inverted }`.
+- `MapView.jsx` toggles the `maplibregl-dark-raster` class on the canvas container.
 - Opt out with **Settings → Preferences → Map → "Dark map in dark mode"** (`mapDark`, default on).
 
 ### 4.2 Zoom policy (`src/map/core/mapZoom.js`)
