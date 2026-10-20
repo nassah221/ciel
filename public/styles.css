@@ -40,6 +40,15 @@ body {
 }
 
 /* Unified Material 3 MapLibre Control Pills (matching search bar elevation & dark mode) */
+/* Dark basemap for raster tiles.
+   `invert(1)` flips lightness, `hue-rotate(180deg)` puts the hue back, so a
+   green route stays green and a red POI stays red while the map goes dark —
+   the same treatment Google Maps' own night mode uses. Only the WebGL canvas
+   is filtered, so DOM markers and the map controls keep their colours. */
+.maplibregl-dark-raster .maplibregl-canvas {
+  filter: invert(1) hue-rotate(180deg) brightness(0.88) contrast(1.05) saturate(0.75);
+}
+
 .maplibregl-ctrl-group {
   border-radius: 14px !important;
   overflow: hidden;

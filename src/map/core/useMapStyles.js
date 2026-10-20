@@ -35,28 +35,66 @@ const styleCustom = ({ tiles, minZoom, maxZoom, attribution, scheme }) => {
  *
  * A bright Google/OSM road map inside a dark app is a flashbang — it is the single
  * loudest thing on screen and it breaks the tonal system the rest of the UI holds.
- * `locationIqDark` is a true dark vector style (it needs no API key of our own —
- * `useMapStyles` ships a public default), so it is the dark counterpart for every
- * light road style.
  *
- * Satellite and hybrid are already dark by nature and need no variant.
+ * There are two ways to get a dark map, and the right one depends on the source:
+ *
+ * 1. **Raster tiles (Google Road, OSM, OpenTopoMap) — invert them.** Google does
+ *    not publish a dark raster tile set, but its own dark mode is exactly a
+ *    client-side treatment of the standard tiles: invert the pixels, then rotate
+ *    the hue back by 180°. That flips lightness while *preserving hue*, so a
+ *    green route stays green, a red POI stays red, and the road labels turn
+ *    light-on-dark exactly like Google Maps' night theme. It is applied to the
+ *    MapLibre canvas, so DOM markers and map controls are untouched.
+ *
+ * 2. **Vector tiles (LocationIQ Streets, OpenFreeMap) — swap the style.** A CSS
+ *    inversion would wreck vector POI colours, so these fall back to
+ *    `locationIqDark`, a true dark vector style (it needs no key of our own —
+ *    `useMapStyles` ships a public default).
+ *
+ * Satellite and hybrid imagery is already dark by nature and is left alone.
  */
 export const DARK_MAP_STYLE_ID = 'locationIqDark';
 
-export const darkVariantOfStyle = (styleId) => {
-  switch (styleId) {
-    case 'googleRoad':
-    case 'locationIqStreets':
-    case 'osm':
-    case 'openFreeMap':
-    case 'openTopoMap':
-    case 'mapTilerBasic':
-    case 'mapTilerHybrid':
-      return DARK_MAP_STYLE_ID;
-    default:
-      // satellite / hybrid / locationIqDark / custom — already dark or unmatched
-      return styleId;
+/**
+ * The CSS filter that turns a light raster basemap into its dark counterpart.
+ * `invert(1)` flips lightness, `hue-rotate(180deg)` puts the hue back where it
+ * was, then brightness/contrast/saturation are tuned to match Google Maps' night
+ * theme rather than a naive inversion.
+ */
+export const DARK_RASTER_FILTER =
+  'invert(1) hue-rotate(180deg) brightness(0.88) contrast(1.05) saturate(0.75)';
+
+/** Raster styles whose tiles can be inverted into a believable dark map. */
+const INVERTIBLE_RASTER = new Set(['googleRoad', 'osm', 'openTopoMap']);
+
+/** Imagery that is already dark and must not be inverted. */
+const NATURALLY_DARK = new Set([
+  'googleSatellite',
+  'googleHybrid',
+  'bingAerial',
+  'mapboxSatellite',
+]);
+
+/**
+ * Resolve the style to use in dark mode.
+ * @param styleId the user's chosen (light) style
+ * @param styles the available style list, so we can tell raster from vector
+ * @returns {{ styleId: string, inverted: boolean }}
+ */
+export const resolveDarkStyle = (styleId, styles) => {
+  if (NATURALLY_DARK.has(styleId)) {
+    return { styleId, inverted: false };
   }
+  const style = styles?.find((s) => s.id === styleId);
+  // Raster styles are built by styleCustom() and carry a `custom` source.
+  const isRaster = Boolean(style?.style?.sources?.custom);
+  if (isRaster && INVERTIBLE_RASTER.has(styleId)) {
+    return { styleId, inverted: true };
+  }
+  if (styleId === DARK_MAP_STYLE_ID) {
+    return { styleId, inverted: false };
+  }
+  return { styleId: DARK_MAP_STYLE_ID, inverted: false };
 };
 
 export default () => {
