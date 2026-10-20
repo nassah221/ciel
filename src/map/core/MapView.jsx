@@ -9,7 +9,7 @@ import MapSwitcher from '../control/MapSwitcher';
 import { useAttributePreference, usePreference } from '../../common/util/preferences';
 import usePersistedState from '../../common/util/usePersistedState';
 import { mapImages } from './preloadImages';
-import useMapStyles, { resolveDarkStyle, DARK_MAP_STYLE_ID } from './useMapStyles';
+import useMapStyles, { resolveDarkStyle } from './useMapStyles';
 import { useAsyncTask } from '../../reactHelper';
 
 const element = document.createElement('div');
@@ -94,19 +94,23 @@ const MapView = ({ children }) => {
   const maxZoom = useAttributePreference('web.maxZoom');
 
   const styles = useMemo(() => {
-    const active = activeMapStyles.includes(DARK_MAP_STYLE_ID)
-      ? activeMapStyles
-      : `${activeMapStyles},${DARK_MAP_STYLE_ID}`;
-    const filtered = mapStyles.filter((s) => s.available && active.includes(s.id));
+    const activeIds = activeMapStyles
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const filtered = mapStyles.filter((s) => s.available && activeIds.includes(s.id));
     return filtered.length ? filtered : mapStyles.filter((s) => s.id === 'osm');
   }, [mapStyles, activeMapStyles]);
 
   const selectedStyleId = useMemo(() => {
-    const base = explicitStyleId || defaultStyleId;
+    const base =
+      explicitStyleId && styles.some((s) => s.id === explicitStyleId)
+        ? explicitStyleId
+        : styles.some((s) => s.id === defaultStyleId)
+          ? defaultStyleId
+          : styles[0]?.id || defaultStyleId;
     const candidate = themeDark && mapDarkEnabled ? resolveDarkStyle(base).styleId : base;
-    // If the candidate is not enabled on this server, fall back to the first
-    // available style without persisting that choice as an explicit one.
-    return styles.some((s) => s.id === candidate) ? candidate : styles[0]?.id || candidate;
+    return styles.some((s) => s.id === candidate) ? candidate : base;
   }, [explicitStyleId, defaultStyleId, themeDark, mapDarkEnabled, styles]);
 
   useAsyncTask(async () => {
@@ -133,7 +137,7 @@ const MapView = ({ children }) => {
   }, [maxZoom]);
 
   useEffect(() => {
-    const style = styles.find((s) => s.id === selectedStyleId);
+    const style = mapStyles.find((s) => s.id === selectedStyleId) || styles[0];
     if (!style) {
       return;
     }

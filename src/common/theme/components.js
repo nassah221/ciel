@@ -36,6 +36,25 @@ export default {
     defaultProps: {
       disableRipple: true,
     },
+    styleOverrides: {
+      root: ({ theme }) => ({
+        borderRadius: 10,
+        minHeight: 38,
+        padding: '6px 12px',
+        margin: '2px 0',
+        gap: 10,
+        fontSize: '0.82rem',
+        fontWeight: 600,
+        '&.Mui-selected': {
+          backgroundColor: theme.tokens.accent.soft,
+          color: theme.tokens.accent.text,
+          fontWeight: 700,
+          '&:hover': {
+            backgroundColor: theme.tokens.accent.soft,
+          },
+        },
+      }),
+    },
   },
   MuiPaper: {
     styleOverrides: {
@@ -142,6 +161,21 @@ export default {
           theme.palette.mode === 'dark' ? 'rgba(148, 163, 184, 0.28)' : 'rgba(15, 23, 42, 0.22)',
         opacity: 1,
       }),
+      sizeSmall: {
+        width: 38,
+        height: 22,
+        padding: 0,
+        [`& .${switchClasses.switchBase}`]: {
+          padding: 3,
+          [`&.${switchClasses.checked}`]: {
+            transform: 'translateX(16px)',
+          },
+        },
+        [`& .${switchClasses.thumb}`]: {
+          width: 16,
+          height: 16,
+        },
+      },
     },
   },
   MuiDialog: {
@@ -159,13 +193,16 @@ export default {
   MuiMenu: {
     styleOverrides: {
       paper: ({ theme }) => ({
-        borderRadius: 18,
+        borderRadius: 16,
         border: `1px solid ${theme.palette.divider}`,
         boxShadow:
           theme.palette.mode === 'dark'
             ? '0 16px 36px -8px rgba(0, 0, 0, 0.6)'
             : '0 12px 28px -6px rgba(15, 23, 42, 0.15)',
       }),
+      list: {
+        padding: '6px',
+      },
     },
   },
   MuiAccordion: {
