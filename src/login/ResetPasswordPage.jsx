@@ -21,11 +21,35 @@ const useStyles = makeStyles()((theme) => ({
     display: 'flex',
     alignItems: 'center',
   },
+  headerText: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(0.5),
+    flex: 1,
+  },
   title: {
-    fontSize: theme.spacing(3),
-    fontWeight: 500,
-    marginLeft: theme.spacing(1),
-    textTransform: 'uppercase',
+    fontSize: '1.25rem',
+    fontWeight: 800,
+    letterSpacing: '-0.02em',
+    color: theme.tokens.text.primary,
+    textAlign: 'center',
+  },
+  subtitle: {
+    fontSize: '0.8125rem',
+    color: theme.tokens.text.secondary,
+    textAlign: 'center',
+  },
+  action: {
+    height: 42,
+    borderRadius: 999,
+  },
+  footer: {
+    display: 'flex',
+    justifyContent: 'center',
+    marginTop: theme.spacing(-1),
+  },
+  link: {
+    cursor: 'pointer',
   },
 }));
 
@@ -40,6 +64,7 @@ const ResetPasswordPage = () => {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [sent, setSent] = useState(false);
 
   const handleSubmit = useCatch(async (event) => {
     event.preventDefault();
@@ -48,6 +73,10 @@ const ResetPasswordPage = () => {
         method: 'POST',
         body: new URLSearchParams(`email=${encodeURIComponent(email)}`),
       });
+      dispatch(
+        messagesActions.push({ message: t('loginResetSuccess'), severity: 'success' }),
+      );
+      setSent(true);
     } else {
       await fetchOrThrow('/api/password/update', {
         method: 'POST',
@@ -55,14 +84,11 @@ const ResetPasswordPage = () => {
           `token=${encodeURIComponent(token)}&password=${encodeURIComponent(password)}`,
         ),
       });
+      dispatch(
+        messagesActions.push({ message: t('loginUpdateSuccess'), severity: 'success' }),
+      );
+      navigate('/login');
     }
-    dispatch(
-      messagesActions.push({
-        message: t(!token ? 'loginResetSuccess' : 'loginUpdateSuccess'),
-        severity: 'success',
-      }),
-    );
-    navigate('/login');
   });
 
   return (
@@ -72,40 +98,64 @@ const ResetPasswordPage = () => {
           <IconButton color="primary" onClick={() => navigate('/login')}>
             <BackIcon />
           </IconButton>
-          <Typography className={classes.title} color="primary">
-            {t('loginReset')}
-          </Typography>
+          <div className={classes.headerText}>
+            <Typography className={classes.title}>
+              {sent ? t('loginResetSuccess') : t('loginReset')}
+            </Typography>
+            {sent && (
+              <Typography className={classes.subtitle}>
+                {`We sent a password reset link to ${email}`}
+              </Typography>
+            )}
+          </div>
         </div>
-        {!token ? (
-          <TextField
-            required
-            type="email"
-            label={t('userEmail')}
-            name="email"
-            value={email}
-            autoComplete="email"
-            onChange={(event) => setEmail(event.target.value)}
-          />
+        {sent ? (
+          <Button
+            variant="contained"
+            color="primary"
+            className={classes.action}
+            onClick={() => navigate('/login')}
+            fullWidth
+          >
+            {t('loginLogin')}
+          </Button>
         ) : (
-          <PasswordField
-            required
-            label={t('userPassword')}
-            name="password"
-            value={password}
-            autoComplete="current-password"
-            onChange={(event) => setPassword(event.target.value)}
-          />
+          <>
+            {!token ? (
+              <TextField
+                required
+                type="email"
+                label={t('userEmail')}
+                name="email"
+                value={email}
+                autoComplete="email"
+                autoFocus
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            ) : (
+              <PasswordField
+                required
+                label={t('userPassword')}
+                name="password"
+                value={password}
+                autoComplete="current-password"
+                autoFocus
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            )}
+            <Button
+              variant="contained"
+              color="primary"
+              type="submit"
+              onClick={handleSubmit}
+              className={classes.action}
+              disabled={!/(.+)@(.+)\.(.{2,})/.test(email) && !password}
+              fullWidth
+            >
+              {t('loginReset')}
+            </Button>
+          </>
         )}
-        <Button
-          variant="contained"
-          color="primary"
-          type="submit"
-          onClick={handleSubmit}
-          disabled={!/(.+)@(.+)\.(.{2,})/.test(email) && !password}
-          fullWidth
-        >
-          {t('loginReset')}
-        </Button>
       </div>
     </LoginLayout>
   );
