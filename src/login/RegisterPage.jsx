@@ -23,6 +23,7 @@ const useStyles = makeStyles()((theme) => ({
   header: {
     display: 'flex',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
   headerText: {
     display: 'flex',
@@ -187,6 +188,7 @@ const RegisterPage = () => {
               </Typography>
             )}
           </div>
+          {step === 'details' && !server.newServer && <div style={{ width: 40 }} />}
         </div>
         {step === 'details' ? (
           <>
@@ -238,7 +240,7 @@ const RegisterPage = () => {
               disabled={!name || !emailValid || !passwordValid || sending}
               fullWidth
             >
-              {t('loginContinueVerify') || 'Continue — Verify Email'}
+              {t('sharedContinue') || 'Continue'}
             </Button>
           </>
         ) : (

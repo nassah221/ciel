@@ -43,14 +43,6 @@ const useStyles = makeStyles()((theme) => ({
     height: 42,
     borderRadius: 999,
   },
-  footer: {
-    display: 'flex',
-    justifyContent: 'center',
-    marginTop: theme.spacing(-1),
-  },
-  link: {
-    cursor: 'pointer',
-  },
 }));
 
 const ResetPasswordPage = () => {

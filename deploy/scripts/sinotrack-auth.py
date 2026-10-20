@@ -548,7 +548,9 @@ class AuthHandler(http.server.BaseHTTPRequestHandler):
             return self._send(401, {"error": "Invalid email or password."})
 
         ip = self._client_ip()
-        limited = REQUEST_LIMITER.check(ip, email)
+        # A fresh login is not a "resend" — the per-IP/per-email caps still bound abuse, but a 20s
+        # cooldown would wrongly block sign-up -> sign-in-on-another-device within the same minute.
+        limited = REQUEST_LIMITER.check(ip, email, enforce_interval=False)
         if limited:
             return self._send(429, {"error": limited})
         REQUEST_LIMITER.record(ip, email)
@@ -592,12 +594,26 @@ def serve():
 
 # ------------------------------------------------------------------------------------------- CLI
 
-def enable_user_2fa(email: str):
+def enable_user_2fa(email: str, new_email: str = ""):
     user = find_user_by_email(email)
     if not user:
         print(f"ERROR: no Traccar user with email {email}", file=sys.stderr)
         sys.exit(1)
-    key = generate_totp_key()
+    target_email = (new_email or user["email"]).strip().lower()
+    if target_email.endswith(".local") or not EMAIL_RE.match(target_email):
+        print(
+            f"ERROR: refusing to enable Email 2FA on non-deliverable address '{target_email}'. "
+            f"Use: --migrate-user {email} <real-email@domain.com>",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    if new_email and target_email != user["email"].strip().lower():
+        existing = find_user_by_email(target_email)
+        if existing and existing["id"] != user["id"]:
+            print(f"ERROR: {target_email} is already used by user id={existing['id']}", file=sys.stderr)
+            sys.exit(1)
+        user["email"] = target_email
+    key = user.get("totpKey") or generate_totp_key()
     user["totpKey"] = key
     user.setdefault("attributes", {})["email2fa"] = True
     admin_api("PUT", f"/api/users/{user['id']}", user)
@@ -605,7 +621,6 @@ def enable_user_2fa(email: str):
     print(f"Email 2FA enabled for {user['email']} (id={user['id']})")
     print(f"totpKey       = {key}")
     print(f"current code  = {login_totp(key)}")
-
 
 def run_self_test() -> int:
     checks = 0
@@ -692,11 +707,15 @@ def run_self_test() -> int:
 def main():
     parser = argparse.ArgumentParser(description="SinoTrack GPS sign-up + email 2FA sidecar")
     parser.add_argument("--self-test", action="store_true", help="run unit assertions and exit")
-    parser.add_argument("--enable-user-2fa", metavar="EMAIL", help="attach a TOTP key to an existing user")
+    parser.add_argument("--enable-user-2fa", metavar="EMAIL", help="attach a TOTP key to an existing user with a deliverable email")
+    parser.add_argument("--migrate-user", nargs=2, metavar=("OLD_EMAIL", "NEW_EMAIL"), help="update a .local user to a real email in-place and enable Email 2FA")
     args = parser.parse_args()
 
     if args.self_test:
         sys.exit(run_self_test())
+    if args.migrate_user:
+        enable_user_2fa(args.migrate_user[0], args.migrate_user[1])
+        return
     if args.enable_user_2fa:
         enable_user_2fa(args.enable_user_2fa)
         return

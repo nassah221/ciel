@@ -199,6 +199,9 @@ const LoginPage = () => {
       ) {
         setCode('');
         setStep('code');
+        // Autofill can leave state behind the DOM values; the resend/verify step reads state.
+        setEmail(effectiveEmail);
+        setPassword(effectivePassword);
         sendLoginCode(effectiveEmail, effectivePassword);
       } else {
         throw Error(await response.text());

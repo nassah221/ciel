@@ -1,4 +1,4 @@
-import { Paper, Typography, useTheme } from '@mui/material';
+import { Typography, useTheme } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import { useSelector } from 'react-redux';
 import LogoImage from './LogoImage';
@@ -80,17 +80,14 @@ const LoginLayout = ({ children }) => {
   return (
     <main className={classes.root}>
       <div className={classes.glow} />
-      <Paper elevation={0} className={classes.card}>
-        <div className={classes.brand}>
-          {customLogo ? (
+      <div className={classes.card}>
+        {customLogo && (
+          <div className={classes.brand}>
             <LogoImage color={theme.tokens.accent.text} />
-          ) : (
-            <span className={classes.badge}>SinoTrack GPS</span>
-          )}
-          <Typography className={classes.subtitle}>Live vehicle telemetry</Typography>
-        </div>
+          </div>
+        )}
         {children}
-      </Paper>
+      </div>
     </main>
   );
 };
