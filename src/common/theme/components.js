@@ -98,7 +98,7 @@ export default {
       // Every filled button in the app uses the brand fill + near-black label
       // (8.99:1) so custom buttons and stock MUI buttons are visually identical.
       contained: ({ theme, ownerState }) => {
-        const tone = ownerState.color === 'error' ? theme.tokens.red : theme.tokens.accent;
+        const tone = ownerState.color === 'error' ? theme.tokens.crimson : theme.tokens.accent;
         return {
           backgroundColor: tone.solid,
           color: tone.onSolid,
