@@ -45,7 +45,6 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
   const wellBg = tok.surface.well;
   const hairline = tok.hairline;
   const accent = tok.accent.text;
-  const emerald = tok.emerald.text;
 
   const handlePickDay = (dayObj) => {
     if (!dayObj || dayObj.isAfter(maxAllowed, 'day')) return;
@@ -142,14 +141,12 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
                   height: 28,
                   padding: '0 10px',
                   borderRadius: 999,
-                  border: `1px solid ${isActive ? tok.emerald.border : hairline}
-                  }`,
-                  backgroundColor: isActive
-                    ? isDark
-                      ? tok.emerald.soft
-                      : 'rgba(5, 150, 105, 0.1)'
-                    : wellBg,
-                  color: isActive ? emerald : theme.palette.text.secondary,
+                  appearance: 'none',
+                  WebkitAppearance: 'none',
+                  outline: 'none',
+                  border: `1px solid ${isActive ? tok.accent.border : hairline}`,
+                  backgroundColor: isActive ? tok.accent.soft : wellBg,
+                  color: isActive ? accent : theme.palette.text.secondary,
                   fontFamily: 'inherit',
                   fontSize: '0.68rem',
                   fontWeight: 700,
@@ -194,6 +191,9 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
               width: 30,
               height: 30,
               borderRadius: 999,
+              appearance: 'none',
+              WebkitAppearance: 'none',
+              outline: 'none',
               backgroundColor: wellBg,
               border: `1px solid ${hairline}`,
               color: theme.palette.text.secondary,
@@ -212,6 +212,9 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
               width: 30,
               height: 30,
               borderRadius: 999,
+              appearance: 'none',
+              WebkitAppearance: 'none',
+              outline: 'none',
               backgroundColor: wellBg,
               border: `1px solid ${hairline}`,
               color: theme.palette.text.secondary,
@@ -281,6 +284,9 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
                 height: 38,
                 padding: 0,
                 borderRadius: isSelected ? 14 : 999,
+                appearance: 'none',
+                WebkitAppearance: 'none',
+                outline: 'none',
                 border:
                   !isSelected && isToday
                     ? `1.5px solid ${accent}`
@@ -329,6 +335,9 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
             height: 32,
             padding: '0 14px',
             borderRadius: 999,
+            appearance: 'none',
+            WebkitAppearance: 'none',
+            outline: 'none',
             border: `1px solid ${hairline}`,
             backgroundColor: wellBg,
             color: theme.palette.text.secondary,

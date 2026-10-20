@@ -1,8 +1,33 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import { useTheme } from '@mui/material';
 import { useTranslation } from '../../common/components/LocalizationProvider';
 import { useAttributePreference } from '../../common/util/preferences';
 
+// Server-side Google Maps Night Mode style rules (vt `apistyle` protocol).
+// Google's tile server natively renders dark land (#111722), dark water (#090d16),
+// slate road casings (#283548 / #33445c), and crisp white-on-dark labels with
+// un-inverted POI pins — zero client-side CSS or shader inversion.
+const GOOGLE_NIGHT_APISTYLE = encodeURIComponent(
+  [
+    's.e:g|p.c:#ff131924',
+    's.e:l.t.f|p.c:#ff94a3b8',
+    's.e:l.t.s|p.c:#ff0b0f17',
+    's.t:5|s.e:g|p.c:#ff111722',
+    's.t:2|s.e:g|p.c:#ff182130',
+    's.t:2|s.e:l.t.f|p.c:#ff8496ad',
+    's.t:2|s.e:l.t.s|p.c:#ff0b0f17',
+    's.t:3|s.e:g.f|p.c:#ff283548',
+    's.t:3|s.e:g.s|p.c:#ff161f2e',
+    's.t:3|s.e:l.t.f|p.c:#ffe2e8f0',
+    's.t:3|s.e:l.t.s|p.c:#ff0b0f17',
+    's.t:49|s.e:g.f|p.c:#ff33445c',
+    's.t:49|s.e:g.s|p.c:#ff1c2838',
+    's.t:4|s.e:g|p.c:#ff1e293b',
+    's.t:6|s.e:g|p.c:#ff090d16',
+    's.t:6|s.e:l.t.f|p.c:#ff475569',
+  ].join(','),
+);
 const styleCustom = ({ tiles, minZoom, maxZoom, attribution, scheme }) => {
   const source = {
     type: 'raster',
@@ -36,39 +61,26 @@ const styleCustom = ({ tiles, minZoom, maxZoom, attribution, scheme }) => {
  * A bright Google/OSM road map inside a dark app is a flashbang — it is the single
  * loudest thing on screen and it breaks the tonal system the rest of the UI holds.
  *
- * There are two ways to get a dark map, and the right one depends on the source:
+ * A dark map is never faked by filtering someone else's light tiles. Inverting a
+ * raster basemap (CSS `invert(1)`, or the raster shader's
+ * `raster-brightness-min > max` trick) yields an X-ray negative: muddy land,
+ * inverted POI icons and fuzzy label halos crawling on a dark background. The
+ * only dark map we ship is a basemap that was *authored* dark.
  *
- * 1. **Raster tiles (Google Road, OSM, OpenTopoMap) — invert them.** Google does
- *    not publish a dark raster tile set, but its own dark mode is exactly a
- *    client-side treatment of the standard tiles: invert the pixels, then rotate
- *    the hue back by 180°. That flips lightness while *preserving hue*, so a
- *    green route stays green, a red POI stays red, and the road labels turn
- *    light-on-dark exactly like Google Maps' night theme. It is applied to the
- *    MapLibre canvas, so DOM markers and map controls are untouched.
- *
- * 2. **Vector tiles (LocationIQ Streets, OpenFreeMap) — swap the style.** A CSS
- *    inversion would wreck vector POI colours, so these fall back to
- *    `locationIqDark`, a true dark vector style (it needs no key of our own —
- *    `useMapStyles` ships a public default).
+ * So: anything that is not natively dark resolves to `locationIqDark`, a true
+ * native dark vector style — dark land, dark water, dark roads and crisp vector
+ * text, all drawn as vectors. It is included in the style list by default, so
+ * the raster sources (Google Road, OSM, OpenTopoMap, Bing, HERE…) are simply
+ * replaced by it while the theme is dark; markers, route lines and map controls
+ * are untouched because nothing paints over them.
  *
  * Satellite and hybrid imagery is already dark by nature and is left alone.
  */
 export const DARK_MAP_STYLE_ID = 'locationIqDark';
 
-/**
- * The CSS filter that turns a light raster basemap into its dark counterpart.
- * `invert(1)` flips lightness, `hue-rotate(180deg)` puts the hue back where it
- * was, then brightness/contrast/saturation are tuned to match Google Maps' night
- * theme rather than a naive inversion.
- */
-export const DARK_RASTER_FILTER =
-  'invert(1) hue-rotate(180deg) brightness(0.88) contrast(1.05) saturate(0.75)';
-
-/** Raster styles whose tiles can be inverted into a believable dark map. */
-const INVERTIBLE_RASTER = new Set(['googleRoad', 'osm', 'openTopoMap']);
-
-/** Imagery that is already dark and must not be inverted. */
+/** Imagery that is already dark and is used as-is in dark mode. */
 const NATURALLY_DARK = new Set([
+  'googleRoad',
   'googleSatellite',
   'googleHybrid',
   'bingAerial',
@@ -78,32 +90,25 @@ const NATURALLY_DARK = new Set([
 /**
  * Resolve the style to use in dark mode.
  * @param styleId the user's chosen (light) style
- * @param styles the available style list, so we can tell raster from vector
  * @returns {{ styleId: string, inverted: boolean }}
  */
-export const resolveDarkStyle = (styleId, styles) => {
-  if (NATURALLY_DARK.has(styleId)) {
-    return { styleId, inverted: false };
-  }
-  const style = styles?.find((s) => s.id === styleId);
-  // Raster styles are built by styleCustom() and carry a `custom` source.
-  const isRaster = Boolean(style?.style?.sources?.custom);
-  if (isRaster && INVERTIBLE_RASTER.has(styleId)) {
-    return { styleId, inverted: true };
-  }
-  if (styleId === DARK_MAP_STYLE_ID) {
-    return { styleId, inverted: false };
-  }
-  return { styleId: DARK_MAP_STYLE_ID, inverted: false };
-};
+export const resolveDarkStyle = (styleId) => ({
+  styleId: NATURALLY_DARK.has(styleId) || styleId === DARK_MAP_STYLE_ID
+    ? styleId
+    : DARK_MAP_STYLE_ID,
+  inverted: false,
+});
 
 export default () => {
+  const theme = useTheme();
   const t = useTranslation();
 
+  const mapDarkEnabled = useAttributePreference('mapDark', true);
+  const useGoogleNight = theme.palette.mode === 'dark' && mapDarkEnabled;
   const googleKey = useAttributePreference('googleKey');
   const mapTilerKey = useAttributePreference('mapTilerKey');
-  const locationIqKey =
-    useAttributePreference('locationIqKey') || 'pk.0f147952a41c555a5b70614039fd148b';
+  const userLocationIqKey = useAttributePreference('locationIqKey');
+  const locationIqKey = userLocationIqKey || 'pk.0f147952a41c555a5b70614039fd148b';
   const bingMapsKey = useAttributePreference('bingMapsKey');
   const tomTomKey = useAttributePreference('tomTomKey');
   const hereKey = useAttributePreference('hereKey');
@@ -129,7 +134,9 @@ export default () => {
       {
         id: 'locationIqDark',
         title: t('mapLocationIqDark'),
-        style: `https://tiles.locationiq.com/v3/dark/vector.json?key=${locationIqKey}`,
+        style: userLocationIqKey
+          ? `https://tiles.locationiq.com/v3/dark/vector.json?key=${userLocationIqKey}`
+          : 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
         available: true,
       },
       {
@@ -156,11 +163,15 @@ export default () => {
         id: 'googleRoad',
         title: t('mapGoogleRoad'),
         style: styleCustom({
-          tiles: googleKey
-            ? [`google://roadmap/{z}/{x}/{y}?key=${googleKey}`]
-            : [0, 1, 2, 3].map(
-                (i) => `https://mt${i}.google.com/vt/lyrs=m&hl=en&x={x}&y={y}&z={z}&s=Ga`,
-              ),
+          tiles:
+            googleKey && !useGoogleNight
+              ? [`google://roadmap/{z}/{x}/{y}?key=${googleKey}`]
+              : [0, 1, 2, 3].map(
+                  (i) =>
+                    `https://mt${i}.google.com/vt/lyrs=m&hl=en&x={x}&y={y}&z={z}&scale=2&s=Ga${
+                      useGoogleNight ? `&apistyle=${GOOGLE_NIGHT_APISTYLE}` : ''
+                    }`,
+                ),
           maxZoom: 20,
           attribution: '© Google',
         }),
@@ -427,6 +438,7 @@ export default () => {
       ordnanceSurveyKey,
       customMapUrl,
       googleKey,
+      useGoogleNight,
     ],
   );
 };

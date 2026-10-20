@@ -3,7 +3,19 @@ import { map } from './MapView';
 
 const emptyFeatureCollection = { type: 'FeatureCollection', features: [] };
 
-const useMapLayer = ({ source, layers, layersDeps, data, dataDeps = [] }) => {
+// Bottom -> top stacking order for map layers.
+const GROUP_ORDER = { 'route-line': 1, 'route-points': 2, markers: 3, vehicle: 4 };
+
+const findBeforeId = (layerGroup) => {
+  // Insert beneath the first layer that belongs above this group.
+  // (Never swallow label layers, which should always stay on top.)
+  const before = map
+    .getStyle()
+    ?.layers?.find((layer) => GROUP_ORDER[layer.metadata?.layerGroup] > GROUP_ORDER[layerGroup]);
+  return before?.id;
+};
+
+const useMapLayer = ({ source, layers, layersDeps, data, dataDeps = [], layerGroup }) => {
   const id = useId();
 
   useEffect(() => {
@@ -15,7 +27,10 @@ const useMapLayer = ({ source, layers, layersDeps, data, dataDeps = [] }) => {
     layers.forEach((layer) => {
       const { on, key, ...spec } = layer;
       const layerId = key ? `${id}-${key}` : id;
-      map.addLayer({ ...spec, id: layerId, source: id });
+      map.addLayer(
+        { ...spec, id: layerId, source: id, metadata: { ...spec.metadata, layerGroup } },
+        layerGroup && findBeforeId(layerGroup),
+      );
       if (on) {
         Object.entries(on).forEach(([type, listener]) => map.on(type, layerId, listener));
       }

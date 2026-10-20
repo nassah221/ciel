@@ -978,6 +978,7 @@ const CombinedReportPage = () => {
       >
         <div style={{ overflow: 'hidden', minHeight: 0 }}>
           <Box
+            className="inline-report-map"
             sx={{
               position: 'relative',
               height: 'clamp(230px, 34vh, 285px)',
@@ -1054,11 +1055,29 @@ const CombinedReportPage = () => {
                     position: 'absolute',
                     top: 8,
                     right: 8,
-                    backgroundColor: tok.surface.overlay,
-                    color: tok.surface.onOverlay,
-                    border: `1px solid ${hairline}`,
-                    '&:hover': { backgroundColor: tok.accent.onSolid },
-                    // 26px visual, 44px hit area — nothing else lives on the map.
+                    zIndex: 5,
+                    // Sibling of the MapLibre control pills: same 36px glass
+                    // squircle, same surface / border / shadow / icon colour.
+                    width: 36,
+                    height: 36,
+                    borderRadius: '12px',
+                    backgroundColor:
+                      theme.palette.mode === 'dark'
+                        ? 'rgba(19, 25, 36, 0.95)'
+                        : 'rgba(255, 255, 255, 0.95)',
+                    border:
+                      theme.palette.mode === 'dark'
+                        ? '1px solid rgba(148, 163, 184, 0.18)'
+                        : '1px solid rgba(15, 23, 42, 0.10)',
+                    color: theme.palette.mode === 'dark' ? '#E2E8F0' : '#0B111E',
+                    boxShadow: tok.shadow.deck,
+                    backdropFilter: 'blur(10px)',
+                    '&:hover': {
+                      backgroundColor:
+                        theme.palette.mode === 'dark'
+                          ? 'rgba(30, 41, 59, 0.98)'
+                          : '#F1F5F9',
+                    },
                     ...hitArea,
                   }}
                 >
@@ -1567,16 +1586,17 @@ const CombinedReportPage = () => {
               display: 'grid',
               gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
               p: '4px',
-              borderRadius: '16px',
+              // Concentric curvature: the track is 14px, the sliding indicator
+              // and the tabs inside it are 14 − 4 = 10px. Equal radii do NOT
+              // nest — they leave pinched wedges in the corners.
+              borderRadius: '14px',
               backgroundColor: surfaceBg,
               border: `1px solid ${cardEdge}`,
               overflow: 'hidden',
             }}
           >
-            {/* Sliding Active Pill Indicator — stadium shaped so the selected
-                segment reads as a pill (same shape language as the chip rows
-                above), while the track keeps the 16px "inner group" radius so
-                it still reads as a control group and not as a chip. */}
+            {/* Sliding Active Indicator — 10px radius so it sits concentric
+                inside the 14px track with the 4px padding as the gap. */}
             <Box
               aria-hidden="true"
               sx={{
@@ -1585,7 +1605,7 @@ const CombinedReportPage = () => {
                 bottom: 4,
                 left: 4,
                 width: 'calc((100% - 8px) / 4)',
-                borderRadius: 999,
+                borderRadius: '10px',
                 backgroundColor: tok.accent.soft,
                 border: `1px solid ${tok.accent.border}`,
                 transform: `translateX(${tabIndex * 100}%)`,
@@ -1615,13 +1635,19 @@ const CombinedReportPage = () => {
                     setSearchParams(next, { replace: true });
                   }}
                   sx={{
+                    ...hitArea,
                     position: 'relative',
                     zIndex: 1,
                     appearance: 'none',
                     cursor: 'pointer',
-                    minHeight: MIN_TAP_SIZE,
+                    // Visual height: 36px inside the 4px-padded track = 44px
+                    // bar. `hitArea` widens the hit box to 44px wherever the
+                    // label is narrower than that (the ellipsis clip keeps the
+                    // vertical strut at 36px, the track padding covers the rest).
+                    minHeight: 36,
+                    height: 36,
                     px: 0.75,
-                    borderRadius: 999,
+                    borderRadius: '10px',
                     border: 'none',
                     backgroundColor: 'transparent',
                     color: active ? tok.accent.text : 'text.secondary',

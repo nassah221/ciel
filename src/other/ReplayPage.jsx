@@ -22,6 +22,7 @@ import { toMapCoordinates } from '../map/core/mapUtil';
 import MapRoutePath from '../map/MapRoutePath';
 import MapRoutePoints from '../map/MapRoutePoints';
 import MapPositionMarkers from '../map/MapPositionMarkers';
+import MapMarkers from '../map/MapMarkers';
 import { speedFromKnots, speedUnitString } from '../common/util/converter';
 import { useAttributePreference } from '../common/util/preferences';
 import { useTranslation } from '../common/components/LocalizationProvider';
@@ -681,7 +682,7 @@ const useStyles = makeStyles()((theme) => {
       height: 5,
       display: 'flex',
       alignItems: 'center',
-      gap: 3,
+      gap: 2,
       pointerEvents: 'none',
       zIndex: 1,
     },
@@ -1216,10 +1217,27 @@ const ReplayPage = () => {
         <MapGeofence />
         <MapRoutePath positions={positions} />
         <MapRoutePoints positions={positions} onClick={onPointClick} />
+        {positions.length >= 2 && (
+          <MapMarkers
+            markers={[
+              {
+                latitude: positions[0].latitude,
+                longitude: positions[0].longitude,
+                image: 'start-success',
+              },
+              {
+                latitude: positions[positions.length - 1].latitude,
+                longitude: positions[positions.length - 1].longitude,
+                image: 'finish-error',
+              },
+            ]}
+          />
+        )}
         {clampedIndex < positions.length && (
           <MapPositionMarkers
             positions={[positions[clampedIndex]]}
             onMarkerClick={onMarkerClick}
+            showStatus
           />
         )}
         <MapCamera positions={positions} />
@@ -1509,51 +1527,55 @@ const ReplayPage = () => {
               <div className={classes.scrubberRow}>
                 <div className={classes.segmentedTrackWrap} data-testid="replay-segmented-seekbar">
                   <div className={classes.chapterSegmentsBar}>
-                    {(chapters.length > 0
-                      ? chapters
-                      : [{ type: 'drive', startIdx: 0, endIdx: Math.max(1, positions.length - 1) }]
-                    ).map((ch) => {
-                      const span = Math.max(1, ch.endIdx - ch.startIdx + 1);
-                      const isParked = ch.type === 'parked';
-                      const isActive = clampedIndex >= ch.startIdx && clampedIndex <= ch.endIdx;
-                      const isPast = clampedIndex > ch.endIdx;
-                      const fillPct = isPast
-                        ? 100
-                        : isActive
-                          ? Math.min(
-                              100,
-                              Math.max(
-                                6,
-                                ((clampedIndex - ch.startIdx) /
-                                  Math.max(1, ch.endIdx - ch.startIdx)) *
-                                  100,
-                              ),
-                            )
-                          : 0;
-                      const baseColor = isParked ? tok.amber.border : tok.accent.border;
-                      const fillColor = isParked ? tok.amber.fill : tok.accent.solid;
-                      return (
-                        <div
-                          key={`${ch.type}-${ch.startIdx}`}
-                          data-testid={`replay-chapter-seg-${ch.type}`}
-                          data-active={isActive ? 'true' : 'false'}
-                          className={classes.chapterSegment}
-                          style={{
-                            flexGrow: span,
-                            backgroundColor: baseColor,
-                            transform: isActive ? 'scaleY(1.75)' : 'scaleY(1)',
-                          }}
-                        >
+                    {(() => {
+                      // One shared [0, totalMax] axis: the Slider places index i at
+                      // i / totalMax, so the segments must be laid out on exactly
+                      // that scale — adjacent chapters meeting at the midpoint
+                      // between them — or the fill ends beside the thumb instead
+                      // of under it.
+                      const totalMax = Math.max(1, positions.length - 1);
+                      const chaptersList =
+                        chapters.length > 0
+                          ? chapters
+                          : [{ type: 'drive', startIdx: 0, endIdx: totalMax }];
+                      return chaptersList.map((ch, k) => {
+                        const segStart = k === 0 ? 0 : ch.startIdx;
+                        const segEnd =
+                          k === chaptersList.length - 1 ? totalMax : chaptersList[k + 1].startIdx;
+                        const span = Math.max(0.001, segEnd - segStart);
+                        const isParked = ch.type === 'parked';
+                        const isActive = clampedIndex >= ch.startIdx && clampedIndex <= ch.endIdx;
+                        const fillPct =
+                          clampedIndex <= segStart
+                            ? 0
+                            : clampedIndex >= segEnd
+                              ? 100
+                              : ((clampedIndex - segStart) / span) * 100;
+                        const baseColor = isParked ? tok.amber.border : tok.accent.border;
+                        const fillColor = isParked ? tok.amber.fill : tok.accent.solid;
+                        return (
                           <div
-                            className={classes.chapterSegmentFill}
+                            key={`${ch.type}-${ch.startIdx}`}
+                            data-testid={`replay-chapter-seg-${ch.type}`}
+                            data-active={isActive ? 'true' : 'false'}
+                            className={classes.chapterSegment}
                             style={{
-                              width: `${fillPct}%`,
-                              backgroundColor: fillColor,
+                              flexGrow: span,
+                              backgroundColor: baseColor,
+                              transform: isActive ? 'scaleY(1.4)' : 'scaleY(1)',
                             }}
-                          />
-                        </div>
-                      );
-                    })}
+                          >
+                            <div
+                              className={classes.chapterSegmentFill}
+                              style={{
+                                width: `${fillPct}%`,
+                                backgroundColor: fillColor,
+                              }}
+                            />
+                          </div>
+                        );
+                      });
+                    })()}
                   </div>
                   <Slider
                     className={classes.slider}

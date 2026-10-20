@@ -2,13 +2,13 @@ import { useEffect } from 'react';
 import { useTheme } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import { map } from '../core/MapView';
-import { interpolateTurbo } from '../../common/util/colors';
+import { interpolateSpeed } from '../../common/util/colors';
 import { speedFromKnots, speedUnitString } from '../../common/util/converter';
 import { useTranslation } from '../../common/components/LocalizationProvider';
 import { useAttributePreference } from '../../common/util/preferences';
 
 const gradientStops = Array.from({ length: 10 }, (_, i) => {
-  const [r, g, b] = interpolateTurbo(i / 9);
+  const [r, g, b] = interpolateSpeed(i / 9);
   return `rgb(${r}, ${g}, ${b})`;
 }).join(', ');
 

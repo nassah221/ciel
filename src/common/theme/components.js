@@ -96,16 +96,37 @@ export default {
       // The `checked` class lives on the switchBase, NOT on the root, and the
       // track is a sibling of it — so both rules have to be anchored there.
       root: ({ theme }) => ({
+        width: 46,
+        height: 26,
+        padding: 0,
+        display: 'inline-flex',
         [`& .${switchClasses.switchBase}.${switchClasses.checked} + .${switchClasses.track}`]: {
           backgroundColor: theme.tokens.accent.control,
+          borderColor: theme.tokens.accent.control,
           opacity: 1,
         },
       }),
       switchBase: ({ theme }) => ({
+        padding: 3,
+        [`&.${switchClasses.checked}`]: {
+          transform: 'translateX(20px)',
+          color: theme.tokens.accent.onControl,
+        },
         [`&.${switchClasses.checked} .${switchClasses.thumb}`]: {
           backgroundColor: theme.tokens.accent.onControl,
           color: theme.tokens.accent.onControl,
         },
+      }),
+      thumb: {
+        width: 20,
+        height: 20,
+        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.3)',
+      },
+      track: ({ theme }) => ({
+        borderRadius: 999,
+        backgroundColor:
+          theme.palette.mode === 'dark' ? 'rgba(148, 163, 184, 0.28)' : 'rgba(15, 23, 42, 0.22)',
+        opacity: 1,
       }),
     },
   },

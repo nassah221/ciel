@@ -12,7 +12,7 @@ import {
   Box,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { mapIconKey, mapIcons } from '../map/core/preloadImages';
+import { mapIconKey, mapIcons, MARKER_PALETTE } from '../map/core/preloadImages';
 import FileInput from '../common/components/FileInput';
 import EditItemView from './components/EditItemView';
 import EditAttributesAccordion from './components/EditAttributesAccordion';
@@ -30,6 +30,7 @@ import fetchOrThrow from '../common/util/fetchOrThrow';
 
 
 const VEHICLE_ICON_OPTIONS = [
+  { id: 'navigation', label: 'Navigation' },
   { id: 'car', label: 'Car' },
   { id: 'taxi', label: 'Sedan' },
   { id: 'electricCar', label: 'EV / Sport' },
@@ -123,6 +124,8 @@ const DevicePage = () => {
                   const selected =
                     currentCat === opt.id || (opt.id === 'pin' && currentCat === 'default');
                   const iconSrc = mapIcons[mapIconKey(opt.id)];
+                  const activeFill =
+                    MARKER_PALETTE[item.attributes?.iconColor]?.fill || MARKER_PALETTE.info.fill;
                   return (
                     <Box
                       key={opt.id}
@@ -155,21 +158,21 @@ const DevicePage = () => {
                         sx={{
                           width: 34,
                           height: 34,
-                          borderRadius: '11px',
+                          borderRadius: '50%',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          backgroundColor: selected
-                            ? 'rgba(56, 189, 248, 0.24)'
-                            : 'rgba(148, 163, 184, 0.2)',
+                          backgroundColor: activeFill,
+                          border: '2px solid #FFFFFF',
+                          boxShadow: '0 1px 3px rgba(15, 23, 42, 0.35)',
                         }}
                       >
                         <img
                           src={iconSrc}
                           alt={opt.label}
                           style={{
-                            width: 20,
-                            height: 20,
+                            width: 19,
+                            height: 19,
                             filter: 'brightness(0) invert(1)',
                           }}
                         />
@@ -198,10 +201,10 @@ const DevicePage = () => {
                 }
                 data={[
                   { id: 'auto', name: 'Auto Dynamic (Blue=Parked, Green=Running, Red=Fuel Cut)' },
-                  { id: 'info', name: 'Always Blue' },
-                  { id: 'success', name: 'Always Green' },
-                  { id: 'error', name: 'Always Red' },
-                  { id: 'neutral', name: 'Always Grey' },
+                  ...['info', 'cobalt', 'success', 'warning', 'error', 'neutral'].map((id) => ({
+                    id,
+                    name: MARKER_PALETTE[id].label,
+                  })),
                 ]}
                 label="Map Pin Color Mode"
               />

@@ -44,7 +44,21 @@ const MapRoutePath = ({ positions }) => {
   }
 
   useMapLayer({
+    layerGroup: 'route-line',
     layers: [
+      {
+        key: 'casing',
+        type: 'line',
+        layout: {
+          'line-join': 'round',
+          'line-cap': 'round',
+        },
+        paint: {
+          'line-color': '#0B111E',
+          'line-width': ['+', ['get', 'width'], 2.5],
+          'line-opacity': 0.55,
+        },
+      },
       {
         type: 'line',
         layout: {

@@ -1,8 +1,12 @@
-import { grey } from '@mui/material/colors';
-import { createTheme } from '@mui/material';
-import { loadImage, prepareIcon } from './mapUtil';
+import {
+  loadImage,
+  prepareIcon,
+  prepareMedallionIcon,
+  prepareRouteBadgeIcon,
+  prepareDirectionPointer,
+  prepareRouteChevron,
+} from './mapUtil';
 
-import directionSvg from '../../resources/images/direction.svg';
 import backgroundSvg from '../../resources/images/background.svg';
 import animalSvg from '@material-symbols/svg-600/outlined/pets.svg';
 import bicycleSvg from '@material-symbols/svg-600/outlined/directions_bike.svg';
@@ -12,6 +16,9 @@ import electricCarSvg from '@material-symbols/svg-600/outlined/electric_car.svg'
 import taxiSvg from '@material-symbols/svg-600/outlined/local_taxi.svg';
 import camperSvg from '@material-symbols/svg-600/outlined/rv_hookup.svg';
 import defaultSvg from '@material-symbols/svg-600/outlined/location_on.svg';
+import navigationSvg from '@material-symbols/svg-600/outlined/navigation-fill.svg';
+import startBadgeSvg from '@material-symbols/svg-600/outlined/play_arrow-fill.svg';
+import finishBadgeSvg from '@material-symbols/svg-600/outlined/flag-fill.svg';
 import startSvg from '@material-symbols/svg-600/outlined/play_circle.svg';
 import finishSvg from '@material-symbols/svg-600/outlined/stop_circle.svg';
 import motorcycleSvg from '@material-symbols/svg-600/outlined/motorcycle.svg';
@@ -37,6 +44,24 @@ import imageSvg from '@material-symbols/svg-600/outlined/image.svg';
 import connectWithoutContactSvg from '@material-symbols/svg-600/outlined/connect_without_contact.svg';
 import smsSvg from '@material-symbols/svg-600/outlined/sms.svg';
 
+/**
+ * Vehicle marker palette — the single source of marker colour, shared by the
+ * map (canvas medallions) and the settings previews, so what the user picks in
+ * Preferences is literally what is drawn on the map.
+ *
+ * The old marker was a plain white circle with a 50% tinted glyph: invisible on
+ * white light-mode roads, a stark white dot on dark maps. A saturated fill with
+ * a white contrast ring fixes both.
+ */
+export const MARKER_PALETTE = {
+  info: { fill: '#0284C7', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Ocean Blue' },
+  cobalt: { fill: '#2563EB', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Royal Cobalt' },
+  success: { fill: '#059669', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Emerald' },
+  warning: { fill: '#D97706', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Amber' },
+  error: { fill: '#E11D48', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Crimson' },
+  neutral: { fill: '#475569', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Slate' },
+};
+
 export const mapIcons = {
   animal: animalSvg,
   bicycle: bicycleSvg,
@@ -44,14 +69,15 @@ export const mapIcons = {
   car: carSvg,
   electricCar: electricCarSvg,
   taxi: taxiSvg,
+  navigation: navigationSvg,
   pin: defaultSvg,
   camper: camperSvg,
   default: defaultSvg,
-  finish: finishSvg,
+  finish: finishBadgeSvg,
   motorcycle: motorcycleSvg,
   person: personSvg,
   scooter: scooterSvg,
-  start: startSvg,
+  start: startBadgeSvg,
   truck: truckSvg,
   van: vanSvg,
 };
@@ -100,35 +126,41 @@ export const eventIcons = {
 
 export const eventIconKey = (type) => (eventIcons.hasOwnProperty(type) ? type : 'alarm');
 
-export const mapImages = {};
+// Route badges: start is always emerald, finish is always crimson, whatever
+// the `*-<color>` key the callers ask for.
+const ROUTE_BADGES = {
+  start: MARKER_PALETTE.success.fill,
+  finish: MARKER_PALETTE.error.fill,
+};
 
-const theme = createTheme({
-  palette: {
-    neutral: { main: grey[500] },
-  },
-});
+export const mapImages = {};
 
 export default async () => {
   const background = await loadImage(backgroundSvg);
   mapImages.background = await prepareIcon(background);
-  mapImages.direction = await prepareIcon(await loadImage(directionSvg));
+  mapImages.direction = prepareDirectionPointer();
+  mapImages['route-chevron'] = prepareRouteChevron();
+
+  const icons = {};
   await Promise.all(
-    Object.keys(mapIcons).map(async (key) => {
-      const results = [];
-      ['info', 'success', 'error', 'neutral'].forEach((color) => {
-        results.push(
-          loadImage(mapIcons[key]).then((icon) => {
-            mapImages[`${key}-${color}`] = prepareIcon(background, icon, theme.palette[color].main);
-          }),
-        );
-      });
-      await Promise.all(results);
+    Object.entries(mapIcons).map(async ([key, url]) => {
+      icons[key] = await loadImage(url);
     }),
   );
+
+  Object.entries(icons).forEach(([key, icon]) => {
+    const badge = ROUTE_BADGES[key];
+    Object.entries(MARKER_PALETTE).forEach(([color, palette]) => {
+      mapImages[`${key}-${color}`] = badge
+        ? prepareRouteBadgeIcon(icon, badge)
+        : prepareMedallionIcon(icon, palette.fill, palette.ring, palette.glyph);
+    });
+  });
+
   await Promise.all(
     Object.keys(eventIcons).map((key) =>
       loadImage(eventIcons[key]).then((icon) => {
-        mapImages[key] = prepareIcon(background, icon, theme.palette.neutral.main);
+        mapImages[key] = prepareIcon(background, icon, MARKER_PALETTE.neutral.fill);
       }),
     ),
   );
