@@ -103,29 +103,11 @@ const MapView = ({ children }) => {
 
   const selectedStyleId = useMemo(() => {
     const base = explicitStyleId || defaultStyleId;
-    const candidate = themeDark && mapDarkEnabled ? resolveDarkStyle(base, styles).styleId : base;
+    const candidate = themeDark && mapDarkEnabled ? resolveDarkStyle(base).styleId : base;
     // If the candidate is not enabled on this server, fall back to the first
     // available style without persisting that choice as an explicit one.
     return styles.some((s) => s.id === candidate) ? candidate : styles[0]?.id || candidate;
   }, [explicitStyleId, defaultStyleId, themeDark, mapDarkEnabled, styles]);
-
-  // A light raster basemap is turned into its dark counterpart by inverting the
-  // MapLibre canvas (lightness flips, hue is preserved — the same treatment
-  // Google Maps' own night mode uses). DOM markers and map controls live outside
-  // the canvas and are unaffected.
-  const inverted = useMemo(() => {
-    if (!themeDark || !mapDarkEnabled) {
-      return false;
-    }
-    return resolveDarkStyle(explicitStyleId || defaultStyleId, styles).inverted;
-  }, [explicitStyleId, defaultStyleId, styles, themeDark, mapDarkEnabled]);
-
-  useEffect(() => {
-    const container = map.getCanvasContainer?.();
-    if (container) {
-      container.classList.toggle('maplibregl-dark-raster', inverted);
-    }
-  }, [inverted]);
 
   useAsyncTask(async () => {
     if (theme.direction === 'rtl') {

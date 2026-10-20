@@ -40,15 +40,6 @@ body {
 }
 
 /* Unified Material 3 MapLibre Control Pills (matching search bar elevation & dark mode) */
-/* Dark basemap for raster tiles.
-   `invert(1)` flips lightness, `hue-rotate(180deg)` puts the hue back, so a
-   green route stays green and a red POI stays red while the map goes dark —
-   the same treatment Google Maps' own night mode uses. Only the WebGL canvas
-   is filtered, so DOM markers and the map controls keep their colours. */
-.maplibregl-dark-raster .maplibregl-canvas {
-  filter: invert(1) hue-rotate(180deg) brightness(0.88) contrast(1.05) saturate(0.75);
-}
-
 .maplibregl-ctrl-group {
   border-radius: 14px !important;
   overflow: hidden;
@@ -138,6 +129,76 @@ body[data-theme="dark"] .maplibregl-ctrl-group button:disabled > span.maplibregl
     width: 44px !important;
     height: 44px !important;
   }
+}
+
+/* ==========================================================================
+   Reports inline mini-map (.inline-report-map)
+   ==========================================================================
+   The report cards embed a 240-285px map preview whose React "Dismiss" X sits
+   at top: 8px. The MapLibre rail therefore starts below it at 50px and uses a
+   single 36px column (button / Layers / zoom pair) so the stack never grows
+   into the © Google attribution pill in the bottom-right corner.
+   ========================================================================== */
+.inline-report-map .maplibregl-ctrl-top-right {
+  top: 50px !important;
+  right: 8px !important;
+}
+
+.inline-report-map .maplibregl-ctrl-top-right .maplibregl-ctrl-group {
+  margin: 0 0 6px 0 !important;
+  border-radius: 12px !important;
+}
+
+.inline-report-map .maplibregl-ctrl-group button {
+  width: 36px !important;
+  height: 36px !important;
+}
+
+/* A 3D compass is meaningless in a static 240px preview. */
+.inline-report-map .maplibregl-ctrl-compass {
+  display: none !important;
+}
+
+.inline-report-map .maplibregl-ctrl-attrib,
+.inline-report-map .maplibregl-ctrl-scale {
+  background: rgba(255, 255, 255, 0.86) !important;
+  color: #475569 !important;
+  /* MapLibre ships `border: 2px solid #333; border-top: none` on the scale
+     control, which reads as a heavy black U-bracket on the "2 km" pill.
+     A hairline keeps the pill legible without the bracket. */
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  font-size: 10px !important;
+  line-height: 16px !important;
+  margin: 6px 8px !important;
+  padding: 2px 7px !important;
+  min-height: 0 !important;
+}
+
+.inline-report-map .maplibregl-ctrl-attrib-button,
+.inline-report-map .maplibregl-ctrl-attrib.maplibregl-compact::after {
+  display: none !important;
+}
+
+.inline-report-map .maplibregl-ctrl-attrib a {
+  color: inherit !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme="light"]) .inline-report-map .maplibregl-ctrl-attrib,
+  body:not([data-theme="light"]) .inline-report-map .maplibregl-ctrl-scale {
+    background: rgba(19, 25, 36, 0.82) !important;
+    color: #94A3B8 !important;
+    border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  }
+}
+
+body[data-theme="dark"] .inline-report-map .maplibregl-ctrl-attrib,
+body[data-theme="dark"] .inline-report-map .maplibregl-ctrl-scale {
+  background: rgba(19, 25, 36, 0.82) !important;
+  color: #94A3B8 !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
 }
 
 /* ==========================================================================

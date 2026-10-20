@@ -277,14 +277,14 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 0.5,
+                gap: 1,
                 overflowX: 'auto',
                 overflowY: 'hidden',
                 touchAction: 'pan-x',
                 overscrollBehaviorX: 'contain',
-                scrollPaddingInline: 8,
-                px: 1,
-                py: 0.5,
+                scrollPaddingInline: 16,
+                px: 2,
+                py: 1,
                 borderBottom: `1px solid ${tok.hairline}`,
                 '&::-webkit-scrollbar': { display: 'none' },
                 // Edge fade: only the side that still has hidden content is
@@ -306,8 +306,12 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                     sx={{
                       appearance: 'none',
                       cursor: 'pointer',
-                      minHeight: MIN_TAP_SIZE,
-                      px: 1.15,
+                      position: 'relative',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      height: 34,
+                      px: 1.75,
                       borderRadius: 999,
                       border: active
                         ? `1.5px solid ${tok.accent.text}`
@@ -320,6 +324,15 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                       whiteSpace: 'nowrap',
                       flexShrink: 0,
                       transition: 'all 140ms ease',
+                      '&::after': {
+                        content: '""',
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        height: MIN_TAP_SIZE,
+                      },
                       '&:active': { transform: 'scale(0.95)' },
                     }}
                   >

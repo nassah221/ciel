@@ -2,8 +2,8 @@ import { useCallback, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { map } from './core/MapView';
 import MapMarkers from './MapMarkers';
-import { formatTime, getStatusColor } from '../common/util/formatter';
-import { mapIconKey } from './core/preloadImages';
+import { formatTime } from '../common/util/formatter';
+import { mapIconKey, MARKER_PALETTE } from './core/preloadImages';
 import { useAttributePreference } from '../common/util/preferences';
 import { fromMapCoordinates } from './core/mapUtil';
 
@@ -21,6 +21,8 @@ const MapPositionMarkers = ({
 
   const mapCluster = useAttributePreference('mapCluster', true);
   const directionType = useAttributePreference('mapDirection', 'selected');
+  const vehicleIconPref = useAttributePreference('vehicleIcon', '');
+  const vehicleColorPref = useAttributePreference('vehicleColor', 'auto');
 
   const onMapClickCallback = useCallback(
     (event) => {
@@ -53,9 +55,13 @@ const MapPositionMarkers = ({
         break;
     }
     const getDynamicColor = () => {
-      if (!showStatus) return 'neutral';
-      const customPinColor = device.attributes?.iconColor;
-      if (customPinColor && customPinColor !== 'auto') return customPinColor;
+      const customPinColor =
+        (vehicleColorPref && vehicleColorPref !== 'auto' ? vehicleColorPref : null) ||
+        device.attributes?.iconColor;
+      if (customPinColor && customPinColor !== 'auto' && MARKER_PALETTE[customPinColor]) {
+        return customPinColor;
+      }
+      if (!showStatus) return 'info';
       if (device.status !== 'online') return 'neutral';
       const rawSt = position.attributes?.status;
       if (
@@ -65,16 +71,17 @@ const MapPositionMarkers = ({
         return 'error';
       }
       if (moving) return 'success';
-      return position.attributes?.color || 'info';
+      return 'info';
     };
     const color = getDynamicColor();
+    const iconCategory = vehicleIconPref || device.category || 'car';
     const titles = { name: device.name, fixTime: formatTime(position.fixTime, 'seconds') };
     return {
       id: position.id,
       deviceId: position.deviceId,
       latitude: position.latitude,
       longitude: position.longitude,
-      image: `${mapIconKey(device.category)}-${color}`,
+      image: `${mapIconKey(iconCategory)}-${color}`,
       title: titles[titleField || 'name'],
       rotation: position.course,
       direction: showDirection,

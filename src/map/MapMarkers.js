@@ -10,8 +10,17 @@ import { findFonts, toMapCoordinates } from './core/mapUtil';
 const onMouseEnter = () => (map.getCanvas().style.cursor = 'pointer');
 const onMouseLeave = () => (map.getCanvas().style.cursor = '');
 
-const MapMarkers = ({ markers, showTitles, cluster, direction, onClick, disabled }) => {
+const MapMarkers = ({
+  markers,
+  showTitles,
+  cluster,
+  direction,
+  onClick,
+  disabled,
+  layerGroup = direction ? 'vehicle' : 'markers',
+}) => {
   const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
   const iconScale = useAttributePreference('iconScale', desktop ? 0.75 : 1);
 
@@ -49,7 +58,7 @@ const MapMarkers = ({ markers, showTitles, cluster, direction, onClick, disabled
             'text-field': '{title}',
             'text-allow-overlap': true,
             'text-anchor': 'bottom',
-            'text-offset': [0, -2 * iconScale],
+            'text-offset': [0, -2.35 * iconScale],
             'text-font': findFonts(map),
             'text-size': 12,
             'symbol-sort-key': ['get', 'id'],
@@ -60,7 +69,16 @@ const MapMarkers = ({ markers, showTitles, cluster, direction, onClick, disabled
             'icon-allow-overlap': true,
             'symbol-sort-key': ['get', 'id'],
           },
-      ...(showTitles ? { paint: { 'text-halo-color': 'white', 'text-halo-width': 1 } } : {}),
+      ...(showTitles
+        ? {
+            paint: {
+              'text-color': theme.tokens.text.primary,
+              'text-halo-color': theme.tokens.surface.deck,
+              'text-halo-width': 2,
+              'text-halo-blur': 0.5,
+            },
+          }
+        : {}),
       ...(onClick
         ? { on: { mouseenter: onMouseEnter, mouseleave: onMouseLeave, click: onMarkerClick } }
         : {}),
@@ -101,9 +119,19 @@ const MapMarkers = ({ markers, showTitles, cluster, direction, onClick, disabled
   }
 
   useMapLayer({
+    layerGroup,
     source: cluster ? { cluster: true, clusterMaxZoom: 14, clusterRadius: 50 } : undefined,
     layers,
-    layersDeps: [showTitles, cluster, direction, iconScale, onMarkerClick, onClusterClick],
+    layersDeps: [
+      showTitles,
+      cluster,
+      direction,
+      iconScale,
+      isDark,
+      onMarkerClick,
+      onClusterClick,
+      layerGroup,
+    ],
     data: {
       type: 'FeatureCollection',
       features: markers.map(

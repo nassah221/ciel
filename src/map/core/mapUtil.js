@@ -79,6 +79,141 @@ export const prepareIcon = (background, icon, color) => {
   return context.getImageData(0, 0, canvas.width, canvas.height);
 };
 
+const renderMedallion = (icon, fillHex, ringHex, glyphHex, size, radius, ringWidth) => {
+  const dpr = devicePixelRatio;
+  const canvas = document.createElement('canvas');
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  canvas.style.width = `${size}px`;
+  canvas.style.height = `${size}px`;
+
+  const context = canvas.getContext('2d');
+  const center = canvas.width / 2;
+  const r = radius * dpr;
+  const ring = ringWidth * dpr;
+
+  context.save();
+  context.shadowColor = 'rgba(15, 23, 42, 0.35)';
+  context.shadowBlur = 4 * dpr;
+  context.shadowOffsetY = 1.5 * dpr;
+  context.beginPath();
+  context.arc(center, center, r, 0, 2 * Math.PI);
+  context.fillStyle = fillHex;
+  context.fill();
+  context.restore();
+
+  // Hairline hugging the outside of the contrast ring: the ring itself then has
+  // a razor edge on white light-mode roads, and a defined outline on dark maps.
+  context.beginPath();
+  context.arc(center, center, r + ring / 2 + 0.4 * dpr, 0, 2 * Math.PI);
+  context.lineWidth = 0.75 * dpr;
+  context.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+  context.stroke();
+
+  context.beginPath();
+  context.arc(center, center, r, 0, 2 * Math.PI);
+  context.lineWidth = ring;
+  context.strokeStyle = ringHex;
+  context.stroke();
+
+  if (icon) {
+    const glyph = canvas.width * 0.54;
+    context.drawImage(
+      canvasTintImage(icon, glyphHex),
+      center - glyph / 2,
+      center - glyph / 2,
+      glyph,
+      glyph,
+    );
+  }
+
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+};
+
+const MEDALLION_SIZE = 44;
+
+// Hued vehicle medallion: saturated fill + crisp white contrast ring + white
+// glyph, so it reads on white light-mode roads *and* on dark maps.
+export const prepareMedallionIcon = (icon, fillHex, ringHex = '#FFFFFF', glyphHex = '#FFFFFF') =>
+  renderMedallion(icon, fillHex, ringHex, glyphHex, MEDALLION_SIZE, 17.5, 2.5);
+
+// Route start/finish badge (emerald start / crimson finish) — same language,
+// one size down so it sits inside the line without dominating it.
+const ROUTE_BADGE_SIZE = 36;
+
+export const prepareRouteBadgeIcon = (icon, fillHex, ringHex = '#FFFFFF', glyphHex = '#FFFFFF') =>
+  renderMedallion(icon, fillHex, ringHex, glyphHex, ROUTE_BADGE_SIZE, 14, 2.5);
+
+const DIRECTION_SIZE = 56;
+
+// Compass nose drawn at 12 o'clock on the medallion rim; MapLibre rotates the
+// whole sprite by the vehicle course, so it reads as part of the marker.
+export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF') => {
+  const dpr = devicePixelRatio;
+  const size = DIRECTION_SIZE;
+  const canvas = document.createElement('canvas');
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  canvas.style.width = `${size}px`;
+  canvas.style.height = `${size}px`;
+
+  const context = canvas.getContext('2d');
+  const center = canvas.width / 2;
+
+  context.save();
+  context.shadowColor = 'rgba(15, 23, 42, 0.35)';
+  context.shadowBlur = 2.5 * dpr;
+  context.shadowOffsetY = 1 * dpr;
+  context.beginPath();
+  context.moveTo(center, 3.5 * dpr);
+  context.lineTo(center - 4.5 * dpr, 10.5 * dpr);
+  context.lineTo(center + 4.5 * dpr, 10.5 * dpr);
+  context.closePath();
+  context.fillStyle = fillHex;
+  context.fill();
+  context.restore();
+
+  context.lineJoin = 'round';
+  context.lineWidth = 1.5 * dpr;
+  context.strokeStyle = ringHex;
+  context.stroke();
+
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+};
+
+const ROUTE_CHEVRON_SIZE = 20;
+
+// Direction-of-travel chevron for route lines (white with a dark halo, so it
+// holds on both the cyan drive segments and the amber parked ones).
+export const prepareRouteChevron = (fillHex = '#FFFFFF', size = ROUTE_CHEVRON_SIZE) => {
+  const dpr = devicePixelRatio;
+  const canvas = document.createElement('canvas');
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  canvas.style.width = `${size}px`;
+  canvas.style.height = `${size}px`;
+
+  const context = canvas.getContext('2d');
+  context.lineJoin = 'round';
+  context.lineCap = 'round';
+
+  context.beginPath();
+  context.moveTo(10 * dpr, 4.5 * dpr);
+  context.lineTo(15.2 * dpr, 14.5 * dpr);
+  context.lineTo(10 * dpr, 11.8 * dpr);
+  context.lineTo(4.8 * dpr, 14.5 * dpr);
+  context.closePath();
+
+  context.lineWidth = 2.8 * dpr;
+  context.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+  context.stroke();
+
+  context.fillStyle = fillHex;
+  context.fill();
+
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+};
+
 export const reverseCoordinates = (it) => {
   if (!it) {
     return it;

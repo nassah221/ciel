@@ -62,6 +62,81 @@ One value per role — there is no longer a second "instrument well" dark or a s
   - **No duplicate metrics on screen:** When an expanded drawer shows `Speed & Heading` in the 2×2 well, hide the speed badge from the header row.
   - **No Cyan/Blue Touch Flash:** `public/styles.css` enforces `-webkit-tap-highlight-color: transparent !important` globally, and `src/common/theme/components.js` sets `disableRipple: true` across all MUI interactive primitives.
 
+### 1.1 Coherent Geometry, Proportions & Copy Principles
+
+Five laws that keep nested surfaces, controls, map styles, scrubbers and wording in one
+coherent system. Each one is a **ban plus the correct construction** — the geometry is only
+"coherent" if the rule holds for *every* nested pair, not just the screenshot in the bug report.
+
+#### 1. Concentric Border Radius Law ($R_{\text{inner}} = R_{\text{outer}} - P$)
+
+Nested containers must share concentric corner curvature. Given an outer container of radius
+$R_{\text{outer}}$ and padding $P$, the inner element's radius is:
+
+$$R_{\text{inner}} = \max(0,\; R_{\text{outer}} - P)$$
+
+A single shared radius for both boxes is wrong: the inner corner then curves *outward* relative
+to the outer one and the two arcs cross. Subtracting the padding makes both arcs share one
+center point, so the ring of padding between them is a constant width all the way round the
+corner.
+
+*Example — Reports segmented tab bar:* `14px` outer radius − `4px` padding = **`10px`** active
+indicator radius.
+
+**Ban:** never place a `borderRadius: 999px` stadium pill inside a `14px–16px` rounded box.
+When $R_{\text{inner}} > R_{\text{outer}}$ the inner curve pinches away from the outer corner,
+leaving crescent-shaped dead spaces at each end of the container.
+
+#### 2. Visual Proportions vs. Touch Target Separation
+
+**Ban:** never satisfy the `44×44px` touch-target rule by setting `minHeight: 44px` directly on
+compact pills, sub-navigation tabs, or `size="small"` buttons. That inflates their vertical
+height while their horizontal padding stays narrow, producing stubby, bloated ovals that read as
+broken controls rather than as a taller hit area.
+
+Keep compact pills and action buttons at their proper visual height (**`34–36px`**) with generous
+horizontal padding (**`14–16px`**, width-to-height ratio $\ge 2.2:1$), and grow only the *hit* area
+to `44px` with an invisible `::after` pseudo-element:
+
+```js
+position: 'relative',
+'&::after': {
+  content: '""', position: 'absolute', left: 0, right: 0,
+  top: '50%', transform: 'translateY(-50%)', height: 44,
+}
+```
+
+The visual pill stays crisp; the finger still gets its 44px. (See §2.1 for the `overflow: hidden`
+ancestor caveat and how to verify the real hit box with `document.elementFromPoint`.)
+
+#### 3. True Native Dark Basemaps Only (Ban Raster Color Inversion)
+
+**Ban:** never invert light-mode raster tiles (`Google Road`, `OSM`) with CSS
+`filter: invert(1) hue-rotate(180deg)` or a WebGL shader brightness inversion. Inverting a baked
+raster PNG corrupts the anti-aliased text halos, park fills and POI icons, turning the map into a
+muddy X-ray negative — text ghosting, black halos and illegible labels.
+
+Always resolve a light road style in dark mode to a **true native dark vector basemap**
+(`locationIqDark`), and leave naturally dark satellite/hybrid imagery untouched. See §4.1.
+
+#### 4. Shared-Axis Scrubber & Progress Bars
+
+Any custom segmented track rendered *beneath* a `<Slider>` must partition the **exact same
+`[0, max]` coordinate space** as the slider thumb, with **zero minimum-width stub**. The
+`Math.max(6, ...)` clamp is **banned**: it is a visual band-aid that makes short segments visible
+at the cost of desynchronising the fill from the thumb, so the active fill overshoots or
+undershoots the thumb center. A segment's `flex`/`width` must be its exact fraction of the total,
+and the active fill must terminate precisely at the center of the thumb.
+
+#### 5. Plain, Non-Redundant Microcopy
+
+Never repeat words between a setting's label and its subtitle. **Banned:** *"Dark map in dark
+mode"* — the subtitle restates the label instead of explaining the behavior.
+
+- **Title:** a concise **2–3 word noun phrase** — `Auto Night Map`.
+- **Subtitle:** a single plain-English clause describing the behavior — `Switch the map to dark
+  tiles when dark mode is on`.
+
 ## 2. Lively GPU-Composited Animations & Touch Physics
 Every interactive surface must feel physically connected—nothing pops in or out abruptly:
 - **Tactile Press Feedback (`public/styles.css`):** `transform: scale(0.95)` over `150ms cubic-bezier(0.22, 1, 0.36, 1)`.
@@ -114,31 +189,26 @@ Every interactive surface must feel physically connected—nothing pops in or ou
 A bright Google/OSM road map inside a dark app is a flashbang — it is the loudest thing on
 screen and it breaks the tonal system everything else holds.
 
-There are two ways to get a dark map, and the right one depends on the tile source:
+**There is now exactly one way: swap the style to a true native dark basemap.** Raster color
+inversion is **banned** (see §1.1 rule 3). Inverting a baked raster PNG (Google Road, OSM,
+OpenTopoMap) with CSS `filter: invert(1) hue-rotate(180deg)` — or any WebGL shader brightness
+inversion — corrupts the anti-aliased text halos, park fills and POI icons into a muddy X-ray
+negative. The hue-rotate trick does not survive real cartography: label halos ghost, and light
+label plates become black rectangles.
 
-**Raster tiles (Google Road, OSM, OpenTopoMap) — invert the canvas.** Google publishes no dark
-raster tile set, but its own night mode is exactly a client-side treatment of the standard
-tiles: invert the pixels, then rotate the hue back by 180°. That flips *lightness* while
-*preserving hue* — a green route stays green, a red POI stays red, and the road labels turn
-light-on-dark exactly like Google Maps' night theme.
-
-```css
-.maplibregl-dark-raster .maplibregl-canvas {
-  filter: invert(1) hue-rotate(180deg) brightness(0.88) contrast(1.05) saturate(0.75);
-}
-```
-
-Only the WebGL canvas is filtered, so DOM markers and the map controls keep their colours.
-Measured cost: **0 fps** (61 fps with and without the filter).
-
-**Vector tiles (LocationIQ Streets, OpenFreeMap) — swap the style.** A CSS inversion would wreck
-vector POI colours, so these fall back to `locationIqDark`, a true dark vector style (it needs
-no key of our own — `useMapStyles` ships a public default). Satellite and hybrid imagery is
-already dark and is left alone.
-
-- `useMapStyles.js` exports `resolveDarkStyle(styleId, styles)` → `{ styleId, inverted }`.
-- `MapView.jsx` toggles the `maplibregl-dark-raster` class on the canvas container.
-- Opt out with **Settings → Preferences → Map → "Dark map in dark mode"** (`mapDark`, default on).
+- **Google Road (`googleRoad`) — Server-Rendered Google Night Mode (`GOOGLE_NIGHT_APISTYLE`):**
+  Instead of inverting light tiles on the client, `useMapStyles.js` passes Google's native
+  `&scale=2&apistyle=...` style descriptor (`s.t:3` road `#283548`, `s.t:5` landscape `#111722`,
+  `s.t:6` water `#090d16`, `s.t:2` POI `#182130`, white-on-dark road labels `#e2e8f0`) directly to
+  `mt0..3.google.com/vt` when dark mode + `Auto Night Map` are active. Google's tile server
+  renders 2× Retina dark-mode tiles natively on the backend with un-inverted POI pins and crisp
+  Urdu/English typography — the exact same mechanism used by `ColorScheme.DARK` in the Google Maps
+  JS SDK, inside MapLibre GL with zero API key required.
+- **Other Light Styles (`osm`, `openTopoMap`, `openFreeMap`, `locationIqStreets`):** Resolve to
+  `locationIqDark` (`dark-matter-gl-style` / LocationIQ dark vector tiles).
+- **Naturally Dark Imagery (`googleSatellite`, `googleHybrid`):** Left untouched.
+- Opt out with **Settings → Preferences → Map & Appearance → Auto Night Map** (`mapDark`, default
+  on). The subtitle reads *"Switch the map to dark tiles when dark mode is on"*.
 
 ### 4.2 Zoom policy (`src/map/core/mapZoom.js`)
 The follow camera used to be `Math.max(map.getZoom(), 15)` — it could only ever zoom **in**.
