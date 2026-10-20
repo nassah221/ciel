@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   useTheme,
+  Box,
   Menu,
   MenuItem,
   ListItemIcon,
@@ -86,7 +87,10 @@ const MapSwitcher = ({ styles, selectedId, onSelect }) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = cx('maplibregl-ctrl-icon', classes.button);
-        button.onclick = () => setAnchorEl(button);
+        button.onclick = () => {
+          button.blur();
+          setAnchorEl(button);
+        };
         element.appendChild(button);
         iconRoot = createRoot(button);
         iconRoot.render(<LayersIcon fontSize="small" />);
@@ -106,22 +110,51 @@ const MapSwitcher = ({ styles, selectedId, onSelect }) => {
       anchorEl={anchorEl}
       open={Boolean(anchorEl)}
       onClose={() => setAnchorEl(null)}
+      disableAutoFocusItem
+      disableRestoreFocus
       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       transformOrigin={{ vertical: 'top', horizontal: 'right' }}
     >
-      {styles.map((style) => (
-        <MenuItem
-          key={style.id}
-          selected={style.id === selectedId}
-          onClick={() => {
-            onSelect(style.id);
-            setAnchorEl(null);
-          }}
-        >
-          {style.title}
-        </MenuItem>
-      ))}
-      {titles.length > 0 && <Divider />}
+      {styles.map((style) => {
+        const active = style.id === selectedId;
+        return (
+          <MenuItem
+            key={style.id}
+            selected={active}
+            onClick={() => {
+              onSelect(style.id);
+              setAnchorEl(null);
+            }}
+          >
+            <Box
+              aria-hidden="true"
+              sx={{
+                width: 16,
+                height: 16,
+                borderRadius: '50%',
+                border: `2px solid ${active ? theme.tokens.accent.solid : theme.tokens.hairlineStrong}`,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              {active && (
+                <Box
+                  sx={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    backgroundColor: theme.tokens.accent.solid,
+                  }}
+                />
+              )}
+            </Box>
+            <ListItemText>{style.title}</ListItemText>
+          </MenuItem>
+        );
+      })}
+      {titles.length > 0 && <Divider sx={{ my: 0.5 }} />}
       {titles.map((title) => (
         <MenuItem
           key={title}
@@ -134,10 +167,10 @@ const MapSwitcher = ({ styles, selectedId, onSelect }) => {
           }
         >
           <ListItemText>{title}</ListItemText>
-          <Switch edge="end" size="small" checked={!hidden.includes(title)} onChange={() => {}} />
+          <Switch size="small" checked={!hidden.includes(title)} onChange={() => {}} />
         </MenuItem>
       ))}
-      <Divider />
+      <Divider sx={{ my: 0.5 }} />
       <MenuItem
         onClick={() => {
           setAnchorEl(null);

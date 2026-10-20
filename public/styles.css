@@ -98,8 +98,10 @@ body {
   transition: background-color 150ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-.maplibregl-ctrl-group button:hover {
-  background-color: rgba(15, 23, 42, 0.06) !important;
+@media (hover: hover) and (pointer: fine) {
+  .maplibregl-ctrl-group button:hover {
+    background-color: rgba(15, 23, 42, 0.06) !important;
+  }
 }
 
 .maplibregl-ctrl-group button:active {
@@ -119,8 +121,10 @@ body {
   body:not([data-theme="light"]) .maplibregl-ctrl-group button {
     color: #E2E8F0 !important;
   }
-  body:not([data-theme="light"]) .maplibregl-ctrl-group button:hover {
-    background-color: rgba(148, 163, 184, 0.12) !important;
+  @media (hover: hover) and (pointer: fine) {
+    body:not([data-theme="light"]) .maplibregl-ctrl-group button:hover {
+      background-color: rgba(148, 163, 184, 0.12) !important;
+    }
   }
   body:not([data-theme="light"]) .maplibregl-ctrl-group button + button {
     border-top: 1px solid rgba(148, 163, 184, 0.14) !important;
@@ -143,8 +147,10 @@ body[data-theme="dark"] .maplibregl-ctrl-group button {
   color: #E2E8F0 !important;
 }
 
-body[data-theme="dark"] .maplibregl-ctrl-group button:hover {
-  background-color: rgba(148, 163, 184, 0.12) !important;
+@media (hover: hover) and (pointer: fine) {
+  body[data-theme="dark"] .maplibregl-ctrl-group button:hover {
+    background-color: rgba(148, 163, 184, 0.12) !important;
+  }
 }
 
 body[data-theme="dark"] .maplibregl-ctrl-group button + button {
@@ -331,7 +337,9 @@ a:focus-visible,
   outline-offset: 2px !important;
 }
 
-.MuiTab-root:focus-visible {
+.MuiTab-root:focus-visible,
+.MuiMenuItem-root:focus-visible,
+[role='menuitem']:focus-visible {
   outline-offset: -2px !important;
 }
 
@@ -342,6 +350,12 @@ a:focus-visible,
   [role='tab']:hover,
   .MuiButtonBase-root:hover {
     filter: none !important;
+  }
+
+  .maplibregl-ctrl-group button:hover,
+  .maplibregl-ctrl-group button:focus:not(:focus-visible) {
+    background-color: transparent !important;
+    outline: none !important;
   }
 
   button:focus:not(:focus-visible),
