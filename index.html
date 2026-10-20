@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="${colorPrimary}" />
+    <meta name="theme-color" content="#38BDF8" />
     <meta name="description" content="${description}" />
     <link rel="icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" sizes="180x180" />
@@ -14,12 +14,22 @@
     <link rel="stylesheet" href="/styles.css">
     <title>${title}</title>
     <style>
+      /* Boot loader — brand cyan (sky-400 #38BDF8), matching theme.tokens.accent */
       .loader {
         position: fixed; inset: 0; margin: auto;
         width: 40px; aspect-ratio: 1; box-sizing: content-box; animation: ll 1s infinite linear;
-        border-radius: 50%; border: 4px solid rgba(129, 140, 248, 0.2); border-right-color: #818CF8;
+        border-radius: 50%; border: 4px solid rgba(56, 189, 248, 0.2); border-right-color: #38BDF8;
       }
       @keyframes ll {to{transform: rotate(1turn)}}
+      /*
+       * Reduced motion: the loader still has to signal "loading", so it keeps
+       * a rotation, but at a third of the speed (2.4s per revolution instead
+       * of 1s). The `.loader` selector out-specifies the global
+       * `* { animation-duration: 0.01ms !important }` reset in styles.css.
+       */
+      @media (prefers-reduced-motion: reduce) {
+        .loader { animation: ll 2.4s infinite linear !important; }
+      }
     </style>
   </head>
   <body>

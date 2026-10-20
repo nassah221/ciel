@@ -31,6 +31,7 @@ import { useDeviceReadonly } from '../common/util/permissions';
 import { mapIconKey, mapIcons } from '../map/core/preloadImages';
 import { map } from '../map/core/MapView';
 import { toMapCoordinates } from '../map/core/mapUtil';
+import { followZoom } from '../map/core/mapZoom';
 import { devicesActions } from '../store';
 import DeviceRow from './DeviceRow';
 
@@ -66,10 +67,21 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       gap: 4,
     },
     pillIconBtn: {
+      position: 'relative',
       width: 36,
       height: 36,
       color: theme.palette.text.primary,
       flexShrink: 0,
+      // 44px touch target without enlarging the visual chip
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: 'max(100%, 44px)',
+        height: 'max(100%, 44px)',
+      },
     },
     searchInput: {
       flex: 1,
@@ -171,7 +183,7 @@ const MainToolbar = ({
     if (selectedPos && map) {
       map.easeTo({
         center: toMapCoordinates(selectedPos.longitude, selectedPos.latitude),
-        zoom: Math.max(map.getZoom(), 16),
+        zoom: followZoom(map.getZoom()),
         duration: 650,
       });
     }

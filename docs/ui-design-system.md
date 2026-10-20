@@ -71,6 +71,27 @@ Every interactive surface must feel physically connected—nothing pops in or ou
   - `bodyWrapRef` stays `height: 'auto'` during Half ↔ Full expand transitions so the bottom action row never jumps.
 - **Scoped `will-change`:** Only apply `will-change: transform` (or `height, opacity`) on elements that actively animate (e.g. seekbar chapter segments, sliding sheet) to avoid mobile VRAM bloat alongside MapLibre's WebGL canvas.
 
+### 2.1 Touch targets
+- **AA baseline: 24x24 CSS px** (WCAG 2.2 SC 2.5.8). **Target: 44x44** (WCAG 2.1 SC 2.5.5).
+- Dense surfaces keep their compact *visual* size and grow the *hit* area with an
+  invisible pseudo-element:
+
+  ```js
+  position: 'relative',
+  '&::after': {
+    content: '""', position: 'absolute', top: '50%', left: '50%',
+    transform: 'translate(-50%, -50%)',
+    width: 'max(100%, 44px)', height: 'max(100%, 44px)',
+  },
+  ```
+
+  **Caveat:** an ancestor with `overflow: hidden` clips the expander, so inside
+  clipped containers (cards, the bottom sheet) raise the *visual* size to 24px+
+  instead. Verify with `document.elementFromPoint` over the corners of a 44x44
+  box centred on the control — a bounding-box measurement under-reports.
+- MapLibre's own controls are resized in `public/styles.css` (44x44).
+- Map-provider attribution links are exempt (legally required, not app controls).
+
 ## 3. Key Surface Patterns
 - **Main Map Popup Sheet (`src/common/components/SinotrackStatusCard.jsx`):**
   - 3 detents (`Mini Peek` ↔ `Default 4-Cell` ↔ `Full Configured` when >4 items are enabled in Preferences).
@@ -85,3 +106,42 @@ Every interactive surface must feel physically connected—nothing pops in or ou
   - Zero-menu 1-tap vehicle pills, instant period pills + `< / >` stepper, 4-cell Summary Well, and 4 tabs (`Trips`, `Daily & Chart`, `Stops`, `Events`).
   - Tapping any Trip, Stop, or Event card unfolds an **inline Map Sub-Container inside the card** (`grid-template-rows: 0fr -> 1fr` with `requestAnimationFrame` `map.resize()`).
   - Two-stage non-blocking loading + `reportCache.js` (`sessionStorage` + memory SWR cache) renders cached reports in `0ms`.
+  - The 4 Summary Well values are **peers**: all four use `text.primary`. The accent is reserved for interactive/selected state, never for one unexplained value among siblings.
+
+## 4. The Map (`src/map/`)
+
+### 4.1 Dark map follows the theme
+A bright Google/OSM road map inside a dark app is a flashbang — it is the loudest thing on
+screen and it breaks the tonal system everything else holds.
+
+- `useMapStyles.js` exports `darkVariantOfStyle(styleId)`: every light **road** style maps to
+  `locationIqDark` (a true dark vector style; no key of our own — `useMapStyles` ships a public
+  default). Satellite and hybrid are already dark and keep their own variant.
+- `MapView.jsx` resolves the active style as:
+  `explicit user pick` → else `darkVariantOfStyle(server map pref)` when the theme is dark **and**
+  the `mapDark` user preference is on → else the server map preference.
+- The dark style is appended to `activeMapStyles` automatically, so it appears in the layers
+  switcher and no server-side attribute change is needed.
+- Opt out with **Settings → Preferences → Map → "Dark map in dark mode"** (`mapDark`, default on).
+
+### 4.2 Zoom policy (`src/map/core/mapZoom.js`)
+The follow camera used to be `Math.max(map.getZoom(), 15)` — it could only ever zoom **in**.
+Combined with the server-persisted `user.zoom`, that ratcheted the map to z20 (the Google Road
+raster `maxZoom`) and pinned it there: every session opened on a screen-filling building
+footprint (MapLibre scale control read "5 m") instead of a map.
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `MAP_ZOOM_CONTEXT` | 16 | Default opening zoom — the vehicle in street context |
+| `MAP_ZOOM_OPEN_MAX` | 16 | Ceiling for the opening view; the app can never come up on a wall |
+| `MAP_ZOOM_FOLLOW_MAX` | 17 | Ceiling for the follow camera; one step looser so a deliberate zoom-in is not yanked |
+
+Rules:
+- The opening view honours a saved zoom but **caps it**.
+- The follow camera may pull **back** from an over-zoomed map; it never yanks a deliberately wide view inward.
+- Verified: the scale control now reads **"100 m"** on load (was "5 m").
+
+### 4.3 Heading is spelled out
+The Speed cell's heading badge shows the **full cardinal word** (`↓ South`), not a lone `S` —
+a single letter at badge size is unreadable and means nothing to anyone who has not memorised
+compass notation. The badge also carries `title` / `aria-label` with the word and the bearing.

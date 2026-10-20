@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import { map } from './core/MapView';
 import { toMapCoordinates } from './core/mapUtil';
+import { followZoom } from './core/mapZoom';
 
 const MapCamera = ({ latitude, longitude, positions, coordinates }) => {
   useEffect(() => {
@@ -26,7 +27,7 @@ const MapCamera = ({ latitude, longitude, positions, coordinates }) => {
     } else if (latitude != null && longitude != null) {
       map.jumpTo({
         center: toMapCoordinates(longitude, latitude),
-        zoom: Math.max(map.getZoom(), 15),
+        zoom: Math.max(followZoom(map.getZoom()), 15),
       });
     }
   }, [latitude, longitude, positions, coordinates]);

@@ -51,6 +51,30 @@ import {
   setCachedTripRoute,
 } from '../common/util/reportCache';
 
+// ---------------------------------------------------------------------------
+// Touch target system (WCAG 2.5.5 / Material 48dp guidance)
+// ---------------------------------------------------------------------------
+// Every control needs a >= 44 x 44 px hit area. `hitArea` grows the touch
+// target with an invisible pseudo-element so the *visual* size (and therefore
+// the density of the report cards) is preserved. The host element must be
+// positioned (MUI `ButtonBase` already is) so the expander is anchored to it.
+// Use it only where the control has no interactive neighbour within 44 px;
+// inside a horizontal scroller the pseudo-element would be clipped, so those
+// controls are grown for real with `minHeight`.
+const MIN_TAP_SIZE = 44;
+
+const hitArea = {
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    transform: 'translate(-50%, -50%)',
+    width: `max(100%, ${MIN_TAP_SIZE}px)`,
+    height: `max(100%, ${MIN_TAP_SIZE}px)`,
+  },
+};
+
 const formatDurationMs = (ms) => {
   if (!ms || ms <= 0) return '0m';
   const totalMin = Math.max(1, Math.round(ms / 60000));
@@ -912,8 +936,15 @@ const CombinedReportPage = () => {
   }, [routePositions, speedUnit]);
 
   const hairline = tok.hairline;
+  // Outer surfaces (cards, groups, control tracks) get the stronger hairline so
+  // they read as distinct planes; internal dividers keep the soft hairline.
+  const cardEdge = tok.hairlineStrong;
   const surfaceBg = tok.surface.deck;
   const wellBg = tok.surface.well;
+  // Light mode: the page sits on a white map, so it needs a slightly deeper
+  // tint than the cards to keep the three planes apart. Dark mode keeps the
+  // near-black page so the existing dark surfaces are untouched.
+  const pageBg = isDark ? tok.surface.page : tok.surface.hover;
 
   const toneColor = (tone) => {
     switch (tone) {
@@ -1014,6 +1045,7 @@ const CombinedReportPage = () => {
                 <IconButton
                   size="small"
                   aria-label="Collapse map preview"
+                  title="Collapse map preview"
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleCardMap(cardKey, {});
@@ -1022,10 +1054,12 @@ const CombinedReportPage = () => {
                     position: 'absolute',
                     top: 8,
                     right: 8,
-                    backgroundColor: 'rgba(17, 23, 34, 0.85)',
+                    backgroundColor: tok.surface.overlay,
                     color: tok.surface.onOverlay,
                     border: `1px solid ${hairline}`,
-                    '&:hover': { backgroundColor: '#0B111E' },
+                    '&:hover': { backgroundColor: tok.accent.onSolid },
+                    // 26px visual, 44px hit area — nothing else lives on the map.
+                    ...hitArea,
                   }}
                 >
                   <CloseRoundedIcon sx={{ fontSize: 16 }} />
@@ -1049,7 +1083,7 @@ const CombinedReportPage = () => {
           overflowX: 'hidden',
           overscrollBehaviorX: 'none',
           boxSizing: 'border-box',
-          backgroundColor: tok.surface.page,
+          backgroundColor: pageBg,
           px: { xs: 1.5, sm: 2.5 },
           py: 1.75,
           pb: 10,
@@ -1115,8 +1149,8 @@ const CombinedReportPage = () => {
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 0.8,
-                      height: 32,
-                      px: 1.4,
+                      minHeight: MIN_TAP_SIZE,
+                      px: 1.25,
                       borderRadius: 999,
                       border: selected ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
                       backgroundColor: selected ? tok.accent.soft : surfaceBg,
@@ -1152,16 +1186,19 @@ const CombinedReportPage = () => {
             <Tooltip title="Export current view to CSV">
               <IconButton
                 size="small"
+                aria-label="Export current view to CSV"
                 onClick={handleExportCsv}
                 sx={{
-                  width: 32,
-                  height: 32,
+                  width: MIN_TAP_SIZE,
+                  height: MIN_TAP_SIZE,
+                  p: 0,
                   border: `1px solid ${hairline}`,
                   backgroundColor: surfaceBg,
+                  color: 'text.primary',
                   flexShrink: 0,
                 }}
               >
-                <FileDownloadOutlinedIcon sx={{ fontSize: 17 }} />
+                <FileDownloadOutlinedIcon sx={{ fontSize: 19 }} />
               </IconButton>
             </Tooltip>
           </Box>
@@ -1221,7 +1258,7 @@ const CombinedReportPage = () => {
                       sx={{
                         appearance: 'none',
                         cursor: 'pointer',
-                        height: 29,
+                        minHeight: MIN_TAP_SIZE,
                         px: 1.35,
                         borderRadius: 999,
                         border: active ? 'none' : `1px solid ${hairline}`,
@@ -1251,8 +1288,8 @@ const CombinedReportPage = () => {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 0.25,
-                    height: 29,
-                    px: 0.5,
+                    minHeight: MIN_TAP_SIZE,
+                    px: 0,
                     borderRadius: 999,
                     border: `1px solid ${hairline}`,
                     backgroundColor: surfaceBg,
@@ -1261,10 +1298,18 @@ const CombinedReportPage = () => {
                   <IconButton
                     size="small"
                     aria-label="Previous period"
+                    title="Previous period"
                     onClick={() => setStepOffset((s) => s - 1)}
-                    sx={{ p: 0.25 }}
+                    sx={{
+                      width: MIN_TAP_SIZE,
+                      height: MIN_TAP_SIZE,
+                      p: 0,
+                      borderRadius: 999,
+                      color: 'text.primary',
+                      '&:hover': { backgroundColor: tok.accent.soft },
+                    }}
                   >
-                    <ChevronLeftRoundedIcon sx={{ fontSize: 17 }} />
+                    <ChevronLeftRoundedIcon sx={{ fontSize: 20 }} />
                   </IconButton>
                   <Typography
                     variant="caption"
@@ -1281,11 +1326,19 @@ const CombinedReportPage = () => {
                   <IconButton
                     size="small"
                     aria-label="Next period"
+                    title="Next period"
                     disabled={stepOffset >= 0}
                     onClick={() => setStepOffset((s) => Math.min(0, s + 1))}
-                    sx={{ p: 0.25 }}
+                    sx={{
+                      width: MIN_TAP_SIZE,
+                      height: MIN_TAP_SIZE,
+                      p: 0,
+                      borderRadius: 999,
+                      color: 'text.primary',
+                      '&:hover': { backgroundColor: tok.accent.soft },
+                    }}
                   >
-                    <ChevronRightRoundedIcon sx={{ fontSize: 17 }} />
+                    <ChevronRightRoundedIcon sx={{ fontSize: 20 }} />
                   </IconButton>
                 </Box>
               )}
@@ -1311,7 +1364,7 @@ const CombinedReportPage = () => {
                     mt: 0.25,
                     borderRadius: 3,
                     backgroundColor: surfaceBg,
-                    border: `1px solid ${hairline}`,
+                    border: `1px solid ${cardEdge}`,
                   }}
                 >
                   <TextField
@@ -1321,6 +1374,7 @@ const CombinedReportPage = () => {
                     value={customFrom}
                     onChange={(e) => setCustomFrom(e.target.value)}
                     InputLabelProps={{ shrink: true }}
+                    sx={{ '& .MuiInputBase-input': { minHeight: MIN_TAP_SIZE } }}
                   />
                   <TextField
                     label="To Date"
@@ -1329,6 +1383,7 @@ const CombinedReportPage = () => {
                     value={customTo}
                     onChange={(e) => setCustomTo(e.target.value)}
                     InputLabelProps={{ shrink: true }}
+                    sx={{ '& .MuiInputBase-input': { minHeight: MIN_TAP_SIZE } }}
                   />
                 </Box>
               </div>
@@ -1343,7 +1398,7 @@ const CombinedReportPage = () => {
               gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' },
               borderRadius: '16px',
               backgroundColor: wellBg,
-              border: `1px solid ${hairline}`,
+              border: `1px solid ${cardEdge}`,
               overflow: 'hidden',
             }}
           >
@@ -1439,7 +1494,11 @@ const CombinedReportPage = () => {
                   fontWeight: 800,
                   fontVariantNumeric: 'tabular-nums',
                   lineHeight: 1.15,
-                  color: tok.accent.text,
+                  // Peer metric: the other three values in this well are
+                  // `text.primary`. A lone accent-coloured number reads as an
+                  // unexplained emphasis, so the accent is reserved for
+                  // interactive/selected state only.
+                  color: 'text.primary',
                   mt: 0.2,
                 }}
               >
@@ -1508,13 +1567,16 @@ const CombinedReportPage = () => {
               display: 'grid',
               gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
               p: '4px',
-              borderRadius: '12px',
+              borderRadius: '16px',
               backgroundColor: surfaceBg,
-              border: `1px solid ${hairline}`,
+              border: `1px solid ${cardEdge}`,
               overflow: 'hidden',
             }}
           >
-            {/* Sliding Active Pill Indicator */}
+            {/* Sliding Active Pill Indicator — stadium shaped so the selected
+                segment reads as a pill (same shape language as the chip rows
+                above), while the track keeps the 16px "inner group" radius so
+                it still reads as a control group and not as a chip. */}
             <Box
               aria-hidden="true"
               sx={{
@@ -1523,7 +1585,7 @@ const CombinedReportPage = () => {
                 bottom: 4,
                 left: 4,
                 width: 'calc((100% - 8px) / 4)',
-                borderRadius: '9px',
+                borderRadius: 999,
                 backgroundColor: tok.accent.soft,
                 border: `1px solid ${tok.accent.border}`,
                 transform: `translateX(${tabIndex * 100}%)`,
@@ -1557,9 +1619,9 @@ const CombinedReportPage = () => {
                     zIndex: 1,
                     appearance: 'none',
                     cursor: 'pointer',
-                    height: 32,
+                    minHeight: MIN_TAP_SIZE,
                     px: 0.75,
-                    borderRadius: '9px',
+                    borderRadius: 999,
                     border: 'none',
                     backgroundColor: 'transparent',
                     color: active ? tok.accent.text : 'text.secondary',
@@ -1575,6 +1637,7 @@ const CombinedReportPage = () => {
                       transform: 'scale(0.95)',
                     },
                   }}
+                  title={tab.label}
                 >
                   {tab.label}
                 </Box>
@@ -1605,7 +1668,7 @@ const CombinedReportPage = () => {
                     p: 3.5,
                     borderRadius: '16px',
                     backgroundColor: surfaceBg,
-                    border: `1px solid ${hairline}`,
+                    border: `1px solid ${cardEdge}`,
                     textAlign: 'center',
                   }}
                 >
@@ -1641,7 +1704,7 @@ const CombinedReportPage = () => {
                         p: '12px 14px',
                         borderRadius: '15px',
                         backgroundColor: surfaceBg,
-                        border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
+                        border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${cardEdge}`,
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
@@ -1718,6 +1781,7 @@ const CombinedReportPage = () => {
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
                             }}
+                            title={startAddr || ''}
                           >
                             <AddressValue
                               latitude={startLat}
@@ -1744,6 +1808,7 @@ const CombinedReportPage = () => {
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
                             }}
+                            title={endAddr || ''}
                           >
                             <AddressValue
                               latitude={endLat}
@@ -1793,6 +1858,7 @@ const CombinedReportPage = () => {
                           sx={{
                             appearance: 'none',
                             cursor: 'pointer',
+                            position: 'relative',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 0.4,
@@ -1810,7 +1876,11 @@ const CombinedReportPage = () => {
                               'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease',
                             '&:hover': { filter: 'brightness(1.08)' },
                             '&:active': { transform: 'scale(0.94)' },
+                            // The pill keeps its compact 25px visual, the
+                            // invisible expander gives it a 44px hit area.
+                            ...hitArea,
                           }}
+                          title="Replay this trip"
                         >
                           <PlayArrowRoundedIcon sx={{ fontSize: 14 }} />
                           <span>Replay</span>
@@ -1841,7 +1911,7 @@ const CombinedReportPage = () => {
                     p: 1.75,
                     borderRadius: '15px',
                     backgroundColor: surfaceBg,
-                    border: `1px solid ${hairline}`,
+                    border: `1px solid ${cardEdge}`,
                   }}
                 >
                   <Typography
@@ -1927,7 +1997,7 @@ const CombinedReportPage = () => {
                     p: 1.75,
                     borderRadius: '15px',
                     backgroundColor: surfaceBg,
-                    border: `1px solid ${hairline}`,
+                    border: `1px solid ${cardEdge}`,
                   }}
                 >
                   <Box
@@ -2012,7 +2082,7 @@ const CombinedReportPage = () => {
                     p: 3.5,
                     borderRadius: '16px',
                     backgroundColor: surfaceBg,
-                    border: `1px solid ${hairline}`,
+                    border: `1px solid ${cardEdge}`,
                     textAlign: 'center',
                   }}
                 >
@@ -2038,7 +2108,7 @@ const CombinedReportPage = () => {
                         p: '11px 14px',
                         borderRadius: '14px',
                         backgroundColor: surfaceBg,
-                        border: `1px solid ${hairline}`,
+                        border: `1px solid ${cardEdge}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -2100,7 +2170,7 @@ const CombinedReportPage = () => {
                     p: 3.5,
                     borderRadius: '16px',
                     backgroundColor: surfaceBg,
-                    border: `1px solid ${hairline}`,
+                    border: `1px solid ${cardEdge}`,
                     textAlign: 'center',
                   }}
                 >
@@ -2120,7 +2190,7 @@ const CombinedReportPage = () => {
                         p: '12px 14px',
                         borderRadius: '14px',
                         backgroundColor: surfaceBg,
-                        border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
+                        border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${cardEdge}`,
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
@@ -2178,6 +2248,7 @@ const CombinedReportPage = () => {
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
                           }}
+                          title={stop.address || ''}
                         >
                           <AddressValue
                             latitude={stop.latitude}
@@ -2251,7 +2322,7 @@ const CombinedReportPage = () => {
                         sx={{
                           appearance: 'none',
                           cursor: 'pointer',
-                          height: 26,
+                          minHeight: MIN_TAP_SIZE,
                           px: 1.15,
                           borderRadius: 999,
                           border: active ? `1px solid ${tok.accent.text}` : `1px solid ${hairline}`,
@@ -2282,7 +2353,7 @@ const CombinedReportPage = () => {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 0.4,
-                    height: 27,
+                    minHeight: MIN_TAP_SIZE,
                     px: 1.2,
                     borderRadius: 999,
                     border: 'none',
@@ -2346,7 +2417,7 @@ const CombinedReportPage = () => {
                     p: 3.5,
                     borderRadius: '16px',
                     backgroundColor: surfaceBg,
-                    border: `1px solid ${hairline}`,
+                    border: `1px solid ${cardEdge}`,
                     textAlign: 'center',
                   }}
                 >
@@ -2387,7 +2458,7 @@ const CombinedReportPage = () => {
                         p: '12px 14px',
                         borderRadius: '15px',
                         backgroundColor: surfaceBg,
-                        border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
+                        border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${cardEdge}`,
                         cursor: hasCoords ? 'pointer' : 'default',
                         display: 'flex',
                         flexDirection: 'column',
@@ -2424,6 +2495,7 @@ const CombinedReportPage = () => {
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
                             }}
+                            title={ev.title}
                           >
                             {ev.title}
                           </Typography>
@@ -2530,6 +2602,7 @@ const CombinedReportPage = () => {
                                 textOverflow: 'ellipsis',
                                 whiteSpace: 'nowrap',
                               }}
+                              title={ev.address || ''}
                             >
                               {hasCoords ? (
                                 <AddressValue

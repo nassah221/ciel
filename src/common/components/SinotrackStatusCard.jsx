@@ -37,6 +37,7 @@ import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownR
 import ShareRoundedIcon from '@mui/icons-material/ShareRounded';
 import MapRoundedIcon from '@mui/icons-material/MapRounded';
 import StreetviewRoundedIcon from '@mui/icons-material/StreetviewRounded';
+import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 
 import { useTranslation } from './LocalizationProvider';
 import AddressValue from './AddressValue';
@@ -54,6 +55,7 @@ import {
 } from '../util/converter';
 import { map } from '../../map/core/MapView';
 import { toMapCoordinates } from '../../map/core/mapUtil';
+import { followZoom } from '../../map/core/mapZoom';
 import fetchOrThrow from '../util/fetchOrThrow';
 import { recordDispatchedCommand } from '../util/commandAuditLog';
 import {
@@ -105,6 +107,19 @@ const getCompassCardinal = (course) => {
   let norm = ((Number(course) || 0) + 22.5) % 360;
   if (norm < 0) norm += 360;
   return dirs[Math.floor(norm / 45)];
+};
+
+// Spell the cardinal out. A lone "S" in a badge is unreadable at badge size and
+// means nothing to anyone who has not memorised compass notation.
+const CARDINAL_WORDS = {
+  N: 'North',
+  NE: 'North-East',
+  E: 'East',
+  SE: 'South-East',
+  S: 'South',
+  SW: 'South-West',
+  W: 'West',
+  NW: 'North-West',
 };
 
 const estimateBatterySoc = (voltage) => {
@@ -254,6 +269,16 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       width: 38,
       height: 38,
       borderRadius: 12,
+      // 44px touch target without enlarging the visual chip
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: 'max(100%, 44px)',
+        height: 'max(100%, 44px)',
+      },
       backgroundColor: t.surface.glass,
       border: `1px solid ${t.hairlineStrong}`,
       boxShadow: isDark
@@ -282,9 +307,20 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       padding: '0 clamp(10px, 4cqi, 18px) clamp(6px, 2cqi, 10px)',
     },
     headerIconBtn: {
+      position: 'relative',
       width: 28,
       height: 28,
       borderRadius: 999,
+      // 44px touch target without enlarging the visual chip
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: 'max(100%, 44px)',
+        height: 'max(100%, 44px)',
+      },
       border: `1px solid ${
         isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.12)'
       }`,
@@ -924,7 +960,7 @@ const SinotrackStatusCard = ({
     if (followMode && position && map) {
       map.easeTo({
         center: toMapCoordinates(position.longitude, position.latitude),
-        zoom: Math.max(map.getZoom(), 15),
+        zoom: followZoom(map.getZoom()),
         duration: 600,
       });
     }
@@ -1125,7 +1161,7 @@ const SinotrackStatusCard = ({
     if (position && map) {
       map.easeTo({
         center: toMapCoordinates(position.longitude, position.latitude),
-        zoom: Math.max(map.getZoom(), 16),
+        zoom: followZoom(map.getZoom()),
         duration: 650,
       });
       setFollowMode(true);
@@ -1359,6 +1395,7 @@ const SinotrackStatusCard = ({
       case 'speed': {
         const cardinal = getCompassCardinal(position?.course);
         const arrow = formatCourse(position?.course);
+        const cardinalWord = CARDINAL_WORDS[cardinal] || cardinal;
         return (
           <div key={key} className={cellClasses} style={cellStyle}>
             <div className={classes.metricLabel}>Speed</div>
@@ -1367,15 +1404,19 @@ const SinotrackStatusCard = ({
                 {speedVal}
                 <span className={classes.metricUnit}>{speedUnitStr}</span>
               </div>
-              <span className={classes.cellBadge}>
+              <span
+                className={classes.cellBadge}
+                title={`Heading ${cardinalWord} (${Math.round(position?.course || 0)}°)`}
+                aria-label={`Heading ${cardinalWord}, ${Math.round(position?.course || 0)} degrees`}
+              >
                 <span style={{ color: stateBadge.fg, fontWeight: 800 }}>{arrow}</span>
-                <span>{cardinal}</span>
+                <span>{cardinalWord}</span>
               </span>
             </div>
             <div className={classes.cellSubLabel}>
               {topSpeedVal != null
                 ? `Top today: ${topSpeedVal} ${speedUnitStr}`
-                : `Bearing ${Math.round(position?.course || 0)}° ${cardinal}`}
+                : `Bearing ${Math.round(position?.course || 0)}° · ${cardinalWord}`}
             </div>
           </div>
         );
@@ -1579,6 +1620,7 @@ const SinotrackStatusCard = ({
 
       case 'course': {
         const cardinal = getCompassCardinal(position?.course);
+        const cardinalWord = CARDINAL_WORDS[cardinal] || cardinal;
         return (
           <div key={key} className={cellClasses} style={cellStyle}>
             <div className={classes.metricLabel}>Heading</div>
@@ -1587,8 +1629,12 @@ const SinotrackStatusCard = ({
                 {Math.round(position?.course || 0)}
                 <span className={classes.metricUnit}>°</span>
               </div>
-              <span className={classes.cellBadge}>
-                {formatCourse(position?.course)} {cardinal}
+              <span
+                className={classes.cellBadge}
+                title={`Heading ${cardinalWord}`}
+                aria-label={`Heading ${cardinalWord}, ${Math.round(position?.course || 0)} degrees`}
+              >
+                {formatCourse(position?.course)} {cardinalWord}
               </span>
             </div>
             <div className={classes.cellSubLabel}>Compass bearing</div>
@@ -1676,7 +1722,19 @@ const SinotrackStatusCard = ({
               onMouseDown={handleMouseDown}
               onClickCapture={handleClickCapture}
             >
-              <div className={classes.sheetHandleWrap} aria-label="Drag vehicle sheet">
+              <div
+                className={classes.sheetHandleWrap}
+                aria-label={
+                  hasExtraMetrics
+                    ? `Drag vehicle sheet up for ${extraMetricKeys.length} more metrics`
+                    : 'Drag vehicle sheet to expand'
+                }
+                title={
+                  hasExtraMetrics
+                    ? `Drag up for ${extraMetricKeys.length} more metrics`
+                    : 'Drag to expand'
+                }
+              >
                 <div className={classes.sheetHandle} />
               </div>
 
@@ -1741,12 +1799,14 @@ const SinotrackStatusCard = ({
                           border: `1px solid ${stateBadge.fg}55`,
                           outline: 'none',
                           cursor: 'pointer',
+                          position: 'relative',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 'clamp(3px, 1.4cqi, 6px)',
                           pl: 'clamp(6px, 2.4cqi, 9px)',
                           pr: 'clamp(5px, 2cqi, 8px)',
-                          py: 0.32,
+                          py: 0.45,
+                          minHeight: 24,
                           borderRadius: 999,
                           backgroundColor: stateBadge.bg,
                           color: stateBadge.fg,
@@ -1755,6 +1815,16 @@ const SinotrackStatusCard = ({
                           fontWeight: 700,
                           letterSpacing: '0.01em',
                           flexShrink: 0,
+                          // 44px touch target without enlarging the visual pill
+                          '&::after': {
+                            content: '""',
+                            position: 'absolute',
+                            top: '50%',
+                            left: '50%',
+                            transform: 'translate(-50%, -50%)',
+                            width: 'max(100%, 44px)',
+                            height: 'max(100%, 44px)',
+                          },
                           transition: 'background-color 150ms ease, transform 120ms ease',
                           '&:active': {
                             transform: 'scale(0.97)',
@@ -2147,6 +2217,30 @@ const SinotrackStatusCard = ({
               {t('sharedCreateGeofence')}
             </MenuItem>
           )}
+          <MenuItem
+            onClick={() => {
+              if (Date.now() - menuOpenedAt.current < 320) return;
+              setAnchorEl(null);
+              navigate('/settings/preferences');
+            }}
+          >
+            <TuneRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+            <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <span>Popup metrics</span>
+              <span
+                style={{
+                  fontSize: '0.68rem',
+                  color: 'text.secondary',
+                  fontWeight: 500,
+                  whiteSpace: 'normal',
+                }}
+              >
+                {hasExtraMetrics
+                  ? `${extraMetricKeys.length} more configured — drag the sheet up`
+                  : 'Add more metrics to unlock the expanded view'}
+              </span>
+            </Box>
+          </MenuItem>
           <MenuItem
             component="a"
             target="_blank"

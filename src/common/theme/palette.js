@@ -1,12 +1,21 @@
 import { grey } from '@mui/material/colors';
 import { buildTokens } from './tokens';
 
-const validatedColor = (color) => (/^#([0-9A-Fa-f]{3}){1,2}$/.test(color) ? color : null);
-
+/**
+ * The accent is owned by the design system, not by a server attribute.
+ *
+ * `colorPrimary` / `colorSecondary` used to override the palette here. That was
+ * the original route for indigo into the app, and it cannot coexist with the
+ * token contract: a single server hex cannot express the two tones the accent
+ * needs (a bright fill that reads at 8.99:1, and a deeper text tone that
+ * clears AA on white). A server-set brand colour would therefore silently
+ * break the contrast guarantees.
+ *
+ * The server's colour still themes the browser chrome, so a deployment can
+ * still brand the tab bar / installed PWA.
+ */
 export default (server, darkMode) => {
   const t = buildTokens(darkMode);
-  const brandPrimary = validatedColor(server?.attributes?.colorPrimary);
-  const brandSecondary = validatedColor(server?.attributes?.colorSecondary);
 
   return {
     mode: darkMode ? 'dark' : 'light',
@@ -15,11 +24,11 @@ export default (server, darkMode) => {
       paper: t.surface.deck,
     },
     primary: {
-      main: brandPrimary || t.accent.text,
+      main: t.accent.text,
       contrastText: t.accent.onSolid,
     },
     secondary: {
-      main: brandSecondary || t.emerald.text,
+      main: t.emerald.text,
       contrastText: t.emerald.onSolid,
     },
     info: {

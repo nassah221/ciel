@@ -248,6 +248,9 @@ const useStyles = makeStyles()((theme) => {
       minWidth: 0,
       width: '100%',
       boxSizing: 'border-box',
+      /* Keep the header controls above the hit padding of the rows below. */
+      position: 'relative',
+      zIndex: 1,
     },
     headerLeft: {
       display: 'flex',
@@ -265,7 +268,18 @@ const useStyles = makeStyles()((theme) => {
       color: theme.palette.text.secondary,
       backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
+      position: 'relative',
       transition: 'transform 120ms ease, color 120ms ease',
+      /* WCAG 2.5.5 — keep the 30px visual circle, extend the *hit* area to 44x44. */
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        width: 44,
+        height: 44,
+        transform: 'translate(-50%, -50%)',
+      },
       '&:hover': {
         color: theme.palette.text.primary,
         backgroundColor: wellBg,
@@ -278,7 +292,11 @@ const useStyles = makeStyles()((theme) => {
       cursor: 'pointer',
       display: 'inline-flex',
       alignItems: 'center',
-      padding: 0,
+      /* WCAG 2.5.5 — the label is a single ~18px line: pad the button to 44px
+         and cancel it with a negative margin so the layout does not move.
+         (A pseudo-element would be clipped by this button's `overflow: hidden`.) */
+      padding: '13px 0',
+      margin: '-13px 0',
       border: 'none',
       background: 'transparent',
       fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
@@ -295,32 +313,53 @@ const useStyles = makeStyles()((theme) => {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'flex-end',
-      gap: 6,
+      gap: 10,
       flexShrink: 0,
     },
     /* Discoverable 1-Tap Date Stepper + Native Date Picker [ ‹ | Today · Oct 19 | › ] */
     dateStepperWrap: {
       display: 'inline-flex',
       alignItems: 'center',
-      height: 30,
+      height: 36,
       borderRadius: 999,
       backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
-      overflow: 'hidden',
       flexShrink: 0,
+      position: 'relative',
+      /* No overflow clipping: the arrow hit areas extend past the segment box. */
+      '& > button:first-of-type': {
+        borderTopLeftRadius: 999,
+        borderBottomLeftRadius: 999,
+      },
+      '& > button:last-of-type': {
+        borderTopRightRadius: 999,
+        borderBottomRightRadius: 999,
+      },
     },
     dateStepArrowBtn: {
       cursor: 'pointer',
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
-      width: 26,
+      width: 44,
       height: '100%',
       padding: 0,
       border: 'none',
       background: 'transparent',
       color: theme.palette.text.secondary,
+      position: 'relative',
+      flexShrink: 0,
       transition: 'color 120ms ease, background-color 120ms ease',
+      /* WCAG 2.5.5 — 44px wide segment, hit area extended to 44px tall. */
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        width: 44,
+        height: 44,
+        transform: 'translate(-50%, -50%)',
+      },
       '&:hover:not(:disabled)': {
         color: theme.palette.text.primary,
         backgroundColor: tok.neutral.soft,
@@ -339,6 +378,7 @@ const useStyles = makeStyles()((theme) => {
       alignItems: 'center',
       justifyContent: 'center',
       height: '100%',
+      maxWidth: 132,
       padding: '0 10px',
       border: 'none',
       borderLeft: `1px solid ${hairline}`,
@@ -350,14 +390,38 @@ const useStyles = makeStyles()((theme) => {
       fontWeight: 700,
       fontVariantNumeric: 'tabular-nums',
       whiteSpace: 'nowrap',
+      minWidth: 0,
+      position: 'relative',
       userSelect: 'none',
       transition: 'background-color 120ms ease, transform 120ms ease',
+      /* WCAG 2.5.5 — 104px wide label, hit area extended to 44px tall. */
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        width: 'max(100%, 44px)',
+        height: 44,
+        transform: 'translate(-50%, -50%)',
+      },
       '&:hover': {
         backgroundColor: tok.neutral.soft,
       },
       '&:active': {
         transform: 'scale(0.96)',
       },
+    },
+    dateCenterLabel: {
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      minWidth: 0,
+    },
+    deviceTitleLabel: {
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      minWidth: 0,
     },
     /* Clean, Less-Dense Telemetry + Chapter Row (Unboxed status on left, Next: Drive pill on right) */
     telemetryStrip: {
@@ -409,7 +473,7 @@ const useStyles = makeStyles()((theme) => {
       display: 'inline-flex',
       alignItems: 'center',
       gap: 4,
-      height: 22,
+      height: 28,
       padding: '0 9px',
       borderRadius: 999,
       border: `1px solid ${tok.amber.border}`,
@@ -420,7 +484,18 @@ const useStyles = makeStyles()((theme) => {
       fontWeight: 700,
       fontVariantNumeric: 'tabular-nums',
       flexShrink: 0,
+      position: 'relative',
       transition: 'transform 120ms ease, background-color 120ms ease',
+      /* WCAG 2.5.5 — the pill is 28px tall; grow the hit area upwards (by its own
+         height) so it never covers the seekbar track or the date stepper. */
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        bottom: '100%',
+        left: 0,
+        right: 0,
+        height: '100%',
+      },
       '&:hover': {
         backgroundColor: tok.amber.softHover,
       },
@@ -497,7 +572,18 @@ const useStyles = makeStyles()((theme) => {
       fontSize: '0.66rem',
       fontWeight: 700,
       flexShrink: 0,
+      position: 'relative',
       transition: 'transform 120ms ease, color 120ms ease',
+      /* WCAG 2.5.5 — the pill is 24px tall; the hit area grows downwards so it
+         never covers the header row above it. */
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '100%',
+        left: 0,
+        right: 0,
+        height: 44,
+      },
       '&:hover': {
         color: theme.palette.text.primary,
       },
@@ -570,7 +656,7 @@ const useStyles = makeStyles()((theme) => {
       color: accent,
     },
     cellBadgeCrimson: {
-      backgroundColor: isDark ? 'rgba(251, 113, 133, 0.16)' : 'rgba(225, 29, 72, 0.1)',
+      backgroundColor: tok.crimson.soft,
       color: crimson,
     },
     /* Full-Width Color-Coded Segmented Chapter Seekbar */
@@ -686,6 +772,11 @@ const useStyles = makeStyles()((theme) => {
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
+      /* The 44px hit padding of the small circles needs 10px between them so the
+         padded targets never overlap; the stadium play pill only needs 6px. */
+      '& > *:nth-child(2), & > *:nth-child(5)': {
+        marginLeft: 4,
+      },
     },
     circleControlBtn: {
       width: 34,
@@ -695,7 +786,18 @@ const useStyles = makeStyles()((theme) => {
       color: theme.palette.text.primary,
       backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
+      position: 'relative',
       transition: 'transform 120ms ease, background-color 120ms ease',
+      /* WCAG 2.5.5 — keep the 34px circle, extend the *hit* area to 44x44. */
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        width: 44,
+        height: 44,
+        transform: 'translate(-50%, -50%)',
+      },
       '&:hover': {
         backgroundColor: tok.neutral.soft,
       },
@@ -714,7 +816,18 @@ const useStyles = makeStyles()((theme) => {
       borderRadius: 999,
       backgroundColor: tok.accent.solid,
       color: tok.accent.onSolid,
+      position: 'relative',
       transition: 'transform 120ms ease, filter 120ms ease',
+      /* WCAG 2.5.5 — already 56px wide, hit area extended to 44px tall. */
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        width: 'max(100%, 44px)',
+        height: 44,
+        transform: 'translate(-50%, -50%)',
+      },
       '&:hover': {
         backgroundColor: tok.accent.solid,
         filter: 'brightness(1.08)',
@@ -740,7 +853,18 @@ const useStyles = makeStyles()((theme) => {
       fontWeight: 800,
       fontVariantNumeric: 'tabular-nums',
       flexShrink: 0,
+      position: 'relative',
       transition: 'transform 120ms ease, background-color 120ms ease',
+      /* WCAG 2.5.5 — 58px wide pill, hit area extended to 44px tall. */
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        width: 'max(100%, 44px)',
+        height: 44,
+        transform: 'translate(-50%, -50%)',
+      },
       '&:active': {
         transform: 'scale(0.94)',
       },
@@ -751,7 +875,7 @@ const useStyles = makeStyles()((theme) => {
       justifyContent: 'space-between',
       gap: 8,
       padding: '10px 12px',
-      borderRadius: 14,
+      borderRadius: 16,
       backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
       color: theme.palette.text.secondary,
@@ -764,7 +888,6 @@ const useStyles = makeStyles()((theme) => {
 const ReplayPage = () => {
   const t = useTranslation();
   const { classes, cx, theme } = useStyles();
-  const isDark = theme.palette.mode === 'dark';
   const tok = theme.tokens;
   const navigate = useNavigate();
   const timerRef = useRef();
@@ -1128,6 +1251,7 @@ const ReplayPage = () => {
                 className={classes.iconBtnSmall}
                 onClick={() => navigate(-1)}
                 size="small"
+                aria-label="Go back"
               >
                 <ArrowBackRoundedIcon sx={{ fontSize: 15 }} />
               </IconButton>
@@ -1136,9 +1260,9 @@ const ReplayPage = () => {
                 data-testid="replay-info-toggle"
                 className={classes.deviceTitleBtn}
                 onClick={() => loaded && setShowCard((s) => !s)}
-                title="Toggle advanced telemetry popup"
+                title={`${deviceName || t('reportReplay')} — toggle advanced telemetry popup`}
               >
-                <span>{deviceName || t('reportReplay')}</span>
+                <span className={classes.deviceTitleLabel}>{deviceName || t('reportReplay')}</span>
               </button>
             </div>
 
@@ -1150,17 +1274,18 @@ const ReplayPage = () => {
                   className={classes.dateStepArrowBtn}
                   onClick={() => stepDay(-1)}
                   title="Previous day"
+                  aria-label="Previous day"
                 >
-                  <ChevronLeftRoundedIcon sx={{ fontSize: 16 }} />
+                  <ChevronLeftRoundedIcon sx={{ fontSize: 18 }} />
                 </button>
                 <button
                   type="button"
                   data-testid="replay-date-picker-toggle"
                   className={classes.dateCenterBtn}
                   onClick={() => setDateModalOpen(true)}
-                  title="Select replay date"
+                  title={`Select replay date — ${formatReplayDateLabel(from)}`}
                 >
-                  <span>{formatReplayDateLabel(from)}</span>
+                  <span className={classes.dateCenterLabel}>{formatReplayDateLabel(from)}</span>
                 </button>
                 <button
                   type="button"
@@ -1169,8 +1294,9 @@ const ReplayPage = () => {
                   onClick={() => stepDay(1)}
                   disabled={isTodaySelected}
                   title="Next day"
+                  aria-label="Next day"
                 >
-                  <ChevronRightRoundedIcon sx={{ fontSize: 16 }} />
+                  <ChevronRightRoundedIcon sx={{ fontSize: 18 }} />
                 </button>
               </div>
 
@@ -1180,6 +1306,7 @@ const ReplayPage = () => {
                     className={classes.iconBtnSmall}
                     onClick={handleDownload}
                     size="small"
+                    aria-label="Download KML"
                   >
                     <DownloadRoundedIcon sx={{ fontSize: 15 }} />
                   </IconButton>
@@ -1225,7 +1352,10 @@ const ReplayPage = () => {
                       <div className={classes.addressLine}>
                         <div className={classes.addressLeft}>
                           <span className={classes.addressDot} />
-                          <div className={classes.addressText}>
+                          <div
+                            className={classes.addressText}
+                            title={currentPosition.address || ''}
+                          >
                             <AddressValue
                               latitude={currentPosition.latitude}
                               longitude={currentPosition.longitude}
@@ -1400,13 +1530,7 @@ const ReplayPage = () => {
                               ),
                             )
                           : 0;
-                      const baseColor = isParked
-                        ? isDark
-                          ? tok.amber.border
-                          : 'rgba(217, 119, 6, 0.25)'
-                        : isDark
-                          ? tok.accent.border
-                          : 'rgba(2, 132, 199, 0.2)';
+                      const baseColor = isParked ? tok.amber.border : tok.accent.border;
                       const fillColor = isParked ? tok.amber.fill : tok.accent.solid;
                       return (
                         <div
@@ -1442,8 +1566,8 @@ const ReplayPage = () => {
                         backgroundColor: activeParkedChapter ? tok.amber.fill : tok.accent.solid,
                         '&:hover, &.Mui-focusVisible': {
                           boxShadow: activeParkedChapter
-                            ? '0 0 0 5px rgba(217, 119, 6, 0.24)'
-                            : '0 0 0 5px rgba(2, 132, 199, 0.24)',
+                            ? `0 0 0 5px ${tok.amber.border}`
+                            : `0 0 0 5px ${tok.accent.border}`,
                         },
                       },
                     }}
@@ -1466,6 +1590,7 @@ const ReplayPage = () => {
                     onClick={() => seekBy(-1)}
                     disabled={clampedIndex <= 0}
                     title="Rewind 5s"
+                    aria-label="Rewind 5 seconds"
                   >
                     <Replay5RoundedIcon sx={{ fontSize: 18 }} />
                   </IconButton>
@@ -1475,6 +1600,7 @@ const ReplayPage = () => {
                     onClick={stepPrevChapterOrPoint}
                     disabled={clampedIndex <= 0}
                     title="Previous chapter / point"
+                    aria-label="Previous chapter or point"
                   >
                     <SkipPreviousRoundedIcon sx={{ fontSize: 18 }} />
                   </IconButton>
@@ -1483,6 +1609,7 @@ const ReplayPage = () => {
                     data-testid="replay-play-btn"
                     onClick={togglePlay}
                     title={playing ? 'Pause' : 'Play'}
+                    aria-label={playing ? 'Pause replay' : 'Play replay'}
                   >
                     {playing ? (
                       <PauseRoundedIcon sx={{ fontSize: 22 }} />
@@ -1496,6 +1623,7 @@ const ReplayPage = () => {
                     onClick={stepNextChapterOrPoint}
                     disabled={atEnd}
                     title="Next chapter / point"
+                    aria-label="Next chapter or point"
                   >
                     <SkipNextRoundedIcon sx={{ fontSize: 18 }} />
                   </IconButton>
@@ -1505,6 +1633,7 @@ const ReplayPage = () => {
                     onClick={() => seekBy(1)}
                     disabled={atEnd}
                     title="Forward 5s"
+                    aria-label="Forward 5 seconds"
                   >
                     <Forward5RoundedIcon sx={{ fontSize: 18 }} />
                   </IconButton>
@@ -1517,6 +1646,7 @@ const ReplayPage = () => {
                     className={classes.speedCycleBtn}
                     onClick={cycleSpeed}
                     title="Tap to cycle playback speed (1x → 2x → 4x → 8x)"
+                    aria-label={`Playback speed ${speed}x. Tap to cycle playback speed`}
                   >
                     <span>{`${speed}x`}</span>
                   </button>
