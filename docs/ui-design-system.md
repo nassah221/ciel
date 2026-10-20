@@ -64,8 +64,8 @@ One value per role — there is no longer a second "instrument well" dark or a s
 
 ### 1.1 Coherent Geometry, Proportions & Copy Principles
 
-Five laws that keep nested surfaces, controls, map styles, scrubbers and wording in one
-coherent system. Each one is a **ban plus the correct construction** — the geometry is only
+Seven laws that keep nested surfaces, controls, map styles, scrubbers, wording and selection
+fills in one coherent system. Each one is a **ban plus the correct construction** — the geometry is only
 "coherent" if the rule holds for *every* nested pair, not just the screenshot in the bug report.
 
 #### 1. Concentric Border Radius Law ($R_{\text{inner}} = R_{\text{outer}} - P$)
@@ -136,6 +136,42 @@ mode"* — the subtitle restates the label instead of explaining the behavior.
 - **Title:** a concise **2–3 word noun phrase** — `Auto Night Map`.
 - **Subtitle:** a single plain-English clause describing the behavior — `Switch the map to dark
   tiles when dark mode is on`.
+
+#### 6. Tonal Selection vs. Solid CTA Hierarchy
+
+**One fill means one thing.** *Tonal Selection* — `accent.soft` fill + `1px solid accent.border` +
+`accent.text` label — is the app's only "this is the chosen one" signal, and it is used by every
+selector at its visual height (`34–36px`): filter pills, vehicle selectors, scope pills
+(`Day | 7D | Month | Range`) and segmented tabs (`Trips | Daily & Chart | Stops | Events`).
+
+**Ban:** painting a selection (or a resting filter pill) with *Solid Brand Fill*
+(`accent.solid` + `accent.onSolid`). Solid cyan is reserved **exclusively** for primary action
+CTAs — `▶ Replay`, `▶ Play`, `Apply`, `Reload UI` — so a screen never has two elements claiming to
+be the primary action. Selection reads as a tinted surface; action reads as a filled button.
+
+Date pickers follow the same split: the selected day (or both range endpoints) is a solid endpoint
+cell (`accent.solid` + `accent.onSolid`, `borderRadius: 14`), the interior of a range is tonal
+(`accent.soft`, `accent.text`, `borderRadius: 10`).
+
+#### 7. No Sticky Touch Hover (gate `:hover` behind `@media (hover: hover)`)
+
+**Ban:** an unscoped `'&:hover': { backgroundColor/color/filter }` on any tap surface
+(`<button>`, `.MuiButtonBase-root`, `.MuiIconButton-root`). Touch browsers apply `:hover` on tap
+and *keep* it on the tapped element until the next tap, so the button stays latched in its hover
+state after the finger lifts — the "pressed button stays highlighted" bug.
+
+Write hover paint only where a pointer can actually hover:
+
+```js
+'@media (hover: hover)': { '&:hover': { backgroundColor: tok.accent.soft } },
+```
+
+`public/styles.css` carries the belt-and-braces guard: on `@media (hover: none), (pointer: coarse)`
+it drops hover-only `filter` bumps and resets hover backgrounds on the MUI shells to the element's
+**resting** fill — `transparent` unless the component declares
+`'--omp-btn-rest-bg': <token>` (needed for icon buttons that sit on a well/glass fill, which would
+otherwise go see-through while latched). Tap focus rings are suppressed with
+`:focus:not(:focus-visible)`, so keyboard focus keeps its visible ring.
 
 ## 2. Lively GPU-Composited Animations & Touch Physics
 Every interactive surface must feel physically connected—nothing pops in or out abruptly:

@@ -6,7 +6,6 @@ import {
   Box,
   Typography,
   IconButton,
-  TextField,
   CircularProgress,
   Tooltip,
   useTheme,
@@ -19,8 +18,10 @@ import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
+import CalendarTodayRoundedIcon from '@mui/icons-material/CalendarTodayRounded';
 
 import PageLayout from '../common/components/PageLayout';
+import M3DatePickerModal from '../common/components/M3DatePickerModal';
 import ReportsMenu from './components/ReportsMenu';
 import AddressValue from '../common/components/AddressValue';
 import { useTranslation } from '../common/components/LocalizationProvider';
@@ -100,28 +101,19 @@ const formatTimeOnly = (iso) => (iso ? dayjs(iso).format('h:mm A') : '—');
 const computePeriodBounds = (periodKey, offsetSteps = 0, customFrom = '', customTo = '') => {
   const now = dayjs();
   switch (periodKey) {
-    case 'today': {
-      const base = now.add(offsetSteps, 'day');
+    // A single 'day' scope covers both. `today` / `yesterday` stay valid as
+    // aliases so old `?period=` URLs still land on the right day instead of
+    // silently falling through to '7d'.
+    case 'today':
+    case 'yesterday':
+    case 'day': {
+      const steps = periodKey === 'yesterday' ? offsetSteps - 1 : offsetSteps;
+      const base = now.add(steps, 'day');
       return {
         from: base.startOf('day').toISOString(),
-        to: offsetSteps === 0 ? now.toISOString() : base.endOf('day').toISOString(),
-        label:
-          offsetSteps === 0
-            ? `Today, ${base.format('MMM D')}`
-            : offsetSteps === -1
-              ? `Yesterday, ${base.format('MMM D')}`
-              : base.format('ddd, MMM D, YYYY'),
-      };
-    }
-    case 'yesterday': {
-      const base = now.subtract(1, 'day').add(offsetSteps, 'day');
-      return {
-        from: base.startOf('day').toISOString(),
-        to: base.endOf('day').toISOString(),
-        label:
-          offsetSteps === 0
-            ? `Yesterday, ${base.format('MMM D')}`
-            : base.format('ddd, MMM D, YYYY'),
+        to: steps === 0 ? now.toISOString() : base.endOf('day').toISOString(),
+        label: base.format('ddd, MMM D'),
+        dateStr: base.format('YYYY-MM-DD'),
       };
     }
     case '7d': {
@@ -140,17 +132,19 @@ const computePeriodBounds = (periodKey, offsetSteps = 0, customFrom = '', custom
       return {
         from: start.toISOString(),
         to: end.toISOString(),
-        label: base.format('MMMM YYYY'),
+        label: base.format('MMM YYYY'),
       };
     }
     case 'custom':
     default: {
-      const f = customFrom ? dayjs(customFrom) : now.subtract(7, 'day').startOf('day');
-      const t = customTo ? dayjs(customTo) : now;
+      const f = customFrom ? dayjs(customFrom).startOf('day') : now.subtract(6, 'day').startOf('day');
+      const t = customTo ? dayjs(customTo).endOf('day') : now.endOf('day');
       return {
-        from: f.isValid() ? f.toISOString() : now.subtract(7, 'day').toISOString(),
+        from: f.isValid() ? f.toISOString() : now.subtract(6, 'day').startOf('day').toISOString(),
         to: t.isValid() ? t.toISOString() : now.toISOString(),
-        label: `${f.format('MMM D')} – ${t.format('MMM D')}`,
+        label: f.isSame(t, 'day')
+          ? f.format('ddd, MMM D')
+          : `${f.format('MMM D')} – ${t.format('MMM D')}`,
       };
     }
   }
@@ -201,8 +195,14 @@ const CombinedReportPage = () => {
     return deviceList[0]?.id || null;
   }, [searchParams, devices, selectedReduxDeviceId, deviceList]);
 
-  const [period, setPeriod] = useState(() => searchParams.get('period') || '7d');
-  const [stepOffset, setStepOffset] = useState(0);
+  // `today` / `yesterday` are legacy aliases for the single `day` scope: they
+  // resolve to a step offset instead of a second set of pill + stepper labels.
+  const initialPeriod = searchParams.get('period');
+  const [period, setPeriod] = useState(() =>
+    initialPeriod === 'today' || initialPeriod === 'yesterday' ? 'day' : initialPeriod || '7d',
+  );
+  const [stepOffset, setStepOffset] = useState(() => (initialPeriod === 'yesterday' ? -1 : 0));
+  const [dateModalOpen, setDateModalOpen] = useState(false);
   const [customFrom, setCustomFrom] = useState(() =>
     dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
   );
@@ -1072,11 +1072,13 @@ const CombinedReportPage = () => {
                     color: theme.palette.mode === 'dark' ? '#E2E8F0' : '#0B111E',
                     boxShadow: tok.shadow.deck,
                     backdropFilter: 'blur(10px)',
-                    '&:hover': {
-                      backgroundColor:
-                        theme.palette.mode === 'dark'
-                          ? 'rgba(30, 41, 59, 0.98)'
-                          : '#F1F5F9',
+                    '@media (hover: hover)': {
+                      '&:hover': {
+                        backgroundColor:
+                          theme.palette.mode === 'dark'
+                            ? 'rgba(30, 41, 59, 0.98)'
+                            : '#F1F5F9',
+                      },
                     },
                     ...hitArea,
                   }}
@@ -1163,15 +1165,18 @@ const CombinedReportPage = () => {
                       setSearchParams(next, { replace: true });
                     }}
                     sx={{
+                      ...hitArea,
+                      position: 'relative',
                       appearance: 'none',
                       cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 0.8,
-                      minHeight: MIN_TAP_SIZE,
-                      px: 1.25,
+                      height: 34,
+                      minHeight: 34,
+                      px: 1.5,
                       borderRadius: 999,
-                      border: selected ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
+                      border: selected ? `1px solid ${tok.accent.border}` : `1px solid ${hairline}`,
                       backgroundColor: selected ? tok.accent.soft : surfaceBg,
                       color: selected ? tok.accent.text : 'text.primary',
                       fontFamily: 'inherit',
@@ -1202,15 +1207,102 @@ const CombinedReportPage = () => {
               })}
             </Box>
 
+            {/* Replay-style stepper: ‹ | [calendar] Today · Oct 21 | › */}
+            <Box
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                height: 34,
+                borderRadius: 999,
+                backgroundColor: surfaceBg,
+                border: `1px solid ${hairline}`,
+                flexShrink: 0,
+              }}
+            >
+              {period !== 'custom' && (
+                <IconButton
+                  size="small"
+                  aria-label="Previous period"
+                  title="Previous period"
+                  onClick={() => setStepOffset((s) => s - 1)}
+                  sx={{
+                    ...hitArea,
+                    width: 28,
+                    height: '100%',
+                    p: 0,
+                    borderRadius: '999px 0 0 999px',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'text.secondary',
+                  }}
+                >
+                  <ChevronLeftRoundedIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              )}
+              <Box
+                component="button"
+                type="button"
+                aria-label="Pick report date"
+                title="Pick report date"
+                onClick={() => setDateModalOpen(true)}
+                sx={{
+                  appearance: 'none',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                  height: '100%',
+                  px: 1,
+                  border: 'none',
+                  borderRadius: period === 'custom' ? 999 : 0,
+                  background: 'transparent',
+                  borderLeft: period !== 'custom' ? `1px solid ${hairline}` : 'none',
+                  borderRight: period !== 'custom' ? `1px solid ${hairline}` : 'none',
+                  fontFamily: 'inherit',
+                  fontSize: '0.69rem',
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
+                  color: 'text.primary',
+                }}
+              >
+                <CalendarTodayRoundedIcon sx={{ fontSize: 13, color: tok.accent.text }} />
+                <span>{bounds.label}</span>
+              </Box>
+              {period !== 'custom' && (
+                <IconButton
+                  size="small"
+                  aria-label="Next period"
+                  title="Next period"
+                  disabled={stepOffset >= 0}
+                  onClick={() => setStepOffset((s) => Math.min(0, s + 1))}
+                  sx={{
+                    ...hitArea,
+                    width: 28,
+                    height: '100%',
+                    p: 0,
+                    borderRadius: '0 999px 999px 0',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'text.secondary',
+                    '&.Mui-disabled': { color: 'text.disabled' },
+                  }}
+                >
+                  <ChevronRightRoundedIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              )}
+            </Box>
             <Tooltip title="Export current view to CSV">
               <IconButton
                 size="small"
                 aria-label="Export current view to CSV"
                 onClick={handleExportCsv}
                 sx={{
-                  width: MIN_TAP_SIZE,
-                  height: MIN_TAP_SIZE,
+                  ...hitArea,
+                  width: 34,
+                  height: 34,
                   p: 0,
+                  borderRadius: '10px',
                   border: `1px solid ${hairline}`,
                   backgroundColor: surfaceBg,
                   color: 'text.primary',
@@ -1222,12 +1314,11 @@ const CombinedReportPage = () => {
             </Tooltip>
           </Box>
 
-          {/* ROW 2: 1-Tap Period Pills + Date Stepper (Auto-Loads!) */}
+          {/* ROW 2: Quick Period Filter Pills (Today · Yesterday · Last 7 days · Last Month · Custom) */}
           <Box
             sx={{
               display: 'flex',
-              flexDirection: 'column',
-              gap: 1,
+              alignItems: 'center',
               width: '100%',
               minWidth: 0,
             }}
@@ -1237,177 +1328,127 @@ const CombinedReportPage = () => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: 0.75,
-                flexWrap: 'wrap',
+                gap: 0.5,
                 width: '100%',
+                overflowX: 'auto',
+                overflowY: 'hidden',
+                touchAction: 'pan-x',
+                overscrollBehaviorX: 'contain',
+                maxWidth: '100%',
                 minWidth: 0,
+                '&::-webkit-scrollbar': { display: 'none' },
               }}
             >
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 0.65,
-                  overflowX: 'auto',
-                  overflowY: 'hidden',
-                  touchAction: 'pan-x',
-                  overscrollBehaviorX: 'contain',
-                  maxWidth: '100%',
-                  minWidth: 0,
-                  '&::-webkit-scrollbar': { display: 'none' },
-                }}
-              >
-                {[
-                  { id: 'today', label: 'Today' },
-                  { id: 'yesterday', label: 'Yesterday' },
-                  { id: '7d', label: '7 Days' },
-                  { id: 'month', label: 'Month' },
-                  { id: 'custom', label: 'Custom' },
-                ].map((p) => {
-                  const active = period === p.id;
-                  return (
-                    <Box
-                      key={p.id}
-                      component="button"
-                      type="button"
-                      onClick={() => {
-                        setPeriod(p.id);
-                        setStepOffset(0);
-                      }}
-                      sx={{
-                        appearance: 'none',
-                        cursor: 'pointer',
-                        minHeight: MIN_TAP_SIZE,
-                        px: 1.35,
-                        borderRadius: 999,
-                        border: active ? 'none' : `1px solid ${hairline}`,
-                        backgroundColor: active ? tok.accent.solid : surfaceBg,
-                        color: active ? tok.accent.onSolid : 'text.secondary',
-                        fontFamily: 'inherit',
-                        fontSize: '0.73rem',
-                        fontWeight: active ? 800 : 600,
-                        whiteSpace: 'nowrap',
-                        transition:
-                          'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease',
-                        '&:active': {
-                          transform: 'scale(0.95)',
-                        },
-                      }}
-                    >
-                      {p.label}
-                    </Box>
-                  );
-                })}
-              </Box>
-
-              {/* Stepper Arrows + Active Date Label */}
-              {period !== 'custom' && (
-                <Box
-                  sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 0.25,
-                    minHeight: MIN_TAP_SIZE,
-                    px: 0,
-                    borderRadius: 999,
-                    border: `1px solid ${hairline}`,
-                    backgroundColor: surfaceBg,
-                  }}
-                >
-                  <IconButton
-                    size="small"
-                    aria-label="Previous period"
-                    title="Previous period"
-                    onClick={() => setStepOffset((s) => s - 1)}
+              {[
+                {
+                  id: 'today',
+                  label: 'Today',
+                  active: period === 'day' && stepOffset === 0,
+                  onSelect: () => {
+                    setPeriod('day');
+                    setStepOffset(0);
+                  },
+                },
+                {
+                  id: 'yesterday',
+                  label: 'Yesterday',
+                  active: period === 'day' && stepOffset === -1,
+                  onSelect: () => {
+                    setPeriod('day');
+                    setStepOffset(-1);
+                  },
+                },
+                {
+                  id: '7d',
+                  label: 'Last 7 days',
+                  active: period === '7d',
+                  onSelect: () => {
+                    setPeriod('7d');
+                    setStepOffset(0);
+                  },
+                },
+                {
+                  id: 'month',
+                  label: 'Last Month',
+                  active: period === 'month',
+                  onSelect: () => {
+                    setPeriod('month');
+                    setStepOffset(0);
+                  },
+                },
+                {
+                  id: 'custom',
+                  label: 'Custom',
+                  active: period === 'custom',
+                  onSelect: () => {
+                    setPeriod('custom');
+                    setStepOffset(0);
+                    setDateModalOpen(true);
+                  },
+                },
+              ].map((p) => {
+                const { active } = p;
+                return (
+                  <Box
+                    key={p.id}
+                    component="button"
+                    type="button"
+                    onClick={p.onSelect}
                     sx={{
-                      width: MIN_TAP_SIZE,
-                      height: MIN_TAP_SIZE,
-                      p: 0,
+                      ...hitArea,
+                      position: 'relative',
+                      appearance: 'none',
+                      cursor: 'pointer',
+                      flex: '1 0 auto',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      height: 34,
+                      minHeight: 34,
+                      px: 0.9,
                       borderRadius: 999,
-                      color: 'text.primary',
-                      '&:hover': { backgroundColor: tok.accent.soft },
-                    }}
-                  >
-                    <ChevronLeftRoundedIcon sx={{ fontSize: 20 }} />
-                  </IconButton>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontWeight: 700,
+                      border: active ? `1px solid ${tok.accent.border}` : `1px solid ${hairline}`,
+                      backgroundColor: active ? tok.accent.soft : surfaceBg,
+                      color: active ? tok.accent.text : 'text.secondary',
+                      fontFamily: 'inherit',
                       fontSize: '0.7rem',
-                      px: 0.5,
-                      fontVariantNumeric: 'tabular-nums',
+                      fontWeight: active ? 800 : 600,
                       whiteSpace: 'nowrap',
+                      transition:
+                        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease',
+                      '&:active': {
+                        transform: 'scale(0.95)',
+                      },
                     }}
                   >
-                    {bounds.label}
-                  </Typography>
-                  <IconButton
-                    size="small"
-                    aria-label="Next period"
-                    title="Next period"
-                    disabled={stepOffset >= 0}
-                    onClick={() => setStepOffset((s) => Math.min(0, s + 1))}
-                    sx={{
-                      width: MIN_TAP_SIZE,
-                      height: MIN_TAP_SIZE,
-                      p: 0,
-                      borderRadius: 999,
-                      color: 'text.primary',
-                      '&:hover': { backgroundColor: tok.accent.soft },
-                    }}
-                  >
-                    <ChevronRightRoundedIcon sx={{ fontSize: 20 }} />
-                  </IconButton>
-                </Box>
-              )}
+                    {p.label}
+                  </Box>
+                );
+              })}
             </Box>
 
-            {/* Smoothly Animated Custom Date Picker Sub-container */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateRows: period === 'custom' ? '1fr' : '0fr',
-                opacity: period === 'custom' ? 1 : 0,
-                transition:
-                  'grid-template-rows 250ms cubic-bezier(0.22, 1, 0.36, 1), opacity 190ms ease',
-              }}
-            >
-              <div style={{ overflow: 'hidden', minHeight: 0 }}>
-                <Box
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: 1,
-                    p: 1.25,
-                    mt: 0.25,
-                    borderRadius: 3,
-                    backgroundColor: surfaceBg,
-                    border: `1px solid ${cardEdge}`,
-                  }}
-                >
-                  <TextField
-                    label="From Date"
-                    type="date"
-                    size="small"
-                    value={customFrom}
-                    onChange={(e) => setCustomFrom(e.target.value)}
-                    InputLabelProps={{ shrink: true }}
-                    sx={{ '& .MuiInputBase-input': { minHeight: MIN_TAP_SIZE } }}
-                  />
-                  <TextField
-                    label="To Date"
-                    type="date"
-                    size="small"
-                    value={customTo}
-                    onChange={(e) => setCustomTo(e.target.value)}
-                    InputLabelProps={{ shrink: true }}
-                    sx={{ '& .MuiInputBase-input': { minHeight: MIN_TAP_SIZE } }}
-                  />
-                </Box>
-              </div>
-            </div>
           </Box>
+
+          <M3DatePickerModal
+            open={dateModalOpen}
+            mode={period === 'custom' ? 'range' : 'single'}
+            value={period === 'day' ? bounds.dateStr : dayjs().format('YYYY-MM-DD')}
+            rangeStart={customFrom}
+            rangeEnd={customTo}
+            maxDate={dayjs().format('YYYY-MM-DD')}
+            onClose={() => setDateModalOpen(false)}
+            onSelect={(isoDate) => {
+              const picked = dayjs(isoDate).startOf('day');
+              const diffDays = picked.diff(dayjs().startOf('day'), 'day');
+              setPeriod('day');
+              setStepOffset(diffDays);
+            }}
+            onSelectRange={(startIso, endIso) => {
+              setCustomFrom(startIso);
+              setCustomTo(endIso);
+              setPeriod('custom');
+            }}
+          />
 
           {/* ROW 3: Period Summary Instrument Well (4 Core Metrics at a Glance) */}
           <Box
@@ -1900,7 +1941,7 @@ const CombinedReportPage = () => {
                             flexShrink: 0,
                             transition:
                               'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease',
-                            '&:hover': { filter: 'brightness(1.08)' },
+                            '@media (hover: hover)': { '&:hover': { filter: 'brightness(1.08)' } },
                             '&:active': { transform: 'scale(0.94)' },
                             // The pill keeps its compact 25px visual, the
                             // invisible expander gives it a 44px hit area.

@@ -293,6 +293,30 @@ a:focus-visible,
   outline-offset: -2px !important;
 }
 
+@media (hover: none), (pointer: coarse) {
+  button:hover,
+  a:hover,
+  [role='button']:hover,
+  [role='tab']:hover,
+  .MuiButtonBase-root:hover {
+    filter: none !important;
+  }
+
+  button:focus:not(:focus-visible),
+  a:focus:not(:focus-visible),
+  [role='button']:focus:not(:focus-visible),
+  [role='tab']:focus:not(:focus-visible),
+  [role='menuitem']:focus:not(:focus-visible),
+  .MuiButtonBase-root:focus:not(:focus-visible),
+  .MuiButton-root:focus:not(:focus-visible),
+  .MuiIconButton-root:focus:not(:focus-visible),
+  .MuiTab-root:focus:not(:focus-visible),
+  .MuiMenuItem-root:focus:not(:focus-visible),
+  .MuiBottomNavigationAction-root:focus:not(:focus-visible) {
+    outline: none !important;
+  }
+}
+
 @keyframes sectionReveal {
   from {
     opacity: 0;

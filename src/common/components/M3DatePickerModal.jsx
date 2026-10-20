@@ -7,22 +7,54 @@ import dayjs from 'dayjs';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
+const asDay = (iso) => (iso ? dayjs(iso).startOf('day') : null);
+
+/**
+ * M3 date picker.
+ *
+ * `mode="single"` — one date, `onSelect(isoDate)` fires on tap and the dialog
+ * closes itself (ReplayPage, Reports single-day).
+ * `mode="range"` — two-tap range with a draft start/end; `onSelectRange(startIso,
+ * endIso)` fires from the Apply button (Reports custom period).
+ */
+const M3DatePickerModal = ({
+  open,
+  value,
+  maxDate,
+  onClose,
+  onSelect,
+  mode = 'single',
+  rangeStart,
+  rangeEnd,
+  onSelectRange,
+  title,
+}) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const tok = theme.tokens;
 
+  const isRange = mode === 'range';
   const selectedDay = useMemo(() => (value ? dayjs(value).startOf('day') : dayjs().startOf('day')), [value]);
+  const startDay = useMemo(() => asDay(rangeStart), [rangeStart]);
+  const endDay = useMemo(() => asDay(rangeEnd), [rangeEnd]);
   const maxAllowed = useMemo(() => (maxDate ? dayjs(maxDate).startOf('day') : dayjs().startOf('day')), [maxDate]);
   const today = useMemo(() => dayjs().startOf('day'), []);
 
-  const [viewMonth, setViewMonth] = useState(() => selectedDay.startOf('month'));
+  const [viewMonth, setViewMonth] = useState(() => (isRange ? startDay || today : selectedDay).startOf('month'));
+  const [draftStart, setDraftStart] = useState(() => (isRange ? startDay : null));
+  const [draftEnd, setDraftEnd] = useState(() => (isRange ? endDay : null));
 
   useEffect(() => {
-    if (open) {
-      setViewMonth(selectedDay.startOf('month'));
+    if (!open) return;
+    setViewMonth(((isRange ? startDay || today : selectedDay)).startOf('month'));
+    if (isRange) {
+      // A reversed or half-open range coming from the caller is normalised so
+      // the second tap always completes a forward range.
+      const end = endDay && startDay && endDay.isBefore(startDay, 'day') ? startDay : endDay;
+      setDraftStart(startDay);
+      setDraftEnd(end);
     }
-  }, [open, selectedDay]);
+  }, [open, isRange, startDay, endDay, selectedDay, today]);
 
   const calendarCells = useMemo(() => {
     const startOfMonth = viewMonth.startOf('month');
@@ -46,11 +78,53 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
   const hairline = tok.hairline;
   const accent = tok.accent.text;
 
-  const handlePickDay = (dayObj) => {
-    if (!dayObj || dayObj.isAfter(maxAllowed, 'day')) return;
-    onSelect(dayObj.format('YYYY-MM-DD'));
+  const applyRange = (start, end) => {
+    onSelectRange?.(
+      (start || today).format('YYYY-MM-DD'),
+      (end || start || today).format('YYYY-MM-DD'),
+    );
     onClose();
   };
+
+  const handlePickDay = (dayObj) => {
+    if (!dayObj || dayObj.isAfter(maxAllowed, 'day')) return;
+
+    if (!isRange) {
+      onSelect(dayObj.format('YYYY-MM-DD'));
+      onClose();
+      return;
+    }
+
+    // Complete range, or tap before the anchor -> start a fresh one.
+    const restart = !draftStart || draftEnd || dayObj.isBefore(draftStart, 'day');
+    if (restart) {
+      setDraftStart(dayObj);
+      setDraftEnd(null);
+      return;
+    }
+    setDraftEnd(dayObj);
+  };
+
+  const handlePreset = (day) => {
+    if (!isRange) {
+      onSelect(day.format('YYYY-MM-DD'));
+      onClose();
+      return;
+    }
+    setDraftStart(day);
+    setDraftEnd(day);
+    applyRange(day, day);
+  };
+
+  const headline = (() => {
+    if (!isRange) return selectedDay.format('ddd, MMM D');
+    if (draftStart && draftEnd && draftStart.isSame(draftEnd, 'day')) {
+      return draftStart.format('ddd, MMM D');
+    }
+    return `${draftStart ? draftStart.format('MMM D') : '...'} – ${
+      draftEnd ? draftEnd.format('MMM D') : '...'
+    }`;
+  })();
 
   return (
     <Dialog
@@ -87,52 +161,45 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
       <div
         style={{
           display: 'flex',
-          alignItems: 'flex-start',
+          alignItems: 'center',
           justifyContent: 'space-between',
           gap: 10,
-          paddingBottom: 14,
+          paddingBottom: 12,
           borderBottom: `1px solid ${hairline}`,
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <span
-            style={{
-              fontSize: '0.68rem',
-              fontWeight: 700,
-              color: theme.palette.text.secondary,
-              letterSpacing: '0.01em',
-            }}
-          >
-            Select replay date
-          </span>
-          <span
-            data-testid="m3-date-headline"
-            style={{
-              fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
-              fontSize: '1.45rem',
-              fontWeight: 800,
-              letterSpacing: '-0.025em',
-              lineHeight: 1.15,
-              color: theme.palette.text.primary,
-            }}
-          >
-            {selectedDay.format('ddd, MMM D')}
-          </span>
-        </div>
+        <span
+          data-testid="m3-date-headline"
+          style={{
+            fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
+            fontSize: isRange ? '1.15rem' : '1.3rem',
+            fontWeight: 800,
+            letterSpacing: '-0.025em',
+            lineHeight: 1.15,
+            whiteSpace: 'nowrap',
+            color: theme.palette.text.primary,
+          }}
+        >
+          {headline}
+        </span>
 
         {/* Quick 1-Tap Jump Pills (Today / Yesterday) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingTop: 4 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {[
             { label: 'Yesterday', day: today.subtract(1, 'day') },
             { label: 'Today', day: today },
           ].map((preset) => {
-            const isActive = selectedDay.isSame(preset.day, 'day');
+            const isActive = isRange
+              ? !!draftStart && !!draftEnd
+                && draftStart.isSame(preset.day, 'day')
+                && draftEnd.isSame(preset.day, 'day')
+              : selectedDay.isSame(preset.day, 'day');
             return (
               <button
                 key={preset.label}
                 type="button"
                 data-testid={`m3-quick-${preset.label.toLowerCase()}`}
-                onClick={() => handlePickDay(preset.day)}
+                onClick={() => handlePreset(preset.day)}
                 style={{
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -185,6 +252,7 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <IconButton
             size="small"
+            aria-label="Previous month"
             data-testid="m3-prev-month"
             onClick={() => setViewMonth((m) => m.subtract(1, 'month'))}
             sx={{
@@ -197,7 +265,12 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
               backgroundColor: wellBg,
               border: `1px solid ${hairline}`,
               color: theme.palette.text.secondary,
-              '&:hover': { color: theme.palette.text.primary, backgroundColor: wellBg },
+              // Resting fill, so a latched touch :hover stays invisible
+              // (see the touch block in public/styles.css).
+              '--omp-btn-rest-bg': wellBg,
+              '@media (hover: hover)': {
+                '&:hover': { color: theme.palette.text.primary, backgroundColor: wellBg },
+              },
               '&:active': { transform: 'scale(0.92)' },
             }}
           >
@@ -205,6 +278,7 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
           </IconButton>
           <IconButton
             size="small"
+            aria-label="Next month"
             data-testid="m3-next-month"
             disabled={!canGoNextMonth}
             onClick={() => setViewMonth((m) => m.add(1, 'month'))}
@@ -218,7 +292,10 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
               backgroundColor: wellBg,
               border: `1px solid ${hairline}`,
               color: theme.palette.text.secondary,
-              '&:hover': { color: theme.palette.text.primary, backgroundColor: wellBg },
+              '--omp-btn-rest-bg': wellBg,
+              '@media (hover: hover)': {
+                '&:hover': { color: theme.palette.text.primary, backgroundColor: wellBg },
+              },
               '&:active': { transform: 'scale(0.92)' },
               '&.Mui-disabled': { opacity: 0.3 },
             }}
@@ -267,9 +344,16 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
           if (!dayObj) {
             return <div key={`empty-${idx}`} style={{ width: 38, height: 38 }} />;
           }
-          const isSelected = dayObj.isSame(selectedDay, 'day');
           const isToday = dayObj.isSame(today, 'day');
           const isDisabled = dayObj.isAfter(maxAllowed, 'day');
+          const isStart = isRange && !!draftStart && dayObj.isSame(draftStart, 'day');
+          const isEnd = isRange && !!draftEnd && dayObj.isSame(draftEnd, 'day');
+          const isEndpoint = isRange
+            ? isStart || isEnd
+            : dayObj.isSame(selectedDay, 'day');
+          const isInRange = isRange && !!draftStart && !!draftEnd
+            && dayObj.isAfter(draftStart, 'day') && dayObj.isBefore(draftEnd, 'day');
+          const radius = isEndpoint ? 14 : isInRange ? 10 : 999;
 
           return (
             <button
@@ -277,30 +361,34 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
               type="button"
               disabled={isDisabled}
               data-testid={`m3-day-${dayObj.date()}`}
+              data-in-range={isInRange ? 'true' : undefined}
               onClick={() => handlePickDay(dayObj)}
               style={{
                 cursor: isDisabled ? 'default' : 'pointer',
                 width: 38,
                 height: 38,
                 padding: 0,
-                borderRadius: isSelected ? 14 : 999,
+                borderRadius: radius,
                 appearance: 'none',
                 WebkitAppearance: 'none',
                 outline: 'none',
-                border:
-                  !isSelected && isToday
-                    ? `1.5px solid ${accent}`
-                    : '1.5px solid transparent',
-                backgroundColor: isSelected ? tok.accent.solid : 'transparent',
-                color: isSelected
+                border: !isEndpoint && !isInRange && isToday
+                  ? `1.5px solid ${accent}`
+                  : '1.5px solid transparent',
+                backgroundColor: isEndpoint
+                  ? tok.accent.solid
+                  : isInRange
+                    ? tok.accent.soft
+                    : 'transparent',
+                color: isEndpoint
                   ? tok.accent.onSolid
-                  : isToday
+                  : isInRange || isToday
                     ? accent
                     : theme.palette.text.primary,
                 opacity: isDisabled ? 0.25 : 1,
                 fontFamily: 'inherit',
                 fontSize: '0.82rem',
-                fontWeight: isSelected || isToday ? 800 : 600,
+                fontWeight: isEndpoint || isToday ? 800 : 600,
                 fontVariantNumeric: 'tabular-nums',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -320,34 +408,84 @@ const M3DatePickerModal = ({ open, value, maxDate, onClose, onSelect }) => {
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'flex-end',
+          justifyContent: isRange ? 'space-between' : 'flex-end',
+          gap: 8,
           paddingTop: 12,
           marginTop: 8,
           borderTop: `1px solid ${hairline}`,
         }}
       >
-        <button
-          type="button"
-          data-testid="m3-date-close"
-          onClick={onClose}
-          style={{
-            cursor: 'pointer',
-            height: 32,
-            padding: '0 14px',
-            borderRadius: 999,
-            appearance: 'none',
-            WebkitAppearance: 'none',
-            outline: 'none',
-            border: `1px solid ${hairline}`,
-            backgroundColor: wellBg,
-            color: theme.palette.text.secondary,
-            fontFamily: 'inherit',
-            fontSize: '0.74rem',
-            fontWeight: 700,
-          }}
-        >
-          Close
-        </button>
+        {isRange ? (
+          <>
+            <button
+              type="button"
+              data-testid="m3-date-cancel"
+              onClick={onClose}
+              style={{
+                cursor: 'pointer',
+                height: 32,
+                padding: '0 14px',
+                borderRadius: 999,
+                appearance: 'none',
+                WebkitAppearance: 'none',
+                outline: 'none',
+                border: `1px solid ${hairline}`,
+                backgroundColor: wellBg,
+                color: theme.palette.text.secondary,
+                fontFamily: 'inherit',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              data-testid="m3-date-apply"
+              onClick={() => applyRange(draftStart, draftEnd)}
+              style={{
+                cursor: 'pointer',
+                height: 32,
+                padding: '0 16px',
+                borderRadius: 999,
+                appearance: 'none',
+                WebkitAppearance: 'none',
+                outline: 'none',
+                border: 'none',
+                backgroundColor: tok.accent.solid,
+                color: tok.accent.onSolid,
+                fontFamily: 'inherit',
+                fontSize: '0.74rem',
+                fontWeight: 800,
+              }}
+            >
+              Apply
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            data-testid="m3-date-close"
+            onClick={onClose}
+            style={{
+              cursor: 'pointer',
+              height: 32,
+              padding: '0 14px',
+              borderRadius: 999,
+              appearance: 'none',
+              WebkitAppearance: 'none',
+              outline: 'none',
+              border: `1px solid ${hairline}`,
+              backgroundColor: wellBg,
+              color: theme.palette.text.secondary,
+              fontFamily: 'inherit',
+              fontSize: '0.74rem',
+              fontWeight: 700,
+            }}
+          >
+            Close
+          </button>
+        )}
       </div>
     </Dialog>
   );

@@ -17,6 +17,15 @@ export default {
     defaultProps: {
       disableRipple: true,
     },
+    styleOverrides: {
+      root: {
+        '@media (hover: none)': {
+          '&:hover': {
+            backgroundColor: 'transparent',
+          },
+        },
+      },
+    },
   },
   MuiTab: {
     defaultProps: {
@@ -72,9 +81,11 @@ export default {
       contained: ({ theme }) => ({
         backgroundColor: theme.tokens.accent.solid,
         color: theme.tokens.accent.onSolid,
-        '&:hover': {
-          backgroundColor: theme.tokens.accent.solid,
-          filter: 'brightness(1.08)',
+        '@media (hover: hover)': {
+          '&:hover': {
+            backgroundColor: theme.tokens.accent.solid,
+            filter: 'brightness(1.08)',
+          },
         },
         '&:active': {
           backgroundColor: theme.tokens.accent.solid,
