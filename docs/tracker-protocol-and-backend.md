@@ -34,3 +34,39 @@
 - **Non-Admin Notification Toggling:**
   - Notification rules are seeded with `always: false` and linked to users (`tc_user_notification`) and devices (`tc_device_notification`).
   - Non-admin users toggle notifications per vehicle via `POST /api/permissions` and `DELETE /api/permissions` (`{ deviceId: activeDeviceId, notificationId }`) without needing administrator privileges or affecting other tenants' vehicles.
+
+## 4. Scheduled Fuel Cutoff (Auto-Immobilizer)
+
+- **Runtime (`deploy/scripts/traccar-fuel-scheduler.py`, Python 3.12 stdlib only):** long-lived poller that connects **only** to our local Traccar (`TRACCAR_URL`, default `http://127.0.0.1:8082`) as `TRACCAR_ADMIN_EMAIL` / `TRACCAR_ADMIN_PW`. Every `POLL_SEC = 20`s it calls `GET /api/devices?all=true` + `GET /api/positions` and drives the relay through Traccar's own `POST /api/commands/send` (`engineStop` / `engineResume`). It never writes to the tracker or the vendor cloud directly.
+- **Schedule store — `device.attributes.fuelSchedule` (written by the UI, read back via `PUT /api/devices/:id`):**
+  ```json
+  {
+    "enabled": true,
+    "cutTime": "00:00",
+    "restoreTime": "06:00",
+    "days": [0, 1, 2, 3, 4, 5, 6],
+    "waitForAccOff": true,
+    "state": "idle",
+    "lastCutWindow": "",
+    "lastRestoreWindow": "",
+    "lastActionAt": ""
+  }
+  ```
+  - `days` uses JS `Date.getDay()` numbering (`0` = Sunday … `6` = Saturday); default is every day.
+  - `cutTime` / `restoreTime` are 24h `"HH:MM"` in `device.attributes.timezone` (fallback `Asia/Karachi`).
+  - `state` ∈ `idle` | `armed_waiting_acc_off` | `cut_active` | `restored`. `lastCutWindow` / `lastRestoreWindow` are idempotency keys `"<window_date>_<cutTime>"` so each night is acted on exactly once.
+- **Window math (`evaluate_window`):** both **same-day** (`00:00`→`06:00`, `01:00`→`05:30`) and **cross-midnight** (`23:00`→`06:00`) windows resolve to `(in_cut_window, window_active, window_key)`. `window_date` is the *night the window belongs to* — for `23:00`→`06:00`, anything before `06:00` maps back to the previous calendar day, so the weekday is judged on the night that started it, not on the morning.
+- **Safety gates before any `engineStop`:**
+  - `device.status == "online"` and a valid position are required — a device we cannot see is never immobilized.
+  - Already-immobilized (`(status & 134217728) == 0`) → the window is adopted (`lastCutWindow` set, `state = cut_active`), no command is re-sent.
+  - `waitForAccOff` (default `true`): while `ignition` is true or `speed > 0.5` kn the device is held in `armed_waiting_acc_off`. Once ACC goes off, a **120s** settle cooldown must elapse *only if a drive was actually observed* in this run; a car already parked when `cutTime` arrives is cut immediately. Setting `waitForAccOff: false` cuts regardless of motion.
+- **Manual override wins:** once `lastCutWindow == window_key`, the scheduler will not re-cut for the rest of that window — a user tapping **Restore Fuel** during the night stays restored.
+- **Morning restore:** when the window closes (`not in_cut_window`), a device whose `lastCutWindow == window_key` and `lastRestoreWindow != window_key` gets `engineResume` and `state = restored`; any other non-terminal state falls back to `idle`. A disabled schedule or a non-scheduled weekday also runs the restore path, so fuel is never left cut overnight.
+- **Self-test:** `python3 deploy/scripts/traccar-fuel-scheduler.py --self-test` runs 43 assertions over window math, weekday mapping, the ACC-off hold/cooldown, immediate cut while parked, manual-override protection, and the `06:00` restore — no network touched. (Main's acceptance gate.)
+- **Deploy / run:**
+  ```sh
+  scp deploy/scripts/traccar-fuel-scheduler.py    root@<host>:/root/traccar-fuel-scheduler.py
+  scp deploy/scripts/traccar-fuel-scheduler.service root@<host>:/etc/systemd/system/traccar-fuel-scheduler.service
+  ssh root@<host> 'chmod +x /root/traccar-fuel-scheduler.py && systemctl daemon-reload && systemctl enable --now traccar-fuel-scheduler'
+  ```
+  `EnvironmentFile=-/root/traccar/.env`, `Restart=always`, `RestartSec=5`. Logs: `journalctl -u traccar-fuel-scheduler -f`.
