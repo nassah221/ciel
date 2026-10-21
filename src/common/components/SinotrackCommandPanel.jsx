@@ -2209,9 +2209,10 @@ const SinotrackCommandPanel = ({
                   boxSizing: 'border-box',
                   height: 44,
                   minHeight: 44,
-                  // Block + line-height (not flex) so the long IANA labels ellipsis
-                  // instead of being sliced mid-word under the dropdown arrow.
-                  lineHeight: '42px',
+                  py: 0,
+                  // Block + 44px line-height (not flex) centers the text vertically
+                  // while letting long IANA labels ellipsis before the dropdown arrow.
+                  lineHeight: '44px',
                   paddingRight: '34px',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
