@@ -27,7 +27,9 @@
 - **Tenant Separation (`deploy/bootstrap-traccar-config.py`):**
   - `admin@traccar.local` (`id=1`): server administrator.
   - `hassan@traccar.local` (`id=2`, `administrator: false`): linked **only** to `My Passo` (`id=1`).
-  - `brother@traccar.local` (`id=3`, `administrator: false`): linked **only** to `GR-150` (`id=2`) and `Bilal Passo` (`id=6`).
+  - `bilal@traccar.local` (`id=3`, `administrator: false`): linked **only** to `GR-150` (`id=2`) and `Bilal Passo` (`id=6`). Migrated in place from `brother@traccar.local` (same `id`, same password hash, same permissions).
+  - `sufyan@traccar.local` (`id=4`, `administrator: false`, `deviceLimit: 0`): linked **only** to `Sufyan` (`id=7`, `7026244949`).
+  - `taha@traccar.local` (`id=5`, `administrator: false`, `deviceLimit: 0`): linked **only** to `Taha` (`id=8`, `7026237423`).
   - Never run a loop in `bootstrap-traccar-config.py` that links all users to all devices or grants admin to tenant accounts.
 - **Non-Admin Notification Toggling:**
   - Notification rules are seeded with `always: false` and linked to users (`tc_user_notification`) and devices (`tc_device_notification`).

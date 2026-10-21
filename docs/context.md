@@ -45,14 +45,18 @@ Date: 2026-10-17 · Host: `206.189.238.3` (DigitalOcean droplet, Ubuntu 24.04, D
 | My Passo | 1 | 7026244993 |
 | GR-150 | 2 | 7026237392 |
 | Bilal Passo | 6 | 7026245404 |
+| Sufyan | 7 | 7026244949 |
+| Taha | 8 | 7026237423 |
 
 ### User accounts
 
-| User | id |
-|---|---|
-| admin@traccar.local | 1 |
-| hassan@traccar.local | 2 |
-| brother@traccar.local | 3 |
+| User | id | Devices |
+|---|---|---|
+| admin@traccar.local | 1 | all |
+| hassan@traccar.local | 2 | My Passo (1) |
+| bilal@traccar.local | 3 | GR-150 (2), Bilal Passo (6) |
+| sufyan@traccar.local | 4 | Sufyan (7) |
+| taha@traccar.local | 5 | Taha (8) |
 
 ### `sinotrack-tee.service` (`/root/sinotrack-tee.py`)
 
