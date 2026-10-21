@@ -72,7 +72,11 @@ const MapPositionMarkers = ({
       return 'info';
     };
     const color = getDynamicColor();
-    const iconCategory = vehicleIconPref || device.category || 'car';
+    const rawCategory = vehicleIconPref || device.category || 'car';
+    const iconCategory =
+      rawCategory === 'navigation' || rawCategory === 'pin' || rawCategory === 'default'
+        ? 'car'
+        : rawCategory;
     const key = mapIconKey(iconCategory);
     const titles = { name: device.name, fixTime: formatTime(position.fixTime, 'seconds') };
     return {

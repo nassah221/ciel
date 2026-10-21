@@ -79,6 +79,60 @@ export const prepareIcon = (background, icon, color) => {
   return context.getImageData(0, 0, canvas.width, canvas.height);
 };
 
+const glyphBoundsCache = new WeakMap();
+
+const drawCenteredGlyph = (context, icon, glyphHex, center, maxRadius) => {
+  const tinted = canvasTintImage(icon, glyphHex);
+  const { width, height } = tinted;
+  let bounds = glyphBoundsCache.get(icon);
+  if (!bounds) {
+    const { data } = tinted.getContext('2d').getImageData(0, 0, width, height);
+    let minX = width;
+    let maxX = 0;
+    let minY = height;
+    let maxY = 0;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        if (data[(y * width + x) * 4 + 3] > 32) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (minX <= maxX) {
+      const bx = (minX + maxX + 1) / 2;
+      const by = (minY + maxY + 1) / 2;
+      let maxR2 = 0;
+      for (let y = minY; y <= maxY; y += 1) {
+        for (let x = minX; x <= maxX; x += 1) {
+          if (data[(y * width + x) * 4 + 3] > 32) {
+            const dx = x + 0.5 - bx;
+            const dy = y + 0.5 - by;
+            const r2 = dx * dx + dy * dy;
+            if (r2 > maxR2) maxR2 = r2;
+          }
+        }
+      }
+      bounds = { bx, by, radius: Math.sqrt(maxR2) || width / 2 };
+    } else {
+      bounds = null;
+    }
+    glyphBoundsCache.set(icon, bounds);
+  }
+  if (!bounds) return;
+  const { bx, by, radius } = bounds;
+  const scale = maxRadius / radius;
+  context.drawImage(
+    tinted,
+    center - bx * scale,
+    center - by * scale,
+    width * scale,
+    height * scale,
+  );
+};
+
 const renderMedallion = (icon, fillHex, ringHex, glyphHex, size, radius, ringWidth) => {
   const dpr = devicePixelRatio;
   const canvas = document.createElement('canvas');
@@ -117,14 +171,7 @@ const renderMedallion = (icon, fillHex, ringHex, glyphHex, size, radius, ringWid
   context.stroke();
 
   if (icon) {
-    const glyph = canvas.width * 0.54;
-    context.drawImage(
-      canvasTintImage(icon, glyphHex),
-      center - glyph / 2,
-      center - glyph / 2,
-      glyph,
-      glyph,
-    );
+    drawCenteredGlyph(context, icon, glyphHex, center, (size / MEDALLION_SIZE) * 11.0 * dpr);
   }
 
   return context.getImageData(0, 0, canvas.width, canvas.height);
@@ -171,7 +218,6 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
   const ring = 2.5 * dpr;
   const tipDist = 23.5 * dpr;
   const tipR = 2.4 * dpr;
-  const innerR = 13.0 * dpr;
 
   context.save();
   context.shadowColor = 'rgba(15, 23, 42, 0.35)';
@@ -193,7 +239,22 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
   context.strokeStyle = ringHex;
   context.stroke();
 
-  // Concentric inner medallion well + ring inside the bulb for visual harmony
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+};
+
+export const prepareGlyphOverlay = (icon, glyphHex = '#FFFFFF') => {
+  const dpr = devicePixelRatio;
+  const size = DIRECTION_SIZE;
+  const canvas = document.createElement('canvas');
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  canvas.style.width = `${size}px`;
+  canvas.style.height = `${size}px`;
+  const context = canvas.getContext('2d');
+  const center = canvas.width / 2;
+  const innerR = 14.0 * dpr;
+
+  // Draw concentric inner well + ring on the exact same unrotated canvas and center as the glyph
   context.beginPath();
   context.arc(center, center, innerR, 0, 2 * Math.PI);
   context.fillStyle = 'rgba(15, 23, 42, 0.18)';
@@ -202,29 +263,8 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
   context.strokeStyle = 'rgba(255, 255, 255, 0.55)';
   context.stroke();
 
-  return context.getImageData(0, 0, canvas.width, canvas.height);
-};
-
-export const prepareGlyphOverlay = (icon, glyphHex = '#FFFFFF') => {
-  const dpr = devicePixelRatio;
-  const size = MEDALLION_SIZE;
-  const canvas = document.createElement('canvas');
-  canvas.width = size * dpr;
-  canvas.height = size * dpr;
-  canvas.style.width = `${size}px`;
-  canvas.style.height = `${size}px`;
-  const context = canvas.getContext('2d');
   if (icon) {
-    const center = canvas.width / 2;
-    const glyph = canvas.width * 0.46;
-    const opticalOffsetY = 0.75 * dpr;
-    context.drawImage(
-      canvasTintImage(icon, glyphHex),
-      center - glyph / 2,
-      center - glyph / 2 + opticalOffsetY,
-      glyph,
-      glyph,
-    );
+    drawCenteredGlyph(context, icon, glyphHex, center, 11.0 * dpr);
   }
   return context.getImageData(0, 0, canvas.width, canvas.height);
 };
