@@ -2,7 +2,6 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
-import relativeTime from 'dayjs/plugin/relativeTime';
 import {
   Card,
   CardContent,
@@ -46,7 +45,7 @@ import usePositionAttributes from '../attributes/usePositionAttributes';
 import { useDeviceReadonly, useRestriction } from '../util/permissions';
 import { useCatch, useCatchCallback } from '../../reactHelper';
 import { useAttributePreference } from '../util/preferences';
-import { formatCourse } from '../util/formatter';
+import { formatAgeShort, formatCourse } from '../util/formatter';
 import {
   distanceFromMeters,
   distanceUnitString,
@@ -60,22 +59,8 @@ import fetchOrThrow from '../util/fetchOrThrow';
 import { recordDispatchedCommand } from '../util/commandAuditLog';
 import { coalesceTripsAndStops, computeContinuousIgnitionTiming } from '../util/reportCache';
 
-dayjs.extend(relativeTime);
-
 /** Milliseconds elapsed since an ISO timestamp (Infinity when missing). */
 const msSince = (time) => (time ? Date.now() - new Date(time).getTime() : Infinity);
-
-const formatAgeShort = (time) => {
-  if (!time) return '';
-  const sec = Math.max(0, Math.round((Date.now() - new Date(time).getTime()) / 1000));
-  if (sec < 15) return 'just now';
-  if (sec < 60) return `${sec}s ago`;
-  const min = Math.round(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  return dayjs(time).fromNow();
-};
 
 const formatDurationShort = (sinceTime) => {
   if (!sinceTime) return '';

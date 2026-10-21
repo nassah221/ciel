@@ -66,7 +66,12 @@ export default {
   MuiOutlinedInput: {
     styleOverrides: {
       root: ({ theme }) => ({
-        borderRadius: 16,
+        // Ladder tier "control shell" (see docs/ui-design-system.md §1.1 Law 1):
+        // 12px, so a 3px-padded + 1px-bordered nested well lands on 8px, and a
+        // field sits on the same arc as the 12px shells around it. Do not raise
+        // this back to 16: a 16px field inside a 16px card (14px padding) makes
+        // the two corner arcs cross.
+        borderRadius: 12,
         backgroundColor:
           theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.035)',
         '& .MuiOutlinedInput-notchedOutline': {

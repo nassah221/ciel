@@ -80,12 +80,25 @@ to the outer one and the two arcs cross. Subtracting the padding makes both arcs
 center point, so the ring of padding between them is a constant width all the way round the
 corner.
 
+**The ladder (one radius per tier, app-wide):**
+
+| Tier | Radius | Where |
+|---|---|---|
+| Card / sheet / dialog | `16px` | `--card-radius`, `MuiAccordion`, `MuiMenu` paper (with 6px list padding → 10px items) |
+| Control shell (36–44px) | `12px` | every `MuiOutlinedInput` / `MuiSelect` (theme override, `components.js`), 36px cadence groups |
+| Nested well / inset button | `8px` | custom-interval field and `Set` inside a 12px shell (3px pad + 1px border = 4px inset), PIN well |
+| Stand-alone pill | `999px` | preset pills, `Save` / `Clear` / `Sync` — **never** nested inside a rounded box |
+
 *Example — Reports segmented tab bar:* `14px` outer radius − `4px` padding = **`10px`** active
 indicator radius.
 
 **Ban:** never place a `borderRadius: 999px` stadium pill inside a `14px–16px` rounded box.
 When $R_{\text{inner}} > R_{\text{outer}}$ the inner curve pinches away from the outer corner,
 leaving crescent-shaped dead spaces at each end of the container.
+
+**Ban:** never pin a status chip to the right edge of a row whose *control* sits below it — the
+chip then hovers over the control instead of reading with the label it qualifies. Chips go
+in-line after their label (`TIME1`, `TIME2`, `Tracker Timezone`, hardware switches).
 
 #### 2. Visual Proportions vs. Touch Target Separation
 

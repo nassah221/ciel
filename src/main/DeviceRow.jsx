@@ -18,10 +18,9 @@ import Battery20Icon from '@mui/icons-material/Battery20';
 import BatteryCharging20Icon from '@mui/icons-material/BatteryCharging20';
 import ErrorIcon from '@mui/icons-material/Error';
 import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
-import dayjs from 'dayjs';
-import relativeTime from 'dayjs/plugin/relativeTime';
 import { devicesActions } from '../store';
 import {
+  formatAgeShort,
   formatAlarm,
   formatBoolean,
   formatPercentage,
@@ -34,20 +33,6 @@ import EngineIcon from '../resources/images/data/engine.svg?react';
 import { useAttributePreference } from '../common/util/preferences';
 import GeofencesValue from '../common/components/GeofencesValue';
 import DriverValue from '../common/components/DriverValue';
-
-dayjs.extend(relativeTime);
-
-const formatAgeShort = (time) => {
-  if (!time) return '';
-  const sec = Math.max(0, Math.round((Date.now() - new Date(time).getTime()) / 1000));
-  if (sec < 15) return 'just now';
-  if (sec < 60) return `${sec}s ago`;
-  const min = Math.round(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  return dayjs(time).fromNow();
-};
 
 const useStyles = makeStyles()((theme) => ({
   row: {

@@ -149,13 +149,34 @@ const Pill = ({ selected, onClick, children, sx }) => {
   );
 };
 
-const PillGroup = ({ value, onChange, options }) => (
-  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+const PillGroup = ({ value, onChange, options, columns }) => (
+  <Box
+    sx={
+      columns
+        ? { display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 0.75 }
+        : { display: 'flex', flexWrap: 'wrap', gap: 0.75 }
+    }
+  >
     {options.map((option) => (
       <Pill
         key={option.id}
         selected={option.selected ?? value === option.id}
         onClick={() => onChange(option.id)}
+        sx={
+          columns
+            ? {
+                width: '100%',
+                minWidth: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                textAlign: 'center',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }
+            : undefined
+        }
       >
         {option.label}
       </Pill>
@@ -375,6 +396,7 @@ const PreferencesPage = () => {
                   <PillGroup
                     value={null}
                     onChange={toggleMapStyle}
+                    columns={2}
                     options={mapStyles
                       .filter((style) => style.available && !EXCLUDED_REGIONAL_STYLES.has(style.id))
                       .map((style) => ({
