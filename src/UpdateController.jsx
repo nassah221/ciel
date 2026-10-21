@@ -17,7 +17,13 @@ const UpdateController = () => {
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(swUrl, swRegistration) {
-      if (swUpdateInterval > 0 && swRegistration) {
+      if (!swRegistration) {
+        return;
+      }
+
+      swRegistration.update();
+
+      if (swUpdateInterval > 0) {
         setInterval(async () => {
           if (!(!swRegistration.installing && navigator)) {
             return;

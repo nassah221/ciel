@@ -117,13 +117,21 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
   const isSettingsSection = breadcrumbs?.[0] === 'settingsTitle';
 
   const settingsSubtabs = [
-    { label: 'Preferences', path: '/settings/preferences', match: (p) => p === '/settings/preferences' },
+    {
+      label: 'Preferences',
+      path: '/settings/preferences',
+      match: (p) => p === '/settings/preferences',
+    },
     {
       label: 'Tracker Control',
       path: '/settings/tracker-control',
       match: (p) => p === '/settings/tracker-control' || p.endsWith('/command'),
     },
-    { label: 'Notifications', path: '/settings/notifications', match: (p) => p.startsWith('/settings/notification') },
+    {
+      label: 'Notifications',
+      path: '/settings/notifications',
+      match: (p) => p.startsWith('/settings/notification'),
+    },
     {
       label: 'Vehicles',
       path: '/settings/devices',

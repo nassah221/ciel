@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -58,12 +58,12 @@ import { toMapCoordinates } from '../../map/core/mapUtil';
 import { followZoom } from '../../map/core/mapZoom';
 import fetchOrThrow from '../util/fetchOrThrow';
 import { recordDispatchedCommand } from '../util/commandAuditLog';
-import {
-  coalesceTripsAndStops,
-  computeContinuousIgnitionTiming,
-} from '../util/reportCache';
+import { coalesceTripsAndStops, computeContinuousIgnitionTiming } from '../util/reportCache';
 
 dayjs.extend(relativeTime);
+
+/** Milliseconds elapsed since an ISO timestamp (Infinity when missing). */
+const msSince = (time) => (time ? Date.now() - new Date(time).getTime() : Infinity);
 
 const formatAgeShort = (time) => {
   if (!time) return '';
@@ -321,9 +321,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
         width: 'max(100%, 44px)',
         height: 'max(100%, 44px)',
       },
-      border: `1px solid ${
-        isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.12)'
-      }`,
+      border: `1px solid ${isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.12)'}`,
       backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(15, 23, 42, 0.02)',
       transition:
         'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease',
@@ -425,9 +423,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       willChange: 'height, opacity',
     },
     extraGridWrap: {
-      borderTop: `1px dashed ${
-        isDark ? 'rgba(148, 163, 184, 0.22)' : 'rgba(15, 23, 42, 0.14)'
-      }`,
+      borderTop: `1px dashed ${isDark ? 'rgba(148, 163, 184, 0.22)' : 'rgba(15, 23, 42, 0.14)'}`,
       maxHeight: '34vh',
       overflowY: 'auto',
     },
@@ -663,7 +659,7 @@ const SinotrackStatusCard = ({
   const distanceUnit = useAttributePreference('distanceUnit');
   const userTimezone = useAttributePreference('timezone', 'Asia/Karachi');
   const [anchorEl, setAnchorEl] = useState(null);
-  const menuOpenedAt = useRef(0);
+  const menuOpenedAtRef = useRef(0);
   const [collapsed, setCollapsed] = useState(false);
   const [expandedFull, setExpandedFull] = useState(false);
   const [entered, setEntered] = useState(false);
@@ -707,7 +703,7 @@ const SinotrackStatusCard = ({
   const extraMetricKeys = metricKeys.slice(4);
   const hasExtraMetrics = extraMetricKeys.length > 0;
 
-  const measureSheetHeights = () => {
+  const measureSheetHeights = useCallback(() => {
     const extraFullH =
       hasExtraMetrics && extraInnerRef.current ? extraInnerRef.current.offsetHeight : 0;
     const curExtraWrapH = extraWrapRef.current ? extraWrapRef.current.offsetHeight : 0;
@@ -715,61 +711,64 @@ const SinotrackStatusCard = ({
       ? Math.max(0, bodyInnerRef.current.offsetHeight - curExtraWrapH)
       : 210;
     return { coreFullH, extraFullH };
-  };
+  }, [hasExtraMetrics]);
 
-  const applyDetentStyles = (nextCollapsed, nextExpandedFull, animate = true) => {
-    clearTimeout(settleTimerRef.current);
-    settleTimerRef.current = null;
-    const { coreFullH, extraFullH } = measureSheetHeights();
-    const targetExtraH = !nextCollapsed && nextExpandedFull && hasExtraMetrics ? extraFullH : 0;
-    const ease = '180ms cubic-bezier(0.2, 0, 0, 1)';
+  const applyDetentStyles = useCallback(
+    (nextCollapsed, nextExpandedFull, animate = true) => {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+      const { coreFullH, extraFullH } = measureSheetHeights();
+      const targetExtraH = !nextCollapsed && nextExpandedFull && hasExtraMetrics ? extraFullH : 0;
+      const ease = '180ms cubic-bezier(0.2, 0, 0, 1)';
 
-    if (extraWrapRef.current) {
-      const curExtraH = extraWrapRef.current.offsetHeight;
-      if (animate && curExtraH !== targetExtraH) {
-        extraWrapRef.current.style.transition = 'none';
-        extraWrapRef.current.style.height = `${curExtraH}px`;
-        // eslint-disable-next-line no-unused-expressions
-        extraWrapRef.current.offsetHeight;
-        extraWrapRef.current.style.transition = `height ${ease}, opacity 150ms ease`;
-      } else if (!animate) {
-        extraWrapRef.current.style.transition = 'none';
-      }
-      extraWrapRef.current.style.height = `${targetExtraH}px`;
-      extraWrapRef.current.style.opacity = targetExtraH > 0 ? '1' : '0';
-    }
+      if (extraWrapRef.current) {
+        const curExtraH = extraWrapRef.current.offsetHeight;
+        if (animate && curExtraH !== targetExtraH) {
+          extraWrapRef.current.style.transition = 'none';
+          extraWrapRef.current.style.height = `${curExtraH}px`;
 
-    if (bodyWrapRef.current) {
-      const currentH = bodyWrapRef.current.offsetHeight;
-      const isTransitioningCollapse = nextCollapsed || currentH < coreFullH - 2;
-
-      if (!isTransitioningCollapse) {
-        // Between Half Expand and Full Expand: keep bodyWrap height: auto so the bottom
-        // button row stays 100% locked to the bottom of the card without ever jumping!
-        bodyWrapRef.current.style.transition = 'none';
-        bodyWrapRef.current.style.height = 'auto';
-      } else if (animate) {
-        const targetBodyH = nextCollapsed ? 0 : coreFullH + targetExtraH;
-        bodyWrapRef.current.style.transition = 'none';
-        bodyWrapRef.current.style.height = `${currentH}px`;
-        // eslint-disable-next-line no-unused-expressions
-        bodyWrapRef.current.offsetHeight;
-        bodyWrapRef.current.style.transition = `height ${ease}`;
-        bodyWrapRef.current.style.height = `${targetBodyH}px`;
-        if (!nextCollapsed) {
-          settleTimerRef.current = setTimeout(() => {
-            if (bodyWrapRef.current && !dragRef.current.locked) {
-              bodyWrapRef.current.style.transition = 'none';
-              bodyWrapRef.current.style.height = 'auto';
-            }
-          }, 190);
+          extraWrapRef.current.offsetHeight;
+          extraWrapRef.current.style.transition = `height ${ease}, opacity 150ms ease`;
+        } else if (!animate) {
+          extraWrapRef.current.style.transition = 'none';
         }
-      } else {
-        bodyWrapRef.current.style.transition = 'none';
-        bodyWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
+        extraWrapRef.current.style.height = `${targetExtraH}px`;
+        extraWrapRef.current.style.opacity = targetExtraH > 0 ? '1' : '0';
       }
-    }
-  };
+
+      if (bodyWrapRef.current) {
+        const currentH = bodyWrapRef.current.offsetHeight;
+        const isTransitioningCollapse = nextCollapsed || currentH < coreFullH - 2;
+
+        if (!isTransitioningCollapse) {
+          // Between Half Expand and Full Expand: keep bodyWrap height: auto so the bottom
+          // button row stays 100% locked to the bottom of the card without ever jumping!
+          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.height = 'auto';
+        } else if (animate) {
+          const targetBodyH = nextCollapsed ? 0 : coreFullH + targetExtraH;
+          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.height = `${currentH}px`;
+
+          bodyWrapRef.current.offsetHeight;
+          bodyWrapRef.current.style.transition = `height ${ease}`;
+          bodyWrapRef.current.style.height = `${targetBodyH}px`;
+          if (!nextCollapsed) {
+            settleTimerRef.current = setTimeout(() => {
+              if (bodyWrapRef.current && !dragRef.current.locked) {
+                bodyWrapRef.current.style.transition = 'none';
+                bodyWrapRef.current.style.height = 'auto';
+              }
+            }, 190);
+          }
+        } else {
+          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
+        }
+      }
+    },
+    [measureSheetHeights, hasExtraMetrics],
+  );
 
   useEffect(
     () => () => {
@@ -792,7 +791,7 @@ const SinotrackStatusCard = ({
       });
     });
     return () => cancelAnimationFrame(raf1);
-  }, [deviceId]);
+  }, [deviceId, applyDetentStyles]);
 
   // Fetch today's summary (Daily Distance, Max Speed, Drive Time) + 7-day events/trips/stops
   const ignitionVal = Boolean(position?.attributes?.ignition);
@@ -838,11 +837,8 @@ const SinotrackStatusCard = ({
         const { trips: coalescedDesc } = coalesceTripsAndStops(rawTrips, [], events);
         const lastTrip = coalescedDesc.length > 0 ? coalescedDesc[0] : null;
 
-        const {
-          lastIgnitionOn,
-          lastIgnitionOff,
-          continuousDriveStart,
-        } = computeContinuousIgnitionTiming(events);
+        const { lastIgnitionOn, lastIgnitionOff, continuousDriveStart } =
+          computeContinuousIgnitionTiming(events);
 
         const findLastEvt = (type) => {
           for (let i = events.length - 1; i >= 0; i -= 1) {
@@ -854,8 +850,8 @@ const SinotrackStatusCard = ({
         const lastStoppedEvt = findLastEvt('deviceStopped');
         const droveToday = Boolean(
           movingVal ||
-            (lastIgnitionOn && new Date(lastIgnitionOn) >= new Date(startOfDay)) ||
-            (lastMovingEvt && new Date(lastMovingEvt) >= new Date(startOfDay)),
+          (lastIgnitionOn && new Date(lastIgnitionOn) >= new Date(startOfDay)) ||
+          (lastMovingEvt && new Date(lastMovingEvt) >= new Date(startOfDay)),
         );
 
         if (summaryRes.ok) {
@@ -937,7 +933,7 @@ const SinotrackStatusCard = ({
     };
     window.addEventListener('traccar-expand-sheet', onExpandSheet);
     return () => window.removeEventListener('traccar-expand-sheet', onExpandSheet);
-  }, []);
+  }, [applyDetentStyles]);
 
   // Auto-collapse to Peek bar when user pans the map
   useEffect(() => {
@@ -953,7 +949,7 @@ const SinotrackStatusCard = ({
     return () => {
       map.off('dragstart', onDragStart);
     };
-  }, []);
+  }, [applyDetentStyles]);
 
   // Camera lock when Follow Mode is active
   useEffect(() => {
@@ -1040,7 +1036,9 @@ const SinotrackStatusCard = ({
         extraWrapRef.current.style.transition = 'none';
         extraWrapRef.current.style.height = `${liveExtraH}px`;
         extraWrapRef.current.style.opacity =
-          st.extraFullH > 0 ? `${Math.min(1, liveExtraH / Math.max(1, st.extraFullH * 0.65))}` : '0';
+          st.extraFullH > 0
+            ? `${Math.min(1, liveExtraH / Math.max(1, st.extraFullH * 0.65))}`
+            : '0';
       }
     } else {
       // Half Expand <-> Collapsed (Mini Peek): extraWrapRef stays 0, bodyWrapRef scrubs 0..coreFullH
@@ -1083,8 +1081,8 @@ const SinotrackStatusCard = ({
     // Suppress synthetic click that browsers fire right after dragging on a button/link
     suppressClickUntilRef.current = performance.now() + 260;
 
-    let nextCollapsed = collapsed;
-    let nextExpandedFull = expandedFull;
+    let nextCollapsed;
+    let nextExpandedFull;
 
     if (mode === 'extra') {
       nextCollapsed = false;
@@ -1193,12 +1191,8 @@ const SinotrackStatusCard = ({
     (typeof rawStatus === 'number' && (rawStatus & 134217728) === 0) ||
     (typeof attrs.Status === 'string' && attrs.Status.includes('FUEL CUT'));
   const ignition = Boolean(attrs.ignition);
-  const recentIgnitionOffMs = activityInfo?.lastIgnitionOff
-    ? Date.now() - new Date(activityInfo.lastIgnitionOff).getTime()
-    : Infinity;
-  const recentIgnitionOnMs = activityInfo?.lastIgnitionOn
-    ? Date.now() - new Date(activityInfo.lastIgnitionOn).getTime()
-    : Infinity;
+  const recentIgnitionOffMs = msSince(activityInfo?.lastIgnitionOff);
+  const recentIgnitionOnMs = msSince(activityInfo?.lastIgnitionOn);
   // If ACC turned off < 5m ago after an active drive, the driving trip hasn't ended yet
   const withinShortAccOffGrace =
     !ignition &&
@@ -1207,11 +1201,7 @@ const SinotrackStatusCard = ({
     recentIgnitionOffMs < recentIgnitionOnMs;
   const isMoving = ignition || (position?.speed || 0) > 1 || withinShortAccOffGrace;
   const voltage =
-    attrs.power != null
-      ? Number(attrs.power)
-      : attrs.io7 != null
-        ? Number(attrs.io7) / 10.0
-        : null;
+    attrs.power != null ? Number(attrs.power) : attrs.io7 != null ? Number(attrs.io7) / 10.0 : null;
   const sat = attrs.sat != null ? Number(attrs.sat) : attrs.io5 != null ? Number(attrs.io5) : null;
   const rssi =
     attrs.rssi != null ? Number(attrs.rssi) : attrs.io6 != null ? Number(attrs.io6) : null;
@@ -1376,7 +1366,7 @@ const SinotrackStatusCard = ({
   })();
 
   const fixAgeSec = position?.fixTime
-    ? Math.max(0, Math.round((Date.now() - new Date(position.fixTime).getTime()) / 1000))
+    ? Math.max(0, Math.round(msSince(position.fixTime) / 1000))
     : 0;
   const isFreshFix = device?.status !== 'offline' && fixAgeSec < 300;
 
@@ -1450,14 +1440,15 @@ const SinotrackStatusCard = ({
       case 'status':
       case 'Status': {
         const relayColor = isFuelCut ? tok.crimson.text : tok.emerald.text;
-        const relayBorder = isFuelCut
-          ? 'rgba(251, 113, 133, 0.45)'
-          : 'rgba(52, 211, 153, 0.42)';
+        const relayBorder = isFuelCut ? 'rgba(251, 113, 133, 0.45)' : 'rgba(52, 211, 153, 0.42)';
         return (
           <div key={key} className={cellClasses} style={cellStyle}>
             <div className={classes.metricLabel}>Ignition</div>
             <div className={classes.cellValueRow}>
-              <div className={classes.metricPrimary} style={{ fontSize: 'clamp(0.74rem, 3.9cqi, 1.08rem)', flexShrink: 0 }}>
+              <div
+                className={classes.metricPrimary}
+                style={{ fontSize: 'clamp(0.74rem, 3.9cqi, 1.08rem)', flexShrink: 0 }}
+              >
                 {ignition ? 'ACC On' : 'ACC Off'}
               </div>
               <span
@@ -1535,9 +1526,7 @@ const SinotrackStatusCard = ({
                 className={classes.cellBadge}
                 style={{
                   color: satGood ? tok.accent.text : tok.amber.text,
-                  borderColor: satGood
-                    ? 'rgba(56, 189, 248, 0.42)'
-                    : 'rgba(251, 191, 36, 0.42)',
+                  borderColor: satGood ? 'rgba(56, 189, 248, 0.42)' : 'rgba(251, 191, 36, 0.42)',
                 }}
               >
                 {satGood ? 'Locked' : 'Weak'}
@@ -1564,9 +1553,7 @@ const SinotrackStatusCard = ({
                 className={classes.cellBadge}
                 style={{
                   color: gsmStrong ? tok.emerald.text : tok.amber.text,
-                  borderColor: gsmStrong
-                    ? 'rgba(52, 211, 153, 0.42)'
-                    : 'rgba(251, 191, 36, 0.42)',
+                  borderColor: gsmStrong ? 'rgba(52, 211, 153, 0.42)' : 'rgba(251, 191, 36, 0.42)',
                 }}
               >
                 {gsmStrong ? 'Strong' : 'Fair'}
@@ -1649,7 +1636,10 @@ const SinotrackStatusCard = ({
           <div key={key} className={cellClasses} style={cellStyle}>
             <div className={classes.metricLabel}>{label}</div>
             <div className={classes.cellValueRow}>
-              <div className={classes.metricPrimary} style={{ fontSize: 'clamp(0.92rem, 4.1cqi, 1.08rem)' }}>
+              <div
+                className={classes.metricPrimary}
+                style={{ fontSize: 'clamp(0.92rem, 4.1cqi, 1.08rem)' }}
+              >
                 <PositionValue
                   position={position}
                   property={isProp ? key : null}
@@ -1866,7 +1856,7 @@ const SinotrackStatusCard = ({
                         aria-label={t('sharedExtra')}
                         onClick={(e) => {
                           e.stopPropagation();
-                          menuOpenedAt.current = Date.now();
+                          menuOpenedAtRef.current = Date.now();
                           setAnchorEl(e.currentTarget);
                         }}
                       >
@@ -1904,62 +1894,62 @@ const SinotrackStatusCard = ({
                           className={classes.stateDetailBox}
                           data-testid="state-timeline-details"
                         >
-                        <div className={classes.stateDetailRow}>
-                          <span className={classes.stateDetailLabel}>
-                            <Box
-                              sx={{
-                                width: 6,
-                                height: 6,
-                                borderRadius: '50%',
-                                backgroundColor: tok.accent.solid,
-                              }}
-                            />
-                            Parked since
-                          </span>
-                          <span className={classes.stateDetailValue}>
-                            {isMoving
-                              ? 'Currently active'
-                              : `${formatTimestampNice(activeSinceTime, userTimezone)}${
-                                  durationText ? ` (${durationText})` : ''
-                                }`}
-                          </span>
-                        </div>
-                        <div className={classes.stateDetailRow}>
-                          <span className={classes.stateDetailLabel}>
-                            <Box
-                              sx={{
-                                width: 6,
-                                height: 6,
-                                borderRadius: '50%',
-                                backgroundColor: tok.emerald.solid,
-                              }}
-                            />
-                            {isMoving ? 'Engine on / Moving since' : 'Last engine / trip'}
-                          </span>
-                          <span className={classes.stateDetailValue}>
-                            {isMoving
-                              ? `${formatTimestampNice(
-                                  activityInfo?.engineOnSince ||
-                                    activityInfo?.movingSince ||
-                                    position?.fixTime,
-                                  userTimezone,
-                                )}${durationText ? ` (${durationText})` : ''}`
-                              : activityInfo?.lastTripStart
-                                ? `${formatTimestampNice(activityInfo.lastTripStart, userTimezone)}${
-                                    activityInfo.lastTripEnd
-                                      ? ` – ${new Intl.DateTimeFormat('en-US', {
-                                          timeZone: userTimezone,
-                                          hour: 'numeric',
-                                          minute: '2-digit',
-                                          hour12: true,
-                                        }).format(new Date(activityInfo.lastTripEnd))}`
-                                      : ''
-                                  }`
-                                : 'No recent engine/move events (7d)'}
-                          </span>
+                          <div className={classes.stateDetailRow}>
+                            <span className={classes.stateDetailLabel}>
+                              <Box
+                                sx={{
+                                  width: 6,
+                                  height: 6,
+                                  borderRadius: '50%',
+                                  backgroundColor: tok.accent.solid,
+                                }}
+                              />
+                              Parked since
+                            </span>
+                            <span className={classes.stateDetailValue}>
+                              {isMoving
+                                ? 'Currently active'
+                                : `${formatTimestampNice(activeSinceTime, userTimezone)}${
+                                    durationText ? ` (${durationText})` : ''
+                                  }`}
+                            </span>
+                          </div>
+                          <div className={classes.stateDetailRow}>
+                            <span className={classes.stateDetailLabel}>
+                              <Box
+                                sx={{
+                                  width: 6,
+                                  height: 6,
+                                  borderRadius: '50%',
+                                  backgroundColor: tok.emerald.solid,
+                                }}
+                              />
+                              {isMoving ? 'Engine on / Moving since' : 'Last engine / trip'}
+                            </span>
+                            <span className={classes.stateDetailValue}>
+                              {isMoving
+                                ? `${formatTimestampNice(
+                                    activityInfo?.engineOnSince ||
+                                      activityInfo?.movingSince ||
+                                      position?.fixTime,
+                                    userTimezone,
+                                  )}${durationText ? ` (${durationText})` : ''}`
+                                : activityInfo?.lastTripStart
+                                  ? `${formatTimestampNice(activityInfo.lastTripStart, userTimezone)}${
+                                      activityInfo.lastTripEnd
+                                        ? ` – ${new Intl.DateTimeFormat('en-US', {
+                                            timeZone: userTimezone,
+                                            hour: 'numeric',
+                                            minute: '2-digit',
+                                            hour12: true,
+                                          }).format(new Date(activityInfo.lastTripEnd))}`
+                                        : ''
+                                    }`
+                                  : 'No recent engine/move events (7d)'}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
                     </div>
                   )}
 
@@ -2067,97 +2057,97 @@ const SinotrackStatusCard = ({
               >
                 <div ref={bodyInnerRef}>
                   {position && (
-                  <CardContent className={classes.content}>
-                    <Collapse in={Boolean(isFuelCut)} timeout={240}>
-                      <Box
-                        sx={{
-                          mb: 1,
-                          px: 1.25,
-                          py: 0.6,
-                          borderRadius: 2.5,
-                          backgroundColor: 'rgba(251, 113, 133, 0.16)',
-                          color: 'error.main',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 0.75,
-                          fontWeight: 700,
-                          fontSize: '0.73rem',
-                        }}
-                      >
-                        <LockRoundedIcon sx={{ fontSize: 14 }} />
-                        <span>Immobilizer engaged — fuel supply cut</span>
-                      </Box>
-                    </Collapse>
+                    <CardContent className={classes.content}>
+                      <Collapse in={Boolean(isFuelCut)} timeout={240}>
+                        <Box
+                          sx={{
+                            mb: 1,
+                            px: 1.25,
+                            py: 0.6,
+                            borderRadius: 2.5,
+                            backgroundColor: 'rgba(251, 113, 133, 0.16)',
+                            color: 'error.main',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 0.75,
+                            fontWeight: 700,
+                            fontSize: '0.73rem',
+                          }}
+                        >
+                          <LockRoundedIcon sx={{ fontSize: 14 }} />
+                          <span>Immobilizer engaged — fuel supply cut</span>
+                        </Box>
+                      </Collapse>
 
-                    {coreMetricKeys.length > 0 && (
-                      <div className={classes.instrumentWell} data-testid="instrument-well">
-                        {/* Default Anchored 2x2 Grid (First 4 Configured Items) */}
-                        <div className={classes.instrumentGrid}>
-                          {coreMetricKeys.map((key, idx) =>
-                            renderInstrumentCell(key, idx, coreMetricKeys.length),
+                      {coreMetricKeys.length > 0 && (
+                        <div className={classes.instrumentWell} data-testid="instrument-well">
+                          {/* Default Anchored 2x2 Grid (First 4 Configured Items) */}
+                          <div className={classes.instrumentGrid}>
+                            {coreMetricKeys.map((key, idx) =>
+                              renderInstrumentCell(key, idx, coreMetricKeys.length),
+                            )}
+                          </div>
+
+                          {/* Additional Configured Items (Scrubbed 1:1 on upward drag) */}
+                          {hasExtraMetrics && (
+                            <div ref={extraWrapRef} className={classes.extraWrapOuter}>
+                              <div
+                                ref={extraInnerRef}
+                                className={cx(classes.instrumentGrid, classes.extraGridWrap)}
+                                data-testid="extra-configured-metrics"
+                              >
+                                {extraMetricKeys.map((key, idx) =>
+                                  renderInstrumentCell(key, idx, extraMetricKeys.length),
+                                )}
+                              </div>
+                            </div>
                           )}
                         </div>
+                      )}
+                    </CardContent>
+                  )}
 
-                        {/* Additional Configured Items (Scrubbed 1:1 on upward drag) */}
-                        {hasExtraMetrics && (
-                          <div ref={extraWrapRef} className={classes.extraWrapOuter}>
-                            <div
-                              ref={extraInnerRef}
-                              className={cx(classes.instrumentGrid, classes.extraGridWrap)}
-                              data-testid="extra-configured-metrics"
-                            >
-                              {extraMetricKeys.map((key, idx) =>
-                                renderInstrumentCell(key, idx, extraMetricKeys.length),
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </CardContent>
-                )}
-
-                <div className={classes.actions}>
-                  <button
-                    type="button"
-                    className={classes.tonalActionBtn}
-                    onClick={() => navigate(`/replay?deviceId=${deviceId}`)}
-                    disabled={disableActions || !position}
-                  >
-                    <RouteRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
-                    <span>Replay</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={isFuelCut ? classes.primaryActionBtn : classes.dangerActionBtn}
-                    onClick={() => setConfirmFuelModal(true)}
-                    disabled={disableActions || deviceReadonly}
-                  >
-                    <PowerSettingsNewRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
-                    <span>{isFuelCut ? 'Restore' : 'Cut Fuel'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={classes.tonalActionBtn}
-                    onClick={() => navigate(`/position/${position?.id}`)}
-                    disabled={!position}
-                  >
-                    <InfoOutlinedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
-                    <span>Details</span>
-                  </button>
-                  <a
-                    className={classes.primaryActionBtn}
-                    target="_blank"
-                    rel="noreferrer"
-                    href={
-                      position
-                        ? `https://www.google.com/maps/dir/?api=1&destination=${position.latitude}%2C${position.longitude}`
-                        : '#'
-                    }
-                  >
-                    <NearMeRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
-                    <span>Navigate</span>
-                  </a>
+                  <div className={classes.actions}>
+                    <button
+                      type="button"
+                      className={classes.tonalActionBtn}
+                      onClick={() => navigate(`/replay?deviceId=${deviceId}`)}
+                      disabled={disableActions || !position}
+                    >
+                      <RouteRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                      <span>Replay</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={isFuelCut ? classes.primaryActionBtn : classes.dangerActionBtn}
+                      onClick={() => setConfirmFuelModal(true)}
+                      disabled={disableActions || deviceReadonly}
+                    >
+                      <PowerSettingsNewRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                      <span>{isFuelCut ? 'Restore' : 'Cut Fuel'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={classes.tonalActionBtn}
+                      onClick={() => navigate(`/position/${position?.id}`)}
+                      disabled={!position}
+                    >
+                      <InfoOutlinedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                      <span>Details</span>
+                    </button>
+                    <a
+                      className={classes.primaryActionBtn}
+                      target="_blank"
+                      rel="noreferrer"
+                      href={
+                        position
+                          ? `https://www.google.com/maps/dir/?api=1&destination=${position.latitude}%2C${position.longitude}`
+                          : '#'
+                      }
+                    >
+                      <NearMeRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                      <span>Navigate</span>
+                    </a>
                   </div>
                 </div>
               </div>
@@ -2184,7 +2174,7 @@ const SinotrackStatusCard = ({
           {!deviceReadonly && (
             <MenuItem
               onClick={() => {
-                if (Date.now() - menuOpenedAt.current < 320) return;
+                if (Date.now() - menuOpenedAtRef.current < 320) return;
                 setAnchorEl(null);
                 navigate(`/settings/device/${deviceId}/command`);
               }}
@@ -2196,7 +2186,7 @@ const SinotrackStatusCard = ({
           {!deviceReadonly && (
             <MenuItem
               onClick={() => {
-                if (Date.now() - menuOpenedAt.current < 320) return;
+                if (Date.now() - menuOpenedAtRef.current < 320) return;
                 setAnchorEl(null);
                 navigate(`/settings/device/${deviceId}`);
               }}
@@ -2208,7 +2198,7 @@ const SinotrackStatusCard = ({
           {!deviceReadonly && (
             <MenuItem
               onClick={() => {
-                if (Date.now() - menuOpenedAt.current < 320) return;
+                if (Date.now() - menuOpenedAtRef.current < 320) return;
                 setAnchorEl(null);
                 handleGeofence();
               }}
@@ -2219,7 +2209,7 @@ const SinotrackStatusCard = ({
           )}
           <MenuItem
             onClick={() => {
-              if (Date.now() - menuOpenedAt.current < 320) return;
+              if (Date.now() - menuOpenedAtRef.current < 320) return;
               setAnchorEl(null);
               navigate('/settings/preferences');
             }}
@@ -2280,7 +2270,7 @@ const SinotrackStatusCard = ({
           {!shareDisabled && !user.temporary && (
             <MenuItem
               onClick={() => {
-                if (Date.now() - menuOpenedAt.current < 320) return;
+                if (Date.now() - menuOpenedAtRef.current < 320) return;
                 setAnchorEl(null);
                 navigate(`/settings/device/${deviceId}/share`);
               }}
@@ -2310,11 +2300,7 @@ const SinotrackStatusCard = ({
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button
-            color="inherit"
-            disabled={sendingFuel}
-            onClick={() => setConfirmFuelModal(false)}
-          >
+          <Button color="inherit" disabled={sendingFuel} onClick={() => setConfirmFuelModal(false)}>
             {t('sharedCancel')}
           </Button>
           <Button
@@ -2323,11 +2309,7 @@ const SinotrackStatusCard = ({
             disabled={sendingFuel}
             onClick={handleFuelToggle}
           >
-            {sendingFuel
-              ? 'Sending...'
-              : isFuelCut
-                ? 'Confirm Restore Fuel'
-                : 'Confirm Cut Fuel'}
+            {sendingFuel ? 'Sending...' : isFuelCut ? 'Confirm Restore Fuel' : 'Confirm Cut Fuel'}
           </Button>
         </DialogActions>
       </Dialog>

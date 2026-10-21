@@ -106,7 +106,10 @@ const LoginPage = () => {
   const handlePasswordLogin = async (event) => {
     event.preventDefault();
     setFailed(false);
-    const formEl = event.currentTarget?.tagName === 'FORM' ? event.currentTarget : event.target?.closest?.('form');
+    const formEl =
+      event.currentTarget?.tagName === 'FORM'
+        ? event.currentTarget
+        : event.target?.closest?.('form');
     const effectiveEmail =
       email || formEl?.elements?.username?.value || formEl?.elements?.email?.value || '';
     const effectivePassword = password || formEl?.elements?.password?.value || '';

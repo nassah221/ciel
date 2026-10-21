@@ -27,26 +27,33 @@ const M3DatePickerModal = ({
   rangeStart,
   rangeEnd,
   onSelectRange,
-  title,
 }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const tok = theme.tokens;
 
   const isRange = mode === 'range';
-  const selectedDay = useMemo(() => (value ? dayjs(value).startOf('day') : dayjs().startOf('day')), [value]);
+  const selectedDay = useMemo(
+    () => (value ? dayjs(value).startOf('day') : dayjs().startOf('day')),
+    [value],
+  );
   const startDay = useMemo(() => asDay(rangeStart), [rangeStart]);
   const endDay = useMemo(() => asDay(rangeEnd), [rangeEnd]);
-  const maxAllowed = useMemo(() => (maxDate ? dayjs(maxDate).startOf('day') : dayjs().startOf('day')), [maxDate]);
+  const maxAllowed = useMemo(
+    () => (maxDate ? dayjs(maxDate).startOf('day') : dayjs().startOf('day')),
+    [maxDate],
+  );
   const today = useMemo(() => dayjs().startOf('day'), []);
 
-  const [viewMonth, setViewMonth] = useState(() => (isRange ? startDay || today : selectedDay).startOf('month'));
+  const [viewMonth, setViewMonth] = useState(() =>
+    (isRange ? startDay || today : selectedDay).startOf('month'),
+  );
   const [draftStart, setDraftStart] = useState(() => (isRange ? startDay : null));
   const [draftEnd, setDraftEnd] = useState(() => (isRange ? endDay : null));
 
   useEffect(() => {
     if (!open) return;
-    setViewMonth(((isRange ? startDay || today : selectedDay)).startOf('month'));
+    setViewMonth((isRange ? startDay || today : selectedDay).startOf('month'));
     if (isRange) {
       // A reversed or half-open range coming from the caller is normalised so
       // the second tap always completes a forward range.
@@ -71,7 +78,10 @@ const M3DatePickerModal = ({
     return cells;
   }, [viewMonth]);
 
-  const canGoNextMonth = viewMonth.add(1, 'month').startOf('month').isBefore(maxAllowed.add(1, 'day'));
+  const canGoNextMonth = viewMonth
+    .add(1, 'month')
+    .startOf('month')
+    .isBefore(maxAllowed.add(1, 'day'));
 
   const surfaceBg = tok.surface.deck;
   const wellBg = tok.surface.well;
@@ -190,9 +200,10 @@ const M3DatePickerModal = ({
             { label: 'Today', day: today },
           ].map((preset) => {
             const isActive = isRange
-              ? !!draftStart && !!draftEnd
-                && draftStart.isSame(preset.day, 'day')
-                && draftEnd.isSame(preset.day, 'day')
+              ? !!draftStart &&
+                !!draftEnd &&
+                draftStart.isSame(preset.day, 'day') &&
+                draftEnd.isSame(preset.day, 'day')
               : selectedDay.isSame(preset.day, 'day');
             return (
               <button
@@ -348,11 +359,13 @@ const M3DatePickerModal = ({
           const isDisabled = dayObj.isAfter(maxAllowed, 'day');
           const isStart = isRange && !!draftStart && dayObj.isSame(draftStart, 'day');
           const isEnd = isRange && !!draftEnd && dayObj.isSame(draftEnd, 'day');
-          const isEndpoint = isRange
-            ? isStart || isEnd
-            : dayObj.isSame(selectedDay, 'day');
-          const isInRange = isRange && !!draftStart && !!draftEnd
-            && dayObj.isAfter(draftStart, 'day') && dayObj.isBefore(draftEnd, 'day');
+          const isEndpoint = isRange ? isStart || isEnd : dayObj.isSame(selectedDay, 'day');
+          const isInRange =
+            isRange &&
+            !!draftStart &&
+            !!draftEnd &&
+            dayObj.isAfter(draftStart, 'day') &&
+            dayObj.isBefore(draftEnd, 'day');
           const radius = isEndpoint ? 14 : isInRange ? 10 : 999;
 
           return (
@@ -372,9 +385,10 @@ const M3DatePickerModal = ({
                 appearance: 'none',
                 WebkitAppearance: 'none',
                 outline: 'none',
-                border: !isEndpoint && !isInRange && isToday
-                  ? `1.5px solid ${accent}`
-                  : '1.5px solid transparent',
+                border:
+                  !isEndpoint && !isInRange && isToday
+                    ? `1.5px solid ${accent}`
+                    : '1.5px solid transparent',
                 backgroundColor: isEndpoint
                   ? tok.accent.solid
                   : isInRange

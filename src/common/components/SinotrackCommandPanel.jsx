@@ -26,10 +26,9 @@ import PublicRoundedIcon from '@mui/icons-material/PublicRounded';
 import TerminalRoundedIcon from '@mui/icons-material/TerminalRounded';
 
 import fetchOrThrow from '../util/fetchOrThrow';
-import {
-  ensureNativePushTokenSynced,
-  triggerOsNotification,
-} from './NativeInterface';
+import { devicesActions, messagesActions } from '../../store';
+import { recordDispatchedCommand } from '../util/commandAuditLog';
+import { ensureNativePushTokenSynced, triggerOsNotification } from './NativeInterface';
 import { mapIconKey, mapIcons } from '../../map/core/preloadImages';
 
 const PASSWORD_KEY = 'sinotrack_tracker_password';
@@ -142,7 +141,12 @@ const SPEED_PRESETS = [
 ];
 
 const TIMEZONE_OPTIONS = [
-  { code: 'E00', rconfVal: 'E0.0', match: 'E0', label: 'UTC +00:00 — Standard UTC (Recommended for Traccar)' },
+  {
+    code: 'E00',
+    rconfVal: 'E0.0',
+    match: 'E0',
+    label: 'UTC +00:00 — Standard UTC (Recommended for Traccar)',
+  },
   { code: 'E01', rconfVal: 'E1.0', match: 'E1', label: 'UTC +01:00 — Central Europe / WAT' },
   { code: 'E02', rconfVal: 'E2.0', match: 'E2', label: 'UTC +02:00 — Eastern Europe / Cairo' },
   { code: 'E03', rconfVal: 'E3.0', match: 'E3', label: 'UTC +03:00 — Riyadh / Doha / Moscow' },
@@ -182,7 +186,10 @@ export const parseConfigResult = (text) => {
   if (!/MODE\s*[:=]|ID\s*[:=]/i.test(text)) return null;
   const found = {};
   CONFIG_KEYS.forEach((key) => {
-    const pattern = new RegExp(`(?:^|[,;\\s])${key.replace(/ /g, '\\s*')}\\s*[:=]\\s*([^,;\\n#]+)`, 'i');
+    const pattern = new RegExp(
+      `(?:^|[,;\\s])${key.replace(/ /g, '\\s*')}\\s*[:=]\\s*([^,;\\n#]+)`,
+      'i',
+    );
     const match = text.match(pattern);
     if (match) {
       found[key] = match[1].trim();
@@ -244,7 +251,6 @@ const HARDWARE_SWITCH_ITEMS = [
 
 const SinotrackCommandPanel = ({
   deviceId: propDeviceId,
-  compact = false,
   initialSection = 'all',
   onCommandSent,
   onClose,
@@ -916,7 +922,8 @@ const SinotrackCommandPanel = ({
                 fontFamily: 'inherit',
                 fontSize: '0.71rem',
                 fontWeight: 700,
-                transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease',
+                transition:
+                  'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease',
                 '&:active': { transform: 'scale(0.95)' },
                 ...HIT_44,
               }}
@@ -958,7 +965,9 @@ const SinotrackCommandPanel = ({
                   }}
                 >
                   <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+                    <Box
+                      sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}
+                    >
                       <Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }}>
                         {item.label}
                       </Typography>
@@ -1205,7 +1214,8 @@ const SinotrackCommandPanel = ({
                 fontSize: '0.72rem',
                 fontWeight: 800,
                 flexShrink: 0,
-                transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease',
+                transition:
+                  'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease',
                 '&:hover': { backgroundColor: tok.accent.softHover },
                 '&:active': { transform: 'scale(0.95)' },
                 '&:disabled': { opacity: 0.6 },
@@ -1270,7 +1280,9 @@ const SinotrackCommandPanel = ({
                   }}
                 >
                   <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+                    <Box
+                      sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}
+                    >
                       <Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }}>
                         {hw.label}
                       </Typography>
@@ -1479,9 +1491,7 @@ const SinotrackCommandPanel = ({
                     fontSize: '0.65rem',
                     fontWeight: 800,
                     fontVariantNumeric: 'tabular-nums',
-                    backgroundColor: activeTime2Num
-                      ? tok.accent.soft
-                      : tok.neutral.soft,
+                    backgroundColor: activeTime2Num ? tok.accent.soft : tok.neutral.soft,
                     color: activeTime2Num ? tok.accent.text : 'text.secondary',
                   }}
                 >
@@ -1769,9 +1779,8 @@ const SinotrackCommandPanel = ({
               fullWidth
               aria-label="Tracker timezone"
               value={
-                TIMEZONE_OPTIONS.find((tz) =>
-                  activeTz.toUpperCase().startsWith(tz.match),
-                )?.code || 'E00'
+                TIMEZONE_OPTIONS.find((tz) => activeTz.toUpperCase().startsWith(tz.match))?.code ||
+                'E00'
               }
               onChange={async (e) => {
                 const picked = TIMEZONE_OPTIONS.find((t) => t.code === e.target.value);

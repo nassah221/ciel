@@ -181,11 +181,7 @@ const PositionPage = () => {
   const ignition = Boolean(attrs.ignition);
   const isMoving = ignition || (item?.speed || 0) > 1;
   const voltage =
-    attrs.power != null
-      ? Number(attrs.power)
-      : attrs.io7 != null
-        ? Number(attrs.io7) / 10.0
-        : null;
+    attrs.power != null ? Number(attrs.power) : attrs.io7 != null ? Number(attrs.io7) / 10.0 : null;
   const sat = attrs.sat != null ? Number(attrs.sat) : attrs.io5 != null ? Number(attrs.io5) : null;
   const rssi =
     attrs.rssi != null ? Number(attrs.rssi) : attrs.io6 != null ? Number(attrs.io6) : null;
@@ -213,7 +209,12 @@ const PositionPage = () => {
 
   return (
     <div className={classes.root}>
-      <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider' }}>
+      <AppBar
+        position="sticky"
+        color="inherit"
+        elevation={0}
+        sx={{ borderBottom: 1, borderColor: 'divider' }}
+      >
         <Toolbar sx={{ justifyContent: 'space-between' }}>
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
             <IconButton color="inherit" edge="start" sx={{ mr: 1 }} onClick={() => navigate(-1)}>
@@ -259,7 +260,10 @@ const PositionPage = () => {
               <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, mb: 1 }}>
                 <PlaceRoundedIcon sx={{ fontSize: 20, color: 'primary.main', mt: 0.15 }} />
                 <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.35, mb: 0.4 }}>
+                  <Typography
+                    variant="subtitle2"
+                    sx={{ fontWeight: 700, lineHeight: 1.35, mb: 0.4 }}
+                  >
                     {item.address || `${item.latitude.toFixed(5)}°, ${item.longitude.toFixed(5)}°`}
                   </Typography>
                   <Typography
@@ -308,11 +312,7 @@ const PositionPage = () => {
                     : '—'
                 }
                 color={
-                  voltage == null
-                    ? undefined
-                    : voltage < 12.0
-                      ? 'warning.main'
-                      : 'success.main'
+                  voltage == null ? undefined : voltage < 12.0 ? 'warning.main' : 'success.main'
                 }
               />
               <InfoRow
@@ -323,9 +323,7 @@ const PositionPage = () => {
               />
               <InfoRow
                 label="Immobilizer · Backup Batt"
-                value={`${
-                  isFuelCut ? 'Fuel Cut' : 'Normal'
-                }${batt != null ? ` · ${batt}%` : ''}`}
+                value={`${isFuelCut ? 'Fuel Cut' : 'Normal'}${batt != null ? ` · ${batt}%` : ''}`}
                 color={isFuelCut ? 'error.main' : 'success.main'}
               />
             </Paper>

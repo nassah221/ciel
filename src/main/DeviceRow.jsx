@@ -34,7 +34,6 @@ import EngineIcon from '../resources/images/data/engine.svg?react';
 import { useAttributePreference } from '../common/util/preferences';
 import GeofencesValue from '../common/components/GeofencesValue';
 import DriverValue from '../common/components/DriverValue';
-import MotionBar from './components/MotionBar';
 
 dayjs.extend(relativeTime);
 
@@ -110,7 +109,9 @@ const DeviceRow = ({ devices, index, style }) => {
 
   const primaryValue = resolveFieldValue(devicePrimary) || item.name;
   const secondaryValue =
-    deviceSecondary && deviceSecondary !== devicePrimary ? resolveFieldValue(deviceSecondary) : null;
+    deviceSecondary && deviceSecondary !== devicePrimary
+      ? resolveFieldValue(deviceSecondary)
+      : null;
 
   const rawStatus = position?.attributes?.status;
   const isFuelCut = typeof rawStatus === 'number' && (rawStatus & 134217728) === 0;
@@ -248,7 +249,9 @@ const DeviceRow = ({ devices, index, style }) => {
               >
                 <BoltRoundedIcon sx={{ fontSize: 13, mr: -0.2 }} />
                 {voltage.toFixed(1)}
-                <span style={{ fontWeight: 500, fontSize: '0.66rem', opacity: 0.85, marginLeft: 1 }}>
+                <span
+                  style={{ fontWeight: 500, fontSize: '0.66rem', opacity: 0.85, marginLeft: 1 }}
+                >
                   V
                 </span>
               </Box>

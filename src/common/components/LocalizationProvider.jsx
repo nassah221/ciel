@@ -225,7 +225,7 @@ export const useLocalization = () => use(LocalizationContext);
 export const useTranslation = () => {
   const context = use(LocalizationContext);
   const { data } = context.languages[context.language];
-  return useMemo(() => (key) => data[key], [data]);
+  return useMemo(() => (key) => data[key] || key, [data]);
 };
 
 export const useTranslationKeys = (predicate) => {

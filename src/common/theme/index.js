@@ -11,33 +11,33 @@ export default (server, darkMode, direction) =>
       document.body.dataset.theme = darkMode ? 'dark' : 'light';
     }
     return createTheme({
-        typography: {
-          fontFamily:
-            '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-          h5: {
-            fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
-            fontWeight: 700,
-            letterSpacing: '-0.02em',
-          },
-          h6: {
-            fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
-            fontWeight: 700,
-            letterSpacing: '-0.02em',
-          },
-          subtitle1: {
-            fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
-            fontWeight: 700,
-            letterSpacing: '-0.015em',
-          },
-          subtitle2: {
-            fontWeight: 600,
-            letterSpacing: '-0.01em',
-          },
+      typography: {
+        fontFamily:
+          '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+        h5: {
+          fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+          fontWeight: 700,
+          letterSpacing: '-0.02em',
         },
-        palette: palette(server, darkMode),
-        direction,
-        dimensions,
-        components,
-        tokens: buildTokens(darkMode),
+        h6: {
+          fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+          fontWeight: 700,
+          letterSpacing: '-0.02em',
+        },
+        subtitle1: {
+          fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+          fontWeight: 700,
+          letterSpacing: '-0.015em',
+        },
+        subtitle2: {
+          fontWeight: 600,
+          letterSpacing: '-0.01em',
+        },
+      },
+      palette: palette(server, darkMode),
+      direction,
+      dimensions,
+      components,
+      tokens: buildTokens(darkMode),
     });
   }, [server, darkMode, direction]);

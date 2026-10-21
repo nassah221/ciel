@@ -15,8 +15,12 @@ export const buildReportCacheKey = (deviceId, period, fromIso, toIso) =>
  * are merged into one continuous driving trip.
  */
 export const coalesceTripsAndStops = (rawTrips = [], rawStops = [], rawEvents = []) => {
-  const validTrips = Array.isArray(rawTrips) ? rawTrips.filter((t) => t && t.startTime && t.endTime) : [];
-  const validStops = Array.isArray(rawStops) ? rawStops.filter((s) => s && s.startTime && s.endTime) : [];
+  const validTrips = Array.isArray(rawTrips)
+    ? rawTrips.filter((t) => t && t.startTime && t.endTime)
+    : [];
+  const validStops = Array.isArray(rawStops)
+    ? rawStops.filter((s) => s && s.startTime && s.endTime)
+    : [];
   const validEvents = Array.isArray(rawEvents) ? rawEvents.filter((e) => e && e.eventTime) : [];
 
   const sortedTrips = [...validTrips].sort(
@@ -272,11 +276,15 @@ export const prefetchReportFast = async (deviceId, period, fromIso, toIso) => {
         const startOfTodayMs = new Date(startOfTodayIso).getTime();
         const todayKey = buildReportCacheKey(deviceId, 'today', startOfTodayIso, toIso);
         setCachedReport(todayKey, {
-          trips: trips.filter((t) => new Date(t.endTime || t.startTime).getTime() >= startOfTodayMs),
+          trips: trips.filter(
+            (t) => new Date(t.endTime || t.startTime).getTime() >= startOfTodayMs,
+          ),
           dailyRows: dailyRows.filter(
             (r) => new Date(r.startTime).getTime() >= startOfTodayMs - 3600000,
           ),
-          stops: stops.filter((s) => new Date(s.endTime || s.startTime).getTime() >= startOfTodayMs),
+          stops: stops.filter(
+            (s) => new Date(s.endTime || s.startTime).getTime() >= startOfTodayMs,
+          ),
           events: events.filter((e) => new Date(e.eventTime).getTime() >= startOfTodayMs),
         });
       }

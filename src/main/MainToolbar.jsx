@@ -55,9 +55,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
         : isDark
           ? 'rgba(19, 25, 36, 0.96)'
           : 'rgba(255, 255, 255, 0.96)',
-      border: `1px solid ${
-        tok.hairlineStrong
-      }`,
+      border: `1px solid ${tok.hairlineStrong}`,
       boxShadow: devicesOpen
         ? 'none'
         : isDark
@@ -108,9 +106,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       marginTop: 8,
       padding: theme.spacing(0.75, 0),
       backgroundColor: tok.surface.deck,
-      border: `1px solid ${
-        tok.hairlineStrong
-      }`,
+      border: `1px solid ${tok.hairlineStrong}`,
       boxShadow: isDark
         ? '0 20px 44px -10px rgba(0, 0, 0, 0.72)'
         : '0 16px 36px -8px rgba(15, 23, 42, 0.18)',
@@ -156,8 +152,7 @@ const MainToolbar = ({
   const [devicesAnchorEl, setDevicesAnchorEl] = useState(null);
 
   const deviceList = Object.values(devices);
-  const selectedDevice =
-    (selectedDeviceId && devices[selectedDeviceId]) || deviceList[0] || null;
+  const selectedDevice = (selectedDeviceId && devices[selectedDeviceId]) || deviceList[0] || null;
   const selectedPos = selectedDevice ? positions[selectedDevice.id] : null;
   const isSelectedMoving =
     Boolean(selectedPos?.attributes?.ignition) || (selectedPos?.speed || 0) > 1;
@@ -210,8 +205,7 @@ const MainToolbar = ({
     if (!st.swiping || !avatarInnerRef.current) return;
 
     const maxPull = deviceList.length <= 1 ? 12 : 16;
-    const offsetY =
-      Math.sign(dy) * Math.min(maxPull, Math.pow(Math.abs(dy), 0.78));
+    const offsetY = Math.sign(dy) * Math.min(maxPull, Math.pow(Math.abs(dy), 0.78));
     avatarInnerRef.current.style.transition = 'none';
     avatarInnerRef.current.style.transform = `translateY(${offsetY.toFixed(1)}px) scale(0.94)`;
   };
@@ -254,8 +248,7 @@ const MainToolbar = ({
     const exitY = dir > 0 ? -20 : 20;
     const enterY = dir > 0 ? 20 : -20;
 
-    el.style.transition =
-      'transform 85ms cubic-bezier(0.4, 0, 1, 1), opacity 75ms ease';
+    el.style.transition = 'transform 85ms cubic-bezier(0.4, 0, 1, 1), opacity 75ms ease';
     el.style.transform = `translateY(${exitY}px) scale(0.82)`;
     el.style.opacity = '0';
 
@@ -277,7 +270,7 @@ const MainToolbar = ({
       if (!avatarInnerRef.current) return;
       avatarInnerRef.current.style.transition = 'none';
       avatarInnerRef.current.style.transform = `translateY(${enterY}px) scale(0.84)`;
-      // eslint-disable-next-line no-unused-expressions
+
       avatarInnerRef.current.offsetHeight;
       avatarInnerRef.current.style.transition =
         'transform 190ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease';
@@ -347,9 +340,7 @@ const MainToolbar = ({
           <Badge
             color="info"
             variant="dot"
-            invisible={
-              !filter.statuses.length && !filter.groups.length && !filter.geofences.length
-            }
+            invisible={!filter.statuses.length && !filter.groups.length && !filter.geofences.length}
           >
             <TuneRoundedIcon sx={{ fontSize: 19 }} />
           </Badge>

@@ -220,9 +220,7 @@ const useStyles = makeStyles()((theme) => {
         borderTopRightRadius: 24,
         borderBottomLeftRadius: 0,
         borderBottomRightRadius: 0,
-        borderTop: `1px solid ${
-          tok.hairlineStrong
-        }`,
+        borderTop: `1px solid ${tok.hairlineStrong}`,
         boxShadow: isDark
           ? '0 -10px 28px -6px rgba(0, 0, 0, 0.58)'
           : '0 -8px 24px -6px rgba(15, 23, 42, 0.14)',
@@ -938,26 +936,24 @@ const ReplayPage = () => {
     }
   }, [from, to, firstAvailableDeviceId, searchParams, setSearchParams]);
 
-  const fetchReplayPositions = useCatchCallback(
-    async (devId, queryFrom, queryTo) => {
-      if (!devId || !queryFrom || !queryTo) return;
-      setLoading(true);
-      setPlaying(false);
-      try {
-        const query = new URLSearchParams({ deviceId: devId, from: queryFrom, to: queryTo });
-        const response = await fetchOrThrow(`/api/positions?${query.toString()}`);
-        const data = await response.json();
-        setIndex(0);
-        setPositions(Array.isArray(data) ? data : []);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [],
-  );
+  const fetchReplayPositions = useCatchCallback(async (devId, queryFrom, queryTo) => {
+    if (!devId || !queryFrom || !queryTo) return;
+    setLoading(true);
+    setPlaying(false);
+    try {
+      const query = new URLSearchParams({ deviceId: devId, from: queryFrom, to: queryTo });
+      const response = await fetchOrThrow(`/api/positions?${query.toString()}`);
+      const data = await response.json();
+      setIndex(0);
+      setPositions(Array.isArray(data) ? data : []);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const devId = Number(searchParams.get('deviceId')) || selectedDeviceId || firstAvailableDeviceId;
+    const devId =
+      Number(searchParams.get('deviceId')) || selectedDeviceId || firstAvailableDeviceId;
     if (devId && from && to) {
       setSelectedDeviceId(devId);
       fetchReplayPositions(devId, from, to);
@@ -1009,10 +1005,7 @@ const ReplayPage = () => {
     return null;
   });
 
-  const { chapters, parkedChapters } = useMemo(
-    () => buildReplayChapters(positions),
-    [positions],
-  );
+  const { chapters, parkedChapters } = useMemo(() => buildReplayChapters(positions), [positions]);
 
   useEffect(() => {
     if (playing && positions.length > 0) {
@@ -1123,16 +1116,12 @@ const ReplayPage = () => {
   const compass = getCompassCardinal(currentPosition?.course);
   const rawPower =
     currentPosition?.attributes?.power ??
-    (currentPosition?.attributes?.io7 != null
-      ? Number(currentPosition.attributes.io7) / 10
-      : null);
+    (currentPosition?.attributes?.io7 != null ? Number(currentPosition.attributes.io7) / 10 : null);
   const voltage = rawPower != null && Number.isFinite(Number(rawPower)) ? Number(rawPower) : null;
   const ignition = Boolean(currentPosition?.attributes?.ignition);
   const rawStatus = currentPosition?.attributes?.status;
   const isFuelCut =
-    rawStatus != null &&
-    !Number.isNaN(Number(rawStatus)) &&
-    (Number(rawStatus) & 0x08000000) === 0;
+    rawStatus != null && !Number.isNaN(Number(rawStatus)) && (Number(rawStatus) & 0x08000000) === 0;
   const satCount = currentPosition?.attributes?.sat ?? currentPosition?.attributes?.io5 ?? null;
 
   const seekBy = useCallback(
@@ -1410,9 +1399,7 @@ const ReplayPage = () => {
                               {`${speedNumeric} ${speedUnitStr}`}
                             </span>
                             <span className={classes.cellBadge}>
-                              {isCurrentlyAtRest
-                                ? 'Stationary'
-                                : `${compass.arrow} ${compass.dir}`}
+                              {isCurrentlyAtRest ? 'Stationary' : `${compass.arrow} ${compass.dir}`}
                             </span>
                           </div>
                         </div>

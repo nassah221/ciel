@@ -28,7 +28,6 @@ import useSettingsStyles from './common/useSettingsStyles';
 import QrCodeDialog from '../common/components/QrCodeDialog';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 
-
 const VEHICLE_ICON_OPTIONS = [
   { id: 'navigation', label: 'Navigation' },
   { id: 'car', label: 'Car' },
@@ -242,9 +241,10 @@ const DevicePage = () => {
                 data={deviceCategories
                   .map((category) => ({
                     id: category,
-                    name: t(`category${category.replace(/^\w/, (c) => c.toUpperCase())}`),
+                    name:
+                      t(`category${category.replace(/^\w/, (c) => c.toUpperCase())}`) || category,
                   }))
-                  .sort((a, b) => a.name.localeCompare(b.name))}
+                  .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))}
                 label={t('deviceCategory')}
               />
               <SelectField
