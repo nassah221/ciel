@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  useMediaQuery,
   Select,
   MenuItem,
   FormControl,
@@ -7,7 +8,6 @@ import {
   TextField,
   Link,
   Alert,
-  Typography,
   IconButton,
   Tooltip,
 } from '@mui/material';
@@ -15,12 +15,12 @@ import CountryFlag from 'react-country-flag';
 import { makeStyles } from 'tss-react/mui';
 import VpnLockIcon from '@mui/icons-material/VpnLock';
 import QrCode2Icon from '@mui/icons-material/QrCode2';
+import { useTheme } from '@mui/material/styles';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { sessionActions } from '../store';
 import { useLocalization, useTranslation } from '../common/components/LocalizationProvider';
 import LoginLayout from './LoginLayout';
-import OtpCodeInput from './OtpCodeInput';
 import usePersistedState from '../common/util/usePersistedState';
 import {
   generateLoginToken,
@@ -28,7 +28,7 @@ import {
   nativeEnvironment,
   nativePostMessage,
 } from '../common/components/NativeInterface';
-import { authFetch, fetchAuthStatus } from '../common/util/authApi';
+import LogoImage from './LogoImage';
 import { useCatch } from '../reactHelper';
 import QrCodeDialog from '../common/components/QrCodeDialog';
 import PasswordField from '../common/components/PasswordField';
@@ -38,7 +38,6 @@ const useStyles = makeStyles()((theme) => ({
     position: 'fixed',
     top: theme.spacing(2),
     right: theme.spacing(2),
-    zIndex: 2,
     display: 'flex',
     flexDirection: 'row',
     gap: theme.spacing(1),
@@ -48,45 +47,15 @@ const useStyles = makeStyles()((theme) => ({
     flexDirection: 'column',
     gap: theme.spacing(2),
   },
-  header: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: theme.spacing(0.5),
-  },
-  title: {
-    fontSize: '1.25rem',
-    fontWeight: 800,
-    letterSpacing: '-0.02em',
-    color: theme.tokens.text.primary,
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontSize: '0.8125rem',
-    color: theme.tokens.text.secondary,
-    textAlign: 'center',
-  },
-  error: {
-    fontSize: '0.8125rem',
-    color: theme.tokens.crimson.text,
-    textAlign: 'center',
-  },
-  footer: {
+  extraContainer: {
     display: 'flex',
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: theme.spacing(3),
-    marginTop: theme.spacing(1),
+    gap: theme.spacing(4),
+    marginTop: theme.spacing(2),
   },
-  secondaryRow: {
-    display: 'flex',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: theme.spacing(-1),
-  },
-  action: {
-    height: 42,
-    borderRadius: 999,
+  registerButton: {
+    minWidth: 'unset',
   },
   link: {
     cursor: 'pointer',
@@ -100,6 +69,7 @@ const LoginPage = () => {
   const { classes } = useStyles();
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const theme = useTheme();
   const t = useTranslation();
 
   const { languages, language, setLocalLanguage } = useLocalization();
@@ -109,17 +79,11 @@ const LoginPage = () => {
     name: values[1].name,
   }));
 
-  const [step, setStep] = useState('credentials');
   const [failed, setFailed] = useState(false);
-  const [mailFailed, setMailFailed] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
 
   const [email, setEmail] = usePersistedState('loginEmail', '');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [maskedEmail, setMaskedEmail] = useState('');
-  const [authStatus, setAuthStatus] = useState(null);
   const [showServerTooltip, setShowServerTooltip] = useState(false);
   const [showQr, setShowQr] = useState(false);
 
@@ -134,48 +98,15 @@ const LoginPage = () => {
   const openIdForced = useSelector(
     (state) => state.session.server.openIdEnabled && state.session.server.openIdForce,
   );
+  const [codeEnabled, setCodeEnabled] = useState(false);
 
   const [announcementShown, setAnnouncementShown] = useState(false);
   const announcement = useSelector((state) => state.session.server.announcement);
 
-  const showRegister = registrationEnabled || authStatus?.registrationEnabled;
-
-  useEffect(() => {
-    fetchAuthStatus().then(setAuthStatus);
-  }, []);
-
-  useEffect(() => {
-    if (!cooldown) {
-      return undefined;
-    }
-    const timer = setInterval(() => setCooldown((value) => Math.max(0, value - 1)), 1000);
-    return () => clearInterval(timer);
-  }, [cooldown]);
-
-  const sendLoginCode = async (targetEmail, targetPassword) => {
-    setSending(true);
-    setMailFailed(false);
-    try {
-      const result = await authFetch('/api/auth/login-code', {
-        method: 'POST',
-        body: { email: targetEmail, password: targetPassword },
-      });
-      setMaskedEmail(result.maskedEmail || '');
-      setCooldown(25);
-    } catch {
-      // Best effort: an authenticator app code still works on this screen.
-      setMailFailed(true);
-    } finally {
-      setSending(false);
-    }
-  };
-
   const handlePasswordLogin = async (event) => {
     event.preventDefault();
     setFailed(false);
-    const codeStep = step === 'code';
-    const formEl =
-      event.currentTarget?.tagName === 'FORM' ? event.currentTarget : event.target?.closest?.('form');
+    const formEl = event.currentTarget?.tagName === 'FORM' ? event.currentTarget : event.target?.closest?.('form');
     const effectiveEmail =
       email || formEl?.elements?.username?.value || formEl?.elements?.email?.value || '';
     const effectivePassword = password || formEl?.elements?.password?.value || '';
@@ -183,7 +114,7 @@ const LoginPage = () => {
       const query = `email=${encodeURIComponent(effectiveEmail)}&password=${encodeURIComponent(effectivePassword)}`;
       const response = await fetch('/api/session', {
         method: 'POST',
-        body: new URLSearchParams(code && codeStep ? `${query}&code=${code}` : query),
+        body: new URLSearchParams(code.length ? `${query}&code=${code}` : query),
       });
       if (response.ok) {
         const user = await response.json();
@@ -192,34 +123,15 @@ const LoginPage = () => {
         const target = window.sessionStorage.getItem('postLogin') || '/';
         window.sessionStorage.removeItem('postLogin');
         navigate(target, { replace: true });
-      } else if (
-        !codeStep &&
-        response.status === 401 &&
-        response.headers.get('WWW-Authenticate') === 'TOTP'
-      ) {
-        setCode('');
-        setStep('code');
-        // Autofill can leave state behind the DOM values; the resend/verify step reads state.
-        setEmail(effectiveEmail);
-        setPassword(effectivePassword);
-        sendLoginCode(effectiveEmail, effectivePassword);
+      } else if (response.status === 401 && response.headers.get('WWW-Authenticate') === 'TOTP') {
+        setCodeEnabled(true);
       } else {
         throw Error(await response.text());
       }
     } catch {
       setFailed(true);
-      if (!codeStep) {
-        setPassword('');
-      }
+      setPassword('');
     }
-  };
-
-  const handleBackToCredentials = () => {
-    setStep('credentials');
-    setCode('');
-    setFailed(false);
-    setMailFailed(false);
-    setCooldown(0);
   };
 
   const handleTokenLogin = useCatch(async (token) => {
@@ -296,141 +208,93 @@ const LoginPage = () => {
         action="/login"
         autoComplete="on"
       >
+        {useMediaQuery(theme.breakpoints.down('lg')) && (
+          <LogoImage color={theme.palette.primary.main} />
+        )}
         {!!announcement && !announcementShown && (
           <Alert severity="info" onClose={() => setAnnouncementShown(true)}>
             {announcement}
           </Alert>
         )}
-        {step === 'code' && (
+        {!openIdForced && (
           <>
-            <div className={classes.header}>
-              <Typography className={classes.title}>{t('loginVerifySignIn') || 'Verify sign-in'}</Typography>
-              <Typography className={classes.subtitle}>
-                {`We sent a 6-digit code to ${maskedEmail || email}. You can also use your authenticator app.`}
-              </Typography>
-            </div>
-            <OtpCodeInput value={code} onChange={setCode} />
-            {failed && (
-              <Typography className={classes.error}>Invalid or expired code, try again</Typography>
-            )}
-            {mailFailed && (
-              <Typography className={classes.error}>
-                We could not send the code, use your authenticator app
-              </Typography>
+            <TextField
+              required
+              error={failed}
+              label={t('userEmail')}
+              id="username"
+              name="username"
+              type="email"
+              value={email}
+              autoComplete="username"
+              autoFocus={!email}
+              onChange={(e) => setEmail(e.target.value)}
+              onInput={(e) => setEmail(e.target.value)}
+              helperText={failed && 'Invalid username or password'}
+            />
+            <PasswordField
+              required
+              error={failed}
+              label={t('userPassword')}
+              id="password"
+              name="password"
+              value={password}
+              autoComplete="current-password"
+              autoFocus={!!email}
+              onChange={(e) => setPassword(e.target.value)}
+              onInput={(e) => setPassword(e.target.value)}
+            />
+            {codeEnabled && (
+              <TextField
+                required
+                error={failed}
+                label={t('loginTotpCode')}
+                name="code"
+                value={code}
+                type="number"
+                autoComplete="one-time-code"
+                onChange={(e) => setCode(e.target.value)}
+              />
             )}
             <Button
               onClick={handlePasswordLogin}
               type="submit"
               variant="contained"
               color="primary"
-              className={classes.action}
-              disabled={code.length !== 6 || sending}
+              disabled={codeEnabled && !code}
             >
-              {t('loginVerifySignInAction') || 'Verify & Sign In'}
+              {t('loginLogin')}
             </Button>
-            <div className={classes.secondaryRow}>
-              <Link
-                onClick={handleBackToCredentials}
-                className={classes.link}
-                underline="none"
-                variant="caption"
-              >
-                {t('loginBackToSignIn') || '← Back to sign in'}
-              </Link>
-              <Link
-                onClick={() =>
-                  !cooldown &&
-                  !sending &&
-                  sendLoginCode(email, password)
-                }
-                className={classes.link}
-                underline="none"
-                variant="caption"
-                sx={{ opacity: cooldown ? 0.5 : 1 }}
-              >
-                {cooldown
-                  ? `${t('loginResendCode') || 'Resend code'} in ${cooldown}s`
-                  : t('loginResendCode') || 'Resend code'}
-              </Link>
-            </div>
           </>
         )}
-        {step === 'credentials' && (
-          <>
-            {!openIdForced && (
-              <>
-                <TextField
-                  required
-                  error={failed}
-                  label={t('userEmail')}
-                  id="username"
-                  name="username"
-                  type="email"
-                  value={email}
-                  autoComplete="username"
-                  autoFocus={!email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  onInput={(e) => setEmail(e.target.value)}
-                  helperText={failed && 'Invalid username or password'}
-                />
-                <PasswordField
-                  required
-                  error={failed}
-                  label={t('userPassword')}
-                  id="password"
-                  name="password"
-                  value={password}
-                  autoComplete="current-password"
-                  autoFocus={!!email}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onInput={(e) => setPassword(e.target.value)}
-                />
-                <Button
-                  onClick={handlePasswordLogin}
-                  type="submit"
-                  variant="contained"
-                  color="primary"
-                  className={classes.action}
-                >
-                  {t('loginLogin')}
-                </Button>
-              </>
-            )}
-            {openIdEnabled && (
-              <Button
-                onClick={() => handleOpenIdLogin()}
-                variant="contained"
-                color="primary"
-                className={classes.action}
+        {openIdEnabled && (
+          <Button onClick={() => handleOpenIdLogin()} variant="contained" color="primary">
+            {t('loginOpenId')}
+          </Button>
+        )}
+        {!openIdForced && (
+          <div className={classes.extraContainer}>
+            {registrationEnabled && (
+              <Link
+                onClick={() => navigate('/register')}
+                className={classes.link}
+                underline="none"
+                variant="caption"
               >
-                {t('loginOpenId')}
-              </Button>
+                {t('loginRegister')}
+              </Link>
             )}
-            {!openIdForced && (
-              <div className={classes.footer}>
-                {showRegister && (
-                  <Link
-                    onClick={() => navigate('/register')}
-                    className={classes.link}
-                    underline="none"
-                    variant="caption"
-                  >
-                    {t('loginCreateAccount') || 'Create account'}
-                  </Link>
-                )}
-                {emailEnabled && (
-                  <Link
-                    onClick={() => navigate('/reset-password')}
-                    className={classes.link}
-                    underline="none"
-                    variant="caption"
-                  >
-                    {t('loginForgotPassword') || 'Forgot password?'}
-                  </Link>
-                )}
-              </div>
+            {emailEnabled && (
+              <Link
+                onClick={() => navigate('/reset-password')}
+                className={classes.link}
+                underline="none"
+                variant="caption"
+              >
+                {t('loginReset')}
+              </Link>
             )}
-          </>
+          </div>
         )}
       </form>
       <QrCodeDialog open={showQr} onClose={() => setShowQr(false)} />
