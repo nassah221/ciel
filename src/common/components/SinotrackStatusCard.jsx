@@ -1394,19 +1394,27 @@ const SinotrackStatusCard = ({
                 {speedVal}
                 <span className={classes.metricUnit}>{speedUnitStr}</span>
               </div>
-              <span
-                className={classes.cellBadge}
-                title={`Heading ${cardinalWord} (${Math.round(position?.course || 0)}°)`}
-                aria-label={`Heading ${cardinalWord}, ${Math.round(position?.course || 0)} degrees`}
-              >
-                <span style={{ color: stateBadge.fg, fontWeight: 800 }}>{arrow}</span>
-                <span>{cardinalWord}</span>
-              </span>
+              {isMoving ? (
+                <span
+                  className={classes.cellBadge}
+                  title={`Heading ${cardinalWord} (${Math.round(position?.course || 0)}°)`}
+                  aria-label={`Heading ${cardinalWord}, ${Math.round(position?.course || 0)} degrees`}
+                >
+                  <span style={{ color: stateBadge.fg, fontWeight: 800 }}>{arrow}</span>
+                  <span>{cardinalWord}</span>
+                </span>
+              ) : (
+                <span className={classes.cellBadge} aria-label="Stationary">
+                  Stationary
+                </span>
+              )}
             </div>
             <div className={classes.cellSubLabel}>
               {topSpeedVal != null
                 ? `Top today: ${topSpeedVal} ${speedUnitStr}`
-                : `Bearing ${Math.round(position?.course || 0)}° · ${cardinalWord}`}
+                : isMoving
+                  ? `Bearing ${Math.round(position?.course || 0)}° · ${cardinalWord}`
+                  : 'Parked · No active heading'}
             </div>
           </div>
         );
@@ -1619,18 +1627,30 @@ const SinotrackStatusCard = ({
             <div className={classes.metricLabel}>Heading</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {Math.round(position?.course || 0)}
-                <span className={classes.metricUnit}>°</span>
+                {isMoving ? (
+                  <>
+                    {Math.round(position?.course || 0)}
+                    <span className={classes.metricUnit}>°</span>
+                  </>
+                ) : (
+                  '—'
+                )}
               </div>
-              <span
-                className={classes.cellBadge}
-                title={`Heading ${cardinalWord}`}
-                aria-label={`Heading ${cardinalWord}, ${Math.round(position?.course || 0)} degrees`}
-              >
-                {formatCourse(position?.course)} {cardinalWord}
-              </span>
+              {isMoving ? (
+                <span
+                  className={classes.cellBadge}
+                  title={`Heading ${cardinalWord}`}
+                  aria-label={`Heading ${cardinalWord}, ${Math.round(position?.course || 0)} degrees`}
+                >
+                  {formatCourse(position?.course)} {cardinalWord}
+                </span>
+              ) : (
+                <span className={classes.cellBadge}>Stationary</span>
+              )}
             </div>
-            <div className={classes.cellSubLabel}>Compass bearing</div>
+            <div className={classes.cellSubLabel}>
+              {isMoving ? 'Compass bearing' : 'No active heading'}
+            </div>
           </div>
         );
       }
@@ -2020,12 +2040,14 @@ const SinotrackStatusCard = ({
                           }}
                         >
                           {collapsed
-                            ? `${speedVal} ${speedUnitStr}${
-                                voltage != null ? ` · ${voltage.toFixed(1)}V` : ''
-                              } · ${
+                            ? [
+                                Number(speedVal) > 0 ? `${speedVal} ${speedUnitStr}` : null,
+                                voltage != null ? `${voltage.toFixed(1)}V` : null,
                                 position.address ||
-                                `${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}`
-                              }`
+                                  `${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}`,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')
                             : `${isFreshFix ? 'Live' : 'Updated'} · ${formatAgeShort(
                                 position.fixTime,
                               )}`}

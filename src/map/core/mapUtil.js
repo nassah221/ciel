@@ -146,8 +146,16 @@ export const prepareRouteBadgeIcon = (icon, fillHex, ringHex = '#FFFFFF', glyphH
 
 const DIRECTION_SIZE = 56;
 
-// Compass nose drawn at 12 o'clock on the medallion rim; MapLibre rotates the
-// whole sprite by the vehicle course, so it reads as part of the marker.
+const traceTeardrop = (context, center, bulbR, tipDist, tipR) => {
+  const alpha = Math.asin((bulbR - tipR) / tipDist);
+  context.beginPath();
+  context.arc(center, center - tipDist, tipR, -Math.PI + alpha, -alpha, false);
+  context.arc(center, center, bulbR, -alpha, Math.PI + alpha, false);
+  context.closePath();
+};
+
+// Unified rotating teardrop silhouette (replaces circle + detached triangle nose);
+// MapLibre rotates the base around the bulb center while the vehicle glyph layer stays upright.
 export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF') => {
   const dpr = devicePixelRatio;
   const size = DIRECTION_SIZE;
@@ -159,25 +167,65 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
 
   const context = canvas.getContext('2d');
   const center = canvas.width / 2;
+  const r = 17.5 * dpr;
+  const ring = 2.5 * dpr;
+  const tipDist = 23.5 * dpr;
+  const tipR = 2.4 * dpr;
+  const innerR = 13.0 * dpr;
 
   context.save();
   context.shadowColor = 'rgba(15, 23, 42, 0.35)';
-  context.shadowBlur = 2.5 * dpr;
-  context.shadowOffsetY = 1 * dpr;
-  context.beginPath();
-  context.moveTo(center, 3.5 * dpr);
-  context.lineTo(center - 4.5 * dpr, 10.5 * dpr);
-  context.lineTo(center + 4.5 * dpr, 10.5 * dpr);
-  context.closePath();
+  context.shadowBlur = 4 * dpr;
+  context.shadowOffsetY = 1.5 * dpr;
+  traceTeardrop(context, center, r, tipDist, tipR);
   context.fillStyle = fillHex;
   context.fill();
   context.restore();
 
   context.lineJoin = 'round';
-  context.lineWidth = 1.5 * dpr;
+  traceTeardrop(context, center, r + ring / 2 + 0.4 * dpr, tipDist, tipR + ring / 2 + 0.4 * dpr);
+  context.lineWidth = 0.75 * dpr;
+  context.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+  context.stroke();
+
+  traceTeardrop(context, center, r, tipDist, tipR);
+  context.lineWidth = ring;
   context.strokeStyle = ringHex;
   context.stroke();
 
+  // Concentric inner medallion well + ring inside the bulb for visual harmony
+  context.beginPath();
+  context.arc(center, center, innerR, 0, 2 * Math.PI);
+  context.fillStyle = 'rgba(15, 23, 42, 0.18)';
+  context.fill();
+  context.lineWidth = 1.15 * dpr;
+  context.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  context.stroke();
+
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+};
+
+export const prepareGlyphOverlay = (icon, glyphHex = '#FFFFFF') => {
+  const dpr = devicePixelRatio;
+  const size = MEDALLION_SIZE;
+  const canvas = document.createElement('canvas');
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  canvas.style.width = `${size}px`;
+  canvas.style.height = `${size}px`;
+  const context = canvas.getContext('2d');
+  if (icon) {
+    const center = canvas.width / 2;
+    const glyph = canvas.width * 0.46;
+    const opticalOffsetY = 0.75 * dpr;
+    context.drawImage(
+      canvasTintImage(icon, glyphHex),
+      center - glyph / 2,
+      center - glyph / 2 + opticalOffsetY,
+      glyph,
+      glyph,
+    );
+  }
   return context.getImageData(0, 0, canvas.width, canvas.height);
 };
 
