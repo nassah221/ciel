@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -24,6 +24,7 @@ import { useTranslation } from '../common/components/LocalizationProvider';
 import PageLayout from '../common/components/PageLayout';
 import SettingsMenu from './components/SettingsMenu';
 import useMapStyles from '../map/core/useMapStyles';
+import { loadImage, prepareMedallionIcon } from '../map/core/mapUtil';
 import { MARKER_PALETTE, mapIcons, mapIconKey } from '../map/core/preloadImages';
 import { useCatch } from '../reactHelper';
 import { sessionActions, devicesActions } from '../store';
@@ -46,14 +47,12 @@ const EXCLUDED_REGIONAL_STYLES = new Set([
 const DEFAULT_POSITION_ITEMS = ['speed', 'power', 'ignition', 'dailyDistance', 'address'];
 
 const VEHICLE_ICON_OPTIONS = [
-  { id: 'navigation', label: 'Navigation' },
   { id: 'car', label: 'Car' },
-  { id: 'taxi', label: 'Sedan' },
+  { id: 'taxi', label: 'Taxi' },
+  { id: 'van', label: 'Van' },
   { id: 'electricCar', label: 'Sport / EV' },
-  { id: 'van', label: 'SUV' },
   { id: 'truck', label: 'Truck' },
   { id: 'motorcycle', label: 'Motorcycle' },
-  { id: 'pin', label: 'Pin' },
 ];
 
 const VEHICLE_COLOR_OPTIONS = [
@@ -165,60 +164,23 @@ const PillGroup = ({ value, onChange, options }) => (
 );
 
 // The medallion the map actually draws, previewed at picker size.
-const MedallionPreview = ({ iconKey, fill }) => (
-  <Box
-    sx={{
-      position: 'relative',
-      width: 36,
-      height: 40,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
-    }}
-  >
-    <svg
-      width="36"
-      height="40"
-      viewBox="0 0 56 56"
-      aria-hidden="true"
-      style={{
-        position: 'absolute',
-        inset: 0,
-        width: '100%',
-        height: '100%',
-        filter: 'drop-shadow(0 1px 2.5px rgba(15, 23, 42, 0.35))',
-      }}
-    >
-      <path
-        d="M 25.95 3.25 A 2.4 2.4 0 0 1 30.05 3.25 L 42.99 18.89 A 17.5 17.5 0 1 1 13.01 18.89 Z"
-        fill={fill}
-        stroke="#FFFFFF"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-      />
-      <circle
-        cx="28"
-        cy="28"
-        r="13"
-        fill="rgba(15, 23, 42, 0.18)"
-        stroke="rgba(255, 255, 255, 0.55)"
-        strokeWidth="1.15"
-      />
-    </svg>
-    <img
-      src={mapIcons[mapIconKey(iconKey)]}
-      alt=""
-      style={{
-        position: 'relative',
-        width: 16,
-        height: 16,
-        marginTop: 0.5,
-        filter: 'brightness(0) invert(1)',
-      }}
-    />
-  </Box>
-);
+const MedallionPreview = ({ iconKey, fill }) => {
+  const canvasRef = useRef(null);
+  useEffect(() => {
+    let active = true;
+    loadImage(mapIcons[mapIconKey(iconKey)]).then((icon) => {
+      if (!active || !canvasRef.current) return;
+      const imageData = prepareMedallionIcon(icon, fill);
+      canvasRef.current.width = imageData.width;
+      canvasRef.current.height = imageData.height;
+      canvasRef.current.getContext('2d').putImageData(imageData, 0, 0);
+    });
+    return () => {
+      active = false;
+    };
+  }, [iconKey, fill]);
+  return <canvas ref={canvasRef} style={{ width: 38, height: 38, flexShrink: 0 }} />;
+};
 
 const PreferencesPage = () => {
   const { classes } = useSettingsStyles();
@@ -296,7 +258,8 @@ const PreferencesPage = () => {
     persist({ activeMapStyles: next.join(',') });
   };
 
-  const currentIcon = attributes.vehicleIcon || device?.category || 'car';
+  const rawIcon = attributes.vehicleIcon || device?.category || 'car';
+  const currentIcon = VEHICLE_ICON_OPTIONS.some((o) => o.id === rawIcon) ? rawIcon : 'car';
   const currentColor = attributes.vehicleColor || 'auto';
   const activeFill = MARKER_PALETTE[currentColor]?.fill || MARKER_PALETTE.info.fill;
 
@@ -451,14 +414,12 @@ const PreferencesPage = () => {
                 <Box
                   sx={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                     gap: 1,
                   }}
                 >
                   {VEHICLE_ICON_OPTIONS.map((option) => {
-                    const selected =
-                      currentIcon === option.id ||
-                      (option.id === 'pin' && currentIcon === 'default');
+                    const selected = currentIcon === option.id;
                     return (
                       <Box
                         key={option.id}
