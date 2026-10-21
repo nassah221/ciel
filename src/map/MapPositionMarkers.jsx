@@ -48,10 +48,11 @@ const MapPositionMarkers = ({
         showDirection = false;
         break;
       case 'all':
-        showDirection = moving || position.course > 0;
+        showDirection = true;
         break;
       default:
-        showDirection = (selectedPosition?.id === position.id && position.course > 0) || moving;
+        showDirection =
+          selectedPosition?.id === position.id || position.deviceId === selectedDeviceId || moving;
         break;
     }
     const getDynamicColor = () => {
@@ -72,13 +73,15 @@ const MapPositionMarkers = ({
     };
     const color = getDynamicColor();
     const iconCategory = vehicleIconPref || device.category || 'car';
+    const key = mapIconKey(iconCategory);
     const titles = { name: device.name, fixTime: formatTime(position.fixTime, 'seconds') };
     return {
       id: position.id,
       deviceId: position.deviceId,
       latitude: position.latitude,
       longitude: position.longitude,
-      image: `${mapIconKey(iconCategory)}-${color}`,
+      image: showDirection ? `glyph-${key}` : `${key}-${color}`,
+      directionImage: `direction-${color}`,
       title: titles[titleField || 'name'],
       rotation: position.course,
       direction: showDirection,

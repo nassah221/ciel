@@ -168,22 +168,54 @@ const PillGroup = ({ value, onChange, options }) => (
 const MedallionPreview = ({ iconKey, fill }) => (
   <Box
     sx={{
-      width: 34,
-      height: 34,
-      borderRadius: '50%',
-      backgroundColor: fill,
-      border: '2px solid #FFFFFF',
-      boxShadow: '0 1px 3px rgba(15, 23, 42, 0.35)',
+      position: 'relative',
+      width: 36,
+      height: 40,
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
     }}
   >
+    <svg
+      width="36"
+      height="40"
+      viewBox="0 0 56 56"
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        filter: 'drop-shadow(0 1px 2.5px rgba(15, 23, 42, 0.35))',
+      }}
+    >
+      <path
+        d="M 25.95 3.25 A 2.4 2.4 0 0 1 30.05 3.25 L 42.99 18.89 A 17.5 17.5 0 1 1 13.01 18.89 Z"
+        fill={fill}
+        stroke="#FFFFFF"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+      <circle
+        cx="28"
+        cy="28"
+        r="13"
+        fill="rgba(15, 23, 42, 0.18)"
+        stroke="rgba(255, 255, 255, 0.55)"
+        strokeWidth="1.15"
+      />
+    </svg>
     <img
       src={mapIcons[mapIconKey(iconKey)]}
       alt=""
-      style={{ width: 19, height: 19, filter: 'brightness(0) invert(1)' }}
+      style={{
+        position: 'relative',
+        width: 16,
+        height: 16,
+        marginTop: 0.5,
+        filter: 'brightness(0) invert(1)',
+      }}
     />
   </Box>
 );

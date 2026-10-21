@@ -4,6 +4,7 @@ import {
   prepareMedallionIcon,
   prepareRouteBadgeIcon,
   prepareDirectionPointer,
+  prepareGlyphOverlay,
   prepareRouteChevron,
 } from './mapUtil';
 
@@ -139,6 +140,9 @@ export default async () => {
   const background = await loadImage(backgroundSvg);
   mapImages.background = await prepareIcon(background);
   mapImages.direction = prepareDirectionPointer();
+  Object.entries(MARKER_PALETTE).forEach(([color, palette]) => {
+    mapImages[`direction-${color}`] = prepareDirectionPointer(palette.fill, palette.ring);
+  });
   mapImages['route-chevron'] = prepareRouteChevron();
 
   const icons = {};
@@ -150,6 +154,9 @@ export default async () => {
 
   Object.entries(icons).forEach(([key, icon]) => {
     const badge = ROUTE_BADGES[key];
+    if (!badge) {
+      mapImages[`glyph-${key}`] = prepareGlyphOverlay(icon, '#FFFFFF');
+    }
     Object.entries(MARKER_PALETTE).forEach(([color, palette]) => {
       mapImages[`${key}-${color}`] = badge
         ? prepareRouteBadgeIcon(icon, badge)

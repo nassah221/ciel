@@ -46,44 +46,7 @@ const MapMarkers = ({
     map.easeTo({ center: feature.geometry.coordinates, zoom });
   }, []);
 
-  const layers = [
-    {
-      type: 'symbol',
-      filter: ['!has', 'point_count'],
-      layout: showTitles
-        ? {
-            'icon-image': '{image}',
-            'icon-size': iconScale,
-            'icon-allow-overlap': true,
-            'text-field': '{title}',
-            'text-allow-overlap': true,
-            'text-anchor': 'bottom',
-            'text-offset': [0, -2.35 * iconScale],
-            'text-font': findFonts(map),
-            'text-size': 12,
-            'symbol-sort-key': ['get', 'id'],
-          }
-        : {
-            'icon-image': '{image}',
-            'icon-size': iconScale,
-            'icon-allow-overlap': true,
-            'symbol-sort-key': ['get', 'id'],
-          },
-      ...(showTitles
-        ? {
-            paint: {
-              'text-color': theme.tokens.text.primary,
-              'text-halo-color': theme.tokens.surface.deck,
-              'text-halo-width': 2,
-              'text-halo-blur': 0.5,
-            },
-          }
-        : {}),
-      ...(onClick
-        ? { on: { mouseenter: onMouseEnter, mouseleave: onMouseLeave, click: onMarkerClick } }
-        : {}),
-    },
-  ];
+  const layers = [];
 
   if (direction) {
     layers.push({
@@ -91,14 +54,55 @@ const MapMarkers = ({
       type: 'symbol',
       filter: ['all', ['!has', 'point_count'], ['==', 'direction', true]],
       layout: {
-        'icon-image': 'direction',
+        'icon-image': '{directionImage}',
         'icon-size': iconScale,
         'icon-allow-overlap': true,
         'icon-rotate': ['get', 'rotation'],
         'icon-rotation-alignment': 'map',
+        'symbol-sort-key': ['get', 'id'],
       },
+      ...(onClick
+        ? { on: { mouseenter: onMouseEnter, mouseleave: onMouseLeave, click: onMarkerClick } }
+        : {}),
     });
   }
+
+  layers.push({
+    type: 'symbol',
+    filter: ['!has', 'point_count'],
+    layout: showTitles
+      ? {
+          'icon-image': '{image}',
+          'icon-size': iconScale,
+          'icon-allow-overlap': true,
+          'text-field': '{title}',
+          'text-allow-overlap': true,
+          'text-anchor': 'bottom',
+          'text-offset': [0, -2.35 * iconScale],
+          'text-font': findFonts(map),
+          'text-size': 12,
+          'symbol-sort-key': ['get', 'id'],
+        }
+      : {
+          'icon-image': '{image}',
+          'icon-size': iconScale,
+          'icon-allow-overlap': true,
+          'symbol-sort-key': ['get', 'id'],
+        },
+    ...(showTitles
+      ? {
+          paint: {
+            'text-color': theme.tokens.text.primary,
+            'text-halo-color': theme.tokens.surface.deck,
+            'text-halo-width': 2,
+            'text-halo-blur': 0.5,
+          },
+        }
+      : {}),
+    ...(onClick
+      ? { on: { mouseenter: onMouseEnter, mouseleave: onMouseLeave, click: onMarkerClick } }
+      : {}),
+  });
 
   if (cluster) {
     layers.push({
@@ -135,7 +139,16 @@ const MapMarkers = ({
     data: {
       type: 'FeatureCollection',
       features: markers.map(
-        ({ latitude, longitude, image, title, rotation, direction: showDirection, ...rest }) => ({
+        ({
+          latitude,
+          longitude,
+          image,
+          directionImage,
+          title,
+          rotation,
+          direction: showDirection,
+          ...rest
+        }) => ({
           type: 'Feature',
           geometry: {
             type: 'Point',
@@ -144,6 +157,7 @@ const MapMarkers = ({
           properties: {
             ...rest,
             image: image || 'default-neutral',
+            directionImage: directionImage || 'direction',
             title: title || '',
             rotation: rotation || 0,
             direction: showDirection || false,
