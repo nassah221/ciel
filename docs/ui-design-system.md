@@ -173,6 +173,21 @@ it drops hover-only `filter` bumps and resets hover backgrounds on the MUI shell
 otherwise go see-through while latched). Tap focus rings are suppressed with
 `:focus:not(:focus-visible)`, so keyboard focus keeps its visible ring.
 
+#### 8. Shared Page & Card-Stack Spacing (`public/styles.css` & `useSettingsStyles.js`)
+
+Every non-map page (`CombinedReportPage`, `PreferencesPage`, `CommandDevicePage`, `NotificationsPage`, `UserPage`) shares one layout contract via CSS custom properties in `public/styles.css` (`.page-scroll-shell`, `.page-card-stack`, `.card-stack`) and `useSettingsStyles.js`:
+
+| Variable | Mobile (`<600px`) | Desktop (`>=600px`) | Purpose |
+|---|---|---|---|
+| `--page-max-width` | `680px` | `680px` | Centered column max width |
+| `--page-pad-x` | `14px` | `20px` | Left/right outer padding |
+| `--page-pad-top` | `14px` | `14px` | Top padding below sub-nav |
+| `--page-pad-bottom` | `24px` | `24px` | Breathing room above bottom nav |
+| `--card-gap` | `12px` | `12px` | Uniform vertical gap between every sibling card |
+| `--card-radius` | `16px` | `16px` | Rounded card & `MuiAccordion` corner radius |
+
+**Ban:** never allow `MuiAccordion`'s default `.Mui-expanded { margin: 16px 0 }` or ad-hoc per-card `marginBottom` to vary card-to-card spacing. `components.js` forces `MuiAccordion.root` `margin: '0 !important'` in both collapsed and expanded states so flex `gap: var(--card-gap)` (`12px`) is the sole spacing authority.
+
 ## 2. Lively GPU-Composited Animations & Touch Physics
 Every interactive surface must feel physically connected—nothing pops in or out abruptly:
 - **Tactile Press Feedback (`public/styles.css`):** `transform: scale(0.95)` over `150ms cubic-bezier(0.22, 1, 0.36, 1)`.
@@ -218,6 +233,10 @@ Every interactive surface must feel physically connected—nothing pops in or ou
   - Tapping any Trip, Stop, or Event card unfolds an **inline Map Sub-Container inside the card** (`grid-template-rows: 0fr -> 1fr` with `requestAnimationFrame` `map.resize()`).
   - Two-stage non-blocking loading + `reportCache.js` (`sessionStorage` + memory SWR cache) renders cached reports in `0ms`.
   - The 4 Summary Well values are **peers**: all four use `text.primary`. The accent is reserved for interactive/selected state, never for one unexplained value among siblings.
+  - **Unified Header & Calendar UX (`CombinedReportPage.jsx`, `ReplayPage.jsx`, `M3DatePickerModal.jsx`):**
+    - Row 1 matches Replay (`[ My Passo ]` on left, `[ ‹ | Tue, Oct 20 | › ]` stepper on right + CSV export).
+    - Row 2 renders 5 single-line quick-filter pills (`Today | Yesterday | Last 7 days | Last Month | Custom`). Stepping `<` / `>` from `Today` automatically moves the tonal highlight to `Yesterday` (and clears both when stepping further back) so `Today` / `Yesterday` is never contradicted by the date label.
+    - Tapping the date label or `Custom` opens `M3DatePickerModal` (supporting `mode="single"` in Replay and `mode="range"` in Reports).
 
 ## 4. The Map (`src/map/`)
 
@@ -267,3 +286,20 @@ Rules:
 The Speed cell's heading badge shows the **full cardinal word** (`↓ South`), not a lone `S` —
 a single letter at badge size is unreadable and means nothing to anyone who has not memorised
 compass notation. The badge also carries `title` / `aria-label` with the word and the bearing.
+
+### 4.4 Deterministic 4-Tier Map Layer Hierarchy & Hued Vehicle Medallions (`useMapLayer.js`, `mapUtil.js`, `preloadImages.js`)
+
+MapLibre GL layers are inserted deterministically via `layerGroup` ordering in `useMapLayer.js` regardless of async mount timing:
+
+| Tier | `layerGroup` | Component | Visual Spec |
+|---|---|---|---|
+| `1` (Bottom) | `'route-line'` | `MapRoutePath.js` | Dark outer casing (`width + 2.5px`) + `NaN`-safe 3-stop speed gradient (`Ocean Blue #0284C7` → `Sky Cyan #38BDF8` → `Emerald #10B981`) |
+| `2` | `'route-points'` | `MapRoutePoints.jsx` | Filled navigation delta arrowheads (`prepareRouteChevron`, dark casing + white fill) centered on segment midpoints using true segment bearing (`segmentBearing(a, b)`) and cleared within `28m` of Start/Finish |
+| `3` | `'markers'` | `MapMarkers.js` | Dedicated `Start` (`Emerald #059669` medallion + white flag) and `Finish` (`Crimson #E11D48` medallion + white flag) badges |
+| `4` (Top) | `'vehicle'` | `MapPositionMarkers.jsx` | High-contrast hued vehicle medallion (`2.5px` white ring + `0.75px` dark outer hairline + white directional nose pointer + theme-aware label halo) |
+
+- **Customizable Vehicle Icon & Hue (`PreferencesPage.jsx` → `Vehicle` card):**
+  - 8 clean top-down/profile vector glyphs (`Navigation` delta, `Car`, `Sedan`, `EV`, `SUV`, `Truck`, `Moto`, `Pin`) + horizontal circular color swatches (`Auto` split Ocean Blue / Moving Emerald, `Ocean Blue`, `Cobalt`, `Emerald`, `Amber`, `Crimson`), synced immediately to `device.category` and `device.attributes.deviceColor` with zero Save/Cancel flow.
+- **Service Worker Cache Eviction (`PreferencesPage.jsx`, `UpdateController.jsx`):**
+  - `UpdateController.jsx` calls `swRegistration.update()` immediately on registration in addition to periodic checks.
+  - `Reload UI` in `PreferencesPage.jsx` unregisters all active Service Workers (`navigator.serviceWorker.getRegistrations()`) and purges `window.caches` before calling `window.location.replace(...)` so stale Workbox precaches can never trap a mobile client.
