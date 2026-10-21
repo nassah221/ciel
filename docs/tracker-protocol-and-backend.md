@@ -70,3 +70,25 @@
   ssh root@<host> 'chmod +x /root/traccar-fuel-scheduler.py && systemctl daemon-reload && systemctl enable --now traccar-fuel-scheduler'
   ```
   `EnvironmentFile=-/root/traccar/.env`, `Restart=always`, `RestartSec=5`. Logs: `journalctl -u traccar-fuel-scheduler -f`.
+
+## 5. 60-Day Tracker History Retention (`deploy/scripts/traccar-history-retention.py`)
+
+- **Why a dedicated retention job is required:** Traccar 6.x removed `database.historyDays` from `Keys.java` (`TaskClearHistory` no longer exists). Without scheduled pruning, `TC_POSITIONS` (~8.3k rows/day across 5 vehicles), `TC_EVENTS`, and `/root/traccar/logs/tracker-server.log.YYYYMMDD` grow unbounded.
+- **Runtime (`deploy/scripts/traccar-history-retention.py`, Python 3.12 stdlib only):**
+  - Runs daily at `03:15 UTC` via `traccar-history-retention.timer` (`--days 60` default; supports `--dry-run` and `--self-test`).
+  - **Positions (`DELETE /api/positions` + H2 SQL):** Prunes positions older than 60 days while enforcing the **`tc_devices.positionId` safety guard**:
+    - Over REST: clamps `to = min(cutoff, lastPosition.fixTime - 1s)` per device so a parked/offline vehicle (> 60 days without a new GPS fix) never has its `tc_devices.positionId` row deleted and never vanishes from `GET /api/positions` on the live map.
+    - Over H2 SQL (`DELETE FROM TC_POSITIONS WHERE FIXTIME < cutoff AND ID NOT IN (SELECT POSITIONID FROM TC_DEVICES WHERE POSITIONID IS NOT NULL)`): guards `POSITIONID` directly at the database level.
+  - **Events (`TC_EVENTS`):** Traccar 6.16 has no `DELETE /api/events` REST endpoint. With `<entry key="database.url">jdbc:h2:./data/database;AUTO_SERVER=TRUE</entry>` in `conf/traccar.xml`, the script invokes H2's `org.h2.tools.Shell` inside the running `traccar` container to delete `TC_EVENTS` older than 60 days while preserving `SELECT MAX(ID) FROM TC_EVENTS WHERE TYPE = 'commandResult' GROUP BY DEVICEID` so live `RCONF` hydration in `SinotrackCommandPanel` never loses a vehicle's last hardware config snapshot. (`TC_ACTIONS` audit rows are left untouched; note that H2 reuses freed pages in-place within `database.mv.db` rather than shrinking the file on disk after `DELETE`.)
+- **Self-test & Dry-run:**
+  ```sh
+  python3 deploy/scripts/traccar-history-retention.py --self-test
+  python3 deploy/scripts/traccar-history-retention.py --days 60 --dry-run
+  ```
+- **Deploy / enable timer:**
+  ```sh
+  scp deploy/scripts/traccar-history-retention.py      root@<host>:/root/traccar-history-retention.py
+  scp deploy/scripts/traccar-history-retention.service root@<host>:/etc/systemd/system/traccar-history-retention.service
+  scp deploy/scripts/traccar-history-retention.timer   root@<host>:/etc/systemd/system/traccar-history-retention.timer
+  ssh root@<host> 'chmod +x /root/traccar-history-retention.py && systemctl daemon-reload && systemctl enable --now traccar-history-retention.timer'
+  ```

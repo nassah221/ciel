@@ -45,6 +45,9 @@ scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/tc-cmd.sh" "$SSH_HOST:/root/tc-cmd.sh"
 scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-analyze.py" "$SSH_HOST:/root/traccar-analyze.py"
 scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/sinotrack-tee.service" "$SSH_HOST:/etc/systemd/system/sinotrack-tee.service"
 scp $SSH_OPTS "$REPO_ROOT/deploy/bootstrap-traccar-config.py" "$SSH_HOST:$REMOTE_DIR/bootstrap-traccar-config.py"
+scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-history-retention.py" "$SSH_HOST:/root/traccar-history-retention.py"
+scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-history-retention.service" "$SSH_HOST:/etc/systemd/system/traccar-history-retention.service"
+scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-history-retention.timer" "$SSH_HOST:/etc/systemd/system/traccar-history-retention.timer"
 
 echo "==> 3. Rendering conf/traccar.xml with TRACCAR_PUSH_KEY..."
 sed "s|\${TRACCAR_PUSH_KEY}|${TRACCAR_PUSH_KEY:-}|g" "$REPO_ROOT/deploy/traccar.xml.example" \
@@ -52,7 +55,7 @@ sed "s|\${TRACCAR_PUSH_KEY}|${TRACCAR_PUSH_KEY:-}|g" "$REPO_ROOT/deploy/traccar.
 
 echo "==> 4. Extracting stock web UI (if needed) and starting Traccar container..."
 ssh $SSH_OPTS "$SSH_HOST" "
-  chmod +x $REMOTE_DIR/toggle-web.sh /root/sinotrack-tee.py /root/tc-cmd.sh /root/traccar-analyze.py
+  chmod +x $REMOTE_DIR/toggle-web.sh /root/sinotrack-tee.py /root/tc-cmd.sh /root/traccar-analyze.py /root/traccar-history-retention.py
   if [ -z \"\$(ls -A $REMOTE_DIR/web-stock 2>/dev/null)\" ]; then
     docker pull traccar/traccar:latest
     cid=\$(docker create traccar/traccar:latest)
@@ -74,7 +77,7 @@ ssh $SSH_OPTS "$SSH_HOST" "
   done
   python3 $REMOTE_DIR/bootstrap-traccar-config.py
   systemctl daemon-reload
-  systemctl enable --now sinotrack-tee.service
+  systemctl enable --now sinotrack-tee.service traccar-history-retention.timer
 "
 
 echo "==> VPS bootstrap complete!"

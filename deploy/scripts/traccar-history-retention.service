@@ -1,0 +1,11 @@
+[Unit]
+Description=Traccar 60-Day Tracker History Retention
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/root/traccar/.env
+ExecStart=/usr/bin/python3 /root/traccar-history-retention.py --days 60
+StandardOutput=journal
+StandardError=journal
