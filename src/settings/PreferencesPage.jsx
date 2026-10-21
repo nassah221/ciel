@@ -268,9 +268,9 @@ const PreferencesPage = () => {
   const currentColor = attributes.vehicleColor || 'auto';
   const activeFill = MARKER_PALETTE[currentColor]?.fill || MARKER_PALETTE.info.fill;
 
-  const positionItems = (
-    attributes.positionItems?.split(',') || DEFAULT_POSITION_ITEMS
-  ).filter(Boolean);
+  const positionItems = (attributes.positionItems?.split(',') || DEFAULT_POSITION_ITEMS).filter(
+    Boolean,
+  );
   const togglePositionItem = (id) => {
     const next = positionItems.includes(id)
       ? positionItems.filter((item) => item !== id)
@@ -336,8 +336,20 @@ const PreferencesPage = () => {
                 borderRadius: 999,
                 '&::after': { content: '""', position: 'absolute', inset: '-4px 0' },
               }}
-              onClick={() => {
-                window.location.href = `/?v=${Date.now()}`;
+              onClick={async () => {
+                try {
+                  if ('serviceWorker' in navigator) {
+                    const registrations = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(registrations.map((r) => r.unregister()));
+                  }
+                  if ('caches' in window) {
+                    const keys = await window.caches.keys();
+                    await Promise.all(keys.map((k) => window.caches.delete(k)));
+                  }
+                } catch {
+                  // ignore
+                }
+                window.location.replace(`/?v=${Date.now()}`);
               }}
             >
               Reload UI
@@ -405,65 +417,65 @@ const PreferencesPage = () => {
               </AccordionSummary>
               <AccordionDetails className={classes.details}>
                 <Box
-                    sx={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-                      gap: 1,
-                    }}
-                  >
-                    {VEHICLE_ICON_OPTIONS.map((option) => {
-                      const selected =
-                        currentIcon === option.id ||
-                        (option.id === 'pin' && currentIcon === 'default');
-                      return (
-                        <Box
-                          key={option.id}
-                          component="button"
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() =>
-                            persist(
-                              { vehicleIcon: option.id },
-                              device && { ...device, category: option.id },
-                            )
-                          }
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                    gap: 1,
+                  }}
+                >
+                  {VEHICLE_ICON_OPTIONS.map((option) => {
+                    const selected =
+                      currentIcon === option.id ||
+                      (option.id === 'pin' && currentIcon === 'default');
+                    return (
+                      <Box
+                        key={option.id}
+                        component="button"
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          persist(
+                            { vehicleIcon: option.id },
+                            device && { ...device, category: option.id },
+                          )
+                        }
+                        sx={{
+                          appearance: 'none',
+                          cursor: 'pointer',
+                          fontFamily: 'inherit',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 0.75,
+                          py: 1.25,
+                          px: 0.5,
+                          minHeight: 80,
+                          borderRadius: 3,
+                          border: selected
+                            ? `1.5px solid ${tok.accent.border}`
+                            : `1px solid ${tok.hairline}`,
+                          backgroundColor: selected ? tok.accent.soft : tok.surface.subtle,
+                          transition: 'all 150ms ease',
+                        }}
+                      >
+                        <MedallionPreview iconKey={option.id} fill={activeFill} />
+                        <Typography
+                          variant="caption"
                           sx={{
-                            appearance: 'none',
-                            cursor: 'pointer',
-                            fontFamily: 'inherit',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 0.75,
-                            py: 1.25,
-                            px: 0.5,
-                            minHeight: 80,
-                            borderRadius: 3,
-                            border: selected
-                              ? `1.5px solid ${tok.accent.border}`
-                              : `1px solid ${tok.hairline}`,
-                            backgroundColor: selected ? tok.accent.soft : tok.surface.subtle,
-                            transition: 'all 150ms ease',
+                            fontWeight: selected ? 700 : 600,
+                            fontSize: '0.7rem',
+                            lineHeight: 1.15,
+                            textAlign: 'center',
+                            color: selected ? tok.accent.text : 'text.primary',
                           }}
                         >
-                          <MedallionPreview iconKey={option.id} fill={activeFill} />
-                          <Typography
-                            variant="caption"
-                            sx={{
-                              fontWeight: selected ? 700 : 600,
-                              fontSize: '0.7rem',
-                              lineHeight: 1.15,
-                              textAlign: 'center',
-                              color: selected ? tok.accent.text : 'text.primary',
-                            }}
-                          >
-                            {option.label}
-                          </Typography>
-                        </Box>
-                      );
-                    })}
-                  </Box>
+                          {option.label}
+                        </Typography>
+                      </Box>
+                    );
+                  })}
+                </Box>
                 <Box
                   role="radiogroup"
                   aria-label="Vehicle pointer color"

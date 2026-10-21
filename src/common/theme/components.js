@@ -68,14 +68,10 @@ export default {
       root: ({ theme }) => ({
         borderRadius: 16,
         backgroundColor:
-          theme.palette.mode === 'dark'
-            ? 'rgba(255, 255, 255, 0.04)'
-            : 'rgba(15, 23, 42, 0.035)',
+          theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.035)',
         '& .MuiOutlinedInput-notchedOutline': {
           borderColor:
-            theme.palette.mode === 'dark'
-              ? 'rgba(148, 163, 184, 0.16)'
-              : 'rgba(15, 23, 42, 0.12)',
+            theme.palette.mode === 'dark' ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.12)',
         },
       }),
     },

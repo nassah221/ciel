@@ -156,7 +156,7 @@ const MapView = ({ children }) => {
     };
     map.once('styledata', waiting);
     return () => clearTimeout(timeoutId);
-  }, [styles, selectedStyleId]);
+  }, [mapStyles, styles, selectedStyleId]);
 
   useLayoutEffect(() => {
     const currentEl = containerRef.current;

@@ -38,13 +38,13 @@ const AddressValue = ({ latitude, longitude, originalAddress }) => {
       return undefined;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
     const query = new URLSearchParams({ latitude, longitude });
-    fetch(`/api/server/geocode?${query.toString()}`)
+    fetch(`/api/server/geocode?${query.toString()}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.text() : ''))
       .then((text) => {
         const trimmed = (text || '').trim();
-        if (trimmed && !cancelled) {
+        if (trimmed) {
           geocodeCache.set(cacheKey, trimmed);
           setAddress(trimmed);
         }
@@ -52,7 +52,7 @@ const AddressValue = ({ latitude, longitude, originalAddress }) => {
       .catch(() => {});
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [latitude, longitude, originalAddress, cacheKey, addressEnabled]);
 

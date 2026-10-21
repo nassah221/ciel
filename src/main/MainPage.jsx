@@ -160,12 +160,12 @@ const MainPage = () => {
   const onEventsClick = useCallback(() => setEventsOpen(true), [setEventsOpen]);
 
   // Auto-select the primary vehicle on initial load so the user's car is immediately active
-  const autoSelected = useRef(false);
+  const autoSelectedRef = useRef(false);
   useEffect(() => {
-    if (!autoSelected.current && !selectedDeviceId) {
+    if (!autoSelectedRef.current && !selectedDeviceId) {
       const list = Object.values(devices);
       if (list.length > 0) {
-        autoSelected.current = true;
+        autoSelectedRef.current = true;
         const preferred = list.find((d) => d.name?.toLowerCase().includes('my passo')) || list[0];
         dispatch(devicesActions.selectId(preferred.id));
       }

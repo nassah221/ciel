@@ -1,0 +1,305 @@
+#!/usr/bin/env node
+/**
+ * Sinotrack Material 3 — pre-flight smoke test.
+ *
+ * Deterministic, dependency-free, <1s. Guards the four failure modes that have
+ * actually reached the UI:
+ *
+ *   1. A device category with no `category*` entry in en.json -> `.sort((a, b)
+ *      => a.name.localeCompare(b.name))` threw `Cannot read properties of
+ *      undefined (reading 'localeCompare')` and blanked Settings > Device.
+ *   2. An attribute definition whose `t('...')` key is missing -> `undefined`
+ *      names in AddAttributeDialog (Account/Settings) and a throw on the same
+ *      comparator.
+ *   3. A semantic token namespace (`accent`, `crimson`, ...) losing a face
+ *      (`solid` / `soft` / `border` / `text`) -> `Cannot read properties of
+ *      undefined (reading 'solid')` on the contained MuiButton override used by
+ *      Account's `color="error"` Log Out button.
+ *   4. A relative import pointing at a file that no longer exists, or a
+ *      `theme.tokens.<namespace>` typo -> white screen at runtime.
+ *
+ * Usage: `npm run test:smoke` (or `node scripts/smoke-test.mjs`).
+ * Exits non-zero and prints every failure.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SRC = path.join(ROOT, 'src');
+
+// The ESLint flat config only injects browser globals (it matches **/*.{js,jsx}),
+// so this Node-only script reaches for its globals explicitly.
+const { console, process } = globalThis;
+
+const passes = [];
+const failures = [];
+let sortedError = '';
+
+const ok = (label) => passes.push(label);
+const bad = (label, detail) => failures.push(`${label}${detail ? `\n      ${detail}` : ''}`);
+const isText = (value) => typeof value === 'string' && value.trim().length > 0;
+
+const load = (relative) => import(pathToFileURL(path.join(ROOT, relative)).href);
+
+const en = JSON.parse(fs.readFileSync(path.join(SRC, 'resources/l10n/en.json'), 'utf8'));
+const t = (key) => en[key];
+
+const EXTENSIONS = [
+  '',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.json',
+  '.ts',
+  '.tsx',
+  '.css',
+  '.svg',
+  '.png',
+  '.jpg',
+  '.ico',
+  '.gif',
+  '.mp3',
+  '.woff',
+  '.woff2',
+  '.html',
+  '.txt',
+];
+
+// ---------------------------------------------------------------------------
+// Check 1 — device categories & localization completeness (Settings > Device)
+// ---------------------------------------------------------------------------
+phase('device categories / en.json');
+{
+  const categories = (await load('src/common/util/deviceCategories.js')).default;
+
+  // Mirrors DevicePage.jsx's `t(`category${category.replace(/^\w/, c => c.toUpperCase())}`)`
+  const rows = categories.map((category) => ({
+    id: category,
+    name: t(`category${category.replace(/^\w/, (c) => c.toUpperCase())}`),
+  }));
+
+  for (const row of rows) {
+    if (isText(row.name)) ok(`category.${row.id}`);
+    else
+      bad(
+        `category.${row.id}`,
+        `en.json["category${row.id.replace(/^\w/, (c) => c.toUpperCase())}"] is not a non-empty string`,
+      );
+  }
+
+  // The pre-fix comparator (no `|| ''` guard) is the one that crashed the page.
+  const sorted = sortStrict(rows);
+  if (sorted) ok(`DevicePage.sort(${rows.length} categories)`);
+  else bad('DevicePage.sort', sortedError);
+}
+
+// ---------------------------------------------------------------------------
+// Check 2 — attribute definitions & AddAttributeDialog sort (Account / Device)
+// ---------------------------------------------------------------------------
+phase('attribute definitions / AddAttributeDialog');
+{
+  const dir = path.join(SRC, 'common/attributes');
+  const files = fs
+    .readdirSync(dir)
+    .filter((name) => name.endsWith('.js'))
+    .sort();
+
+  let keys = 0;
+  for (const file of files) {
+    const source = fs.readFileSync(path.join(dir, file), 'utf8');
+    const referenced = translationKeys(source);
+    for (const key of referenced) {
+      keys += 1;
+      if (isText(t(key))) ok(`${file}: ${key}`);
+      else bad(`${file}: ${key}`, 'referenced translation key is missing from en.json');
+    }
+
+    // AddAttributeDialog builds `{ key, name: t(key) }` options and sorts them
+    // with the same comparator.
+    const options = attributeNames(source).map((name, index) => ({ key: index, name }));
+    const sorted = sortGuarded(options);
+    if (sorted) ok(`${file}: AddAttributeDialog.sort(${options.length})`);
+    else bad(`${file}: AddAttributeDialog.sort`, sortedError);
+  }
+
+  if (keys === 0) bad('attribute translation keys', "no t('...') calls found — parser is stale");
+}
+
+// ---------------------------------------------------------------------------
+// Check 3 — theme token & component override integrity (Login, Account, all UI)
+// ---------------------------------------------------------------------------
+phase('theme tokens / MuiButton override');
+{
+  const { buildTokens } = await load('src/common/theme/tokens.js');
+  const components = (await load('src/common/theme/components.js')).default;
+  const namespaces = ['accent', 'emerald', 'amber', 'crimson', 'red', 'neutral'];
+  const faces = ['solid', 'soft', 'border', 'text'];
+
+  for (const dark of [true, false]) {
+    const mode = dark ? 'dark' : 'light';
+    const tokens = buildTokens(dark);
+
+    for (const space of namespaces) {
+      for (const face of faces) {
+        if (isText(tokens[space]?.[face])) ok(`tokens.${space}.${face} (${mode})`);
+        else
+          bad(
+            `tokens.${space}.${face} (${mode})`,
+            `theme.tokens.${space}.${face} is not a non-empty string`,
+          );
+      }
+    }
+
+    const contained = components.MuiButton?.styleOverrides?.contained;
+    if (typeof contained !== 'function') {
+      bad('MuiButton.styleOverrides.contained', 'override is missing or not a function');
+      continue;
+    }
+    for (const color of ['primary', 'error']) {
+      try {
+        const style = contained({ theme: { tokens, palette: { mode } }, ownerState: { color } });
+        if (isText(style?.backgroundColor) && isText(style?.color))
+          ok(`contained(${color}, ${mode})`);
+        else bad(`contained(${color}, ${mode})`, 'returned style has no background/color');
+      } catch (error) {
+        bad(`contained(${color}, ${mode})`, error.message);
+      }
+    }
+  }
+
+  const tokenKeys = new Set(Object.keys(buildTokens(true)));
+  for (const { file, name } of unknownTokenNamespaces(tokenKeys)) {
+    bad(
+      `${file}: theme.tokens.${name}`,
+      `not a namespace returned by buildTokens() (${[...tokenKeys].join(', ')})`,
+    );
+  }
+  ok(`theme.tokens namespaces (${tokenKeys.size})`);
+}
+
+// ---------------------------------------------------------------------------
+// Check 4 — route & source import graph integrity
+// ---------------------------------------------------------------------------
+phase('source import graph');
+{
+  const files = walk(SRC).filter((file) => /\.(jsx?|mjs)$/.test(file));
+  let imports = 0;
+  for (const file of files) {
+    const source = fs.readFileSync(file, 'utf8');
+    for (const specifier of importSpecifiers(source)) {
+      if (!specifier.startsWith('.')) continue; // bare/virtual specifiers are resolved by Vite
+      imports += 1;
+      if (resolveSpecifier(path.dirname(file), specifier)) continue;
+      bad(
+        `${path.relative(ROOT, file)}: import '${specifier}'`,
+        'does not resolve to a file on disk',
+      );
+    }
+  }
+  ok(`relative imports (${imports} in ${files.length} files)`);
+}
+
+// ---------------------------------------------------------------------------
+// helpers
+// ---------------------------------------------------------------------------
+function phase(name) {
+  process.stdout.write(`\n${name}\n`);
+}
+
+function sortStrict(rows) {
+  try {
+    return [...rows].sort((a, b) => a.name.localeCompare(b.name));
+  } catch (error) {
+    sortedError = error.message;
+    return undefined;
+  }
+}
+function sortGuarded(rows) {
+  try {
+    return [...rows].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  } catch (error) {
+    sortedError = error.message;
+    return undefined;
+  }
+}
+
+/** Every literal key passed to `t('...')` / `t("...")` / `t(`...`)`. */
+function translationKeys(source) {
+  const found = new Set();
+  for (const match of source.matchAll(/\bt\(\s*(['"`])((?:(?!\1)[^\\]|\\.)*)\1/g)) {
+    const key = match[2];
+    if (!key.includes('${') && key.trim()) found.add(key);
+  }
+  return found;
+}
+
+/** Every `name: t('...')` an attribute hook feeds into AddAttributeDialog. */
+function attributeNames(source) {
+  const names = [];
+  const pattern = /name:\s*t\(\s*(['"`])((?:(?!\1)[^\\]|\\.)*)\1\s*\)/g;
+  for (const match of source.matchAll(pattern)) names.push(t(match[2]));
+  // Hooks that build names some other way still get their keys sorted.
+  return names.length ? names : [...translationKeys(source)].map(t);
+}
+
+/** `import ... from 'x'`, `import 'x'`, `import('x')` and `export ... from 'x'`. */
+function importSpecifiers(source) {
+  const found = new Set();
+  const patterns = [
+    /\bfrom\s*(['"])([^'"]+)\1/g,
+    /\bimport\s*\(\s*(['"])([^'"]+)\1\s*\)/g,
+    /(?:^|[\s;{(])import\s+(['"])([^'"]+)\1/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of source.matchAll(pattern)) found.add(match[2]);
+  }
+  return found;
+}
+
+/** Resolves a Vite-style relative specifier (query/hash stripped) to a real file. */
+function resolveSpecifier(fromDir, specifier) {
+  const clean = specifier.replace(/[?#].*$/, '');
+  const target = path.resolve(fromDir, clean);
+  for (const extension of EXTENSIONS) {
+    const candidate = target + extension;
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+  }
+  for (const extension of ['.js', '.jsx', '.json']) {
+    const candidate = path.join(target, `index${extension}`);
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+  }
+  return undefined;
+}
+
+function walk(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(full));
+    else out.push(full);
+  }
+  return out;
+}
+
+/** `theme.tokens.<name>` references whose namespace buildTokens() does not return. */
+function unknownTokenNamespaces(tokenKeys) {
+  const violations = [];
+  for (const file of walk(SRC).filter((name) => /\.(jsx?|mjs)$/.test(name))) {
+    const source = fs.readFileSync(file, 'utf8');
+    for (const match of source.matchAll(/theme\.tokens\.([A-Za-z_$][\w$]*)/g)) {
+      if (!tokenKeys.has(match[1]))
+        violations.push({ file: path.relative(ROOT, file), name: match[1] });
+    }
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// report
+// ---------------------------------------------------------------------------
+for (const label of failures) console.error(`  ✖ ${label}`);
+console.log(
+  `\n${failures.length ? '✖ FAIL' : '✔ PASS'} — ${passes.length} checks passed, ${failures.length} failed`,
+);
+process.exit(failures.length ? 1 : 0);

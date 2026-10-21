@@ -25,8 +25,10 @@ SSH_KEY="${TRACCAR_SSH_KEY:-$HOME/.ssh/abs}"
 REMOTE_DIR="${TRACCAR_REMOTE_DIR:-/root/traccar}"
 SSH_OPTS="-i $SSH_KEY -o BatchMode=yes"
 
-echo "==> Building custom traccar-web bundle..."
+echo "==> Running smoke tests, lint, and production build..."
 cd "$REPO_ROOT"
+npm run test:smoke
+npm run lint
 npm run build
 
 echo "==> Syncing build/ -> $SSH_HOST:$REMOTE_DIR/web-custom/..."

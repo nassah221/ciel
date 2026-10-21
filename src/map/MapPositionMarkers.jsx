@@ -64,10 +64,7 @@ const MapPositionMarkers = ({
       if (!showStatus) return 'info';
       if (device.status !== 'online') return 'neutral';
       const rawSt = position.attributes?.status;
-      if (
-        position.attributes?.alarm ||
-        (typeof rawSt === 'number' && (rawSt & 134217728) === 0)
-      ) {
+      if (position.attributes?.alarm || (typeof rawSt === 'number' && (rawSt & 134217728) === 0)) {
         return 'error';
       }
       if (moving) return 'success';

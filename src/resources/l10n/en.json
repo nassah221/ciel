@@ -656,9 +656,12 @@
     "categoryCar": "Car",
     "categoryCamper": "Camper",
     "categoryCrane": "Crane",
+    "categoryElectricCar": "Electric Car",
     "categoryHelicopter": "Helicopter",
     "categoryMotorcycle": "Motorcycle",
+    "categoryNavigation": "Navigation",
     "categoryPerson": "Person",
+    "categoryPin": "Pin",
     "categoryPlane": "Plane",
     "categoryShip": "Ship",
     "categoryTractor": "Tractor",
@@ -668,6 +671,7 @@
     "categoryTruck": "Truck",
     "categoryVan": "Van",
     "categoryScooter": "Scooter",
+    "categoryTaxi": "Taxi",
     "maintenanceStart": "Start",
     "maintenancePeriod": "Period"
 }

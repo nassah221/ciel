@@ -93,9 +93,8 @@ const NATURALLY_DARK = new Set([
  * @returns {{ styleId: string, inverted: boolean }}
  */
 export const resolveDarkStyle = (styleId) => ({
-  styleId: NATURALLY_DARK.has(styleId) || styleId === DARK_MAP_STYLE_ID
-    ? styleId
-    : DARK_MAP_STYLE_ID,
+  styleId:
+    NATURALLY_DARK.has(styleId) || styleId === DARK_MAP_STYLE_ID ? styleId : DARK_MAP_STYLE_ID,
   inverted: false,
 });
 
@@ -431,6 +430,7 @@ export default () => {
       t,
       mapTilerKey,
       locationIqKey,
+      userLocationIqKey,
       bingMapsKey,
       tomTomKey,
       hereKey,

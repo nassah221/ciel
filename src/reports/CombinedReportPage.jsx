@@ -2,14 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
-import {
-  Box,
-  Typography,
-  IconButton,
-  CircularProgress,
-  Tooltip,
-  useTheme,
-} from '@mui/material';
+import { Box, Typography, IconButton, CircularProgress, Tooltip, useTheme } from '@mui/material';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
@@ -137,7 +130,9 @@ const computePeriodBounds = (periodKey, offsetSteps = 0, customFrom = '', custom
     }
     case 'custom':
     default: {
-      const f = customFrom ? dayjs(customFrom).startOf('day') : now.subtract(6, 'day').startOf('day');
+      const f = customFrom
+        ? dayjs(customFrom).startOf('day')
+        : now.subtract(6, 'day').startOf('day');
       const t = customTo ? dayjs(customTo).endOf('day') : now.endOf('day');
       return {
         from: f.isValid() ? f.toISOString() : now.subtract(6, 'day').startOf('day').toISOString(),
@@ -383,9 +378,7 @@ const CombinedReportPage = () => {
         const existingPosMap = { ...(cached?.eventPositions || {}) };
         const missingIds = Array.from(
           new Set(
-            safeEvents
-              .map((ev) => ev.positionId)
-              .filter((pid) => pid && !existingPosMap[pid]),
+            safeEvents.map((ev) => ev.positionId).filter((pid) => pid && !existingPosMap[pid]),
           ),
         ).slice(0, 64);
 
@@ -441,7 +434,7 @@ const CombinedReportPage = () => {
       setRoutePositions(cached.routePositions);
       return undefined;
     }
-    let cancelled = false;
+    const controller = new AbortController();
     const qBase = new URLSearchParams({
       deviceId: String(activeDeviceId),
       from: bounds.from,
@@ -449,17 +442,18 @@ const CombinedReportPage = () => {
     });
     fetch(`/api/reports/route?${qBase.toString()}`, {
       headers: { Accept: 'application/json' },
+      signal: controller.signal,
     })
       .then((r) => (r.ok ? r.json() : []))
       .then((data) => {
-        if (!cancelled && Array.isArray(data)) {
+        if (Array.isArray(data)) {
           setRoutePositions(data);
           setCachedReport(cacheKey, { routePositions: data });
         }
       })
       .catch(() => {});
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [activeTab, activeDeviceId, bounds.from, bounds.to, cacheKey]);
 
@@ -558,12 +552,27 @@ const CombinedReportPage = () => {
       maxSpeedStr: `${Math.round(speedFromKnots(maxSpeedKnots, speedUnit))}`,
       avgSpeedStr: `Avg ${Math.round(speedFromKnots(avgSpeedKnots, speedUnit))} ${spdUnitStr}`,
       stopCount: stops.length,
-      longestStopStr: longestStopMs > 0 ? `Longest: ${formatDurationMs(longestStopMs)}` : 'No stops',
+      longestStopStr:
+        longestStopMs > 0 ? `Longest: ${formatDurationMs(longestStopMs)}` : 'No stops',
     };
-  }, [dailyRows, trips, stops, routePositions, bounds.from, bounds.to, distanceUnit, speedUnit, distUnitStr, spdUnitStr]);
+  }, [
+    dailyRows,
+    trips,
+    stops,
+    routePositions,
+    bounds.from,
+    bounds.to,
+    distanceUnit,
+    speedUnit,
+    distUnitStr,
+    spdUnitStr,
+  ]);
 
   // Build Unified Events & Commands Feed (merging local command audit log + server /api/audit + /api/reports/events)
   const unifiedEvents = useMemo(() => {
+    // Cache-buster: the local audit log lives in localStorage (see
+    // getRecordedCommands below), so a dispatched command must recompute this memo.
+    void localCommandsVersion;
     const fromMs = new Date(bounds.from).getTime();
     const toMs = new Date(bounds.to).getTime() + 60000;
 
@@ -683,7 +692,7 @@ const CombinedReportPage = () => {
 
         let category = 'other';
         let tone = 'info';
-        let title = ev.type;
+        let title;
         let detail = '';
 
         switch (ev.type) {
@@ -815,12 +824,21 @@ const CombinedReportPage = () => {
 
   // CSV Export of current active tab
   const handleExportCsv = () => {
-    let headers = [];
-    let rows = [];
+    let headers;
+    let rows;
     const devName = devices[activeDeviceId]?.name || 'Vehicle';
 
     if (activeTab === 'trips') {
-      headers = ['Start Time', 'End Time', 'Duration', `Distance (${distUnitStr})`, `Avg Speed (${spdUnitStr})`, `Top Speed (${spdUnitStr})`, 'Start Address', 'End Address'];
+      headers = [
+        'Start Time',
+        'End Time',
+        'Duration',
+        `Distance (${distUnitStr})`,
+        `Avg Speed (${spdUnitStr})`,
+        `Top Speed (${spdUnitStr})`,
+        'Start Address',
+        'End Address',
+      ];
       rows = trips.map((tr) => [
         tr.startTime,
         tr.endTime,
@@ -832,7 +850,13 @@ const CombinedReportPage = () => {
         `"${(tr.endAddress || '').replace(/"/g, '""')}"`,
       ]);
     } else if (activeTab === 'daily') {
-      headers = ['Date', `Distance (${distUnitStr})`, 'Drive Time', `Avg Speed (${spdUnitStr})`, `Top Speed (${spdUnitStr})`];
+      headers = [
+        'Date',
+        `Distance (${distUnitStr})`,
+        'Drive Time',
+        `Avg Speed (${spdUnitStr})`,
+        `Top Speed (${spdUnitStr})`,
+      ];
       rows = dailyRows.map((dr) => [
         dayjs(dr.startTime).format('YYYY-MM-DD'),
         distanceFromMeters(dr.distance || 0, distanceUnit).toFixed(2),
@@ -1003,10 +1027,8 @@ const CombinedReportPage = () => {
                     <MapMarkers
                       markers={[
                         {
-                          latitude:
-                            selectedTripRoute?.[0]?.latitude ?? selectedTrip.startLat,
-                          longitude:
-                            selectedTripRoute?.[0]?.longitude ?? selectedTrip.startLon,
+                          latitude: selectedTripRoute?.[0]?.latitude ?? selectedTrip.startLat,
+                          longitude: selectedTripRoute?.[0]?.longitude ?? selectedTrip.startLon,
                           image: 'start-success',
                         },
                         {
@@ -1036,10 +1058,7 @@ const CombinedReportPage = () => {
                     <MapCamera positions={selectedTripRoute} />
                   )}
                   {selectedPin && (
-                    <MapCamera
-                      latitude={selectedPin.latitude}
-                      longitude={selectedPin.longitude}
-                    />
+                    <MapCamera latitude={selectedPin.latitude} longitude={selectedPin.longitude} />
                   )}
                 </MapView>
                 <MapScale />
@@ -1075,9 +1094,7 @@ const CombinedReportPage = () => {
                     '@media (hover: hover)': {
                       '&:hover': {
                         backgroundColor:
-                          theme.palette.mode === 'dark'
-                            ? 'rgba(30, 41, 59, 0.98)'
-                            : '#F1F5F9',
+                          theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.98)' : '#F1F5F9',
                       },
                     },
                     ...hitArea,
@@ -1410,7 +1427,6 @@ const CombinedReportPage = () => {
                 );
               })}
             </Box>
-
           </Box>
 
           <M3DatePickerModal
@@ -1682,8 +1698,7 @@ const CombinedReportPage = () => {
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    transition:
-                      'color 160ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    transition: 'color 160ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
                     '&:active': {
                       transform: 'scale(0.95)',
                     },
@@ -2063,14 +2078,7 @@ const CombinedReportPage = () => {
                     viewBox="0 0 340 82"
                     style={{ width: '100%', height: 92, overflow: 'visible' }}
                   >
-                    <line
-                      x1="0"
-                      y1="74"
-                      x2="340"
-                      y2="74"
-                      stroke={hairline}
-                      strokeWidth="1"
-                    />
+                    <line x1="0" y1="74" x2="340" y2="74" stroke={hairline} strokeWidth="1" />
                     <polyline
                       fill="none"
                       stroke={tok.accent.text}
@@ -2172,8 +2180,8 @@ const CombinedReportPage = () => {
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
-                          {formatDurationMs(row.engineHours)} drive time · Top {maxSpd}{' '}
-                          {spdUnitStr} · Avg {avgSpd} {spdUnitStr}
+                          {formatDurationMs(row.engineHours)} drive time · Top {maxSpd} {spdUnitStr}{' '}
+                          · Avg {avgSpd} {spdUnitStr}
                         </Typography>
                       </Box>
                       <Typography
@@ -2398,8 +2406,7 @@ const CombinedReportPage = () => {
                     fontSize: '0.7rem',
                     fontWeight: 800,
                     flexShrink: 0,
-                    transition:
-                      'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease',
+                    transition: 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease',
                     '&:active': { transform: 'scale(0.94)' },
                   }}
                 >
@@ -2572,10 +2579,7 @@ const CombinedReportPage = () => {
                           >
                             <Typography sx={{ fontSize: '0.71rem', color: 'text.secondary' }}>
                               Sent:{' '}
-                              <Box
-                                component="span"
-                                sx={{ fontWeight: 700, color: 'text.primary' }}
-                              >
+                              <Box component="span" sx={{ fontWeight: 700, color: 'text.primary' }}>
                                 {ev.sentCommandCode}
                               </Box>{' '}
                               · by {ev.sentBy}
@@ -2587,7 +2591,8 @@ const CombinedReportPage = () => {
                                 borderRadius: 999,
                                 backgroundColor:
                                   ev.deliveryStatus === 'ACK' ? tok.emerald.soft : tok.accent.soft,
-                                color: ev.deliveryStatus === 'ACK' ? tok.emerald.text : tok.accent.text,
+                                color:
+                                  ev.deliveryStatus === 'ACK' ? tok.emerald.text : tok.accent.text,
                                 fontSize: '0.62rem',
                                 fontWeight: 800,
                               }}
@@ -2661,10 +2666,7 @@ const CombinedReportPage = () => {
                                 flexShrink: 0,
                               }}
                             >
-                              {[
-                                spdVal,
-                                ev.voltage != null ? `${ev.voltage.toFixed(1)}V` : null,
-                              ]
+                              {[spdVal, ev.voltage != null ? `${ev.voltage.toFixed(1)}V` : null]
                                 .filter(Boolean)
                                 .join(' · ')}
                             </Typography>

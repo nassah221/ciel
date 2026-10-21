@@ -44,7 +44,7 @@ export const triggerOsNotification = async (title, body, tag = 'traccar-event') 
         return true;
       }
     }
-    // eslint-disable-next-line no-new
+
     new window.Notification(title, options);
     return true;
   } catch {
