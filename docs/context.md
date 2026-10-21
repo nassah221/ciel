@@ -45,14 +45,18 @@ Date: 2026-10-17 · Host: `<VPS_HOST>` (DigitalOcean droplet, Ubuntu 24.04, Dock
 | My Passo | 1 | 7000000001 |
 | GR-150 | 2 | 7000000002 |
 | Member2 Passo | 6 | 7000000006 |
+| Member3 | 7 | 7000000007 |
+| Member4 | 8 | 7000000008 |
 
 ### User accounts
 
-| User | id |
-|---|---|
-| admin@traccar.local | 1 |
-| hassan@traccar.local | 2 |
-| legacy-member@traccar.local | 3 |
+| User | id | Devices |
+|---|---|---|
+| admin@traccar.local | 1 | all |
+| hassan@traccar.local | 2 | My Passo (1) |
+| member2@traccar.local | 3 | GR-150 (2), Member2 Passo (6) |
+| member3@traccar.local | 4 | Member3 (7) |
+| member4@traccar.local | 5 | Member4 (8) |
 
 ### `sinotrack-tee.service` (`/root/sinotrack-tee.py`)
 
