@@ -27,6 +27,7 @@ import PowerSettingsNewRoundedIcon from '@mui/icons-material/PowerSettingsNewRou
 import TerminalRoundedIcon from '@mui/icons-material/TerminalRounded';
 
 import fetchOrThrow from '../util/fetchOrThrow';
+import { formatAgeShort } from '../util/formatter';
 import { devicesActions, messagesActions } from '../../store';
 import { recordDispatchedCommand } from '../util/commandAuditLog';
 import { ensureNativePushTokenSynced, triggerOsNotification } from './NativeInterface';
@@ -57,9 +58,34 @@ const HIT_44 = {
 };
 
 /** 44px tall input (MUI small inputs are 40px). */
+/* Native steppers are UA-styled and never sit right in a 28px tonal well; the
+   preset pills cover stepping and ArrowUp/Down still work on type="number". */
+const NO_NATIVE_SPINNER = {
+  '& input[type=number]::-webkit-outer-spin-button, & input[type=number]::-webkit-inner-spin-button':
+    { WebkitAppearance: 'none', margin: 0 },
+  '& input[type=number]': { MozAppearance: 'textfield' },
+};
+
 const INPUT_44 = {
+  ...NO_NATIVE_SPINNER,
   '& .MuiInputBase-root': { minHeight: 44 },
   '& .MuiInputBase-input': { height: 44, boxSizing: 'border-box' },
+};
+
+/* Nested well inside the 36px cadence control group: 3px padding + 1px group
+   border = 4px inset, so radius 12 − 4 = 8 keeps the inner corners concentric
+   with the outer group. The group already draws the hairline, so the inner
+   outline is dropped and only the tonal fill differentiates the field. */
+const CONCENTRIC_INPUT = {
+  ...NO_NATIVE_SPINNER,
+  '& .MuiInputBase-root': { minHeight: 28, height: 28, borderRadius: '8px' },
+  '& .MuiInputBase-input': { height: 28, boxSizing: 'border-box' },
+  '& .MuiInputBase-root .MuiOutlinedInput-notchedOutline': { border: '1px solid transparent' },
+  '& .MuiInputBase-root:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
+  '& .MuiInputBase-root.Mui-focused .MuiOutlinedInput-notchedOutline': {
+    borderColor: 'primary.main',
+    borderWidth: 2,
+  },
 };
 
 /** WCAG 2.5.5 — the switch track is 24px tall, so grow the hit area only. */
@@ -872,14 +898,9 @@ const SinotrackCommandPanel = ({
         : `Armed · Cuts at ${formatTime12h(fuelSchedule.cutTime)} · Restores at ${formatTime12h(fuelSchedule.restoreTime)}`;
 
   const configSummary = config
-    ? `ID ${config.ID || device?.uniqueId || '—'} · ${config.MODE || 'GPRS'}${
-        lastSyncedAt
-          ? ` · Synced ${new Date(lastSyncedAt).toLocaleTimeString([], {
-              hour: 'numeric',
-              minute: '2-digit',
-            })}`
-          : ''
-      }`
+    ? `${
+        lastSyncedAt ? `Synced ${formatAgeShort(lastSyncedAt)} · ` : ''
+      }ID ${config.ID || device?.uniqueId || '—'} · ${config.MODE || 'GPRS'}`
     : 'Tap Sync to read live switches & numbers';
 
   return (
@@ -1045,9 +1066,9 @@ const SinotrackCommandPanel = ({
                 <Box
                   key={item.key}
                   sx={{
-                    display: 'flex',
+                    display: 'grid',
+                    gridTemplateColumns: '1fr auto',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
                     gap: 1.25,
                     px: 1.75,
                     py: 1.15,
@@ -1131,8 +1152,9 @@ const SinotrackCommandPanel = ({
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 1,
+                gap: 0.75,
+                flexWrap: 'wrap',
+                rowGap: 0.5,
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
@@ -1688,7 +1710,15 @@ const SinotrackCommandPanel = ({
 
             {/* TIME1: Driving */}
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.75,
+                  flexWrap: 'wrap',
+                  rowGap: 0.5,
+                }}
+              >
                 <Typography sx={{ fontSize: '0.75rem', fontWeight: 700 }}>
                   Driving Interval (TIME1)
                 </Typography>
@@ -1708,45 +1738,63 @@ const SinotrackCommandPanel = ({
                 </Box>
               </Box>
 
-              <Box
-                sx={{
-                  display: 'flex',
-                  gap: 0.55,
-                  flexWrap: 'wrap',
-                  rowGap: 1,
-                  alignItems: 'center',
-                }}
-              >
-                {[10, 20, 30, 60, 120].map((sec) => {
-                  const active = activeTime1Num === sec;
-                  return (
-                    <Box
-                      key={sec}
-                      component="button"
-                      type="button"
-                      onClick={() => handleSetTimer(1, sec)}
-                      sx={{
-                        appearance: 'none',
-                        cursor: 'pointer',
-                        height: 36,
-                        px: 1.2,
-                        borderRadius: 999,
-                        border: active ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
-                        backgroundColor: active ? tok.accent.soft : wellBg,
-                        color: active ? tok.accent.text : 'text.primary',
-                        fontFamily: 'inherit',
-                        fontSize: '0.71rem',
-                        fontWeight: active ? 800 : 600,
-                        fontVariantNumeric: 'tabular-nums',
-                        '&:active': { transform: 'scale(0.95)' },
-                        ...HIT_44,
-                      }}
-                    >
-                      {sec}s
-                    </Box>
-                  );
-                })}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ml: 'auto' }}>
+              <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'flex-start' }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    gap: 0.75,
+                    rowGap: 1,
+                    flexWrap: 'wrap',
+                    flex: '1 1 auto',
+                    minWidth: 0,
+                  }}
+                >
+                  {[10, 20, 30, 60, 120].map((sec) => {
+                    const active = activeTime1Num === sec;
+                    return (
+                      <Box
+                        key={sec}
+                        component="button"
+                        type="button"
+                        onClick={() => handleSetTimer(1, sec)}
+                        sx={{
+                          appearance: 'none',
+                          cursor: 'pointer',
+                          height: 36,
+                          px: 1.2,
+                          borderRadius: 999,
+                          border: active
+                            ? `1.5px solid ${tok.accent.text}`
+                            : `1px solid ${hairline}`,
+                          backgroundColor: active ? tok.accent.soft : wellBg,
+                          color: active ? tok.accent.text : 'text.primary',
+                          fontFamily: 'inherit',
+                          fontSize: '0.71rem',
+                          fontWeight: active ? 800 : 600,
+                          fontVariantNumeric: 'tabular-nums',
+                          '&:active': { transform: 'scale(0.95)' },
+                          ...HIT_44,
+                        }}
+                      >
+                        {sec}s
+                      </Box>
+                    );
+                  })}
+                </Box>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    p: '3px',
+                    boxSizing: 'border-box',
+                    height: 36,
+                    borderRadius: '12px',
+                    border: `1px solid ${hairline}`,
+                    backgroundColor: wellBg,
+                    flexShrink: 0,
+                  }}
+                >
                   <TextField
                     size="small"
                     type="number"
@@ -1758,13 +1806,13 @@ const SinotrackCommandPanel = ({
                         'aria-label': 'Custom driving interval (TIME1) in seconds',
                         style: {
                           width: 58,
-                          padding: '5px 8px',
+                          padding: '0 8px',
                           fontSize: '0.75rem',
                           fontVariantNumeric: 'tabular-nums',
                         },
                       },
                     }}
-                    sx={INPUT_44}
+                    sx={CONCENTRIC_INPUT}
                   />
                   <Box
                     component="button"
@@ -1774,11 +1822,13 @@ const SinotrackCommandPanel = ({
                     sx={{
                       appearance: 'none',
                       cursor: 'pointer',
-                      height: 36,
-                      px: 1.3,
-                      borderRadius: 999,
-                      border: `1px solid ${hairline}`,
-                      backgroundColor: wellBg,
+                      height: 28,
+                      px: 1.2,
+                      // Concentric with the 12px group shell (3px pad + 1px border = 4px
+                      // inset): 12 - 4 = 8, the same arc as the input well.
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: 'transparent',
                       color: 'text.primary',
                       fontFamily: 'inherit',
                       fontSize: '0.71rem',
@@ -1804,7 +1854,15 @@ const SinotrackCommandPanel = ({
                 borderTop: `1px solid ${hairline}`,
               }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.75,
+                  flexWrap: 'wrap',
+                  rowGap: 0.5,
+                }}
+              >
                 <Typography sx={{ fontSize: '0.75rem', fontWeight: 700 }}>
                   Parked Interval (TIME2)
                 </Typography>
@@ -1824,51 +1882,69 @@ const SinotrackCommandPanel = ({
                 </Box>
               </Box>
 
-              <Box
-                sx={{
-                  display: 'flex',
-                  gap: 0.55,
-                  flexWrap: 'wrap',
-                  rowGap: 1,
-                  alignItems: 'center',
-                }}
-              >
-                {[
-                  { sec: 30, label: '30s' },
-                  { sec: 60, label: '1m (60s)' },
-                  { sec: 180, label: '3m (180s)' },
-                  { sec: 300, label: '5m (300s)' },
-                  { sec: 600, label: '10m (600s)' },
-                ].map((preset) => {
-                  const active = activeTime2Num === preset.sec;
-                  return (
-                    <Box
-                      key={preset.sec}
-                      component="button"
-                      type="button"
-                      onClick={() => handleSetTimer(2, preset.sec)}
-                      sx={{
-                        appearance: 'none',
-                        cursor: 'pointer',
-                        height: 36,
-                        px: 1.15,
-                        borderRadius: 999,
-                        border: active ? `1.5px solid ${tok.accent.text}` : `1px solid ${hairline}`,
-                        backgroundColor: active ? tok.accent.soft : wellBg,
-                        color: active ? tok.accent.text : 'text.primary',
-                        fontFamily: 'inherit',
-                        fontSize: '0.71rem',
-                        fontWeight: active ? 800 : 600,
-                        fontVariantNumeric: 'tabular-nums',
-                        '&:active': { transform: 'scale(0.95)' },
-                        ...HIT_44,
-                      }}
-                    >
-                      {preset.label}
-                    </Box>
-                  );
-                })}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ml: 'auto' }}>
+              <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'flex-start' }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    gap: 0.75,
+                    rowGap: 1,
+                    flexWrap: 'wrap',
+                    flex: '1 1 auto',
+                    minWidth: 0,
+                  }}
+                >
+                  {[
+                    { sec: 30, label: '30s' },
+                    { sec: 60, label: '60s' },
+                    { sec: 120, label: '120s' },
+                    { sec: 300, label: '300s' },
+                    { sec: 600, label: '600s' },
+                  ].map((preset) => {
+                    const active = activeTime2Num === preset.sec;
+                    return (
+                      <Box
+                        key={preset.sec}
+                        component="button"
+                        type="button"
+                        onClick={() => handleSetTimer(2, preset.sec)}
+                        sx={{
+                          appearance: 'none',
+                          cursor: 'pointer',
+                          height: 36,
+                          px: 1.15,
+                          borderRadius: 999,
+                          border: active
+                            ? `1.5px solid ${tok.accent.text}`
+                            : `1px solid ${hairline}`,
+                          backgroundColor: active ? tok.accent.soft : wellBg,
+                          color: active ? tok.accent.text : 'text.primary',
+                          fontFamily: 'inherit',
+                          fontSize: '0.71rem',
+                          fontWeight: active ? 800 : 600,
+                          fontVariantNumeric: 'tabular-nums',
+                          '&:active': { transform: 'scale(0.95)' },
+                          ...HIT_44,
+                        }}
+                      >
+                        {preset.label}
+                      </Box>
+                    );
+                  })}
+                </Box>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    p: '3px',
+                    boxSizing: 'border-box',
+                    height: 36,
+                    borderRadius: '12px',
+                    border: `1px solid ${hairline}`,
+                    backgroundColor: wellBg,
+                    flexShrink: 0,
+                  }}
+                >
                   <TextField
                     size="small"
                     type="number"
@@ -1880,13 +1956,13 @@ const SinotrackCommandPanel = ({
                         'aria-label': 'Custom parked interval (TIME2) in seconds',
                         style: {
                           width: 58,
-                          padding: '5px 8px',
+                          padding: '0 8px',
                           fontSize: '0.75rem',
                           fontVariantNumeric: 'tabular-nums',
                         },
                       },
                     }}
-                    sx={INPUT_44}
+                    sx={CONCENTRIC_INPUT}
                   />
                   <Box
                     component="button"
@@ -1896,11 +1972,13 @@ const SinotrackCommandPanel = ({
                     sx={{
                       appearance: 'none',
                       cursor: 'pointer',
-                      height: 36,
-                      px: 1.3,
-                      borderRadius: 999,
-                      border: `1px solid ${hairline}`,
-                      backgroundColor: wellBg,
+                      height: 28,
+                      px: 1.2,
+                      // Concentric with the 12px group shell (3px pad + 1px border = 4px
+                      // inset): 12 - 4 = 8, the same arc as the input well.
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: 'transparent',
                       color: 'text.primary',
                       fontFamily: 'inherit',
                       fontSize: '0.71rem',
@@ -1962,8 +2040,9 @@ const SinotrackCommandPanel = ({
                     sx={{
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 1,
+                      gap: 0.75,
+                      flexWrap: 'wrap',
+                      rowGap: 0.5,
                     }}
                   >
                     <Typography sx={{ fontSize: '0.75rem', fontWeight: 700 }}>{title}</Typography>
@@ -2063,39 +2142,39 @@ const SinotrackCommandPanel = ({
               gap: 1.1,
             }}
           >
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 1,
-              }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
-                <PublicRoundedIcon sx={{ fontSize: 17, color: tok.accent.text }} />
-                <Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
+              <PublicRoundedIcon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
+              <Box sx={{ minWidth: 0 }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 0.7,
+                    flexWrap: 'wrap',
+                    rowGap: 0.5,
+                  }}
+                >
                   <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
                     Tracker Timezone
                   </Typography>
-                  <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
-                    Sets the clock offset used by the tracker (`896&lt;pw&gt;&lt;tz&gt;`).
-                  </Typography>
+                  <Box
+                    sx={{
+                      px: 0.9,
+                      py: 0.18,
+                      borderRadius: 999,
+                      fontSize: '0.64rem',
+                      fontWeight: 800,
+                      fontVariantNumeric: 'tabular-nums',
+                      backgroundColor: activeTz ? tok.accent.soft : tok.neutral.soft,
+                      color: activeTz ? tok.accent.text : 'text.secondary',
+                    }}
+                  >
+                    {activeTz ? `Current: ${activeTz}` : 'Not synced'}
+                  </Box>
                 </Box>
-              </Box>
-              <Box
-                sx={{
-                  px: 0.9,
-                  py: 0.18,
-                  borderRadius: 999,
-                  fontSize: '0.64rem',
-                  fontWeight: 800,
-                  fontVariantNumeric: 'tabular-nums',
-                  backgroundColor: activeTz ? tok.accent.soft : tok.neutral.soft,
-                  color: activeTz ? tok.accent.text : 'text.secondary',
-                  flexShrink: 0,
-                }}
-              >
-                {activeTz ? `Current: ${activeTz}` : 'Not synced'}
+                <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
+                  Sets the clock offset used by the tracker (`896&lt;pw&gt;&lt;tz&gt;`).
+                </Typography>
               </Box>
             </Box>
 
@@ -2121,7 +2200,8 @@ const SinotrackCommandPanel = ({
                 }
               }}
               sx={{
-                borderRadius: 16,
+                // No radius override: the theme's 12px control shell applies, so
+                // the field shares an arc with the cadence shells above it.
                 fontSize: '0.78rem',
                 fontWeight: 600,
                 backgroundColor: wellBg,
@@ -2129,8 +2209,13 @@ const SinotrackCommandPanel = ({
                   boxSizing: 'border-box',
                   height: 44,
                   minHeight: 44,
-                  display: 'flex',
-                  alignItems: 'center',
+                  // Block + line-height (not flex) so the long IANA labels ellipsis
+                  // instead of being sliced mid-word under the dropdown arrow.
+                  lineHeight: '42px',
+                  paddingRight: '34px',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
                 },
               }}
             >
@@ -2162,10 +2247,12 @@ const SinotrackCommandPanel = ({
                 gap: 1,
               }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
-                <CellTowerRoundedIcon sx={{ fontSize: 17, color: tok.accent.text }} />
-                <Box>
-                  <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7, minWidth: 0, flex: 1 }}>
+                <CellTowerRoundedIcon
+                  sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }}
+                />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography noWrap sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
                     System &amp; Network
                   </Typography>
                   <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
@@ -2174,7 +2261,7 @@ const SinotrackCommandPanel = ({
                 </Box>
               </Box>
 
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, flexShrink: 0 }}>
                 <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', fontWeight: 600 }}>
                   PIN:
                 </Typography>

@@ -55,6 +55,18 @@ export const formatTime = (value, format) => {
   return '';
 };
 
+export const formatAgeShort = (time) => {
+  if (!time) return '';
+  const sec = Math.max(0, Math.round((Date.now() - new Date(time).getTime()) / 1000));
+  if (sec < 15) return 'just now';
+  if (sec < 60) return `${sec}s ago`;
+  const min = Math.round(sec / 60);
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.round(min / 60);
+  if (hr < 24) return `${hr}h ago`;
+  return dayjs(time).fromNow();
+};
+
 export const formatStatus = (value, t) => t(prefixString('deviceStatus', value));
 
 export const formatAlarm = (value, t) => {

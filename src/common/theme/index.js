@@ -37,7 +37,17 @@ export default (server, darkMode, direction) =>
       palette: palette(server, darkMode),
       direction,
       dimensions,
-      components,
+      components: {
+        ...components,
+        /* Native widgets (number spinners, time pickers, scrollbars) follow the
+           document color-scheme, not our CSS. Without this they render light-mode
+           glyphs on dark wells and read as incoherent smudges. */
+        MuiCssBaseline: {
+          styleOverrides: {
+            html: { colorScheme: darkMode ? 'dark' : 'light' },
+          },
+        },
+      },
       tokens: buildTokens(darkMode),
     });
   }, [server, darkMode, direction]);
