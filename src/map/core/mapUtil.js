@@ -207,8 +207,8 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
   const dpr = devicePixelRatio;
   const size = DIRECTION_SIZE;
   const canvas = document.createElement('canvas');
-  canvas.width = size * dpr;
-  canvas.height = size * dpr;
+  canvas.width = Math.round(size * dpr);
+  canvas.height = Math.round(size * dpr);
   canvas.style.width = `${size}px`;
   canvas.style.height = `${size}px`;
 
@@ -218,6 +218,7 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
   const ring = 2.5 * dpr;
   const tipDist = 23.5 * dpr;
   const tipR = 2.4 * dpr;
+  const innerR = 14.0 * dpr;
 
   context.save();
   context.shadowColor = 'rgba(15, 23, 42, 0.35)';
@@ -239,22 +240,8 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
   context.strokeStyle = ringHex;
   context.stroke();
 
-  return context.getImageData(0, 0, canvas.width, canvas.height);
-};
-
-export const prepareGlyphOverlay = (icon, glyphHex = '#FFFFFF') => {
-  const dpr = devicePixelRatio;
-  const size = DIRECTION_SIZE;
-  const canvas = document.createElement('canvas');
-  canvas.width = size * dpr;
-  canvas.height = size * dpr;
-  canvas.style.width = `${size}px`;
-  canvas.style.height = `${size}px`;
-  const context = canvas.getContext('2d');
-  const center = canvas.width / 2;
-  const innerR = 14.0 * dpr;
-
-  // Draw concentric inner well + ring on the exact same unrotated canvas and center as the glyph
+  // Draw concentric inner well + ring on the exact same canvas and center as the teardrop bulb
+  // so the gap between outer bulb and inner ring is mathematically invariant under any rotation.
   context.beginPath();
   context.arc(center, center, innerR, 0, 2 * Math.PI);
   context.fillStyle = 'rgba(15, 23, 42, 0.18)';
@@ -262,6 +249,20 @@ export const prepareGlyphOverlay = (icon, glyphHex = '#FFFFFF') => {
   context.lineWidth = 1.15 * dpr;
   context.strokeStyle = 'rgba(255, 255, 255, 0.55)';
   context.stroke();
+
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+};
+
+export const prepareGlyphOverlay = (icon, glyphHex = '#FFFFFF') => {
+  const dpr = devicePixelRatio;
+  const size = DIRECTION_SIZE;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(size * dpr);
+  canvas.height = Math.round(size * dpr);
+  canvas.style.width = `${size}px`;
+  canvas.style.height = `${size}px`;
+  const context = canvas.getContext('2d');
+  const center = canvas.width / 2;
 
   if (icon) {
     drawCenteredGlyph(context, icon, glyphHex, center, 11.0 * dpr);
