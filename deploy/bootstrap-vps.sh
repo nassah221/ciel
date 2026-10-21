@@ -44,23 +44,15 @@ scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/sinotrack-tee.py" "$SSH_HOST:/root/sino
 scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/tc-cmd.sh" "$SSH_HOST:/root/tc-cmd.sh"
 scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-analyze.py" "$SSH_HOST:/root/traccar-analyze.py"
 scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/sinotrack-tee.service" "$SSH_HOST:/etc/systemd/system/sinotrack-tee.service"
-scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/sinotrack-auth.py" "$SSH_HOST:/root/sinotrack-auth.py"
-scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/sinotrack-auth.service" "$SSH_HOST:/etc/systemd/system/sinotrack-auth.service"
 scp $SSH_OPTS "$REPO_ROOT/deploy/bootstrap-traccar-config.py" "$SSH_HOST:$REMOTE_DIR/bootstrap-traccar-config.py"
 
-echo "==> 3. Rendering conf/traccar.xml with TRACCAR_PUSH_KEY + SMTP settings..."
-sed \
-  -e "s|\${TRACCAR_PUSH_KEY}|${TRACCAR_PUSH_KEY:-}|g" \
-  -e "s|\${SMTP_HOST}|${SMTP_HOST:-smtp-relay.brevo.com}|g" \
-  -e "s|\${SMTP_PORT}|${SMTP_PORT:-2525}|g" \
-  -e "s|\${SMTP_USER}|${SMTP_USER:-}|g" \
-  -e "s|\${SMTP_PASS}|${SMTP_PASS:-}|g" \
-  "$REPO_ROOT/deploy/traccar.xml.example" \
+echo "==> 3. Rendering conf/traccar.xml with TRACCAR_PUSH_KEY..."
+sed "s|\${TRACCAR_PUSH_KEY}|${TRACCAR_PUSH_KEY:-}|g" "$REPO_ROOT/deploy/traccar.xml.example" \
   | ssh $SSH_OPTS "$SSH_HOST" "cat > $REMOTE_DIR/conf/traccar.xml"
 
 echo "==> 4. Extracting stock web UI (if needed) and starting Traccar container..."
 ssh $SSH_OPTS "$SSH_HOST" "
-  chmod +x $REMOTE_DIR/toggle-web.sh /root/sinotrack-tee.py /root/tc-cmd.sh /root/traccar-analyze.py /root/sinotrack-auth.py
+  chmod +x $REMOTE_DIR/toggle-web.sh /root/sinotrack-tee.py /root/tc-cmd.sh /root/traccar-analyze.py
   if [ -z \"\$(ls -A $REMOTE_DIR/web-stock 2>/dev/null)\" ]; then
     docker pull traccar/traccar:latest
     cid=\$(docker create traccar/traccar:latest)
@@ -83,7 +75,6 @@ ssh $SSH_OPTS "$SSH_HOST" "
   python3 $REMOTE_DIR/bootstrap-traccar-config.py
   systemctl daemon-reload
   systemctl enable --now sinotrack-tee.service
-  systemctl enable --now sinotrack-auth.service
 "
 
 echo "==> VPS bootstrap complete!"

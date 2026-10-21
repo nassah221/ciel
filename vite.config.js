@@ -9,7 +9,6 @@ export default defineConfig(() => ({
     port: 3000,
     proxy: {
       '/api/socket': 'ws://localhost:8082',
-      '/api/auth': 'http://127.0.0.1:8083',
       '/api': 'http://localhost:8082',
     },
   },
@@ -19,7 +18,6 @@ export default defineConfig(() => ({
     port: 3006,
     proxy: {
       '/api/socket': 'ws://localhost:8082',
-      '/api/auth': 'http://127.0.0.1:8083',
       '/api': 'http://localhost:8082',
     },
   },

@@ -6,12 +6,8 @@ import { useTranslation } from './LocalizationProvider';
 
 const useStyles = makeStyles()((theme) => ({
   qrCode: {
-    display: 'inline-flex',
+    display: 'flex',
     justifyContent: 'center',
-    alignSelf: 'center',
-    padding: theme.spacing(2),
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
     marginBottom: theme.spacing(2),
   },
 }));
@@ -28,7 +24,7 @@ const QrCodeDialog = ({ open, onClose }) => {
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column' }}>
+      <DialogContent>
         <div className={classes.qrCode}>
           <QRCode value={fullUrl} size={theme.dimensions.qrCodeSize} />
         </div>

@@ -1,93 +1,64 @@
-import { Typography, useTheme } from '@mui/material';
+import { useMediaQuery, Paper } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
-import { useSelector } from 'react-redux';
+import { useTheme } from '@mui/material/styles';
 import LogoImage from './LogoImage';
 
 const useStyles = makeStyles()((theme) => ({
   root: {
-    position: 'relative',
+    display: 'flex',
+    height: '100%',
+    backgroundColor: theme.palette.background.default,
+  },
+  sidebar: {
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
-    minHeight: '100vh',
-    width: '100%',
-    overflow: 'hidden',
-    padding: theme.spacing(2),
-    backgroundColor: theme.tokens.surface.page,
-  },
-  glow: {
-    position: 'absolute',
-    top: '-20%',
-    left: '50%',
-    transform: 'translateX(-50%)',
-    width: 'min(720px, 140vw)',
-    height: 'min(720px, 140vw)',
-    borderRadius: '50%',
-    pointerEvents: 'none',
-    background: `radial-gradient(circle, ${theme.tokens.accent.soft} 0%, transparent 65%)`,
-  },
-  card: {
-    position: 'relative',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: theme.spacing(2),
-    maxWidth: 420,
-    width: '100%',
-    borderRadius: '24px',
-    backgroundColor: theme.tokens.surface.raised,
-    border: `1px solid ${theme.tokens.hairlineStrong}`,
-    boxShadow: theme.tokens.shadow.raised,
-    padding: '24px 20px',
-    [theme.breakpoints.up('sm')]: {
-      padding: '32px 28px',
+    background:
+      theme.palette.mode === 'dark'
+        ? 'linear-gradient(145deg, #0C4A6E 0%, #0F172A 100%)'
+        : 'linear-gradient(145deg, #0284C7 0%, #0C4A6E 100%)',
+    paddingBottom: theme.spacing(5),
+    width: theme.dimensions.sidebarWidth,
+    [theme.breakpoints.down('lg')]: {
+      width: theme.dimensions.sidebarWidthTablet,
+    },
+    [theme.breakpoints.down('sm')]: {
+      width: '0px',
     },
   },
-  brand: {
+  paper: {
     display: 'flex',
     flexDirection: 'column',
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: theme.spacing(1),
-    marginBottom: theme.spacing(1),
+    flex: 1,
+    backgroundColor: theme.palette.background.paper,
+    boxShadow: '-2px 0px 24px rgba(0, 0, 0, 0.25)',
+    [theme.breakpoints.up('lg')]: {
+      padding: theme.spacing(0, 25, 0, 0),
+    },
   },
-  badge: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: theme.spacing(1),
-    alignSelf: 'center',
-    padding: '6px 14px',
-    borderRadius: '999px',
-    backgroundColor: theme.tokens.accent.soft,
-    border: `1px solid ${theme.tokens.accent.border}`,
-    color: theme.tokens.accent.text,
-    fontSize: '0.8125rem',
-    fontWeight: 800,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
-  },
-  subtitle: {
-    color: theme.tokens.text.secondary,
-    fontSize: '0.75rem',
-    fontWeight: 600,
-    letterSpacing: '0.02em',
+  form: {
+    maxWidth: theme.spacing(52),
+    padding: theme.spacing(5),
+    width: '100%',
   },
 }));
 
 const LoginLayout = ({ children }) => {
   const { classes } = useStyles();
   const theme = useTheme();
-  const customLogo = useSelector((state) => state.session.server?.attributes?.logo);
 
   return (
     <main className={classes.root}>
-      <div className={classes.glow} />
-      <div className={classes.card}>
-        {customLogo && (
-          <div className={classes.brand}>
-            <LogoImage color={theme.tokens.accent.text} />
-          </div>
+      <div className={classes.sidebar}>
+        {!useMediaQuery(theme.breakpoints.down('lg')) && (
+          <LogoImage color={theme.palette.secondary.contrastText} />
         )}
-        {children}
       </div>
+      <Paper className={classes.paper}>
+        <div className={classes.form}>{children}</div>
+      </Paper>
     </main>
   );
 };
