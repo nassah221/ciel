@@ -23,6 +23,7 @@ import PhoneForwardedRoundedIcon from '@mui/icons-material/PhoneForwardedRounded
 import SensorsRoundedIcon from '@mui/icons-material/SensorsRounded';
 import TimerRoundedIcon from '@mui/icons-material/TimerRounded';
 import PublicRoundedIcon from '@mui/icons-material/PublicRounded';
+import PowerSettingsNewRoundedIcon from '@mui/icons-material/PowerSettingsNewRounded';
 import TerminalRoundedIcon from '@mui/icons-material/TerminalRounded';
 
 import fetchOrThrow from '../util/fetchOrThrow';
@@ -131,6 +132,40 @@ const NOTIFICATION_ITEMS = [
     attributes: { uiKey: 'commandResult' },
   },
 ];
+
+/**
+ * Scheduled Fuel Cutoff — server-side auto-immobilizer.
+ *
+ * The schedule lives on `device.attributes.fuelSchedule` so the engine that
+ * actually cuts/restores fuel sees exactly what the UI shows. The UI only
+ * writes the plan; it never sends the immobilize command itself.
+ */
+const DEFAULT_FUEL_SCHEDULE = {
+  enabled: false,
+  cutTime: '00:00',
+  restoreTime: '06:00',
+  days: [0, 1, 2, 3, 4, 5, 6],
+  waitForAccOff: true,
+};
+
+const FUEL_DAY_OPTIONS = [
+  { d: 1, label: 'Mon' },
+  { d: 2, label: 'Tue' },
+  { d: 3, label: 'Wed' },
+  { d: 4, label: 'Thu' },
+  { d: 5, label: 'Fri' },
+  { d: 6, label: 'Sat' },
+  { d: 0, label: 'Sun' },
+];
+
+/** "00:00" → "12:00 AM" (tracker timezone; the plan is timezone-local). */
+const formatTime12h = (hhmm) => {
+  const [hRaw, mRaw] = String(hhmm || '').split(':');
+  const h = Number(hRaw);
+  const m = Number(mRaw);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return String(hhmm || '');
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
 
 const SPEED_PRESETS = [
   { label: 'Off', kmh: 0 },
@@ -572,6 +607,49 @@ const SinotrackCommandPanel = ({
     setSpeedKmh(currentSpeedKmh > 0 ? String(currentSpeedKmh) : '');
   }, [currentSpeedKmh, activeDeviceId]);
 
+  // ---- Scheduled Fuel Cutoff: optimistic local mirror of the device plan ---
+  const [fuelSchedule, setFuelSchedule] = useState(DEFAULT_FUEL_SCHEDULE);
+  const fuelScheduleId = device?.id;
+  const storedFuelSchedule = device?.attributes?.fuelSchedule;
+
+  useEffect(() => {
+    setFuelSchedule({ ...DEFAULT_FUEL_SCHEDULE, ...(storedFuelSchedule || {}) });
+  }, [fuelScheduleId, storedFuelSchedule]);
+
+  const updateFuelSchedule = async (patch) => {
+    if (device == null || activeDeviceId == null) return;
+    const previous = { ...DEFAULT_FUEL_SCHEDULE, ...(device.attributes?.fuelSchedule || {}) };
+    const nextSchedule = { ...DEFAULT_FUEL_SCHEDULE, ...fuelSchedule, ...patch };
+    // Paint first (0ms), persist second.
+    setFuelSchedule(nextSchedule);
+    const updatedDevice = {
+      ...device,
+      attributes: { ...(device.attributes || {}), fuelSchedule: nextSchedule },
+    };
+    dispatch(devicesActions.update([updatedDevice]));
+    try {
+      const response = await fetchOrThrow(`/api/devices/${activeDeviceId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedDevice),
+      });
+      try {
+        const body = await response.json();
+        if (body && body.id) dispatch(devicesActions.update([body]));
+      } catch {
+        // 204 no body
+      }
+    } catch (err) {
+      setFuelSchedule(previous);
+      dispatch(
+        devicesActions.update([
+          { ...device, attributes: { ...(device.attributes || {}), fuelSchedule: previous } },
+        ]),
+      );
+      toast(err?.message || 'Failed to save fuel schedule', 'error');
+    }
+  };
+
   const ensureOverspeedRule = async () => {
     try {
       let rule = findRule({ type: 'deviceOverspeed' });
@@ -778,6 +856,20 @@ const SinotrackCommandPanel = ({
   const activeTime1Num = Number(String(config?.TIME1 || '').replace(/[^0-9]/g, '')) || null;
   const activeTime2Num = Number(String(config?.TIME2 || '').replace(/[^0-9]/g, '')) || null;
   const activeTz = String(config?.['TIME ZONE'] || '');
+
+  const fuelState = fuelSchedule.state || 'idle';
+  const fuelTone =
+    fuelState === 'armed_waiting_acc_off'
+      ? tok.amber
+      : fuelState === 'cut_active'
+        ? tok.crimson
+        : tok.accent;
+  const fuelBannerText =
+    fuelState === 'armed_waiting_acc_off'
+      ? 'Waiting for Engine Off (ACC OFF) to cut fuel'
+      : fuelState === 'cut_active'
+        ? `Auto-immobilized · Restores at ${formatTime12h(fuelSchedule.restoreTime)}`
+        : `Armed · Cuts at ${formatTime12h(fuelSchedule.cutTime)} · Restores at ${formatTime12h(fuelSchedule.restoreTime)}`;
 
   const configSummary = config
     ? `ID ${config.ID || device?.uniqueId || '—'} · ${config.MODE || 'GPRS'}${
@@ -1011,7 +1103,6 @@ const SinotrackCommandPanel = ({
                     <CircularProgress size={18} />
                   ) : (
                     <Switch
-                      size="small"
                       disabled={hwOff}
                       checked={effectiveOn}
                       onChange={(e) => toggleNotification(item, e.target.checked)}
@@ -1231,6 +1322,241 @@ const SinotrackCommandPanel = ({
             </Box>
           </Box>
 
+          {/* 0. Scheduled Fuel Cutoff (Auto-Immobilizer — plan read by the server engine) */}
+          <Box
+            data-testid="fuel-schedule-card"
+            sx={{
+              p: 1.75,
+              borderRadius: '16px',
+              backgroundColor: surfaceBg,
+              border: `1px solid ${hairline}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.25,
+            }}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1,
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.85, minWidth: 0 }}>
+                <Box
+                  sx={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: '12px',
+                    backgroundColor: tok.crimson.soft,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <PowerSettingsNewRoundedIcon sx={{ fontSize: 18, color: tok.crimson.text }} />
+                </Box>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography sx={{ fontWeight: 800, fontSize: '0.84rem', lineHeight: 1.2 }}>
+                    Scheduled Fuel Cutoff
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', mt: 0.2 }}>
+                    Auto-immobilize overnight and restore in the morning
+                  </Typography>
+                </Box>
+              </Box>
+              <Switch
+                checked={Boolean(fuelSchedule.enabled)}
+                onChange={(e) => updateFuelSchedule({ enabled: e.target.checked })}
+                slotProps={{ input: { 'aria-label': 'Enable Scheduled Fuel Cutoff' } }}
+                sx={SWITCH_44}
+              />
+            </Box>
+
+            {fuelSchedule.enabled && (
+              <>
+                <Box
+                  role="status"
+                  sx={{
+                    px: 1.25,
+                    py: 0.9,
+                    borderRadius: '12px',
+                    backgroundColor: fuelTone.soft,
+                    border: `1px solid ${fuelTone.border}`,
+                  }}
+                >
+                  <Typography
+                    sx={{
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      color: fuelTone.text,
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    {fuelBannerText}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                    {[
+                      {
+                        key: 'cutTime',
+                        eyebrow: 'Cut fuel at',
+                        tone: tok.crimson,
+                        fallback: '00:00',
+                      },
+                      {
+                        key: 'restoreTime',
+                        eyebrow: 'Restore fuel at',
+                        tone: tok.emerald,
+                        fallback: '06:00',
+                      },
+                    ].map((well) => (
+                      <Box
+                        key={well.key}
+                        sx={{
+                          px: 1.25,
+                          py: 1,
+                          borderRadius: '14px',
+                          backgroundColor: wellBg,
+                          border: `1px solid ${hairline}`,
+                        }}
+                      >
+                        <Typography
+                          sx={{
+                            color: well.tone.text,
+                            fontSize: '0.7rem',
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {well.eyebrow}
+                        </Typography>
+                        <Box
+                          component="input"
+                          type="time"
+                          aria-label={well.eyebrow}
+                          value={fuelSchedule[well.key] || well.fallback}
+                          onChange={(e) =>
+                            updateFuelSchedule({ [well.key]: e.target.value || well.fallback })
+                          }
+                          sx={{
+                            appearance: 'none',
+                            display: 'block',
+                            width: '100%',
+                            mt: 0.35,
+                            p: 0,
+                            fontFamily: 'inherit',
+                            fontSize: '1.25rem',
+                            fontWeight: 800,
+                            fontVariantNumeric: 'tabular-nums',
+                            background: 'transparent',
+                            border: 'none',
+                            outline: 'none',
+                            color: 'text.primary',
+                            colorScheme: theme.palette.mode,
+                          }}
+                        />
+                      </Box>
+                    ))}
+                  </Box>
+
+                  <Box>
+                    <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', mb: 0.6 }}>
+                      Active days ({fuelSchedule.days?.length ?? 0}/7)
+                    </Typography>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0.5 }}>
+                      {FUEL_DAY_OPTIONS.map(({ d, label }) => {
+                        const days = fuelSchedule.days || DEFAULT_FUEL_SCHEDULE.days;
+                        const active = days.includes(d);
+                        return (
+                          <Box
+                            key={d}
+                            component="button"
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() =>
+                              updateFuelSchedule({
+                                days: active
+                                  ? days.filter((value) => value !== d)
+                                  : [...days, d].sort((a, b) => a - b),
+                              })
+                            }
+                            sx={{
+                              appearance: 'none',
+                              cursor: 'pointer',
+                              height: 34,
+                              borderRadius: '10px',
+                              border: `1px solid ${active ? tok.accent.border : hairline}`,
+                              backgroundColor: active ? tok.accent.soft : wellBg,
+                              color: active ? tok.accent.text : 'text.secondary',
+                              fontFamily: 'inherit',
+                              fontSize: '0.68rem',
+                              fontWeight: active ? 800 : 600,
+                              transition: 'all 140ms ease',
+                              '&:active': { transform: 'scale(0.95)' },
+                              ...HIT_44,
+                            }}
+                          >
+                            {label}
+                          </Box>
+                        );
+                      })}
+                    </Box>
+                  </Box>
+
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.85 }}>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                      }}
+                    >
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography sx={{ fontWeight: 700, fontSize: '0.78rem' }}>
+                          Wait for Engine Off (ACC OFF)
+                        </Typography>
+                        <Typography
+                          sx={{
+                            fontSize: '0.68rem',
+                            color: 'text.secondary',
+                            mt: 0.2,
+                            lineHeight: 1.3,
+                          }}
+                        >
+                          Wait until parked for 2 min before cutting fuel
+                        </Typography>
+                      </Box>
+                      <Switch
+                        checked={fuelSchedule.waitForAccOff !== false}
+                        onChange={(e) => updateFuelSchedule({ waitForAccOff: e.target.checked })}
+                        slotProps={{
+                          input: { 'aria-label': 'Wait for Engine Off before cutting fuel' },
+                        }}
+                        sx={SWITCH_44}
+                      />
+                    </Box>
+                    <Typography
+                      sx={{
+                        fontSize: '0.63rem',
+                        color: 'text.secondary',
+                        pt: 0.85,
+                        borderTop: `1px solid ${hairline}`,
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      Manual Restore during curfew pauses auto-cut until the next scheduled window.
+                    </Typography>
+                  </Box>
+                </Box>
+              </>
+            )}
+          </Box>
+
           {/* 1. Hardware Sensor & SIM Alert Switches (Backed by Live RCONF State!) */}
           <Box
             sx={{
@@ -1325,7 +1651,6 @@ const SinotrackCommandPanel = ({
                     <CircularProgress size={18} />
                   ) : (
                     <Switch
-                      size="small"
                       checked={isOn}
                       onChange={(e) => handleToggleHardwareSwitch(hw, e.target.checked)}
                       slotProps={{ input: { 'aria-label': hw.label } }}

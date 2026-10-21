@@ -1441,6 +1441,11 @@ const SinotrackStatusCard = ({
       case 'Status': {
         const relayColor = isFuelCut ? tok.crimson.text : tok.emerald.text;
         const relayBorder = isFuelCut ? 'rgba(251, 113, 133, 0.45)' : 'rgba(52, 211, 153, 0.42)';
+        const fuelSchedule = device?.attributes?.fuelSchedule;
+        const scheduleNote =
+          fuelSchedule?.enabled && fuelSchedule.cutTime && fuelSchedule.restoreTime
+            ? ` · Auto ${fuelSchedule.cutTime}–${fuelSchedule.restoreTime}`
+            : '';
         return (
           <div key={key} className={cellClasses} style={cellStyle}>
             <div className={classes.metricLabel}>Ignition</div>
@@ -1467,6 +1472,7 @@ const SinotrackStatusCard = ({
                 : isFuelCut
                   ? 'Fuel supply immobilized'
                   : 'Starter relay normal'}
+              {scheduleNote}
             </div>
           </div>
         );
