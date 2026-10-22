@@ -9,6 +9,7 @@ import {
   ListItemButton,
   Typography,
   Box,
+  useTheme,
 } from '@mui/material';
 import BatteryFullIcon from '@mui/icons-material/BatteryFull';
 import BatteryChargingFullIcon from '@mui/icons-material/BatteryChargingFull';
@@ -65,6 +66,7 @@ const useStyles = makeStyles()((theme) => ({
 
 const DeviceRow = ({ devices, index, style }) => {
   const { classes, cx } = useStyles();
+  const theme = useTheme();
   const dispatch = useDispatch();
   const t = useTranslation();
 
@@ -104,12 +106,12 @@ const DeviceRow = ({ devices, index, style }) => {
 
   const avatarBg =
     item.status !== 'online'
-      ? 'rgba(148, 163, 184, 0.22)'
+      ? theme.tokens.neutral.soft
       : isFuelCut
-        ? 'rgba(251, 113, 133, 0.24)'
+        ? theme.tokens.crimson.soft
         : isMoving
-          ? 'rgba(52, 211, 153, 0.24)'
-          : 'rgba(56, 189, 248, 0.22)';
+          ? theme.tokens.emerald.soft
+          : theme.tokens.accent.soft;
 
   const secondaryText = () => {
     let status;
@@ -133,12 +135,12 @@ const DeviceRow = ({ devices, index, style }) => {
           style={{
             color:
               item.status !== 'online'
-                ? '#94A3B8'
+                ? theme.tokens.neutral.text
                 : isFuelCut
-                  ? '#FB7185'
+                  ? theme.tokens.crimson.text
                   : isMoving
-                    ? '#34D399'
-                    : '#38BDF8',
+                    ? theme.tokens.emerald.text
+                    : theme.tokens.accent.text,
             fontWeight: 500,
           }}
         >
@@ -171,7 +173,7 @@ const DeviceRow = ({ devices, index, style }) => {
               width: 42,
               height: 42,
               backgroundColor: avatarBg,
-              borderRadius: '14px',
+              borderRadius: '12px',
             }}
           >
             <img className={classes.icon} src={mapIcons[mapIconKey(item.category)]} alt="" />
@@ -224,8 +226,8 @@ const DeviceRow = ({ devices, index, style }) => {
                   py: 0.35,
                   borderRadius: 999,
                   backgroundColor: isLowVoltage
-                    ? 'rgba(251, 191, 36, 0.15)'
-                    : 'rgba(52, 211, 153, 0.14)',
+                    ? theme.tokens.amber.soft
+                    : theme.tokens.emerald.soft,
                   color: isLowVoltage ? 'warning.main' : 'success.main',
                   fontVariantNumeric: 'tabular-nums',
                   fontWeight: 700,

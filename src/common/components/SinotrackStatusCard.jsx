@@ -306,8 +306,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
         width: 'max(100%, 44px)',
         height: 'max(100%, 44px)',
       },
-      border: `1px solid ${isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.12)'}`,
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(15, 23, 42, 0.02)',
+      border: `1px solid ${t.hairline}`,
+      backgroundColor: t.surface.glass,
       transition:
         'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease',
       '&:hover': {
@@ -359,7 +359,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       marginTop: 4,
       marginBottom: 8,
       padding: theme.spacing(0.9, 1.25),
-      borderRadius: 13,
+      borderRadius: 12,
       backgroundColor: t.surface.well,
       border: `1px solid ${hairline}`,
       display: 'flex',
@@ -392,7 +392,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       whiteSpace: 'nowrap',
     },
     instrumentWell: {
-      borderRadius: 16,
+      borderRadius: 12,
       backgroundColor: t.surface.well,
       border: `1px solid ${hairline}`,
       overflow: 'hidden',
@@ -540,7 +540,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     },
     dangerActionBtn: {
       appearance: 'none',
-      border: '1px solid rgba(251, 113, 133, 0.45)',
+      border: `1px solid ${t.crimson.border}`,
       outline: 'none',
       margin: 0,
       display: 'inline-flex',
@@ -551,7 +551,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       width: '100%',
       padding: '0 clamp(4px, 1.8cqi, 8px)',
       borderRadius: 999,
-      backgroundColor: isDark ? 'rgba(251, 113, 133, 0.12)' : 'rgba(225, 29, 72, 0.08)',
+      backgroundColor: t.crimson.soft,
       color: theme.palette.error.main,
       fontFamily: theme.typography.fontFamily,
       fontWeight: 700,
@@ -563,7 +563,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       transition:
         'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, opacity 150ms ease',
       '&:hover': {
-        backgroundColor: 'rgba(251, 113, 133, 0.22)',
+        backgroundColor: t.crimson.softHover,
       },
       '&:active': {
         transform: 'scale(0.96)',
@@ -1291,7 +1291,7 @@ const SinotrackStatusCard = ({
         fg: tok.neutral.text,
         border: tok.neutral.border,
         tag: '—',
-        sub: 'No telemetry',
+        sub: null,
       };
     }
     if (voltage < 5.0) {
@@ -1299,7 +1299,7 @@ const SinotrackStatusCard = ({
         fg: tok.crimson.text,
         border: tok.crimson.border,
         tag: 'Power Cut',
-        sub: 'External supply lost',
+        sub: 'External power disconnected',
       };
     }
     if (ignition) {
@@ -1316,7 +1316,7 @@ const SinotrackStatusCard = ({
           fg: tok.amber.text,
           border: tok.amber.border,
           tag: 'Alt Low',
-          sub: 'Not charging battery',
+          sub: 'Alternator low',
         };
       }
       return {
@@ -1331,7 +1331,7 @@ const SinotrackStatusCard = ({
         fg: tok.amber.text,
         border: tok.amber.border,
         tag: 'Weak',
-        sub: `Resting · ~${estSoc}% charge`,
+        sub: `~${estSoc}% charge`,
       };
     }
     if (voltage >= 12.4) {
@@ -1339,14 +1339,14 @@ const SinotrackStatusCard = ({
         fg: tok.accent.text,
         border: tok.accent.border,
         tag: 'Healthy',
-        sub: `Resting · ~${estSoc}% charge`,
+        sub: `~${estSoc}% charge`,
       };
     }
     return {
       fg: tok.accent.text,
       border: tok.accent.border,
       tag: 'Fair',
-      sub: `Resting · ~${estSoc}% charge`,
+      sub: `~${estSoc}% charge`,
     };
   })();
 
@@ -1394,13 +1394,11 @@ const SinotrackStatusCard = ({
                 </span>
               )}
             </div>
-            <div className={classes.cellSubLabel}>
-              {topSpeedVal != null
-                ? `Top today: ${topSpeedVal} ${speedUnitStr}`
-                : isMoving
-                  ? `Bearing ${Math.round(position?.course || 0)}° · ${cardinalWord}`
-                  : 'Parked · No active heading'}
-            </div>
+            {topSpeedVal != null && (
+              <div className={classes.cellSubLabel}>
+                {`Top today: ${topSpeedVal} ${speedUnitStr}`}
+              </div>
+            )}
           </div>
         );
       }
@@ -1425,7 +1423,7 @@ const SinotrackStatusCard = ({
                 {voltageTone.tag}
               </span>
             </div>
-            <div className={classes.cellSubLabel}>{voltageTone.sub}</div>
+            {voltageTone.sub && <div className={classes.cellSubLabel}>{voltageTone.sub}</div>}
           </div>
         );
 
@@ -1460,11 +1458,7 @@ const SinotrackStatusCard = ({
               </span>
             </div>
             <div className={classes.cellSubLabel}>
-              {batt != null
-                ? `Backup batt ${batt}%`
-                : isFuelCut
-                  ? 'Fuel supply immobilized'
-                  : 'Starter relay normal'}
+              {batt != null ? `Backup ${batt}%` : 'Starter relay'}
               {scheduleNote}
             </div>
           </div>
@@ -1506,7 +1500,6 @@ const SinotrackStatusCard = ({
                 <span className={classes.metricUnit}>{distUnitStr}</span>
               </div>
             </div>
-            <div className={classes.cellSubLabel}>Total distance</div>
           </div>
         );
 
@@ -1530,9 +1523,6 @@ const SinotrackStatusCard = ({
               >
                 {satGood ? 'Locked' : 'Weak'}
               </span>
-            </div>
-            <div className={classes.cellSubLabel}>
-              {satGood ? 'High precision' : 'Limited sky view'}
             </div>
           </div>
         );
@@ -1558,9 +1548,7 @@ const SinotrackStatusCard = ({
                 {gsmStrong ? 'Strong' : 'Fair'}
               </span>
             </div>
-            <div className={classes.cellSubLabel}>
-              {rssi != null ? `RSSI: ${rssi}/31 CSQ` : 'Cellular link'}
-            </div>
+            {rssi != null && <div className={classes.cellSubLabel}>{`${rssi}/31 CSQ`}</div>}
           </div>
         );
       }
@@ -1584,7 +1572,6 @@ const SinotrackStatusCard = ({
                 {batt != null && batt < 90 ? 'Backup' : 'Full'}
               </span>
             </div>
-            <div className={classes.cellSubLabel}>Internal Li-ion cell</div>
           </div>
         );
 
@@ -1599,7 +1586,6 @@ const SinotrackStatusCard = ({
                 <span className={classes.metricUnit}>h</span>
               </div>
             </div>
-            <div className={classes.cellSubLabel}>Cumulative runtime</div>
           </div>
         );
       }
@@ -1633,9 +1619,6 @@ const SinotrackStatusCard = ({
                 <span className={classes.cellBadge}>Stationary</span>
               )}
             </div>
-            <div className={classes.cellSubLabel}>
-              {isMoving ? 'Compass bearing' : 'No active heading'}
-            </div>
           </div>
         );
       }
@@ -1658,7 +1641,6 @@ const SinotrackStatusCard = ({
                 />
               </div>
             </div>
-            <div className={classes.cellSubLabel}>Live telemetry</div>
           </div>
         );
       }
@@ -2077,8 +2059,8 @@ const SinotrackStatusCard = ({
                             mb: 1,
                             px: 1.25,
                             py: 0.6,
-                            borderRadius: 2.5,
-                            backgroundColor: 'rgba(251, 113, 133, 0.16)',
+                            borderRadius: '12px',
+                            backgroundColor: tok.crimson.soft,
                             color: 'error.main',
                             display: 'flex',
                             alignItems: 'center',
@@ -2178,7 +2160,6 @@ const SinotrackStatusCard = ({
           transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
           PaperProps={{
             sx: {
-              borderRadius: 3,
               minWidth: 185,
               mt: -0.5,
             },
@@ -2228,21 +2209,7 @@ const SinotrackStatusCard = ({
             }}
           >
             <TuneRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
-            <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-              <span>Popup metrics</span>
-              <span
-                style={{
-                  fontSize: '0.68rem',
-                  color: 'text.secondary',
-                  fontWeight: 500,
-                  whiteSpace: 'normal',
-                }}
-              >
-                {hasExtraMetrics
-                  ? `${extraMetricKeys.length} more configured — drag the sheet up`
-                  : 'Add more metrics to unlock the expanded view'}
-              </span>
-            </Box>
+            Popup metrics
           </MenuItem>
           <MenuItem
             component="a"
@@ -2303,13 +2270,13 @@ const SinotrackStatusCard = ({
         fullWidth
       >
         <DialogTitle sx={{ fontWeight: 700 }}>
-          {isFuelCut ? 'Restore Fuel Supply?' : 'Immobilize Vehicle (Cut Fuel)?'}
+          {isFuelCut ? 'Restore Fuel?' : 'Cut Fuel?'}
         </DialogTitle>
         <DialogContent>
           <DialogContentText>
             {isFuelCut
-              ? `This will immediately send the Engine Resume (S20,1) command to ${device?.name} and restore fuel supply.`
-              : `This will send the Engine Stop (S20,0) relay command to ${device?.name}. The vehicle will cut fuel safely when speed drops below 20 km/h.`}
+              ? `Immediately restores fuel supply to ${device?.name}.`
+              : `Cuts fuel to ${device?.name} once speed drops below 20 km/h.`}
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
@@ -2322,7 +2289,7 @@ const SinotrackStatusCard = ({
             disabled={sendingFuel}
             onClick={handleFuelToggle}
           >
-            {sendingFuel ? 'Sending...' : isFuelCut ? 'Confirm Restore Fuel' : 'Confirm Cut Fuel'}
+            {sendingFuel ? 'Sending...' : isFuelCut ? 'Restore Fuel' : 'Cut Fuel'}
           </Button>
         </DialogActions>
       </Dialog>

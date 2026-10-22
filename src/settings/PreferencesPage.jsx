@@ -17,9 +17,9 @@ import {
   Box,
   useTheme,
 } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import CachedIcon from '@mui/icons-material/Cached';
-import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMoreRounded';
+import CachedIcon from '@mui/icons-material/CachedRounded';
+import ContentCopyIcon from '@mui/icons-material/ContentCopyRounded';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import PageLayout from '../common/components/PageLayout';
 import SettingsMenu from './components/SettingsMenu';
@@ -50,7 +50,7 @@ const VEHICLE_ICON_OPTIONS = [
   { id: 'car', label: 'Car' },
   { id: 'taxi', label: 'Taxi' },
   { id: 'van', label: 'Van' },
-  { id: 'electricCar', label: 'Sport / EV' },
+  { id: 'electricCar', label: 'Electric' },
   { id: 'truck', label: 'Truck' },
   { id: 'motorcycle', label: 'Motorcycle' },
 ];
@@ -312,9 +312,6 @@ const PreferencesPage = () => {
           <div>
             <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
               Interface
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              Pull latest UI bundle
             </Typography>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
@@ -579,7 +576,12 @@ const PreferencesPage = () => {
                 setTokenExpiration(e.target.value);
                 setToken(null);
               }}
-              sx={{ '& .MuiInputBase-input': { minHeight: MIN_TAP_SIZE } }}
+              sx={{
+                '& .MuiInputBase-input': {
+                  minHeight: MIN_TAP_SIZE,
+                  fontVariantNumeric: 'tabular-nums',
+                },
+              }}
             />
             <FormControl>
               <OutlinedInput

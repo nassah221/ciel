@@ -8,17 +8,17 @@
 
 ### One accent: Sky
 
-| Role | Token | Dark | Light |
-|---|---|---|---|
-| Filled surface (buttons, active pills) | `accent.solid` | `#38BDF8` | `#38BDF8` |
-| Label on a filled surface | `accent.onSolid` | `#0B111E` | `#0B111E` |
-| Accent **text / icons / borders** | `accent.text` | `#38BDF8` | `#0369A1` |
-| Accent graphic fill (chapter segments) | `accent.fill` | `#38BDF8` | `#0284C7` |
-| Stateful control track (Switch, Checkbox) | `accent.control` | `#0284C7` | `#0369A1` |
-| Tinted container | `accent.soft` | `rgba(56,189,248,.15)` | `rgba(2,132,199,.10)` |
+| Role                                      | Token            | Dark                   | Light                 |
+| ----------------------------------------- | ---------------- | ---------------------- | --------------------- |
+| Filled surface (buttons, active pills)    | `accent.solid`   | `#38BDF8`              | `#38BDF8`             |
+| Label on a filled surface                 | `accent.onSolid` | `#0B111E`              | `#0B111E`             |
+| Accent **text / icons / borders**         | `accent.text`    | `#38BDF8`              | `#0369A1`             |
+| Accent graphic fill (chapter segments)    | `accent.fill`    | `#38BDF8`              | `#0284C7`             |
+| Stateful control track (Switch, Checkbox) | `accent.control` | `#0284C7`              | `#0369A1`             |
+| Tinted container                          | `accent.soft`    | `rgba(56,189,248,.15)` | `rgba(2,132,199,.10)` |
 
-**Why two cyan tones:** the bright fill + near-black label reads at **8.99:1** in *both* modes and
-is the app's signature. But `#38BDF8` as *text* on white is only **4.10:1** — so light mode uses
+**Why two cyan tones:** the bright fill + near-black label reads at **8.99:1** in _both_ modes and
+is the app's signature. But `#38BDF8` as _text_ on white is only **4.10:1** — so light mode uses
 the deeper `sky-700 #0369A1` for text (5.93:1) and keeps the bright tone for fills only.
 
 ### Semantic hues (emerald / amber / crimson / neutral)
@@ -26,12 +26,12 @@ the deeper `sky-700 #0369A1` for text (5.93:1) and keeps the bright tone for fil
 Each exposes `solid` (graphic fill), `text`, `soft` (tinted container), `border`.
 Light mode uses the darker `text` tone so it clears AA on its own tint:
 
-| | dark `text` | light `text` | light `soft` | measured on tint |
-|---|---|---|---|---|
-| emerald | `#34D399` | `#047857` | `rgba(5,150,105,.10)` | 4.93:1 |
-| amber | `#FBBF24` | `#92400E` | `rgba(217,119,6,.10)` | 6.37:1 |
-| crimson | `#FB7185` | `#BE123C` | `rgba(225,29,72,.10)` | 5.36:1 |
-| neutral | `#94A3B8` | `#64748B` | `rgba(100,116,139,.12)` | — |
+|         | dark `text` | light `text` | light `soft`            | measured on tint |
+| ------- | ----------- | ------------ | ----------------------- | ---------------- |
+| emerald | `#34D399`   | `#047857`    | `rgba(5,150,105,.10)`   | 4.93:1           |
+| amber   | `#FBBF24`   | `#92400E`    | `rgba(217,119,6,.10)`   | 6.37:1           |
+| crimson | `#FB7185`   | `#BE123C`    | `rgba(225,29,72,.10)`   | 5.36:1           |
+| neutral | `#94A3B8`   | `#64748B`    | `rgba(100,116,139,.12)` | —                |
 
 **Indigo is banned.** It was the old MUI `primary`, and it made the bottom-nav label, Switch
 knob, Checkbox and login CTA disagree with every custom surface. `palette.primary` is now the
@@ -47,11 +47,12 @@ One value per role — there is no longer a second "instrument well" dark or a s
 ---
 
 ## 1. Core Visual & Anti-Slop Principles (`ui-taste`)
+
 - **Surface Palette:**
   - `Sheet Deck`: `#111722` (dark) / `#FFFFFF` (light), `24px` top radius, `1px` subtle specular border.
   - `Instrument Well`: `#171F2E` (dark) / `#F3F6FA` (light), `16px` radius recessed container divided by hairline cross-hairs (`rgba(148, 163, 184, 0.14)`).
   - `Semantic Accents`: Telemetry Cyan (`#38BDF8` / `#0284C7`), Ignition Emerald (`#34D399` / `#059669`), Parked/Warning Amber (`#FBBF24` / `#D97706`), Immobilizer Crimson (`#FB7185` / `#E11D48`).
-    *(Those are the **graphic fill** tones; accent text uses the deeper light-mode tone from §0.)*
+    _(Those are the **graphic fill** tones; accent text uses the deeper light-mode tone from §0.)_
 - **Typography & Numerals:**
   - `Plus Jakarta Sans` (`700–800`, `-0.02em`) for vehicle titles and primary telemetry numerals.
   - `Inter` (`font-variant-numeric: tabular-nums`) for all speeds, voltages, timestamps, and counters.
@@ -64,9 +65,9 @@ One value per role — there is no longer a second "instrument well" dark or a s
 
 ### 1.1 Coherent Geometry, Proportions & Copy Principles
 
-Seven laws that keep nested surfaces, controls, map styles, scrubbers, wording and selection
+Ten laws that keep nested surfaces, controls, map styles, scrubbers, wording, card headers, eyebrows and selection
 fills in one coherent system. Each one is a **ban plus the correct construction** — the geometry is only
-"coherent" if the rule holds for *every* nested pair, not just the screenshot in the bug report.
+"coherent" if the rule holds for _every_ nested pair, not just the screenshot in the bug report.
 
 #### 1. Concentric Border Radius Law ($R_{\text{inner}} = R_{\text{outer}} - P$)
 
@@ -75,28 +76,28 @@ $R_{\text{outer}}$ and padding $P$, the inner element's radius is:
 
 $$R_{\text{inner}} = \max(0,\; R_{\text{outer}} - P)$$
 
-A single shared radius for both boxes is wrong: the inner corner then curves *outward* relative
+A single shared radius for both boxes is wrong: the inner corner then curves _outward_ relative
 to the outer one and the two arcs cross. Subtracting the padding makes both arcs share one
 center point, so the ring of padding between them is a constant width all the way round the
 corner.
 
 **The ladder (one radius per tier, app-wide):**
 
-| Tier | Radius | Where |
-|---|---|---|
-| Card / sheet / dialog | `16px` | `--card-radius`, `MuiAccordion`, `MuiMenu` paper (with 6px list padding → 10px items) |
-| Control shell (36–44px) | `12px` | every `MuiOutlinedInput` / `MuiSelect` (theme override, `components.js`), 36px cadence groups |
-| Nested well / inset button | `8px` | custom-interval field and `Set` inside a 12px shell (3px pad + 1px border = 4px inset), PIN well |
-| Stand-alone pill | `999px` | preset pills, `Save` / `Clear` / `Sync` — **never** nested inside a rounded box |
+| Tier                       | Radius  | Where                                                                                            |
+| -------------------------- | ------- | ------------------------------------------------------------------------------------------------ |
+| Card / sheet / dialog      | `16px`  | `--card-radius`, `MuiAccordion`, `MuiMenu` paper (with 6px list padding → 10px items)            |
+| Control shell (36–44px)    | `12px`  | every `MuiOutlinedInput` / `MuiSelect` (theme override, `components.js`), 36px cadence groups    |
+| Nested well / inset button | `8px`   | custom-interval field and `Set` inside a 12px shell (3px pad + 1px border = 4px inset), PIN well |
+| Stand-alone pill           | `999px` | preset pills, `Save` / `Clear` / `Sync` — **never** nested inside a rounded box                  |
 
-*Example — Reports segmented tab bar:* `14px` outer radius − `4px` padding = **`10px`** active
+_Example — Reports segmented tab bar:_ `14px` outer radius − `4px` padding = **`10px`** active
 indicator radius.
 
 **Ban:** never place a `borderRadius: 999px` stadium pill inside a `14px–16px` rounded box.
 When $R_{\text{inner}} > R_{\text{outer}}$ the inner curve pinches away from the outer corner,
 leaving crescent-shaped dead spaces at each end of the container.
 
-**Ban:** never pin a status chip to the right edge of a row whose *control* sits below it — the
+**Ban:** never pin a status chip to the right edge of a row whose _control_ sits below it — the
 chip then hovers over the control instead of reading with the label it qualifies. Chips go
 in-line after their label (`TIME1`, `TIME2`, `Tracker Timezone`, hardware switches).
 
@@ -108,7 +109,7 @@ height while their horizontal padding stays narrow, producing stubby, bloated ov
 broken controls rather than as a taller hit area.
 
 Keep compact pills and action buttons at their proper visual height (**`34–36px`**) with generous
-horizontal padding (**`14–16px`**, width-to-height ratio $\ge 2.2:1$), and grow only the *hit* area
+horizontal padding (**`14–16px`**, width-to-height ratio $\ge 2.2:1$), and grow only the _hit_ area
 to `44px` with an invisible `::after` pseudo-element:
 
 ```js
@@ -134,7 +135,7 @@ Always resolve a light road style in dark mode to a **true native dark vector ba
 
 #### 4. Shared-Axis Scrubber & Progress Bars
 
-Any custom segmented track rendered *beneath* a `<Slider>` must partition the **exact same
+Any custom segmented track rendered _beneath_ a `<Slider>` must partition the **exact same
 `[0, max]` coordinate space** as the slider thumb, with **zero minimum-width stub**. The
 `Math.max(6, ...)` clamp is **banned**: it is a visual band-aid that makes short segments visible
 at the cost of desynchronising the fill from the thumb, so the active fill overshoots or
@@ -143,21 +144,21 @@ and the active fill must terminate precisely at the center of the thumb.
 
 #### 5. Plain, Non-Redundant Microcopy
 
-Never repeat words between a setting's label and its subtitle. **Banned:** *"Dark map in dark
-mode"* — the subtitle restates the label instead of explaining the behavior.
+Never repeat words between a setting's label and its subtitle. **Banned:** _"Dark map in dark
+mode"_ — the subtitle restates the label instead of explaining the behavior.
 
 - **Title:** a concise **2–3 word noun phrase** — `Auto Night Map`.
 - **Subtitle:** a single plain-English clause describing the behavior — `Switch the map to dark
-  tiles when dark mode is on`.
+tiles when dark mode is on`.
 
 #### 6. Tonal Selection vs. Solid CTA Hierarchy
 
-**One fill means one thing.** *Tonal Selection* — `accent.soft` fill + `1px solid accent.border` +
+**One fill means one thing.** _Tonal Selection_ — `accent.soft` fill + `1px solid accent.border` +
 `accent.text` label — is the app's only "this is the chosen one" signal, and it is used by every
 selector at its visual height (`34–36px`): filter pills, vehicle selectors, scope pills
 (`Day | 7D | Month | Range`) and segmented tabs (`Trips | Daily & Chart | Stops | Events`).
 
-**Ban:** painting a selection (or a resting filter pill) with *Solid Brand Fill*
+**Ban:** painting a selection (or a resting filter pill) with _Solid Brand Fill_
 (`accent.solid` + `accent.onSolid`). Solid cyan is reserved **exclusively** for primary action
 CTAs — `▶ Replay`, `▶ Play`, `Apply`, `Reload UI` — so a screen never has two elements claiming to
 be the primary action. Selection reads as a tinted surface; action reads as a filled button.
@@ -170,7 +171,7 @@ cell (`accent.solid` + `accent.onSolid`, `borderRadius: 14`), the interior of a 
 
 **Ban:** an unscoped `'&:hover': { backgroundColor/color/filter }` on any tap surface
 (`<button>`, `.MuiButtonBase-root`, `.MuiIconButton-root`). Touch browsers apply `:hover` on tap
-and *keep* it on the tapped element until the next tap, so the button stays latched in its hover
+and _keep_ it on the tapped element until the next tap, so the button stays latched in its hover
 state after the finger lifts — the "pressed button stays highlighted" bug.
 
 Write hover paint only where a pointer can actually hover:
@@ -190,19 +191,42 @@ otherwise go see-through while latched). Tap focus rings are suppressed with
 
 Every non-map page (`CombinedReportPage`, `PreferencesPage`, `CommandDevicePage`, `NotificationsPage`, `UserPage`) shares one layout contract via CSS custom properties in `public/styles.css` (`.page-scroll-shell`, `.page-card-stack`, `.card-stack`) and `useSettingsStyles.js`:
 
-| Variable | Mobile (`<600px`) | Desktop (`>=600px`) | Purpose |
-|---|---|---|---|
-| `--page-max-width` | `680px` | `680px` | Centered column max width |
-| `--page-pad-x` | `14px` | `20px` | Left/right outer padding |
-| `--page-pad-top` | `14px` | `14px` | Top padding below sub-nav |
-| `--page-pad-bottom` | `24px` | `24px` | Breathing room above bottom nav |
-| `--card-gap` | `12px` | `12px` | Uniform vertical gap between every sibling card |
-| `--card-radius` | `16px` | `16px` | Rounded card & `MuiAccordion` corner radius |
+| Variable            | Mobile (`<600px`) | Desktop (`>=600px`) | Purpose                                         |
+| ------------------- | ----------------- | ------------------- | ----------------------------------------------- |
+| `--page-max-width`  | `680px`           | `680px`             | Centered column max width                       |
+| `--page-pad-x`      | `14px`            | `20px`              | Left/right outer padding                        |
+| `--page-pad-top`    | `14px`            | `14px`              | Top padding below sub-nav                       |
+| `--page-pad-bottom` | `24px`            | `24px`              | Breathing room above bottom nav                 |
+| `--card-gap`        | `12px`            | `12px`              | Uniform vertical gap between every sibling card |
+| `--card-radius`     | `16px`            | `16px`              | Rounded card & `MuiAccordion` corner radius     |
 
 **Ban:** never allow `MuiAccordion`'s default `.Mui-expanded { margin: 16px 0 }` or ad-hoc per-card `marginBottom` to vary card-to-card spacing. `components.js` forces `MuiAccordion.root` `margin: '0 !important'` in both collapsed and expanded states so flex `gap: var(--card-gap)` (`12px`) is the sole spacing authority.
 
+#### 9. Unified Card-Header Anatomy & Eyebrow Hygiene (`[VISUAL-LANG:EYEBROW-HYGIENE]`)
+
+**One card header dictionary across the entire app:**
+
+- **Card container:** `16px` radius (`--card-radius`), `surface.deck` background, `1px solid hairline` border, `14px` (`p: 1.75`) padding.
+- **Card header row:** sits directly on the flat `surface.deck` card body (never inside a shaded `surface.well` top band with a `borderBottom` divider). Uses a `17px` `accent.text` `*Rounded` icon + `0.82rem` (`fontWeight: 800`) title, with an optional inline status chip (`borderRadius: 999`) immediately following the title when showing a live bound value (`Active: 30s`, `Current: UTC+5`).
+- **Eyebrow / metric / section labels:** sentence-case (`0.66rem–0.68rem`, `fontWeight: 600`, `color: text.secondary`), never `UPPERCASE` with wide tracking (`0.05em`) on one page and sentence-case on the next.
+
+**Ban (`[VISUAL-LANG:NO-GRATUITOUS-EYEBROWS]`):**
+
+- **Never add right-hand decorative filler text** to card headers or eyebrows (e.g., `"Live Tracker State"` on Hardware Sensors, `"{n} fixes"` on chart headers). If a header does not have an interactive action button (`Sync`, `Test Push`) or a bound state chip next to the title, the right side stays empty.
+- **Never append parenthetical protocol codes, field counts, or redundant suffixes** to titles or eyebrows (e.g., `(TIME1 & TIME2)`, `(U1, U2, U3)`, `(SINOTRACK)`, `· Telemetry`, `({n} fields)`).
+- **Never add restatement sub-labels** beneath self-explanatory telemetry metrics (e.g., `"Internal Li-ion cell"` under Backup Battery, `"Cumulative runtime"` under Engine Hours, `"Compass bearing"` under Heading, `"Total distance"` under Odometer).
+
+#### 10. Card Header Simplicity, Concise Toggle Copy & Bottom Divider Footnotes (`[VISUAL-LANG:CONCISE-COPY]`)
+
+- **No subtitles on card headers:** Card headers are strictly a single row (`17px` icon + `0.82rem` `800` title + optional inline status chip or right-side action). Never stack an explanatory subtitle below a card title (e.g., never `"Toggle tracker-side alarm reporting written to RCONF"` under `Hardware Sensors`, or `"Driving interval (ACC ON) and parked heartbeat interval (ACC OFF)"` under `GPS Upload Cadence`).
+- **Ban staccato compound titles (`X & Y`, `A / B`, `A · B`):** Use direct 1–2 word labels instead of compound pairs (`Hardware Sensors` instead of `"Hardware Sensors & SIM Alerts"`, `Authorized Numbers` instead of `"Admin & SOS Phone Numbers"`, `Tracker System` instead of `"System & Network"`, `Power` / `Location` / `Cellular` instead of `"Power & Immobilizer"` / `"GPS & Odometer"` / `"Cellular & Network"`, `Ignition` / `Speed` / `Satellites` / `Odometer` / `Cellular Signal` instead of `"Ignition · External Power"` / `"Speed & Heading"` / `"GPS Fix & Satellites"` / `"Odometer · Engine Hours"` / `"GSM Signal & Carrier"`).
+- **Concise, human-first toggle subtitles (3–6 words, zero protocol trivia):** Every toggle or setting explanation must state what it does in plain language (`"Detects when car battery is unplugged"`, `"Detects impacts while parked"`, `"Alerts if moved while parked"`). Never expose register bits, protocol commands, or voltage thresholds (`"sets bit 19"`, `"written to RCONF"`, `"TIME2 heartbeats"`, `"to U1"`).
+- **Section clarifications belong at the bottom below a horizontal divider:** When a card section genuinely benefits from a clarification note (e.g., `"Keep Parked Sleep Mode off for continuous updates. Ignition SMS and Call use SIM balance."` or `"Manual restore pauses the schedule until the next window."`), place it at the **bottom of the card** beneath a `1px solid hairline` horizontal divider (`borderTop: 1px solid ${tok.hairline}`, `pt: 1`, `fontSize: '0.66rem'`, `color: 'text.secondary'`), never under the card header.
+
 ## 2. Lively GPU-Composited Animations & Touch Physics
+
 Every interactive surface must feel physically connected—nothing pops in or out abruptly:
+
 - **Tactile Press Feedback (`public/styles.css`):** `transform: scale(0.95)` over `150ms cubic-bezier(0.22, 1, 0.36, 1)`.
 - **Smooth Container Unfolding:** All expandable drawers (Status timeline, Replay Advanced Info Popup, Inline Map Sub-Containers in Reports, Custom Command drawer) animate via CSS Grid `grid-template-rows: 0fr <-> 1fr` + `opacity` (`220ms–280ms cubic-bezier(0.22, 1, 0.36, 1)`).
 - **120fps Direct DOM Drag Physics (`SinotrackStatusCard.jsx`, `MainToolbar.jsx`):**
@@ -211,8 +235,9 @@ Every interactive surface must feel physically connected—nothing pops in or ou
 - **Scoped `will-change`:** Only apply `will-change: transform` (or `height, opacity`) on elements that actively animate (e.g. seekbar chapter segments, sliding sheet) to avoid mobile VRAM bloat alongside MapLibre's WebGL canvas.
 
 ### 2.1 Touch targets
+
 - **AA baseline: 24x24 CSS px** (WCAG 2.2 SC 2.5.8). **Target: 44x44** (WCAG 2.1 SC 2.5.5).
-- Dense surfaces keep their compact *visual* size and grow the *hit* area with an
+- Dense surfaces keep their compact _visual_ size and grow the _hit_ area with an
   invisible pseudo-element:
 
   ```js
@@ -225,13 +250,15 @@ Every interactive surface must feel physically connected—nothing pops in or ou
   ```
 
   **Caveat:** an ancestor with `overflow: hidden` clips the expander, so inside
-  clipped containers (cards, the bottom sheet) raise the *visual* size to 24px+
+  clipped containers (cards, the bottom sheet) raise the _visual_ size to 24px+
   instead. Verify with `document.elementFromPoint` over the corners of a 44x44
   box centred on the control — a bounding-box measurement under-reports.
+
 - MapLibre's own controls are resized in `public/styles.css` (44x44).
 - Map-provider attribution links are exempt (legally required, not app controls).
 
 ## 3. Key Surface Patterns
+
 - **Main Map Popup Sheet (`src/common/components/SinotrackStatusCard.jsx`):**
   - 3 detents (`Mini Peek` ↔ `Default 4-Cell` ↔ `Full Configured` when >4 items are enabled in Preferences).
   - Location Pin FAB (`PlaceRoundedIcon`) defaults to **Follow Mode** (cyan) when a vehicle is selected, unsticks when the user pans the map, and re-centers/re-engages when tapped.
@@ -254,6 +281,7 @@ Every interactive surface must feel physically connected—nothing pops in or ou
 ## 4. The Map (`src/map/`)
 
 ### 4.1 Dark map follows the theme
+
 A bright Google/OSM road map inside a dark app is a flashbang — it is the loudest thing on
 screen and it breaks the tonal system everything else holds.
 
@@ -276,26 +304,29 @@ label plates become black rectangles.
   `locationIqDark` (`dark-matter-gl-style` / LocationIQ dark vector tiles).
 - **Naturally Dark Imagery (`googleSatellite`, `googleHybrid`):** Left untouched.
 - Opt out with **Settings → Preferences → Map & Appearance → Auto Night Map** (`mapDark`, default
-  on). The subtitle reads *"Switch the map to dark tiles when dark mode is on"*.
+  on). The subtitle reads _"Switch the map to dark tiles when dark mode is on"_.
 
 ### 4.2 Zoom policy (`src/map/core/mapZoom.js`)
+
 The follow camera used to be `Math.max(map.getZoom(), 15)` — it could only ever zoom **in**.
 Combined with the server-persisted `user.zoom`, that ratcheted the map to z20 (the Google Road
 raster `maxZoom`) and pinned it there: every session opened on a screen-filling building
 footprint (MapLibre scale control read "5 m") instead of a map.
 
-| Constant | Value | Meaning |
-|---|---|---|
-| `MAP_ZOOM_CONTEXT` | 16 | Default opening zoom — the vehicle in street context |
-| `MAP_ZOOM_OPEN_MAX` | 16 | Ceiling for the opening view; the app can never come up on a wall |
-| `MAP_ZOOM_FOLLOW_MAX` | 17 | Ceiling for the follow camera; one step looser so a deliberate zoom-in is not yanked |
+| Constant              | Value | Meaning                                                                              |
+| --------------------- | ----- | ------------------------------------------------------------------------------------ |
+| `MAP_ZOOM_CONTEXT`    | 16    | Default opening zoom — the vehicle in street context                                 |
+| `MAP_ZOOM_OPEN_MAX`   | 16    | Ceiling for the opening view; the app can never come up on a wall                    |
+| `MAP_ZOOM_FOLLOW_MAX` | 17    | Ceiling for the follow camera; one step looser so a deliberate zoom-in is not yanked |
 
 Rules:
+
 - The opening view honours a saved zoom but **caps it**.
 - The follow camera may pull **back** from an over-zoomed map; it never yanks a deliberately wide view inward.
 - Verified: the scale control now reads **"100 m"** on load (was "5 m").
 
 ### 4.3 Heading is spelled out
+
 The Speed cell's heading badge shows the **full cardinal word** (`↓ South`), not a lone `S` —
 a single letter at badge size is unreadable and means nothing to anyone who has not memorised
 compass notation. The badge also carries `title` / `aria-label` with the word and the bearing.
@@ -304,12 +335,12 @@ compass notation. The badge also carries `title` / `aria-label` with the word an
 
 MapLibre GL layers are inserted deterministically via `layerGroup` ordering in `useMapLayer.js` regardless of async mount timing:
 
-| Tier | `layerGroup` | Component | Visual Spec |
-|---|---|---|---|
-| `1` (Bottom) | `'route-line'` | `MapRoutePath.js` | Dark outer casing (`width + 2.5px`) + `NaN`-safe 3-stop speed gradient (`Ocean Blue #0284C7` → `Sky Cyan #38BDF8` → `Emerald #10B981`) |
-| `2` | `'route-points'` | `MapRoutePoints.jsx` | Filled navigation delta arrowheads (`prepareRouteChevron`, dark casing + white fill) centered on segment midpoints using true segment bearing (`segmentBearing(a, b)`) and cleared within `28m` of Start/Finish |
-| `3` | `'markers'` | `MapMarkers.js` | Dedicated `Start` (`Emerald #059669` medallion + white flag) and `Finish` (`Crimson #E11D48` medallion + white flag) badges |
-| `4` (Top) | `'vehicle'` | `MapPositionMarkers.jsx` | High-contrast hued vehicle medallion (`2.5px` white ring + `0.75px` dark outer hairline + white directional nose pointer + theme-aware label halo) |
+| Tier         | `layerGroup`     | Component                | Visual Spec                                                                                                                                                                                                     |
+| ------------ | ---------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `1` (Bottom) | `'route-line'`   | `MapRoutePath.js`        | Dark outer casing (`width + 2.5px`) + `NaN`-safe 3-stop speed gradient (`Ocean Blue #0284C7` → `Sky Cyan #38BDF8` → `Emerald #10B981`)                                                                          |
+| `2`          | `'route-points'` | `MapRoutePoints.jsx`     | Filled navigation delta arrowheads (`prepareRouteChevron`, dark casing + white fill) centered on segment midpoints using true segment bearing (`segmentBearing(a, b)`) and cleared within `28m` of Start/Finish |
+| `3`          | `'markers'`      | `MapMarkers.js`          | Dedicated `Start` (`Emerald #059669` medallion + white flag) and `Finish` (`Crimson #E11D48` medallion + white flag) badges                                                                                     |
+| `4` (Top)    | `'vehicle'`      | `MapPositionMarkers.jsx` | High-contrast hued vehicle medallion (`2.5px` white ring + `0.75px` dark outer hairline + white directional nose pointer + theme-aware label halo)                                                              |
 
 - **Customizable Vehicle Icon & Hue (`PreferencesPage.jsx` → `Vehicle` card):**
   - 8 clean top-down/profile vector glyphs (`Navigation` delta, `Car`, `Sedan`, `EV`, `SUV`, `Truck`, `Moto`, `Pin`) + horizontal circular color swatches (`Auto` split Ocean Blue / Moving Emerald, `Ocean Blue`, `Cobalt`, `Emerald`, `Amber`, `Crimson`), synced immediately to `device.category` and `device.attributes.deviceColor` with zero Save/Cancel flow.

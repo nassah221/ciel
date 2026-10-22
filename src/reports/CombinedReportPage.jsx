@@ -1080,21 +1080,14 @@ const CombinedReportPage = () => {
                     width: 36,
                     height: 36,
                     borderRadius: '12px',
-                    backgroundColor:
-                      theme.palette.mode === 'dark'
-                        ? 'rgba(19, 25, 36, 0.95)'
-                        : 'rgba(255, 255, 255, 0.95)',
-                    border:
-                      theme.palette.mode === 'dark'
-                        ? '1px solid rgba(148, 163, 184, 0.18)'
-                        : '1px solid rgba(15, 23, 42, 0.10)',
-                    color: theme.palette.mode === 'dark' ? '#E2E8F0' : '#0B111E',
+                    backgroundColor: tok.surface.glass,
+                    border: `1px solid ${tok.hairline}`,
+                    color: tok.text.primary,
                     boxShadow: tok.shadow.deck,
                     backdropFilter: 'blur(10px)',
                     '@media (hover: hover)': {
                       '&:hover': {
-                        backgroundColor:
-                          theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.98)' : '#F1F5F9',
+                        backgroundColor: tok.surface.glass,
                       },
                     },
                     ...hitArea,
@@ -1179,7 +1172,7 @@ const CombinedReportPage = () => {
                       borderRadius: 999,
                       border: selected ? `1px solid ${tok.accent.border}` : `1px solid ${hairline}`,
                       backgroundColor: selected ? tok.accent.soft : surfaceBg,
-                      color: selected ? tok.accent.text : 'text.primary',
+                      color: selected ? tok.accent.text : 'text.secondary',
                       fontFamily: 'inherit',
                       fontSize: '0.78rem',
                       fontWeight: selected ? 800 : 600,
@@ -1213,9 +1206,9 @@ const CombinedReportPage = () => {
               sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                height: 34,
+                height: 36,
                 borderRadius: 999,
-                backgroundColor: surfaceBg,
+                backgroundColor: wellBg,
                 border: `1px solid ${hairline}`,
                 flexShrink: 0,
               }}
@@ -1260,7 +1253,7 @@ const CombinedReportPage = () => {
                   borderLeft: period !== 'custom' ? `1px solid ${hairline}` : 'none',
                   borderRight: period !== 'custom' ? `1px solid ${hairline}` : 'none',
                   fontFamily: 'inherit',
-                  fontSize: '0.69rem',
+                  fontSize: '0.72rem',
                   fontWeight: 700,
                   fontVariantNumeric: 'tabular-nums',
                   whiteSpace: 'nowrap',
@@ -1300,12 +1293,12 @@ const CombinedReportPage = () => {
                 onClick={handleExportCsv}
                 sx={{
                   ...hitArea,
-                  width: 34,
-                  height: 34,
+                  width: 36,
+                  height: 36,
                   p: 0,
-                  borderRadius: '10px',
-                  border: `1px solid ${hairline}`,
-                  backgroundColor: surfaceBg,
+                  borderRadius: 999,
+                  border: `1px solid ${cardEdge}`,
+                  backgroundColor: wellBg,
                   color: 'text.primary',
                   flexShrink: 0,
                 }}
@@ -1656,7 +1649,7 @@ const CombinedReportPage = () => {
             />
             {[
               { id: 'trips', label: `Trips (${trips.length})` },
-              { id: 'daily', label: 'Daily & Chart' },
+              { id: 'daily', label: `Daily (${dailyRows.length})` },
               { id: 'stops', label: `Stops (${stops.length})` },
               { id: 'events', label: `Events (${unifiedEvents.length})` },
             ].map((tab) => {
@@ -1764,7 +1757,7 @@ const CombinedReportPage = () => {
                       onClick={() => toggleCardMap(cardKey, { trip })}
                       sx={{
                         p: '12px 14px',
-                        borderRadius: '15px',
+                        borderRadius: '16px',
                         backgroundColor: surfaceBg,
                         border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${cardEdge}`,
                         cursor: 'pointer',
@@ -1967,13 +1960,13 @@ const CombinedReportPage = () => {
                 <Box
                   sx={{
                     p: 1.75,
-                    borderRadius: '15px',
+                    borderRadius: '16px',
                     backgroundColor: surfaceBg,
                     border: `1px solid ${cardEdge}`,
                   }}
                 >
                   <Typography
-                    sx={{ fontSize: '0.74rem', fontWeight: 700, color: 'text.secondary', mb: 1.5 }}
+                    sx={{ fontSize: '0.68rem', fontWeight: 600, color: 'text.secondary', mb: 1.5 }}
                   >
                     Daily Distance ({distUnitStr})
                   </Typography>
@@ -2053,7 +2046,7 @@ const CombinedReportPage = () => {
                 <Box
                   sx={{
                     p: 1.75,
-                    borderRadius: '15px',
+                    borderRadius: '16px',
                     backgroundColor: surfaceBg,
                     border: `1px solid ${cardEdge}`,
                   }}
@@ -2067,10 +2060,7 @@ const CombinedReportPage = () => {
                     }}
                   >
                     <Typography sx={{ fontSize: '0.76rem', fontWeight: 700 }}>
-                      Speed &amp; Car Battery Voltage Curve
-                    </Typography>
-                    <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>
-                      {routePositions.length} fixes
+                      Telemetry History
                     </Typography>
                   </Box>
 
@@ -2110,17 +2100,58 @@ const CombinedReportPage = () => {
                       mt: 0.5,
                     }}
                   >
-                    <Typography
-                      sx={{ fontSize: '0.68rem', fontWeight: 700, color: tok.accent.text }}
+                    <Box
+                      sx={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 0.6,
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        color: tok.accent.text,
+                      }}
                     >
-                      ── Speed (peak {telemetryChartData.maxSpd} {spdUnitStr})
-                    </Typography>
+                      <svg width="16" height="8" aria-hidden="true">
+                        <line
+                          x1="0"
+                          y1="4"
+                          x2="16"
+                          y2="4"
+                          stroke={tok.accent.text}
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                      <span>
+                        Speed (peak {telemetryChartData.maxSpd} {spdUnitStr})
+                      </span>
+                    </Box>
                     {telemetryChartData.minVolt && (
-                      <Typography
-                        sx={{ fontSize: '0.68rem', fontWeight: 700, color: tok.emerald.text }}
+                      <Box
+                        sx={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 0.6,
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          color: tok.emerald.text,
+                        }}
                       >
-                        - - Battery ({telemetryChartData.minVolt}V – {telemetryChartData.maxVolt}V)
-                      </Typography>
+                        <svg width="16" height="8" aria-hidden="true">
+                          <line
+                            x1="0"
+                            y1="4"
+                            x2="16"
+                            y2="4"
+                            stroke={tok.emerald.text}
+                            strokeWidth="1.75"
+                            strokeDasharray="4 3"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                        <span>
+                          Battery ({telemetryChartData.minVolt}V – {telemetryChartData.maxVolt}V)
+                        </span>
+                      </Box>
                     )}
                   </Box>
                 </Box>
@@ -2186,7 +2217,6 @@ const CombinedReportPage = () => {
                       </Box>
                       <Typography
                         sx={{
-                          fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
                           fontWeight: 800,
                           fontSize: '1.08rem',
                           color: isToday ? tok.emerald.text : 'text.primary',
@@ -2235,7 +2265,7 @@ const CombinedReportPage = () => {
                       onClick={() => toggleCardMap(cardKey, { pin: stop })}
                       sx={{
                         p: '12px 14px',
-                        borderRadius: '14px',
+                        borderRadius: '16px',
                         backgroundColor: surfaceBg,
                         border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${cardEdge}`,
                         cursor: 'pointer',
@@ -2365,14 +2395,17 @@ const CombinedReportPage = () => {
                         sx={{
                           appearance: 'none',
                           cursor: 'pointer',
-                          minHeight: MIN_TAP_SIZE,
+                          height: 34,
+                          minHeight: 34,
                           px: 1.15,
                           borderRadius: 999,
-                          border: active ? `1px solid ${tok.accent.text}` : `1px solid ${hairline}`,
+                          border: active
+                            ? `1px solid ${tok.accent.border}`
+                            : `1px solid ${hairline}`,
                           backgroundColor: active ? tok.accent.soft : surfaceBg,
                           color: active ? tok.accent.text : 'text.secondary',
                           fontFamily: 'inherit',
-                          fontSize: '0.69rem',
+                          fontSize: '0.7rem',
                           fontWeight: active ? 800 : 600,
                           whiteSpace: 'nowrap',
                           transition:
@@ -2436,7 +2469,7 @@ const CombinedReportPage = () => {
                   <Box
                     sx={{
                       p: 1.5,
-                      borderRadius: '15px',
+                      borderRadius: '16px',
                       backgroundColor: surfaceBg,
                       border: `1.5px solid ${tok.accent.text}`,
                     }}
@@ -2464,11 +2497,7 @@ const CombinedReportPage = () => {
                   }}
                 >
                   <Typography sx={{ fontWeight: 700, fontSize: '0.9rem' }}>
-                    No events or commands in this window
-                  </Typography>
-                  <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary', mt: 0.5 }}>
-                    Commands sent to the tracker, tracker replies, alarms, and ignition events will
-                    appear here with full location &amp; telemetry context.
+                    No activity in this period
                   </Typography>
                 </Box>
               ) : (
@@ -2498,7 +2527,7 @@ const CombinedReportPage = () => {
                       }}
                       sx={{
                         p: '12px 14px',
-                        borderRadius: '15px',
+                        borderRadius: '16px',
                         backgroundColor: surfaceBg,
                         border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${cardEdge}`,
                         cursor: hasCoords ? 'pointer' : 'default',

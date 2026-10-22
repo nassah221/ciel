@@ -201,6 +201,56 @@ phase('source import graph');
 }
 
 // ---------------------------------------------------------------------------
+// Check 5 — eyebrow & card-header hygiene ([VISUAL-LANG:EYEBROW-HYGIENE])
+// ---------------------------------------------------------------------------
+phase('visual language / eyebrow hygiene');
+{
+  const bannedPhrases = [
+    'Live Tracker State',
+    'GPS Upload Cadence (TIME1',
+    'Phone Numbers (U1, U2, U3)',
+    'Internal Li-ion cell',
+    'Cumulative runtime',
+    'Compass bearing',
+    '· Telemetry',
+    'sets bit 19',
+    'hardware bit 19',
+    'Hardware Sensors &',
+    'Admin & SOS Phone Numbers',
+    'Toggle tracker-side alarm reporting',
+    'Populated from tracker RCONF',
+    'Power & Immobilizer',
+    'GPS & Odometer',
+    'Cellular & Network',
+    'Ignition · External Power',
+    'Pull latest UI bundle',
+    'Engine Resume (S20',
+    'Engine Stop (S20',
+  ];
+  const uiFiles = [
+    'src/common/components/SinotrackCommandPanel.jsx',
+    'src/common/components/SinotrackStatusCard.jsx',
+    'src/reports/CombinedReportPage.jsx',
+    'src/other/PositionPage.jsx',
+    'src/other/ReplayPage.jsx',
+    'src/settings/PreferencesPage.jsx',
+  ];
+  for (const rel of uiFiles) {
+    const source = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    for (const phrase of bannedPhrases) {
+      if (source.includes(phrase)) {
+        bad(
+          `${rel}: "${phrase}"`,
+          'banned gratuitous eyebrow/sub-label phrase ([VISUAL-LANG:EYEBROW-HYGIENE])',
+        );
+      } else {
+        ok(`${rel}: no "${phrase}"`);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
 function phase(name) {
