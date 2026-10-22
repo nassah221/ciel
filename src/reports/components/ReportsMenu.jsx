@@ -1,16 +1,16 @@
 import { Divider, List } from '@mui/material';
-import StarIcon from '@mui/icons-material/Star';
-import TimelineIcon from '@mui/icons-material/Timeline';
-import PauseCircleFilledIcon from '@mui/icons-material/PauseCircleFilled';
-import PlayCircleFilledIcon from '@mui/icons-material/PlayCircleFilled';
-import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
+import StarRounded from '@mui/icons-material/StarRounded';
+import TimelineRounded from '@mui/icons-material/TimelineRounded';
+import PauseCircleRounded from '@mui/icons-material/PauseCircleRounded';
+import PlayCircleRounded from '@mui/icons-material/PlayCircleRounded';
+import NotificationsActiveRounded from '@mui/icons-material/NotificationsActiveRounded';
 import PlaceIcon from '@mui/icons-material/Place';
-import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
-import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import FormatListBulletedRounded from '@mui/icons-material/FormatListBulletedRounded';
+import TrendingUpRounded from '@mui/icons-material/TrendingUpRounded';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import RouteIcon from '@mui/icons-material/Route';
 import EventRepeatIcon from '@mui/icons-material/EventRepeat';
-import NotesIcon from '@mui/icons-material/Notes';
+import NotesRounded from '@mui/icons-material/NotesRounded';
 import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from '../../common/components/LocalizationProvider';
@@ -51,13 +51,13 @@ const ReportsMenu = () => {
         <MenuItem
           title={t('reportCombined')}
           link={buildLink('/reports/combined')}
-          icon={<StarIcon />}
+          icon={<StarRounded />}
           selected={location.pathname === '/reports/combined'}
         />
         <MenuItem
           title={t('reportEvents')}
           link={buildLink('/reports/events')}
-          icon={<NotificationsActiveIcon />}
+          icon={<NotificationsActiveRounded />}
           selected={location.pathname === '/reports/events'}
         />
         <MenuItem
@@ -69,32 +69,32 @@ const ReportsMenu = () => {
         <MenuItem
           title={t('reportTrips')}
           link={buildLink('/reports/trips')}
-          icon={<PlayCircleFilledIcon />}
+          icon={<PlayCircleRounded />}
           selected={location.pathname === '/reports/trips'}
         />
         <MenuItem
           title={t('reportStops')}
           link={buildLink('/reports/stops')}
-          icon={<PauseCircleFilledIcon />}
+          icon={<PauseCircleRounded />}
           selected={location.pathname === '/reports/stops'}
         />
         <MenuItem
           title={t('reportSummary')}
           link={buildLink('/reports/summary')}
-          icon={<FormatListBulletedIcon />}
+          icon={<FormatListBulletedRounded />}
           selected={location.pathname === '/reports/summary'}
         />
         <MenuItem
           title={t('reportChart')}
           link={buildLink('/reports/chart')}
-          icon={<TrendingUpIcon />}
+          icon={<TrendingUpRounded />}
           selected={location.pathname === '/reports/chart'}
         />
         <MenuItem title={t('reportReplay')} link={buildLink('/replay')} icon={<RouteIcon />} />
         <MenuItem
           title={t('reportPositions')}
           link={buildLink('/reports/route')}
-          icon={<TimelineIcon />}
+          icon={<TimelineRounded />}
           selected={location.pathname === '/reports/route'}
         />
       </List>
@@ -103,7 +103,7 @@ const ReportsMenu = () => {
         <MenuItem
           title={t('sharedLogs')}
           link="/reports/logs"
-          icon={<NotesIcon />}
+          icon={<NotesRounded />}
           selected={location.pathname === '/reports/logs'}
         />
         {!readonly && (

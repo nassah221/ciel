@@ -7,14 +7,13 @@ import SinotrackCommandPanel from '../common/components/SinotrackCommandPanel';
 const CommandDevicePage = () => {
   const { id } = useParams();
   const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
 
   return (
     <PageLayout menu={<SettingsMenu />} breadcrumbs={['settingsTitle', 'deviceCommand']}>
       <Box
         className="page-scroll-shell"
         sx={{
-          backgroundColor: isDark ? '#0B0F17' : '#F8FAFC',
+          backgroundColor: theme.tokens.surface.page,
         }}
       >
         <Box className="page-card-stack">

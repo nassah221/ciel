@@ -52,9 +52,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
         ? isDark
           ? tok.surface.raised
           : tok.surface.hover
-        : isDark
-          ? 'rgba(19, 25, 36, 0.96)'
-          : 'rgba(255, 255, 255, 0.96)',
+        : tok.surface.glass,
       border: `1px solid ${tok.hairlineStrong}`,
       boxShadow: devicesOpen
         ? 'none'
@@ -102,7 +100,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       width: theme.dimensions.drawerWidthTablet,
     },
     dropdownPaper: {
-      borderRadius: 22,
+      borderRadius: 16,
       marginTop: 8,
       padding: theme.spacing(0.75, 0),
       backgroundColor: tok.surface.deck,
@@ -555,7 +553,7 @@ const MainToolbar = ({
               display: 'inline-flex',
               alignItems: 'center',
               gap: 0.6,
-              px: 1.25,
+              px: 1.2,
               py: 0.4,
               borderRadius: 999,
               cursor: 'pointer',
@@ -563,7 +561,7 @@ const MainToolbar = ({
                 filter.statuses.length === 0 ? theme.tokens.accent.soft : 'action.hover',
               color: filter.statuses.length === 0 ? 'primary.main' : 'text.secondary',
               fontSize: '0.72rem',
-              fontWeight: 700,
+              fontWeight: filter.statuses.length === 0 ? 700 : 600,
               fontVariantNumeric: 'tabular-nums',
             }}
           >

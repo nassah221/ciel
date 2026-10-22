@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Accordion,
@@ -10,8 +10,10 @@ import {
   TextField,
   Button,
   Box,
+  useTheme,
 } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMoreRounded';
+import { loadImage, prepareMedallionIcon } from '../map/core/mapUtil';
 import { mapIconKey, mapIcons, MARKER_PALETTE } from '../map/core/preloadImages';
 import FileInput from '../common/components/FileInput';
 import EditItemView from './components/EditItemView';
@@ -29,22 +31,50 @@ import QrCodeDialog from '../common/components/QrCodeDialog';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 
 const VEHICLE_ICON_OPTIONS = [
-  { id: 'navigation', label: 'Navigation' },
   { id: 'car', label: 'Car' },
-  { id: 'taxi', label: 'Sedan' },
-  { id: 'electricCar', label: 'EV / Sport' },
-  { id: 'van', label: 'SUV / Van' },
+  { id: 'taxi', label: 'Taxi' },
+  { id: 'van', label: 'Van' },
+  { id: 'electricCar', label: 'Electric' },
   { id: 'truck', label: 'Truck' },
   { id: 'motorcycle', label: 'Motorcycle' },
-  { id: 'scooter', label: 'Scooter' },
-  { id: 'bicycle', label: 'Bicycle' },
-  { id: 'bus', label: 'Bus' },
-  { id: 'camper', label: 'Camper' },
-  { id: 'person', label: 'Person' },
-  { id: 'pin', label: 'Pin' },
 ];
+
+const VEHICLE_COLOR_OPTIONS = [
+  {
+    id: 'auto',
+    label: 'Auto',
+    background: `linear-gradient(135deg, ${MARKER_PALETTE.info.fill} 50%, ${MARKER_PALETTE.success.fill} 50%)`,
+  },
+  ...['info', 'cobalt', 'success', 'warning', 'error'].map((id) => ({
+    id,
+    label: MARKER_PALETTE[id].label,
+    background: MARKER_PALETTE[id].fill,
+  })),
+];
+
+// The medallion the map actually draws, previewed at picker size.
+const MedallionPreview = ({ iconKey, fill }) => {
+  const canvasRef = useRef(null);
+  useEffect(() => {
+    let active = true;
+    loadImage(mapIcons[mapIconKey(iconKey)]).then((icon) => {
+      if (!active || !canvasRef.current) return;
+      const imageData = prepareMedallionIcon(icon, fill);
+      canvasRef.current.width = imageData.width;
+      canvasRef.current.height = imageData.height;
+      canvasRef.current.getContext('2d').putImageData(imageData, 0, 0);
+    });
+    return () => {
+      active = false;
+    };
+  }, [iconKey, fill]);
+  return <canvas ref={canvasRef} style={{ width: 38, height: 38, flexShrink: 0 }} />;
+};
+
 const DevicePage = () => {
   const { classes } = useSettingsStyles();
+  const theme = useTheme();
+  const tok = theme.tokens;
   const t = useTranslation();
 
   const manager = useManager();
@@ -108,21 +138,18 @@ const DevicePage = () => {
           </Accordion>
           <Accordion defaultExpanded>
             <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">Vehicle Icon &amp; Map Pin</Typography>
+              <Typography variant="subtitle1">Vehicle</Typography>
             </AccordionSummary>
             <AccordionDetails className={classes.details}>
               <Box
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                   gap: 1,
                 }}
               >
                 {VEHICLE_ICON_OPTIONS.map((opt) => {
-                  const currentCat = item.category || 'car';
-                  const selected =
-                    currentCat === opt.id || (opt.id === 'pin' && currentCat === 'default');
-                  const iconSrc = mapIcons[mapIconKey(opt.id)];
+                  const selected = (item.category || 'car') === opt.id;
                   const activeFill =
                     MARKER_PALETTE[item.attributes?.iconColor]?.fill || MARKER_PALETTE.info.fill;
                   return (
@@ -130,58 +157,37 @@ const DevicePage = () => {
                       key={opt.id}
                       component="button"
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => setItem({ ...item, category: opt.id })}
-                      sx={(theme) => ({
+                      sx={{
                         appearance: 'none',
                         cursor: 'pointer',
+                        fontFamily: 'inherit',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: 0.75,
                         py: 1.25,
-                        px: 0.75,
+                        px: 0.5,
+                        minHeight: 80,
                         borderRadius: 3,
                         border: selected
-                          ? '1.5px solid #38BDF8'
-                          : `1px solid ${theme.palette.divider}`,
-                        backgroundColor: selected
-                          ? 'rgba(56, 189, 248, 0.14)'
-                          : theme.palette.action.hover,
-                        color: selected ? '#38BDF8' : theme.palette.text.primary,
-                        fontFamily: 'inherit',
+                          ? `1.5px solid ${tok.accent.border}`
+                          : `1px solid ${tok.hairline}`,
+                        backgroundColor: selected ? tok.accent.soft : tok.surface.subtle,
                         transition: 'all 150ms ease',
-                      })}
+                      }}
                     >
-                      <Box
-                        sx={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: '50%',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: activeFill,
-                          border: '2px solid #FFFFFF',
-                          boxShadow: '0 1px 3px rgba(15, 23, 42, 0.35)',
-                        }}
-                      >
-                        <img
-                          src={iconSrc}
-                          alt={opt.label}
-                          style={{
-                            width: 19,
-                            height: 19,
-                            filter: 'brightness(0) invert(1)',
-                          }}
-                        />
-                      </Box>
+                      <MedallionPreview iconKey={opt.id} fill={activeFill} />
                       <Typography
                         variant="caption"
                         sx={{
                           fontWeight: selected ? 700 : 600,
-                          fontSize: '0.72rem',
+                          fontSize: '0.7rem',
                           lineHeight: 1.15,
+                          textAlign: 'center',
+                          color: selected ? tok.accent.text : 'text.primary',
                         }}
                       >
                         {opt.label}
@@ -190,23 +196,59 @@ const DevicePage = () => {
                   );
                 })}
               </Box>
-              <SelectField
-                value={item.attributes?.iconColor || 'auto'}
-                onChange={(event) =>
-                  setItem({
-                    ...item,
-                    attributes: { ...item.attributes, iconColor: event.target.value },
-                  })
-                }
-                data={[
-                  { id: 'auto', name: 'Auto Dynamic (Blue=Parked, Green=Running, Red=Fuel Cut)' },
-                  ...['info', 'cobalt', 'success', 'warning', 'error', 'neutral'].map((id) => ({
-                    id,
-                    name: MARKER_PALETTE[id].label,
-                  })),
-                ]}
-                label="Map Pin Color Mode"
-              />
+              <Box
+                role="radiogroup"
+                aria-label="Vehicle pointer color"
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-around',
+                  py: 0.5,
+                }}
+              >
+                {VEHICLE_COLOR_OPTIONS.map((option) => {
+                  const currentColor = item.attributes?.iconColor || 'auto';
+                  const selected = currentColor === option.id;
+                  return (
+                    <Box
+                      key={option.id}
+                      component="button"
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={option.label}
+                      title={option.label}
+                      onClick={() =>
+                        setItem({
+                          ...item,
+                          attributes: { ...item.attributes, iconColor: option.id },
+                        })
+                      }
+                      sx={{
+                        position: 'relative',
+                        appearance: 'none',
+                        cursor: 'pointer',
+                        width: 30,
+                        height: 30,
+                        p: 0,
+                        borderRadius: '50%',
+                        background: option.background,
+                        border: '2.5px solid #FFFFFF',
+                        boxShadow: selected
+                          ? `0 0 0 2.5px ${tok.accent.solid}, 0 2px 6px rgba(15, 23, 42, 0.35)`
+                          : `0 0 0 1px ${tok.hairlineStrong}, 0 1px 3px rgba(15, 23, 42, 0.25)`,
+                        transform: selected ? 'scale(1.12)' : 'scale(1)',
+                        transition: 'transform 150ms ease, box-shadow 150ms ease',
+                        '&::after': {
+                          content: '""',
+                          position: 'absolute',
+                          inset: -7,
+                        },
+                      }}
+                    />
+                  );
+                })}
+              </Box>
             </AccordionDetails>
           </Accordion>
           <Accordion>

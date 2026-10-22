@@ -9,13 +9,14 @@ import {
   MenuItem,
   Typography,
   Badge,
+  useTheme,
 } from '@mui/material';
 
-import DescriptionIcon from '@mui/icons-material/Description';
-import SettingsIcon from '@mui/icons-material/Settings';
-import MapIcon from '@mui/icons-material/Map';
-import PersonIcon from '@mui/icons-material/Person';
-import ExitToAppIcon from '@mui/icons-material/ExitToApp';
+import DescriptionRoundedIcon from '@mui/icons-material/DescriptionRounded';
+import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
+import MapRoundedIcon from '@mui/icons-material/MapRounded';
+import PersonRoundedIcon from '@mui/icons-material/PersonRounded';
+import ExitToAppRoundedIcon from '@mui/icons-material/ExitToAppRounded';
 
 import { sessionActions } from '../../store';
 import { useTranslation } from './LocalizationProvider';
@@ -23,6 +24,7 @@ import { useRestriction } from '../util/permissions';
 import { nativePostMessage } from './NativeInterface';
 
 const BottomMenu = () => {
+  const theme = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
@@ -119,13 +121,25 @@ const BottomMenu = () => {
   };
 
   return (
-    <Paper square elevation={3}>
-      <BottomNavigation value={currentSelection()} onChange={handleSelection} showLabels>
+    <Paper
+      square
+      elevation={0}
+      sx={{
+        backgroundColor: theme.tokens.surface.deck,
+        borderTop: `1px solid ${theme.tokens.hairline}`,
+      }}
+    >
+      <BottomNavigation
+        value={currentSelection()}
+        onChange={handleSelection}
+        showLabels
+        sx={{ backgroundColor: 'transparent' }}
+      >
         <BottomNavigationAction
           label={t('mapTitle')}
           icon={
             <Badge color="error" variant="dot" overlap="circular" invisible={socket !== false}>
-              <MapIcon />
+              <MapRoundedIcon />
             </Badge>
           }
           value="map"
@@ -133,25 +147,29 @@ const BottomMenu = () => {
         {!disableReports && (
           <BottomNavigationAction
             label={t('reportTitle')}
-            icon={<DescriptionIcon />}
+            icon={<DescriptionRoundedIcon />}
             value="reports"
           />
         )}
         {!readonly && (
           <BottomNavigationAction
             label={t('settingsTitle')}
-            icon={<SettingsIcon />}
+            icon={<SettingsRoundedIcon />}
             value="settings"
           />
         )}
         {readonly ? (
           <BottomNavigationAction
             label={t('loginLogout')}
-            icon={<ExitToAppIcon />}
+            icon={<ExitToAppRoundedIcon />}
             value="logout"
           />
         ) : (
-          <BottomNavigationAction label={t('settingsUser')} icon={<PersonIcon />} value="account" />
+          <BottomNavigationAction
+            label={t('settingsUser')}
+            icon={<PersonRoundedIcon />}
+            value="account"
+          />
         )}
       </BottomNavigation>
       <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={() => setAnchorEl(null)}>

@@ -20,12 +20,13 @@ import {
   Dialog,
   DialogContent,
   DialogActions,
+  useTheme,
 } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
-import CachedIcon from '@mui/icons-material/Cached';
-import CloseIcon from '@mui/icons-material/Close';
-import ExitToAppIcon from '@mui/icons-material/ExitToApp';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMoreRounded';
+import DeleteForeverIcon from '@mui/icons-material/DeleteForeverRounded';
+import CachedIcon from '@mui/icons-material/CachedRounded';
+import CloseIcon from '@mui/icons-material/CloseRounded';
+import ExitToAppIcon from '@mui/icons-material/ExitToAppRounded';
 import { nativePostMessage } from '../common/components/NativeInterface';
 import { useDispatch, useSelector } from 'react-redux';
 import EditItemView from './components/EditItemView';
@@ -46,6 +47,7 @@ import fetchOrThrow from '../common/util/fetchOrThrow';
 
 const UserPage = () => {
   const { classes } = useSettingsStyles();
+  const tok = useTheme().tokens;
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const t = useTranslation();
@@ -178,8 +180,8 @@ const UserPage = () => {
                 justifyContent: 'space-between',
                 padding: '14px 16px',
                 borderRadius: 16,
-                border: '1px solid rgba(148, 163, 184, 0.16)',
-                backgroundColor: 'rgba(251, 113, 133, 0.08)',
+                border: `1px solid ${tok.crimson.border}`,
+                backgroundColor: tok.crimson.soft,
               }}
             >
               <div>

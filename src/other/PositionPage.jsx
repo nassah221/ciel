@@ -16,6 +16,7 @@ import {
   Collapse,
   Button,
   Link,
+  useTheme,
 } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
@@ -43,13 +44,12 @@ import BackIcon from '../common/components/BackIcon';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 
 const useStyles = makeStyles()((theme) => {
-  const isDark = theme.palette.mode === 'dark';
   return {
     root: {
       height: '100%',
       display: 'flex',
       flexDirection: 'column',
-      backgroundColor: theme.palette.background.default,
+      backgroundColor: theme.tokens.surface.page,
     },
     content: {
       overflow: 'auto',
@@ -60,19 +60,17 @@ const useStyles = makeStyles()((theme) => {
       display: 'flex',
       alignItems: 'center',
       gap: theme.spacing(0.75),
-      fontSize: '0.72rem',
-      fontWeight: 700,
-      letterSpacing: '0.05em',
-      textTransform: 'uppercase',
+      fontSize: '0.68rem',
+      fontWeight: 600,
       color: theme.palette.text.secondary,
       marginTop: theme.spacing(2.25),
       marginBottom: theme.spacing(0.85),
       paddingLeft: theme.spacing(0.5),
     },
     card: {
-      borderRadius: 20,
-      backgroundColor: isDark ? '#131924' : '#FFFFFF',
-      border: `1px solid ${theme.palette.divider}`,
+      borderRadius: 16,
+      backgroundColor: theme.tokens.surface.deck,
+      border: `1px solid ${theme.tokens.hairline}`,
       overflow: 'hidden',
     },
     row: {
@@ -80,7 +78,7 @@ const useStyles = makeStyles()((theme) => {
       justifyContent: 'space-between',
       alignItems: 'center',
       padding: theme.spacing(1.3, 2),
-      borderBottom: `1px solid ${theme.palette.divider}`,
+      borderBottom: `1px solid ${theme.tokens.hairline}`,
       gap: theme.spacing(1.5),
       '&:last-child': {
         borderBottom: 'none',
@@ -124,6 +122,7 @@ const InfoRow = ({ label, value, color }) => {
 
 const PositionPage = () => {
   const { classes } = useStyles();
+  const theme = useTheme();
   const navigate = useNavigate();
   const t = useTranslation();
 
@@ -181,16 +180,12 @@ const PositionPage = () => {
   const carrierName = mccMnc ? CARRIERS[mccMnc] || mccMnc : null;
   const statusHex =
     typeof rawStatus === 'number' ? `0x${(rawStatus >>> 0).toString(16).toUpperCase()}` : null;
-  const lagSec =
-    item?.serverTime && item?.fixTime
-      ? Math.max(0, (new Date(item.serverTime) - new Date(item.fixTime)) / 1000).toFixed(1)
-      : null;
 
   const stateBadge = isFuelCut
-    ? { label: 'Immobilized', fg: '#FB7185', bg: 'rgba(251, 113, 133, 0.16)' }
+    ? { label: 'Immobilized', fg: theme.tokens.crimson.text, bg: theme.tokens.crimson.soft }
     : isMoving
-      ? { label: 'ACC On', fg: '#34D399', bg: 'rgba(52, 211, 153, 0.15)' }
-      : { label: 'Parked', fg: '#38BDF8', bg: 'rgba(56, 189, 248, 0.14)' };
+      ? { label: 'ACC On', fg: theme.tokens.emerald.text, bg: theme.tokens.emerald.soft }
+      : { label: 'Parked', fg: theme.tokens.accent.text, bg: theme.tokens.accent.soft };
 
   return (
     <div className={classes.root}>
@@ -206,7 +201,7 @@ const PositionPage = () => {
               <BackIcon />
             </IconButton>
             <Typography variant="h6" sx={{ fontSize: '1.05rem', fontWeight: 700 }}>
-              {deviceName || t('sharedDevice')} · Telemetry
+              {deviceName || t('sharedDevice')}
             </Typography>
           </Box>
           {item && (
@@ -258,8 +253,7 @@ const PositionPage = () => {
                     sx={{ fontVariantNumeric: 'tabular-nums' }}
                   >
                     {item.latitude.toFixed(5)}° N, {item.longitude.toFixed(5)}° E ·{' '}
-                    {formatTime(item.fixTime, 'time')} ({formatAgeShort(item.fixTime)}
-                    {lagSec != null ? ` · ${lagSec}s lag` : ''})
+                    {formatTime(item.fixTime, 'time')} · {formatAgeShort(item.fixTime)}
                   </Typography>
                 </Box>
               </Box>
@@ -284,7 +278,7 @@ const PositionPage = () => {
 
             <Box className={classes.sectionHeader}>
               <BoltRoundedIcon sx={{ fontSize: 16, color: 'warning.main' }} />
-              <span>Power & Immobilizer</span>
+              <span>Power</span>
             </Box>
             <Paper elevation={0} className={classes.card}>
               <InfoRow
@@ -301,13 +295,13 @@ const PositionPage = () => {
                 }
               />
               <InfoRow
-                label="Ignition · External Power"
-                value={`${ignition ? 'Active (ON)' : 'Off'} · ${
+                label="Ignition"
+                value={`${ignition ? 'Active' : 'Off'} · ${
                   attrs.charge !== false ? 'Connected' : 'Disconnected'
                 }`}
               />
               <InfoRow
-                label="Immobilizer · Backup Batt"
+                label="Fuel Relay"
                 value={`${isFuelCut ? 'Fuel Cut' : 'Normal'}${batt != null ? ` · ${batt}%` : ''}`}
                 color={isFuelCut ? 'error.main' : 'success.main'}
               />
@@ -315,24 +309,26 @@ const PositionPage = () => {
 
             <Box className={classes.sectionHeader}>
               <ExploreRoundedIcon sx={{ fontSize: 15, color: 'info.main' }} />
-              <span>GPS & Odometer</span>
+              <span>Location</span>
             </Box>
             <Paper elevation={0} className={classes.card}>
               <InfoRow
-                label="Speed & Heading"
-                value={`${formatSpeed(item.speed, speedUnit, t)} · ${formatCourse(item.course)} (${Math.round(
-                  item.course || 0,
-                )}°)`}
+                label="Speed"
+                value={
+                  isMoving
+                    ? `${formatSpeed(item.speed, speedUnit, t)} · ${formatCourse(item.course)}`
+                    : 'Stationary'
+                }
               />
               <InfoRow
-                label="GPS Fix & Satellites"
+                label="Satellites"
                 value={`${item.valid ? 'Valid Fix' : 'Last Known'}${
                   sat != null ? ` · ${sat} Sat` : ''
                 }`}
                 color={item.valid && (sat == null || sat > 3) ? 'success.main' : 'warning.main'}
               />
               <InfoRow
-                label="Odometer · Engine Hours"
+                label="Odometer"
                 value={`${formatDistance(attrs.totalDistance || 0, distanceUnit, t)}${
                   attrs.hours ? ` · ${formatNumericHours(attrs.hours, t)}` : ''
                 }`}
@@ -341,17 +337,17 @@ const PositionPage = () => {
 
             <Box className={classes.sectionHeader}>
               <CellTowerRoundedIcon sx={{ fontSize: 15, color: 'secondary.main' }} />
-              <span>Cellular & Network ({item.protocol?.toUpperCase()})</span>
+              <span>Cellular</span>
             </Box>
             <Paper elevation={0} className={classes.card}>
               <InfoRow
-                label="GSM Signal & Carrier"
-                value={`${
-                  rssi != null ? `${rssi}/31 CSQ (${Math.round((rssi / 31) * 100)}%)` : '—'
-                }${carrierName ? ` · ${carrierName}` : ''}`}
+                label="Cellular Signal"
+                value={`${rssi != null ? `${rssi}/31 CSQ` : '—'}${
+                  carrierName ? ` · ${carrierName}` : ''
+                }`}
               />
               <InfoRow
-                label="Cell Tower · Status Word"
+                label="Cell Tower"
                 value={`${attrs.io3 && attrs.io4 ? `${attrs.io3}/${attrs.io4}` : '—'}${
                   statusHex ? ` · ${statusHex}` : ''
                 }`}
@@ -365,8 +361,7 @@ const PositionPage = () => {
                 endIcon={showRaw ? <ExpandLessRoundedIcon /> : <ExpandMoreRoundedIcon />}
                 sx={{ textTransform: 'none', fontWeight: 600, color: 'text.secondary' }}
               >
-                {showRaw ? 'Hide' : 'Show'} Raw Protocol Attributes (
-                {Object.keys(item).length - 1 + Object.keys(attrs).length} fields)
+                {showRaw ? 'Hide Raw Attributes' : 'Raw Attributes'}
               </Button>
               <Collapse in={showRaw} timeout={240}>
                 <Paper elevation={0} className={classes.card} sx={{ mt: 1 }}>

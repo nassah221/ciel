@@ -112,14 +112,14 @@ const NOTIFICATION_ITEMS = [
     key: 'ignitionOn',
     type: 'ignitionOn',
     label: 'Engine Started',
-    desc: 'Push alert when ignition turns ON',
+    desc: 'Alert when engine turns on',
     attributes: { uiKey: 'ignitionOn' },
   },
   {
     key: 'ignitionOff',
     type: 'ignitionOff',
-    label: 'Engine Off / Parked',
-    desc: 'Push alert when vehicle parks',
+    label: 'Vehicle Parked',
+    desc: 'Alert when engine turns off',
     attributes: { uiKey: 'ignitionOff' },
   },
   {
@@ -127,17 +127,17 @@ const NOTIFICATION_ITEMS = [
     type: 'alarm',
     alarmMatch: 'powerCut',
     rconfRequirement: 'POWER ALARM',
-    rconfLabel: 'Car Battery Cut Sensor',
-    label: 'Car Battery Disconnected',
-    desc: 'Alert when 12V battery is cut (< 5V or hardware bit 19)',
+    rconfLabel: 'Battery Cut',
+    label: 'Battery Disconnected',
+    desc: 'Alert if car battery is unplugged',
     attributes: { alarms: 'powerCut', uiKey: 'powerCut' },
   },
   {
     key: 'lowBattery',
     type: 'alarm',
     alarmMatch: 'lowBattery',
-    label: 'Low Battery Warning',
-    desc: 'Alert when tracker backup ≤ 20% or car battery < 11.6V',
+    label: 'Low Battery',
+    desc: 'Alert when battery voltage is low',
     attributes: { alarms: 'lowBattery,lowPower', uiKey: 'lowBattery' },
   },
   {
@@ -145,16 +145,16 @@ const NOTIFICATION_ITEMS = [
     type: 'alarm',
     alarmMatch: 'vibration',
     rconfRequirement: 'SHAKE ALARM',
-    rconfLabel: 'Vibration / Shock Sensor',
-    label: 'Vibration / Shock',
-    desc: 'Alert when parked shock sensor triggers',
+    rconfLabel: 'Shock Sensor',
+    label: 'Shock Alarm',
+    desc: 'Alert if bumped while parked',
     attributes: { alarms: 'vibration,sos', uiKey: 'vibration' },
   },
   {
     key: 'commandResult',
     type: 'commandResult',
     label: 'Command Replies',
-    desc: 'Push alert when tracker replies to a command',
+    desc: 'Alert when tracker confirms a command',
     attributes: { uiKey: 'commandResult' },
   },
 ];
@@ -206,7 +206,7 @@ const TIMEZONE_OPTIONS = [
     code: 'E00',
     rconfVal: 'E0.0',
     match: 'E0',
-    label: 'UTC +00:00 — Standard UTC (Recommended for Traccar)',
+    label: 'UTC +00:00 — Standard UTC',
   },
   { code: 'E01', rconfVal: 'E1.0', match: 'E1', label: 'UTC +01:00 — Central Europe / WAT' },
   { code: 'E02', rconfVal: 'E2.0', match: 'E2', label: 'UTC +02:00 — Eastern Europe / Cairo' },
@@ -262,48 +262,48 @@ export const parseConfigResult = (text) => {
 const HARDWARE_SWITCH_ITEMS = [
   {
     rconfKey: 'POWER ALARM',
-    label: 'Car Battery Cut Sensor',
-    desc: 'Wakes tracker & sets bit 19 when 12V battery is disconnected',
+    label: 'Battery Cut',
+    desc: 'Detects when car battery is unplugged',
     onCmd: (pw) => `011${pw}`,
     offCmd: (pw) => `010${pw}`,
     codeHint: '011 / 010',
   },
   {
     rconfKey: 'SHAKE ALARM',
-    label: 'Vibration / Shock Sensor',
-    desc: 'Triggers vibration alarm after 10s of shock while parked',
+    label: 'Shock Sensor',
+    desc: 'Detects impacts while parked',
     onCmd: (pw) => `181${pw}T10`,
     offCmd: (pw) => `180${pw}`,
     codeHint: '181T10 / 180',
   },
   {
     rconfKey: 'GEO FENCE',
-    label: 'Hardware Park Geofence',
-    desc: 'Tracker-side circular fence around parked coordinates',
+    label: 'Park Geofence',
+    desc: 'Alerts if moved while parked',
     onCmd: (pw) => `211${pw}`,
     offCmd: (pw) => `210${pw}`,
     codeHint: '211 / 210',
   },
   {
     rconfKey: 'SLEEP',
-    label: 'Sleep Mode when Parked',
-    desc: 'Powers down GPS after 5m parked (keep OFF for continuous TIME2 heartbeats)',
+    label: 'Parked Sleep',
+    desc: 'Pauses GPS after 5 minutes parked',
     onCmd: (pw) => `SLEEP${pw} 5`,
     offCmd: (pw) => `SLEEP${pw} 0`,
     codeHint: 'SLEEP 5 / 0',
   },
   {
     rconfKey: 'ACCSMS',
-    label: 'Cellular SMS on Ignition',
-    desc: 'Sends SIM text message to U1 on ACC ON/OFF (uses SIM credit)',
+    label: 'Ignition SMS',
+    desc: 'Texts primary number when engine starts',
     onCmd: (pw) => `886${pw}`,
     offCmd: (pw) => `887${pw}`,
     codeHint: '886 / 887',
   },
   {
     rconfKey: 'ACCCALL',
-    label: 'Cellular Phone Call on Ignition',
-    desc: 'Places SIM voice call to U1 when ignition turns ON (uses SIM credit)',
+    label: 'Ignition Call',
+    desc: 'Calls primary number when engine starts',
     onCmd: (pw) => `888${pw}`,
     offCmd: (pw) => `889${pw}`,
     codeHint: '888 / 889',
@@ -868,7 +868,7 @@ const SinotrackCommandPanel = ({
     }
     const cmdCode = which === 1 ? '805' : '809';
     const rconfKey = which === 1 ? 'TIME1' : 'TIME2';
-    const label = which === 1 ? 'Driving (TIME1)' : 'Parked (TIME2)';
+    const label = which === 1 ? 'Driving interval' : 'Parked interval';
     const ok = await sendRaw(`${cmdCode}${password} ${sec}`, `Set ${label} to ${sec}s`);
     if (ok) {
       if (which === 1) setTime1(String(sec));
@@ -892,16 +892,10 @@ const SinotrackCommandPanel = ({
         : tok.accent;
   const fuelBannerText =
     fuelState === 'armed_waiting_acc_off'
-      ? 'Waiting for Engine Off (ACC OFF) to cut fuel'
+      ? 'Waiting for Engine Off to cut fuel'
       : fuelState === 'cut_active'
         ? `Auto-immobilized · Restores at ${formatTime12h(fuelSchedule.restoreTime)}`
         : `Armed · Cuts at ${formatTime12h(fuelSchedule.cutTime)} · Restores at ${formatTime12h(fuelSchedule.restoreTime)}`;
-
-  const configSummary = config
-    ? `${
-        lastSyncedAt ? `Synced ${formatAgeShort(lastSyncedAt)} · ` : ''
-      }ID ${config.ID || device?.uniqueId || '—'} · ${config.MODE || 'GPRS'}`
-    : 'Tap Sync to read live switches & numbers';
 
   return (
     <Box
@@ -1011,7 +1005,7 @@ const SinotrackCommandPanel = ({
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
               <NotificationsActiveRoundedIcon sx={{ fontSize: 17, color: tok.accent.text }} />
-              <Typography sx={{ fontWeight: 800, fontSize: '0.86rem' }}>
+              <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
                 App Push Notifications
               </Typography>
             </Box>
@@ -1114,9 +1108,7 @@ const SinotrackCommandPanel = ({
                         lineHeight: 1.3,
                       }}
                     >
-                      {hwOff
-                        ? `Disabled on tracker — turn on ${item.rconfLabel} in Tracker Control first.`
-                        : item.desc}
+                      {hwOff ? `Turn on ${item.rconfLabel} in Tracker Control first` : item.desc}
                     </Typography>
                   </Box>
 
@@ -1215,7 +1207,19 @@ const SinotrackCommandPanel = ({
               })}
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.85 }}>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                p: '3px',
+                boxSizing: 'border-box',
+                height: 36,
+                borderRadius: '12px',
+                border: `1px solid ${hairline}`,
+                backgroundColor: wellBg,
+              }}
+            >
               <TextField
                 size="small"
                 type="number"
@@ -1223,7 +1227,7 @@ const SinotrackCommandPanel = ({
                 value={speedKmh}
                 onChange={(e) => setSpeedKmh(e.target.value)}
                 slotProps={{ htmlInput: { min: 0, 'aria-label': 'Custom speed limit in km/h' } }}
-                sx={{ flex: 1, ...INPUT_44 }}
+                sx={{ flex: 1, ...CONCENTRIC_INPUT }}
               />
               <Box
                 component="button"
@@ -1233,9 +1237,9 @@ const SinotrackCommandPanel = ({
                 sx={{
                   appearance: 'none',
                   cursor: 'pointer',
-                  height: 44,
-                  px: 2,
-                  borderRadius: 999,
+                  height: 28,
+                  px: 1.2,
+                  borderRadius: '8px',
                   border: 'none',
                   backgroundColor: tok.accent.solid,
                   color: tok.accent.onSolid,
@@ -1245,6 +1249,7 @@ const SinotrackCommandPanel = ({
                   flexShrink: 0,
                   transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
                   '&:active': { transform: 'scale(0.95)' },
+                  ...HIT_44,
                 }}
               >
                 {savingSpeed ? 'Saving…' : 'Apply'}
@@ -1272,37 +1277,35 @@ const SinotrackCommandPanel = ({
             }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flex: 1 }}>
+              <SettingsRemoteRoundedIcon
+                sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }}
+              />
               <Box
                 sx={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 999,
-                  backgroundColor: tok.accent.soft,
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
+                  gap: 0.75,
+                  flexWrap: 'wrap',
+                  minWidth: 0,
                 }}
               >
-                <SettingsRemoteRoundedIcon sx={{ fontSize: 18, color: tok.accent.text }} />
-              </Box>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontWeight: 800, fontSize: '0.84rem', lineHeight: 1.2 }}>
-                  Tracker Hardware State
+                <Typography sx={{ fontWeight: 800, fontSize: '0.82rem', lineHeight: 1.2 }}>
+                  Tracker Sync
                 </Typography>
-                <Typography
-                  title={configSummary}
+                <Box
                   sx={{
-                    fontSize: '0.68rem',
-                    color: 'text.secondary',
-                    mt: 0.2,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
+                    borderRadius: 999,
+                    px: 0.9,
+                    py: 0.18,
+                    fontSize: '0.65rem',
+                    fontWeight: 800,
+                    fontVariantNumeric: 'tabular-nums',
+                    backgroundColor: lastSyncedAt ? tok.accent.soft : tok.neutral.soft,
+                    color: lastSyncedAt ? tok.accent.text : 'text.secondary',
                   }}
                 >
-                  {configSummary}
-                </Typography>
+                  {lastSyncedAt ? `Synced ${formatAgeShort(lastSyncedAt)}` : 'Not synced'}
+                </Box>
               </Box>
             </Box>
 
@@ -1366,26 +1369,12 @@ const SinotrackCommandPanel = ({
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.85, minWidth: 0 }}>
-                <Box
-                  sx={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: '12px',
-                    backgroundColor: tok.crimson.soft,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <PowerSettingsNewRoundedIcon sx={{ fontSize: 18, color: tok.crimson.text }} />
-                </Box>
+                <PowerSettingsNewRoundedIcon
+                  sx={{ fontSize: 17, color: tok.crimson.text, flexShrink: 0 }}
+                />
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontWeight: 800, fontSize: '0.84rem', lineHeight: 1.2 }}>
+                  <Typography sx={{ fontWeight: 800, fontSize: '0.82rem', lineHeight: 1.2 }}>
                     Scheduled Fuel Cutoff
-                  </Typography>
-                  <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', mt: 0.2 }}>
-                    Auto-immobilize overnight and restore in the morning
                   </Typography>
                 </Box>
               </Box>
@@ -1441,16 +1430,16 @@ const SinotrackCommandPanel = ({
                         sx={{
                           px: 1.25,
                           py: 1,
-                          borderRadius: '14px',
+                          borderRadius: '12px',
                           backgroundColor: wellBg,
                           border: `1px solid ${hairline}`,
                         }}
                       >
                         <Typography
                           sx={{
-                            color: well.tone.text,
-                            fontSize: '0.7rem',
-                            fontWeight: 700,
+                            color: 'text.secondary',
+                            fontSize: '0.68rem',
+                            fontWeight: 600,
                             whiteSpace: 'nowrap',
                           }}
                         >
@@ -1487,7 +1476,7 @@ const SinotrackCommandPanel = ({
 
                   <Box>
                     <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary', mb: 0.6 }}>
-                      Active days ({fuelSchedule.days?.length ?? 0}/7)
+                      Active days
                     </Typography>
                     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0.5 }}>
                       {FUEL_DAY_OPTIONS.map(({ d, label }) => {
@@ -1509,8 +1498,8 @@ const SinotrackCommandPanel = ({
                             sx={{
                               appearance: 'none',
                               cursor: 'pointer',
-                              height: 34,
-                              borderRadius: '10px',
+                              height: 36,
+                              borderRadius: '8px',
                               border: `1px solid ${active ? tok.accent.border : hairline}`,
                               backgroundColor: active ? tok.accent.soft : wellBg,
                               color: active ? tok.accent.text : 'text.secondary',
@@ -1540,7 +1529,7 @@ const SinotrackCommandPanel = ({
                     >
                       <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography sx={{ fontWeight: 700, fontSize: '0.78rem' }}>
-                          Wait for Engine Off (ACC OFF)
+                          Wait for Engine Off
                         </Typography>
                         <Typography
                           sx={{
@@ -1550,7 +1539,7 @@ const SinotrackCommandPanel = ({
                             lineHeight: 1.3,
                           }}
                         >
-                          Wait until parked for 2 min before cutting fuel
+                          Only cut fuel after the car parks
                         </Typography>
                       </Box>
                       <Switch
@@ -1564,14 +1553,15 @@ const SinotrackCommandPanel = ({
                     </Box>
                     <Typography
                       sx={{
-                        fontSize: '0.63rem',
+                        fontSize: '0.66rem',
                         color: 'text.secondary',
-                        pt: 0.85,
+                        pt: 1,
                         borderTop: `1px solid ${hairline}`,
                         lineHeight: 1.35,
                       }}
                     >
-                      Manual Restore during curfew pauses auto-cut until the next scheduled window.
+                      Fuel only cuts below 20 km/h. Manual restore pauses the schedule until the
+                      next window.
                     </Typography>
                   </Box>
                 </Box>
@@ -1582,32 +1572,22 @@ const SinotrackCommandPanel = ({
           {/* 1. Hardware Sensor & SIM Alert Switches (Backed by Live RCONF State!) */}
           <Box
             sx={{
+              p: 1.75,
               borderRadius: '16px',
               backgroundColor: surfaceBg,
               border: `1px solid ${hairline}`,
-              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.15,
             }}
           >
-            <Box
-              sx={{
-                px: 1.75,
-                py: 1.1,
-                backgroundColor: wellBg,
-                borderBottom: `1px solid ${hairline}`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
-                <SensorsRoundedIcon sx={{ fontSize: 16, color: tok.accent.text }} />
-                <Typography sx={{ fontWeight: 800, fontSize: '0.79rem' }}>
-                  Hardware Sensors &amp; SIM Alerts
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.7 }}>
+              <SensorsRoundedIcon sx={{ fontSize: 17, color: tok.accent.text }} />
+              <Box>
+                <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
+                  Hardware Sensors
                 </Typography>
               </Box>
-              <Typography sx={{ fontSize: '0.66rem', color: 'text.secondary', fontWeight: 600 }}>
-                Live Tracker State
-              </Typography>
             </Box>
 
             {HARDWARE_SWITCH_ITEMS.map((hw, idx) => {
@@ -1618,12 +1598,11 @@ const SinotrackCommandPanel = ({
                 <Box
                   key={hw.rconfKey}
                   sx={{
-                    display: 'flex',
+                    display: 'grid',
+                    gridTemplateColumns: '1fr auto',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
                     gap: 1.25,
-                    px: 1.75,
-                    py: 1.15,
+                    pt: idx > 0 ? 1.1 : 0,
                     borderTop: idx > 0 ? `1px solid ${hairline}` : 'none',
                   }}
                 >
@@ -1682,6 +1661,17 @@ const SinotrackCommandPanel = ({
                 </Box>
               );
             })}
+            <Typography
+              sx={{
+                fontSize: '0.66rem',
+                color: 'text.secondary',
+                pt: 1,
+                borderTop: `1px solid ${hairline}`,
+                lineHeight: 1.35,
+              }}
+            >
+              Keep Parked Sleep off for continuous updates. Ignition SMS and Call use SIM balance.
+            </Typography>
           </Box>
 
           {/* 2. Upload Cadence (TIME1 Driving & TIME2 Parked — Hydrated from RCONF) */}
@@ -1700,10 +1690,7 @@ const SinotrackCommandPanel = ({
               <TimerRoundedIcon sx={{ fontSize: 17, color: tok.accent.text }} />
               <Box>
                 <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
-                  GPS Upload Cadence (TIME1 &amp; TIME2)
-                </Typography>
-                <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>
-                  TIME1 governs driving (ACC ON); TIME2 governs parked heartbeats (ACC OFF).
+                  Upload Cadence
                 </Typography>
               </Box>
             </Box>
@@ -1720,7 +1707,7 @@ const SinotrackCommandPanel = ({
                 }}
               >
                 <Typography sx={{ fontSize: '0.75rem', fontWeight: 700 }}>
-                  Driving Interval (TIME1)
+                  Driving Interval
                 </Typography>
                 <Box
                   sx={{
@@ -1803,7 +1790,7 @@ const SinotrackCommandPanel = ({
                     slotProps={{
                       htmlInput: {
                         min: 5,
-                        'aria-label': 'Custom driving interval (TIME1) in seconds',
+                        'aria-label': 'Custom driving interval in seconds',
                         style: {
                           width: 58,
                           padding: '0 8px',
@@ -1864,7 +1851,7 @@ const SinotrackCommandPanel = ({
                 }}
               >
                 <Typography sx={{ fontSize: '0.75rem', fontWeight: 700 }}>
-                  Parked Interval (TIME2)
+                  Parked Interval
                 </Typography>
                 <Box
                   sx={{
@@ -1953,7 +1940,7 @@ const SinotrackCommandPanel = ({
                     slotProps={{
                       htmlInput: {
                         min: 10,
-                        'aria-label': 'Custom parked interval (TIME2) in seconds',
+                        'aria-label': 'Custom parked interval in seconds',
                         style: {
                           width: 58,
                           padding: '0 8px',
@@ -2011,18 +1998,15 @@ const SinotrackCommandPanel = ({
               <PhoneForwardedRoundedIcon sx={{ fontSize: 17, color: tok.accent.text }} />
               <Box>
                 <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
-                  Admin &amp; SOS Phone Numbers (U1, U2, U3)
-                </Typography>
-                <Typography sx={{ fontSize: '0.68rem', color: 'text.secondary' }}>
-                  Populated from tracker RCONF. Sent verbatim in the exact format you enter.
+                  Authorized Numbers
                 </Typography>
               </Box>
             </Box>
 
             {[
-              { slot: 1, title: 'U1 · Primary Admin' },
-              { slot: 2, title: 'U2 · Secondary Admin' },
-              { slot: 3, title: 'U3 · SOS / Alert Number' },
+              { slot: 1, title: 'Primary Admin' },
+              { slot: 2, title: 'Secondary Admin' },
+              { slot: 3, title: 'SOS Alert Number' },
             ].map(({ slot, title }, idx) => {
               const boundVal = config?.[`U${slot}`] || '';
               return (
@@ -2062,7 +2046,19 @@ const SinotrackCommandPanel = ({
                     </Box>
                   </Box>
 
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.65 }}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      p: '3px',
+                      boxSizing: 'border-box',
+                      height: 36,
+                      borderRadius: '12px',
+                      border: `1px solid ${hairline}`,
+                      backgroundColor: wellBg,
+                    }}
+                  >
                     <TextField
                       size="small"
                       placeholder="Enter phone number as-is"
@@ -2078,7 +2074,7 @@ const SinotrackCommandPanel = ({
                           },
                         },
                       }}
-                      sx={{ flex: 1, ...INPUT_44 }}
+                      sx={{ flex: 1, ...CONCENTRIC_INPUT }}
                     />
                     <Box
                       component="button"
@@ -2087,9 +2083,9 @@ const SinotrackCommandPanel = ({
                       sx={{
                         appearance: 'none',
                         cursor: 'pointer',
-                        height: 44,
-                        px: 1.5,
-                        borderRadius: 999,
+                        height: 28,
+                        px: 1.2,
+                        borderRadius: '8px',
                         border: 'none',
                         backgroundColor: tok.accent.solid,
                         color: tok.accent.onSolid,
@@ -2098,6 +2094,7 @@ const SinotrackCommandPanel = ({
                         fontWeight: 800,
                         flexShrink: 0,
                         '&:active': { transform: 'scale(0.95)' },
+                        ...HIT_44,
                       }}
                     >
                       Save
@@ -2109,9 +2106,9 @@ const SinotrackCommandPanel = ({
                       sx={{
                         appearance: 'none',
                         cursor: 'pointer',
-                        height: 44,
-                        px: 1.3,
-                        borderRadius: 999,
+                        height: 28,
+                        px: 1.1,
+                        borderRadius: '8px',
                         border: `1px solid ${tok.crimson.border}`,
                         backgroundColor: tok.crimson.soft,
                         color: tok.crimson.text,
@@ -2120,6 +2117,7 @@ const SinotrackCommandPanel = ({
                         fontWeight: 700,
                         flexShrink: 0,
                         '&:active': { transform: 'scale(0.95)' },
+                        ...HIT_44,
                       }}
                     >
                       Clear
@@ -2128,6 +2126,17 @@ const SinotrackCommandPanel = ({
                 </Box>
               );
             })}
+            <Typography
+              sx={{
+                fontSize: '0.66rem',
+                color: 'text.secondary',
+                pt: 1,
+                borderTop: `1px solid ${hairline}`,
+                lineHeight: 1.35,
+              }}
+            >
+              Saved in the exact format entered. Primary number receives SMS and call alerts.
+            </Typography>
           </Box>
 
           {/* 4. Standalone Card: Tracker Timezone (Dropdown Selector) */}
@@ -2172,9 +2181,6 @@ const SinotrackCommandPanel = ({
                     {activeTz ? `Current: ${activeTz}` : 'Not synced'}
                   </Box>
                 </Box>
-                <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
-                  Sets the clock offset used by the tracker (`896&lt;pw&gt;&lt;tz&gt;`).
-                </Typography>
               </Box>
             </Box>
 
@@ -2254,10 +2260,7 @@ const SinotrackCommandPanel = ({
                 />
                 <Box sx={{ minWidth: 0 }}>
                   <Typography noWrap sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
-                    System &amp; Network
-                  </Typography>
-                  <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
-                    GPRS reporting mode, tracker password, and hardware reboot
+                    Tracker System
                   </Typography>
                 </Box>
               </Box>
@@ -2322,7 +2325,7 @@ const SinotrackCommandPanel = ({
                 }}
               >
                 <CellTowerRoundedIcon sx={{ fontSize: 15, color: tok.emerald.text }} />
-                <span>GPRS Mode ({config?.MODE || 'Active'})</span>
+                <span>GPRS Mode</span>
               </Box>
 
               <Box
@@ -2372,21 +2375,29 @@ const SinotrackCommandPanel = ({
                 <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
                   Custom Command
                 </Typography>
-                <Typography sx={{ fontSize: '0.67rem', color: 'text.secondary' }}>
-                  Send any raw H02 / SMS command string over the data connection
-                </Typography>
               </Box>
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                p: '3px',
+                boxSizing: 'border-box',
+                height: 36,
+                borderRadius: '12px',
+                border: `1px solid ${hairline}`,
+                backgroundColor: wellBg,
+              }}
+            >
               <TextField
                 size="small"
                 placeholder="e.g. CXZT# or 6690000"
                 value={rawCmd}
                 onChange={(e) => setRawCmd(e.target.value)}
                 slotProps={{ htmlInput: { 'aria-label': 'Custom raw tracker command' } }}
-                fullWidth
-                sx={INPUT_44}
+                sx={{ flex: 1, ...CONCENTRIC_INPUT }}
               />
               <Box
                 component="button"
@@ -2402,9 +2413,9 @@ const SinotrackCommandPanel = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 0.5,
-                  height: 44,
-                  px: 1.75,
-                  borderRadius: 999,
+                  height: 28,
+                  px: 1.4,
+                  borderRadius: '8px',
                   border: 'none',
                   backgroundColor: tok.accent.solid,
                   color: tok.accent.onSolid,
@@ -2414,6 +2425,7 @@ const SinotrackCommandPanel = ({
                   flexShrink: 0,
                   '&:active': { transform: 'scale(0.95)' },
                   '&:disabled': { opacity: 0.45, cursor: 'default' },
+                  ...HIT_44,
                 }}
               >
                 <SendRoundedIcon sx={{ fontSize: 14 }} />

@@ -259,8 +259,8 @@ const useStyles = makeStyles()((theme) => {
       flex: 1,
     },
     iconBtnSmall: {
-      width: 30,
-      height: 30,
+      width: 36,
+      height: 36,
       padding: 0,
       flexShrink: 0,
       borderRadius: 999,
@@ -269,7 +269,7 @@ const useStyles = makeStyles()((theme) => {
       border: `1px solid ${hairline}`,
       position: 'relative',
       transition: 'transform 120ms ease, color 120ms ease',
-      /* WCAG 2.5.5 — keep the 30px visual circle, extend the *hit* area to 44x44. */
+      /* WCAG 2.5.5 — keep the 36px visual circle, extend the *hit* area to 44x44. */
       '&::after': {
         content: '""',
         position: 'absolute',
@@ -591,7 +591,7 @@ const useStyles = makeStyles()((theme) => {
       },
     },
     instrumentWell: {
-      borderRadius: 16,
+      borderRadius: 12,
       backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
       overflow: 'hidden',
@@ -874,7 +874,7 @@ const useStyles = makeStyles()((theme) => {
       justifyContent: 'space-between',
       gap: 8,
       padding: '10px 12px',
-      borderRadius: 16,
+      borderRadius: 12,
       backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
       color: theme.palette.text.secondary,
@@ -1324,7 +1324,7 @@ const ReplayPage = () => {
 
           {loading && (
             <div className={classes.emptyDayBox}>
-              <span>{`Loading ${formatReplayDateLabel(from)}…`}</span>
+              <span>{'Loading replay…'}</span>
               <CircularProgress size={16} />
             </div>
           )}
@@ -1393,14 +1393,16 @@ const ReplayPage = () => {
 
                       <div className={classes.instrumentWell} data-testid="replay-instrument-well">
                         <div className={classes.instrumentCell}>
-                          <div className={classes.cellLabel}>Speed & Heading</div>
+                          <div className={classes.cellLabel}>Speed</div>
                           <div className={classes.cellValueRow}>
                             <span className={classes.cellPrimary}>
-                              {`${speedNumeric} ${speedUnitStr}`}
+                              {isCurrentlyAtRest ? 'Stationary' : `${speedNumeric} ${speedUnitStr}`}
                             </span>
-                            <span className={classes.cellBadge}>
-                              {isCurrentlyAtRest ? 'Stationary' : `${compass.arrow} ${compass.dir}`}
-                            </span>
+                            {!isCurrentlyAtRest && (
+                              <span className={classes.cellBadge}>
+                                {`${compass.arrow} ${compass.dir}`}
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -1428,7 +1430,7 @@ const ReplayPage = () => {
                         </div>
 
                         <div className={classes.instrumentCell}>
-                          <div className={classes.cellLabel}>Ignition & Relay</div>
+                          <div className={classes.cellLabel}>Ignition</div>
                           <div className={classes.cellValueRow}>
                             <span className={classes.cellPrimary}>
                               {ignition ? 'ACC On' : 'ACC Off'}
@@ -1445,7 +1447,7 @@ const ReplayPage = () => {
                         </div>
 
                         <div className={classes.instrumentCell}>
-                          <div className={classes.cellLabel}>Timestamp & Link</div>
+                          <div className={classes.cellLabel}>Timestamp</div>
                           <div className={classes.cellValueRow}>
                             <span className={classes.cellPrimary}>
                               {dayjs(currentPosition.fixTime).format('h:mm:ss A')}
