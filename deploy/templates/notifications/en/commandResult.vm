@@ -1,10 +1,10 @@
 #set($t = $dateTool.format("h:mm a", $event.eventTime, $locale, $timezone))
 #if($position && $position.address)
-#set($loc = "📍 $position.address")
+#set($loc = "$position.address")
 #elseif($position)
-#set($loc = "📍 $numberTool.format('0.0000', $position.latitude), $numberTool.format('0.0000', $position.longitude)")
+#set($loc = "$numberTool.format('0.0000', $position.latitude), $numberTool.format('0.0000', $position.longitude)")
 #else
-#set($loc = "📍 Location pending")
+#set($loc = "Location pending")
 #end
 #set($voltStr = "")
 #if($position && $position.getDouble("power") > 0)
@@ -19,24 +19,24 @@
 #end
 #if($res && $res.startsWith("S20,OK"))
 #if($position && $position.getString("Status") && $position.getString("Status").contains("FUEL CUT"))
-#set($subject = "🛑 $device.name · Fuel Cut Engaged")
-#set($digest = "${loc} · ${t} · Immobilized")
+#set($subject = "$device.name · Fuel Cut")
+#set($digest = "${loc} · ${t} · Vehicle immobilized")
 #else
-#set($subject = "🟢 $device.name · Fuel Restored")
+#set($subject = "$device.name · Fuel Restored")
 #set($digest = "${loc} · ${t} · Ready to drive")
 #end
 #elseif($res == "SET OK")
-#set($subject = "✅ $device.name · Setting Saved")
-#set($digest = "Tracker confirmed SET OK · ${t}")
+#set($subject = "$device.name · Setting Saved")
+#set($digest = "Setting applied · ${t}")
 #elseif($res == "SYSTEM RESET OK")
-#set($subject = "🔄 $device.name · Tracker Restarted")
-#set($digest = "Tracker rebooted · ${t}")
+#set($subject = "$device.name · Tracker Rebooted")
+#set($digest = "Tracker restarted · ${t}")
 #elseif($res && ($res.contains("ID:") || $res.contains("MODE:")))
-#set($subject = "📋 $device.name · Config Readback")
-#set($digest = "${res}")
+#set($subject = "$device.name · Settings Synced")
+#set($digest = "Tracker settings synced · ${t}")
 #else
-#set($subject = "⚡ $device.name · Command Reply")
-#set($digest = "${res} · ${t}")
+#set($subject = "$device.name · Command Reply")
+#set($digest = "Tracker confirmed command · ${t}")
 #end
 <!DOCTYPE html>
 <html>

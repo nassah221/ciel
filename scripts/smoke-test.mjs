@@ -226,6 +226,11 @@ phase('visual language / eyebrow hygiene');
     'Pull latest UI bundle',
     'Engine Resume (S20',
     'Engine Stop (S20',
+    'status bit 27',
+    'Awaiting commandResult',
+    'Sync tracker configuration (RCONF)',
+    'Ignition On (ACC Active)',
+    'Power Cut / Battery Disconnected',
   ];
   const uiFiles = [
     'src/common/components/SinotrackCommandPanel.jsx',
@@ -234,6 +239,8 @@ phase('visual language / eyebrow hygiene');
     'src/other/PositionPage.jsx',
     'src/other/ReplayPage.jsx',
     'src/settings/PreferencesPage.jsx',
+    'src/common/util/commandAuditLog.js',
+    'src/common/components/MessageHandler.jsx',
   ];
   for (const rel of uiFiles) {
     const source = fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -246,6 +253,21 @@ phase('visual language / eyebrow hygiene');
       } else {
         ok(`${rel}: no "${phrase}"`);
       }
+    }
+  }
+
+  const commandResultTemplate = fs.readFileSync(
+    path.join(ROOT, 'deploy/templates/notifications/en/commandResult.vm'),
+    'utf8',
+  );
+  for (const phrase of ['#set($digest = "${res}")', 'Config Readback']) {
+    if (commandResultTemplate.includes(phrase)) {
+      bad(
+        `deploy/templates/notifications/en/commandResult.vm: "${phrase}"`,
+        'raw RCONF payload leak in push digest ([VISUAL-LANG:EYEBROW-HYGIENE])',
+      );
+    } else {
+      ok(`commandResult.vm: no "${phrase}"`);
     }
   }
 }

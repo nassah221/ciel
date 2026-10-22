@@ -34,6 +34,11 @@ npm run build
 echo "==> Syncing build/ -> $SSH_HOST:$REMOTE_DIR/web-custom/..."
 rsync -azc --delete -e "ssh $SSH_OPTS" "$REPO_ROOT/build/" "$SSH_HOST:$REMOTE_DIR/web-custom/"
 
+if [ -d "$REPO_ROOT/deploy/templates/notifications/en" ]; then
+  echo "==> Syncing notification templates -> $SSH_HOST:$REMOTE_DIR/templates/notifications/en/..."
+  rsync -azc -e "ssh $SSH_OPTS" "$REPO_ROOT/deploy/templates/notifications/en/"*.vm "$SSH_HOST:$REMOTE_DIR/templates/notifications/en/"
+fi
+
 echo "==> Activating custom UI on $SSH_HOST..."
 ssh $SSH_OPTS "$SSH_HOST" "$REMOTE_DIR/toggle-web.sh custom"
 echo "==> Done!"

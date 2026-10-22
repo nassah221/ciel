@@ -223,6 +223,29 @@ Every non-map page (`CombinedReportPage`, `PreferencesPage`, `CommandDevicePage`
 - **Concise, human-first toggle subtitles (3–6 words, zero protocol trivia):** Every toggle or setting explanation must state what it does in plain language (`"Detects when car battery is unplugged"`, `"Detects impacts while parked"`, `"Alerts if moved while parked"`). Never expose register bits, protocol commands, or voltage thresholds (`"sets bit 19"`, `"written to RCONF"`, `"TIME2 heartbeats"`, `"to U1"`).
 - **Section clarifications belong at the bottom below a horizontal divider:** When a card section genuinely benefits from a clarification note (e.g., `"Keep Parked Sleep Mode off for continuous updates. Ignition SMS and Call use SIM balance."` or `"Manual restore pauses the schedule until the next window."`), place it at the **bottom of the card** beneath a `1px solid hairline` horizontal divider (`borderTop: 1px solid ${tok.hairline}`, `pt: 1`, `fontSize: '0.66rem'`, `color: 'text.secondary'`), never under the card header.
 
+#### 11. Notification & Toast Standard (`[VISUAL-LANG:NOTIFICATION-STANDARD]`)
+
+Two notification modes, one visual language. `messagesActions.push` accepts a string or
+`{ message, severity, duration, variant, title, badge, subtitle, time, eventType }`; when
+`variant === 'event'` (or a `badge` is present) `MessageHandler.jsx` renders the heads-up card,
+otherwise the concise toast.
+
+- **Heads-Up Alert Card — live vehicle events (top-center, `16px` radius):** `variant: 'event'`,
+  a `10px` radius icon well, the vehicle name + semantic badge (`Engine Started`, `Vehicle Parked`,
+  `Battery Unplugged`, `Shock Alarm`, `Speed Limit`), timestamp, and a plain-English subtitle. Plays
+  the foreground chime + vibration for every enabled vehicle alert (`ignitionOn`, `ignitionOff`,
+  `alarm`, `deviceOverspeed`, and Test Push).
+- **Concise Action Toast — user actions (bottom-center, `12px` radius):** `severity` + short
+  message only, an `8px` radius icon well, the standard `snackBarDurationShortMs` auto-hide. No
+  badge, no subtitle, no animation beyond the theme's bottom-anchored snackbar.
+- **Silent sync rule:** raw `RCONF` readbacks (`ID:` / `MODE:` payloads) are hydrated silently into
+  local state and **never** rendered into a toast or a push-notification digest. Manual Sync shows a
+  single concise action toast (`"Syncing tracker settings..."` → `"Tracker settings synced"`); the
+  background 2.5s `RCONF` verifications are 100% silent.
+- **Copy:** push digests follow Law 10 — plain English, no emojis, no raw payloads, no raw alarm
+  keys or protocol codes (`Fuel Cut`, not `🛑 Fuel Cut Engaged`; `Security Alert`, not
+  `Security Alert (vibration)`).
+
 ## 2. Lively GPU-Composited Animations & Touch Physics
 
 Every interactive surface must feel physically connected—nothing pops in or out abruptly:

@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import dayjs from 'dayjs';
 import { devicesActions, messagesActions, sessionActions } from './store';
 import { useCatchCallback, useAsyncTask } from './reactHelper';
-import { snackBarDurationLongMs } from './common/util/duration';
-import alarm from './resources/alarm.mp3';
 import { eventsActions } from './store/events';
 import useFeatures from './common/util/useFeatures';
-import { useAttributePreference } from './common/util/preferences';
 import {
   handleNativeNotificationListeners,
   nativePostMessage,
+  playNotificationChime,
   triggerOsNotification,
 } from './common/components/NativeInterface';
 import fetchOrThrow from './common/util/fetchOrThrow';
@@ -21,13 +20,46 @@ import {
 
 const logoutCode = 4000;
 
-let alarmAudio;
-const playAlarm = () => {
-  if (!alarmAudio) {
-    alarmAudio = new Audio(alarm);
+// Strips notification emoji/pictographs so card subtitles stay plain text.
+const stripEmoji = (text) =>
+  String(text || '')
+    .replace(/(?:[\u{1F000}-\u{1FAFF}\u{2190}-\u{27BF}\u{2B00}-\u{2BFF}]|\u{FE0F}|\u{200D})/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+const ALARM_BADGES = {
+  powerCut: 'Battery Unplugged',
+  vibration: 'Shock Alarm',
+  shock: 'Shock Alarm',
+  lowBattery: 'Backup Battery Low',
+  lowPower: 'Car Battery Weak',
+};
+
+const alarmEventType = (alarm) => {
+  switch (alarm) {
+    case 'powerCut':
+      return 'powerCut';
+    case 'vibration':
+    case 'shock':
+      return 'vibration';
+    case 'lowBattery':
+      return 'lowBattery';
+    case 'lowPower':
+      return 'lowPower';
+    default:
+      return alarm || 'alarm';
   }
-  alarmAudio.currentTime = 0;
-  alarmAudio.play();
+};
+
+const commandEvent = (resText) => {
+  const text = String(resText || '');
+  if (text.includes('FUEL CUT')) return { badge: 'Fuel Relay', eventType: 'fuelCut' };
+  if (text.includes('S20,OK')) return { badge: 'Fuel Relay', eventType: 'fuelRestore' };
+  if (text.includes('SET OK')) return { badge: 'Setting Saved', eventType: 'commandResult' };
+  if (text.includes('SYSTEM RESET OK')) {
+    return { badge: 'Tracker Rebooted', eventType: 'commandResult' };
+  }
+  return { badge: 'Command Reply', eventType: 'commandResult' };
 };
 
 const SocketController = () => {
@@ -36,9 +68,12 @@ const SocketController = () => {
 
   const authenticated = useSelector((state) => Boolean(state.session.user));
   const includeLogs = useSelector((state) => state.session.includeLogs);
+  const devices = useSelector((state) => state.devices.items);
+  const positions = useSelector((state) => state.session.positions);
 
   const socketRef = useRef();
   const reconnectTimeoutRef = useRef();
+  const seenEventIdsRef = useRef(new Set());
 
   const clearReconnectTimeout = useCallback(() => {
     if (reconnectTimeoutRef.current) {
@@ -47,9 +82,6 @@ const SocketController = () => {
     }
   }, []);
 
-  const soundEvents = useAttributePreference('soundEvents', '');
-  const soundAlarms = useAttributePreference('soundAlarms', 'sos');
-
   const features = useFeatures();
 
   const handleEvents = useCallback(
@@ -57,40 +89,128 @@ const SocketController = () => {
       if (!features.disableEvents) {
         dispatch(eventsActions.add(events));
       }
-      if (
-        events.some(
-          (e) =>
-            soundEvents.includes(e.type) ||
-            (e.type === 'alarm' && soundAlarms.includes(e.attributes.alarm)),
-        )
-      ) {
-        playAlarm();
-      }
       events.forEach((event) => {
+        if (event.id != null) {
+          if (seenEventIdsRef.current.has(event.id)) {
+            return;
+          }
+          seenEventIdsRef.current.add(event.id);
+        }
+
         if (event.type === 'commandResult') {
           attachCommandReply({
             deviceId: event.deviceId,
             resultText: event.attributes?.result || 'OK',
             eventTime: event.eventTime,
           });
+
+          const resText = String(event.attributes?.result || '');
+          const msgText = String(event.attributes?.message || '');
+          const isConfigReadback =
+            resText.includes('ID:') ||
+            resText.includes('MODE:') ||
+            msgText.includes('ID:') ||
+            msgText.includes('MODE:') ||
+            msgText.includes('Config Readback') ||
+            msgText.includes('Settings Synced');
+          if (isConfigReadback) {
+            // RCONF readbacks are silent background verifications unless the user
+            // pressed Sync themselves.
+            if (window.__sinotrackManualSyncPending) {
+              window.__sinotrackManualSyncPending = false;
+              dispatch(
+                messagesActions.push({ message: 'Tracker settings synced', severity: 'success' }),
+              );
+            }
+            return;
+          }
         }
-        if (event.attributes.message) {
-          dispatch(
-            messagesActions.push({
-              message: event.attributes.message,
-              severity: 'info',
-              duration: snackBarDurationLongMs,
-            }),
-          );
-          triggerOsNotification(
-            'Vehicle Alert',
-            event.attributes.message,
-            `traccar-evt-${event.id || Date.now()}`,
-          );
+
+        const isVehicleEvent =
+          ['ignitionOn', 'ignitionOff', 'deviceOverspeed', 'alarm'].includes(event.type) ||
+          (event.type === 'commandResult' && Boolean(event.attributes?.message));
+        if (!isVehicleEvent) {
+          return;
         }
+
+        const deviceName = devices[event.deviceId]?.name || 'Vehicle';
+        const rawMessage = stripEmoji(event.attributes?.message);
+        const position = positions[event.deviceId];
+        const location =
+          position?.address ||
+          position?.attributes?.address ||
+          (position?.latitude != null
+            ? `${Number(position.latitude).toFixed(4)}, ${Number(position.longitude).toFixed(4)}`
+            : '');
+        let badge;
+        let severity;
+        let eventType;
+        let baseSubtitle;
+
+        switch (event.type) {
+          case 'ignitionOn':
+            badge = 'Engine Started';
+            severity = 'success';
+            eventType = 'ignitionOn';
+            baseSubtitle = 'Engine started';
+            break;
+          case 'ignitionOff':
+            badge = 'Vehicle Parked';
+            severity = 'info';
+            eventType = 'ignitionOff';
+            baseSubtitle = 'Engine switched off';
+            break;
+          case 'deviceOverspeed':
+            badge = 'Speed Limit';
+            severity = 'warning';
+            eventType = 'deviceOverspeed';
+            baseSubtitle = 'Speed limit exceeded';
+            break;
+          case 'alarm': {
+            const alarmKey = event.attributes?.alarm;
+            badge = ALARM_BADGES[alarmKey] || 'Security Alert';
+            severity = 'error';
+            eventType = alarmEventType(alarmKey);
+            baseSubtitle = badge;
+            break;
+          }
+          default: {
+            const command = commandEvent(event.attributes?.result);
+            badge = command.badge;
+            severity = 'info';
+            eventType = command.eventType;
+            baseSubtitle = 'Tracker reply received';
+            break;
+          }
+        }
+
+        const subtitle = rawMessage || [location, baseSubtitle].filter(Boolean).join(' · ');
+
+        // Foreground chime (audible + vibration) for every vehicle alert; RCONF
+        // config readbacks returned earlier and stay silent.
+        playNotificationChime();
+
+        dispatch(
+          messagesActions.push({
+            variant: 'event',
+            title: deviceName,
+            badge,
+            subtitle,
+            time: dayjs(event.eventTime).format('h:mm A'),
+            message: `${deviceName} · ${badge} — ${subtitle}`,
+            severity,
+            eventType,
+            duration: 5000,
+          }),
+        );
+        triggerOsNotification(
+          `${deviceName} · ${badge}`,
+          subtitle,
+          `traccar-evt-${event.id || Date.now()}`,
+        );
       });
     },
-    [features, dispatch, soundEvents, soundAlarms],
+    [features, dispatch, devices, positions],
   );
 
   const handleEventsRef = useRef(handleEvents);

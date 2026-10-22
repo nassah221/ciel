@@ -1,14 +1,31 @@
 import {
   Snackbar,
-  Alert,
+  Box,
+  Typography,
+  IconButton,
   Button,
   Link,
   Dialog,
   DialogContent,
   DialogContentText,
   DialogActions,
-  Typography,
+  useTheme,
 } from '@mui/material';
+import CloseRounded from '@mui/icons-material/CloseRounded';
+import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
+import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
+import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
+import SyncRounded from '@mui/icons-material/SyncRounded';
+import InfoRounded from '@mui/icons-material/InfoRounded';
+import PowerOffRounded from '@mui/icons-material/PowerOffRounded';
+import PowerSettingsNewRounded from '@mui/icons-material/PowerSettingsNewRounded';
+import VibrationRounded from '@mui/icons-material/VibrationRounded';
+import BatteryAlertRounded from '@mui/icons-material/BatteryAlertRounded';
+import SpeedRounded from '@mui/icons-material/SpeedRounded';
+import LocalParkingRounded from '@mui/icons-material/LocalParkingRounded';
+import LockRounded from '@mui/icons-material/LockRounded';
+import LockOpenRounded from '@mui/icons-material/LockOpenRounded';
+import NotificationsActiveRounded from '@mui/icons-material/NotificationsActiveRounded';
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { usePrevious } from '../../reactHelper';
@@ -16,7 +33,75 @@ import { messagesActions } from '../../store';
 import { useTranslation } from './LocalizationProvider';
 import { snackBarDurationShortMs } from '../util/duration';
 
+const toneFor = (tok, severity) => {
+  switch (severity) {
+    case 'error':
+      return tok.crimson;
+    case 'warning':
+      return tok.amber;
+    case 'success':
+      return tok.emerald;
+    default:
+      return tok.accent;
+  }
+};
+
+const renderEventIcon = (eventType, severity) => {
+  const sx = { fontSize: 20 };
+  switch (String(eventType || '').toLowerCase()) {
+    case 'powercut':
+      return <PowerOffRounded sx={sx} />;
+    case 'vibration':
+    case 'shock':
+      return <VibrationRounded sx={sx} />;
+    case 'lowbattery':
+    case 'lowpower':
+      return <BatteryAlertRounded sx={sx} />;
+    case 'deviceoverspeed':
+      return <SpeedRounded sx={sx} />;
+    case 'ignitionon':
+      return <PowerSettingsNewRounded sx={sx} />;
+    case 'ignitionoff':
+      return <LocalParkingRounded sx={sx} />;
+    case 'fuelcut':
+      return <LockRounded sx={sx} />;
+    case 'fuelrestore':
+      return <LockOpenRounded sx={sx} />;
+    case 'sos':
+    case 'alarm':
+    case 'commandresult':
+      return <NotificationsActiveRounded sx={sx} />;
+    default:
+      break;
+  }
+  if (severity === 'warning') return <SpeedRounded sx={sx} />;
+  if (severity === 'success') return <PowerSettingsNewRounded sx={sx} />;
+  return <NotificationsActiveRounded sx={sx} />;
+};
+
+const renderToastIcon = (severity, message) => {
+  const sx = { fontSize: 18 };
+  if (severity === 'success') return <CheckCircleRounded sx={sx} />;
+  if (severity === 'error') return <ErrorOutlineRounded sx={sx} />;
+  if (severity === 'warning') return <WarningAmberRounded sx={sx} />;
+  if (String(message || '').startsWith('Syncing')) return <SyncRounded sx={sx} />;
+  return <InfoRounded sx={sx} />;
+};
+
+const CloseAction = ({ onClose }) => (
+  <IconButton
+    size="small"
+    aria-label="Dismiss"
+    onClick={onClose}
+    sx={{ width: 28, height: 28, borderRadius: '8px', color: 'text.secondary', flexShrink: 0 }}
+  >
+    <CloseRounded sx={{ fontSize: 16 }} />
+  </IconButton>
+);
+
 const MessageHandler = () => {
+  const theme = useTheme();
+  const tok = theme.tokens;
   const dispatch = useDispatch();
   const t = useTranslation();
 
@@ -30,43 +115,199 @@ const MessageHandler = () => {
     (typeof activeMessage === 'string' ? activeMessage : activeMessage?.message) ||
     t('errorGeneral');
   const severity = activeMessage?.severity || 'error';
+  const tone = toneFor(tok, severity);
   const { duration = severity === 'error' ? null : snackBarDurationShortMs } = activeMessage || {};
   const multiline = message.includes('\n');
   const displayMessage = multiline
     ? message.split('\n')[0].replace(/^(?:(?:[\w$]+\.)*[\w$]+(?:Exception|Error)?:\s*)+/i, '')
     : message;
 
+  const isEventCard = activeMessage?.variant === 'event' || Boolean(activeMessage?.badge);
+
   const [expanded, setExpanded] = useState(false);
+
+  const handleClose = (_, reason) => {
+    if (duration !== null && reason !== 'clickaway') {
+      dispatch(messagesActions.pop());
+    }
+  };
+  const dismiss = () => dispatch(messagesActions.pop());
+
+  const detailsLink = multiline && (
+    <>
+      {' | '}
+      <Link color="inherit" href="#" onClick={() => setExpanded(true)}>
+        {t('sharedShowDetails')}
+      </Link>
+    </>
+  );
+
+  const iconElement = isEventCard
+    ? renderEventIcon(activeMessage?.eventType, severity)
+    : renderToastIcon(severity, message);
 
   return (
     <>
-      <Snackbar
-        key={`${severity}:${message}`}
-        open={hasMessage && !expanded}
-        autoHideDuration={duration}
-        onClose={(_, reason) => {
-          if (duration !== null && reason !== 'clickaway') {
-            dispatch(messagesActions.pop());
-          }
-        }}
-      >
-        <Alert
-          elevation={6}
-          onClose={() => dispatch(messagesActions.pop())}
-          severity={severity}
-          variant="filled"
+      {isEventCard ? (
+        <Snackbar
+          key={`${severity}:${message}`}
+          open={hasMessage && !expanded}
+          autoHideDuration={duration}
+          onClose={handleClose}
+          anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+          sx={{
+            top: {
+              xs: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+              md: '16px',
+            },
+            bottom: 'auto !important',
+          }}
         >
-          {displayMessage}
-          {multiline && (
-            <>
-              {' | '}
-              <Link color="inherit" href="#" onClick={() => setExpanded(true)}>
-                {t('sharedShowDetails')}
-              </Link>
-            </>
-          )}
-        </Alert>
-      </Snackbar>
+          <Box
+            data-testid="heads-up-alert-card"
+            sx={{
+              borderRadius: '16px',
+              backgroundColor: tok.surface.deck,
+              border: `1px solid ${tone.border}`,
+              boxShadow: tok.elevation.card,
+              p: '12px 14px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              minWidth: { xs: 'calc(100vw - 24px)', sm: 360 },
+              maxWidth: 420,
+            }}
+          >
+            <Box
+              data-testid="notification-icon-well"
+              sx={{
+                width: 40,
+                height: 40,
+                borderRadius: '10px',
+                backgroundColor: tone.soft,
+                color: tone.text,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              {iconElement}
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.85, flexWrap: 'wrap' }}>
+                <Typography
+                  sx={{
+                    fontFamily: '"Plus Jakarta Sans", sans-serif',
+                    fontSize: '0.82rem',
+                    fontWeight: 800,
+                    color: 'text.primary',
+                  }}
+                >
+                  {activeMessage?.title || 'Vehicle'}
+                </Typography>
+                {activeMessage?.badge && (
+                  <Box
+                    sx={{
+                      px: 0.85,
+                      py: 0.2,
+                      borderRadius: '6px',
+                      backgroundColor: tone.soft,
+                      color: tone.text,
+                      fontSize: '0.66rem',
+                      fontWeight: 800,
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {activeMessage.badge}
+                  </Box>
+                )}
+                {activeMessage?.time && (
+                  <Typography
+                    sx={{
+                      ml: 'auto',
+                      fontSize: '0.68rem',
+                      fontWeight: 600,
+                      color: 'text.secondary',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {activeMessage.time}
+                  </Typography>
+                )}
+              </Box>
+              <Typography
+                sx={{
+                  mt: 0.35,
+                  fontSize: '0.73rem',
+                  fontWeight: 500,
+                  color: 'text.secondary',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {activeMessage?.subtitle || displayMessage}
+              </Typography>
+            </Box>
+            <CloseAction onClose={dismiss} />
+          </Box>
+        </Snackbar>
+      ) : (
+        <Snackbar
+          key={`${severity}:${message}`}
+          open={hasMessage && !expanded}
+          autoHideDuration={duration}
+          onClose={handleClose}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        >
+          <Box
+            data-testid="action-toast-card"
+            sx={{
+              borderRadius: '12px',
+              backgroundColor: tok.surface.deck,
+              border: `1px solid ${tone.border}`,
+              boxShadow: tok.elevation.card,
+              p: '6px 10px 6px 6px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.25,
+              minWidth: 260,
+              maxWidth: 420,
+            }}
+          >
+            <Box
+              data-testid="toast-icon-well"
+              sx={{
+                width: 32,
+                height: 32,
+                borderRadius: '8px',
+                backgroundColor: tone.soft,
+                color: tone.text,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              {iconElement}
+            </Box>
+            <Typography
+              sx={{
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                color: 'text.primary',
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
+              {displayMessage}
+              {detailsLink}
+            </Typography>
+            <CloseAction onClose={dismiss} />
+          </Box>
+        </Snackbar>
+      )}
       <Dialog open={expanded} onClose={() => setExpanded(false)} maxWidth={false}>
         <DialogContent>
           <DialogContentText component="div">

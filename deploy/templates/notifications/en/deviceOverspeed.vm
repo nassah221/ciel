@@ -1,10 +1,10 @@
 #set($t = $dateTool.format("h:mm a", $event.eventTime, $locale, $timezone))
 #if($position && $position.address)
-#set($loc = "📍 $position.address")
+#set($loc = "$position.address")
 #elseif($position)
-#set($loc = "📍 $numberTool.format('0.0000', $position.latitude), $numberTool.format('0.0000', $position.longitude)")
+#set($loc = "$numberTool.format('0.0000', $position.latitude), $numberTool.format('0.0000', $position.longitude)")
 #else
-#set($loc = "📍 Location pending")
+#set($loc = "Location pending")
 #end
 #set($voltStr = "")
 #if($position && $position.getDouble("power") > 0)
@@ -18,7 +18,7 @@
 #else
 #set($spdKmh = "0")
 #end
-#set($subject = "⚠️ $device.name · Speed Limit Exceeded (${spdKmh} km/h)")
+#set($subject = "$device.name · Speed Limit (${spdKmh} km/h)")
 #set($digest = "${loc} · ${t}${voltStr}")
 <!DOCTYPE html>
 <html>
