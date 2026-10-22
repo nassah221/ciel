@@ -4,6 +4,60 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useAsyncTask } from '../../reactHelper';
 import { sessionActions } from '../../store';
 import fetchOrThrow from '../util/fetchOrThrow';
+import alarm from '../../resources/alarm.mp3';
+
+let chimeAudio;
+const playAlarm = () => {
+  if (!chimeAudio) {
+    chimeAudio = new Audio(alarm);
+  }
+  chimeAudio.currentTime = 0;
+  return chimeAudio.play();
+};
+
+/**
+ * Two-note 880Hz -> 1174Hz WebAudio chime, used when the mp3 asset cannot play.
+ */
+const playWebAudioChime = () => {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    const ctx = new AudioContextClass();
+    const start = ctx.currentTime;
+    [
+      [880, 0],
+      [1174, 0.18],
+    ].forEach(([frequency, offset]) => {
+      const at = start + offset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.22, at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + 0.2);
+    });
+    setTimeout(() => ctx.close?.().catch(() => {}), 600);
+  } catch {
+    // audio unavailable (no gesture / unsupported) — vibration still fired
+  }
+};
+
+/**
+ * Foreground alert feedback: a chime plus the standard triple vibration pattern.
+ * Never rejects — a blocked autoplay must not break the notification pipeline.
+ */
+export const playNotificationChime = () => {
+  navigator.vibrate?.([200, 100, 200]);
+  try {
+    playAlarm()?.catch(() => playWebAudioChime());
+  } catch {
+    playWebAudioChime();
+  }
+};
 
 export const nativeEnvironment =
   window.appInterface || (window.webkit && window.webkit.messageHandlers.appInterface);
@@ -35,6 +89,8 @@ export const triggerOsNotification = async (title, body, tag = 'traccar-event') 
       badge: '/pwa-64x64.png',
       tag,
       renotify: true,
+      vibrate: [200, 100, 200],
+      silent: false,
     };
 
     if ('serviceWorker' in navigator) {

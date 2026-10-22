@@ -173,6 +173,16 @@ export const buildTokens = (darkMode) => {
         ? '0 8px 24px -6px rgba(0, 0, 0, 0.55)'
         : '0 8px 24px -6px rgba(15, 23, 42, 0.16)',
     },
+
+    // Floating-overlay elevation, aliased to `shadow` for readable call sites.
+    elevation: {
+      card: darkMode
+        ? '0 4px 14px -2px rgba(0, 0, 0, 0.48), 0 2px 5px -1px rgba(0, 0, 0, 0.3)'
+        : '0 4px 14px -2px rgba(15, 23, 42, 0.14), 0 2px 5px -1px rgba(15, 23, 42, 0.08)',
+      sheet: darkMode
+        ? '0 8px 24px -6px rgba(0, 0, 0, 0.55)'
+        : '0 8px 24px -6px rgba(15, 23, 42, 0.16)',
+    },
     layout: {
       pageMaxWidth: 680,
       cardGap: '12px',

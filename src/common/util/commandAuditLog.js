@@ -12,47 +12,34 @@ const notifyAuditUpdated = () => {
 export const formatCommandLabel = (type, attributes = {}) => {
   switch (type) {
     case 'engineStop':
-      return {
-        title: 'Command: Cut Fuel (Immobilize)',
-        code: 'engineStop (S20,0)',
-        tone: 'error',
-      };
+      return { title: 'Cut Fuel', code: 'Immobilize', tone: 'error' };
     case 'engineResume':
+      return { title: 'Restore Fuel', code: 'Resume', tone: 'success' };
+    case 'custom': {
+      const data = String(attributes?.data || '').trim();
+      if (data.toUpperCase() === 'RCONF') {
+        return { title: 'Sync Tracker Settings', code: 'Sync', tone: 'info' };
+      }
       return {
-        title: 'Command: Restore Fuel',
-        code: 'engineResume (S20,1)',
-        tone: 'success',
-      };
-    case 'custom':
-      return {
-        title: attributes?.title ? `Command: ${attributes.title}` : 'Command: Custom GPRS / SMS',
-        code: attributes?.data ? String(attributes.data) : 'custom',
+        title: attributes?.title || 'Tracker Command',
+        code: attributes?.data ? String(attributes.data) : 'Custom',
         tone: 'info',
       };
+    }
     case 'positionSingle':
-      return {
-        title: 'Command: Request Position',
-        code: 'positionSingle',
-        tone: 'info',
-      };
+      return { title: 'Request Location', code: 'Single fix', tone: 'info' };
     case 'positionPeriodic':
       return {
-        title: 'Command: Reporting Interval',
-        code: attributes?.frequency
-          ? `positionPeriodic (${attributes.frequency}s)`
-          : 'positionPeriodic',
+        title: 'Reporting Interval',
+        code: attributes?.frequency ? `${attributes.frequency}s` : 'Interval',
         tone: 'info',
       };
     case 'rebootDevice':
-      return {
-        title: 'Command: Reboot Tracker',
-        code: 'rebootDevice',
-        tone: 'warning',
-      };
+      return { title: 'Reboot Tracker', code: 'Restart', tone: 'warning' };
     default:
       return {
-        title: `Command: ${type || 'Sent'}`,
-        code: attributes?.data ? `${type} (${attributes.data})` : String(type || 'command'),
+        title: type || 'Command',
+        code: attributes?.data ? String(attributes.data) : String(type || 'Command'),
         tone: 'info',
       };
   }
@@ -165,10 +152,12 @@ export const attachCommandReply = ({
       if (evMs >= sentMs - 5000 && evMs <= sentMs + 15 * 60 * 1000) {
         updated = true;
         const latency = Math.max(1, Math.round((evMs - sentMs) / 1000));
+        const rawReply = String(resultText || '');
+        const isConfigDump = rawReply.includes('ID:') || rawReply.includes('MODE:');
         return {
           ...item,
           status: 'ACK',
-          replyText: resultText || 'ACK · Confirmed by tracker',
+          replyText: isConfigDump ? 'Settings synced' : rawReply || 'ACK · Confirmed by tracker',
           replyTime: eventTime,
           replyLatencySec: latency,
           latitude: item.latitude ?? position?.latitude ?? null,
@@ -216,7 +205,7 @@ export const attachCommandPositionConfirmation = (positions = []) => {
         return {
           ...item,
           status: 'ACK',
-          replyText: 'Relay Cut Confirmed (status bit 27 = 0)',
+          replyText: 'Fuel cut confirmed',
           replyTime: pos.fixTime || new Date().toISOString(),
           replyLatencySec: Math.max(1, Math.round((fixMs - sentMs) / 1000)),
           latitude: item.latitude ?? pos.latitude,
@@ -229,7 +218,7 @@ export const attachCommandPositionConfirmation = (positions = []) => {
         return {
           ...item,
           status: 'ACK',
-          replyText: 'Fuel Supply Restored (status bit 27 = 1)',
+          replyText: 'Fuel supply restored',
           replyTime: pos.fixTime || new Date().toISOString(),
           replyLatencySec: Math.max(1, Math.round((fixMs - sentMs) / 1000)),
           latitude: item.latitude ?? pos.latitude,

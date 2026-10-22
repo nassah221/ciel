@@ -1,11 +1,14 @@
-import { Alert, Snackbar, IconButton } from '@mui/material';
-import RefreshIcon from '@mui/icons-material/Refresh';
+import { Box, Snackbar, IconButton, Typography, useTheme } from '@mui/material';
+import RefreshRounded from '@mui/icons-material/RefreshRounded';
+import SystemUpdateAltRounded from '@mui/icons-material/SystemUpdateAltRounded';
 import { useSelector } from 'react-redux';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useTranslation } from './common/components/LocalizationProvider';
 
 // Based on https://vite-pwa-org.netlify.app/frameworks/react.html
 const UpdateController = () => {
+  const theme = useTheme();
+  const tok = theme.tokens;
   const t = useTranslation();
 
   const swUpdateInterval = useSelector(
@@ -50,19 +53,54 @@ const UpdateController = () => {
   });
 
   return (
-    <Snackbar open={needRefresh}>
-      <Alert
-        elevation={6}
-        severity="info"
-        variant="filled"
-        action={
-          <IconButton size="small" color="inherit" onClick={() => updateServiceWorker(true)}>
-            <RefreshIcon fontSize="small" />
-          </IconButton>
-        }
+    <Snackbar open={needRefresh} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+      <Box
+        sx={{
+          borderRadius: '12px',
+          backgroundColor: tok.surface.deck,
+          border: `1px solid ${tok.accent.border}`,
+          boxShadow: tok.elevation.card,
+          p: '6px 10px 6px 6px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1.25,
+          minWidth: 260,
+          maxWidth: 420,
+        }}
       >
-        {t('settingsUpdateAvailable')}
-      </Alert>
+        <Box
+          sx={{
+            width: 32,
+            height: 32,
+            borderRadius: '8px',
+            backgroundColor: tok.accent.soft,
+            color: tok.accent.text,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <SystemUpdateAltRounded sx={{ fontSize: 18 }} />
+        </Box>
+        <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, flex: 1, minWidth: 0 }}>
+          {t('settingsUpdateAvailable')}
+        </Typography>
+        <IconButton
+          size="small"
+          aria-label={t('settingsUpdateAvailable')}
+          onClick={() => updateServiceWorker(true)}
+          sx={{
+            width: 28,
+            height: 28,
+            borderRadius: '8px',
+            backgroundColor: tok.accent.soft,
+            color: tok.accent.text,
+          }}
+        >
+          <RefreshRounded sx={{ fontSize: 16 }} />
+        </IconButton>
+      </Box>
     </Snackbar>
   );
 };

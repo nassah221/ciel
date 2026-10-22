@@ -597,7 +597,12 @@ const CombinedReportPage = () => {
       });
       if (matchingReply) pairedResultIds.add(matchingReply.id);
 
-      const finalReplyText = cmd.replyText || matchingReply?.attributes?.result || null;
+      const rawFinalReply = cmd.replyText || matchingReply?.attributes?.result || null;
+      const finalReplyText =
+        rawFinalReply &&
+        (String(rawFinalReply).includes('ID:') || String(rawFinalReply).includes('MODE:'))
+          ? 'Settings synced'
+          : rawFinalReply;
       const finalReplyTime = cmd.replyTime || matchingReply?.eventTime || null;
       const replyLatencySec =
         cmd.replyLatencySec ||
@@ -681,7 +686,10 @@ const CombinedReportPage = () => {
             sentCommandCode: 'Tracker Response',
             sentBy: devices[activeDeviceId]?.name || 'Tracker',
             deliveryStatus: 'ACK',
-            replyText: ev.attributes?.result || 'OK',
+            replyText: (() => {
+              const raw = String(ev.attributes?.result || 'OK');
+              return raw.includes('ID:') || raw.includes('MODE:') ? 'Settings synced' : raw;
+            })(),
             latitude: pos?.latitude ?? null,
             longitude: pos?.longitude ?? null,
             address: pos?.address || null,
@@ -701,14 +709,16 @@ const CombinedReportPage = () => {
             tone = 'error';
             const alarmKey = ev.attributes?.alarm || 'general';
             const alarmLabels = {
-              powerCut: 'Power Cut / Battery Disconnected',
-              shock: 'Shock / Vibration Sensor Triggered',
-              overspeed: 'Overspeed Alarm',
-              sos: 'SOS Panic Alarm',
-              lowBattery: 'Low Battery Warning',
-              removing: 'Tamper / Removal Alarm',
+              powerCut: 'Battery Unplugged',
+              shock: 'Shock Alarm',
+              vibration: 'Shock Alarm',
+              overspeed: 'Speed Limit',
+              sos: 'SOS Alarm',
+              lowBattery: 'Backup Battery Low',
+              lowPower: 'Car Battery Weak',
+              removing: 'Tamper Alarm',
             };
-            title = `Alarm: ${alarmLabels[alarmKey] || alarmKey}`;
+            title = alarmLabels[alarmKey] || 'Security Alert';
             break;
           }
           case 'deviceOverspeed': {
@@ -723,12 +733,12 @@ const CombinedReportPage = () => {
           case 'ignitionOn':
             category = 'ignition';
             tone = 'success';
-            title = 'Ignition On (ACC Active)';
+            title = 'Engine Started';
             break;
           case 'ignitionOff':
             category = 'ignition';
             tone = 'info';
-            title = 'Ignition Off (Parked)';
+            title = 'Vehicle Parked';
             break;
           case 'deviceMoving':
             category = 'ignition';
@@ -2641,7 +2651,7 @@ const CombinedReportPage = () => {
                               ? `Tracker Reply: ${ev.replyText}${
                                   ev.replyLatencySec ? ` (${ev.replyLatencySec}s)` : ''
                                 }`
-                              : 'Tracker Reply: Awaiting commandResult / status confirmation'}
+                              : 'Awaiting tracker confirmation'}
                           </Typography>
                         </Box>
                       )}

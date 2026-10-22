@@ -1,10 +1,10 @@
 #set($t = $dateTool.format("h:mm a", $event.eventTime, $locale, $timezone))
 #if($position && $position.address)
-#set($loc = "📍 $position.address")
+#set($loc = "$position.address")
 #elseif($position)
-#set($loc = "📍 $numberTool.format('0.0000', $position.latitude), $numberTool.format('0.0000', $position.longitude)")
+#set($loc = "$numberTool.format('0.0000', $position.latitude), $numberTool.format('0.0000', $position.longitude)")
 #else
-#set($loc = "📍 Location pending")
+#set($loc = "Location pending")
 #end
 #set($voltStr = "")
 #if($position && $position.getDouble("power") > 0)
@@ -15,19 +15,19 @@
 #end
 #set($alarmKey = $event.getString("alarm"))
 #if($alarmKey == "powerCut")
-#set($subject = "🚨 $device.name · Car Battery Disconnected!")
-#set($digest = "${loc} · ${t} · External 12V power cut")
+#set($subject = "$device.name · Battery Unplugged")
+#set($digest = "${loc} · ${t} · External power disconnected")
 #elseif($alarmKey == "lowBattery")
-#set($subject = "🔋 $device.name · Tracker Battery Low")
-#set($digest = "${loc} · ${t}${voltStr} · Backup battery ≤ 20%")
+#set($subject = "$device.name · Backup Battery Low")
+#set($digest = "${loc} · ${t}${voltStr} · Internal battery low")
 #elseif($alarmKey == "lowPower")
-#set($subject = "🔋 $device.name · Car Battery Weak")
+#set($subject = "$device.name · Car Battery Weak")
 #set($digest = "${loc} · ${t}${voltStr} · Resting voltage low")
 #elseif($alarmKey == "vibration")
-#set($subject = "📳 $device.name · Vibration Detected")
-#set($digest = "${loc} · ${t}${voltStr} · Shock sensor triggered")
+#set($subject = "$device.name · Shock Alarm")
+#set($digest = "${loc} · ${t}${voltStr} · Impact or vibration detected")
 #else
-#set($subject = "🚨 $device.name · Security Alert ($alarmKey)")
+#set($subject = "$device.name · Security Alert")
 #set($digest = "${loc} · ${t}${voltStr}")
 #end
 <!DOCTYPE html>

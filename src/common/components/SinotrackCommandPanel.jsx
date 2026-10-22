@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   Box,
@@ -30,7 +30,11 @@ import fetchOrThrow from '../util/fetchOrThrow';
 import { formatAgeShort } from '../util/formatter';
 import { devicesActions, messagesActions } from '../../store';
 import { recordDispatchedCommand } from '../util/commandAuditLog';
-import { ensureNativePushTokenSynced, triggerOsNotification } from './NativeInterface';
+import {
+  ensureNativePushTokenSynced,
+  playNotificationChime,
+  triggerOsNotification,
+} from './NativeInterface';
 import { mapIconKey, mapIcons } from '../../map/core/preloadImages';
 
 const PASSWORD_KEY = 'sinotrack_tracker_password';
@@ -336,6 +340,7 @@ const SinotrackCommandPanel = ({
   const [config, setConfig] = useState(null);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [reading, setReading] = useState(false);
+  const lastResultRef = useRef(null);
   const [speedKmh, setSpeedKmh] = useState('');
   const [savingSpeed, setSavingSpeed] = useState(false);
   const [phones, setPhones] = useState({ 1: '', 2: '', 3: '' });
@@ -453,7 +458,7 @@ const SinotrackCommandPanel = ({
           position,
         });
         if (!silent) {
-          toast(`${title || data} — sent to ${device?.name || 'tracker'}`);
+          toast(title || 'Command sent');
         }
         onCommandSent?.();
         return true;
@@ -462,7 +467,7 @@ const SinotrackCommandPanel = ({
         return false;
       }
     },
-    [activeDeviceId, device?.name, position, toast, onCommandSent],
+    [activeDeviceId, position, toast, onCommandSent],
   );
 
   // ---- Section A: notification rules -------------------------------------
@@ -596,6 +601,20 @@ const SinotrackCommandPanel = ({
   const testNotifications = async () => {
     const title = `${device?.name || 'My Passo'} · Test Alert`;
     const body = 'In-app + OS notification active';
+    playNotificationChime();
+    dispatch(
+      messagesActions.push({
+        variant: 'event',
+        title: device?.name || 'My Passo',
+        badge: 'Test Alert',
+        subtitle: 'Heads-up banner and chime active',
+        time: 'Now',
+        message: 'Heads-up banner and chime active',
+        severity: 'info',
+        eventType: 'test',
+        duration: 5000,
+      }),
+    );
     await ensureNativePushTokenSynced(currentUser, dispatch).catch(() => null);
     const [, results] = await Promise.all([
       triggerOsNotification(title, body, `test-push-${Date.now()}`),
@@ -795,26 +814,44 @@ const SinotrackCommandPanel = ({
     fetchLatestRconfFromEvents();
   }, [activeDeviceId, applyHydratedConfig, fetchLatestRconfFromEvents]);
 
+  const confirmManualSync = useCallback(() => {
+    if (window.__sinotrackManualSyncPending) {
+      window.__sinotrackManualSyncPending = false;
+      toast('Tracker settings synced', 'success');
+    }
+  }, [toast]);
+
   useEffect(() => {
-    const parsed = parseConfigResult(position?.attributes?.result);
+    const rawResult = position?.attributes?.result;
+    const parsed = parseConfigResult(rawResult);
     if (parsed) {
       applyHydratedConfig(parsed, position?.fixTime || new Date().toISOString());
+      // Only treat a *new* readback as the manual-sync confirmation.
+      if (rawResult !== lastResultRef.current) {
+        lastResultRef.current = rawResult;
+        confirmManualSync();
+      }
       setReading(false);
     }
-  }, [position?.attributes?.result, position?.fixTime, applyHydratedConfig]);
+  }, [position?.attributes?.result, position?.fixTime, applyHydratedConfig, confirmManualSync]);
 
   const readConfig = async () => {
     setReading(true);
-    const ok = await sendRaw('RCONF', 'Sync tracker configuration (RCONF)');
+    window.__sinotrackManualSyncPending = true;
+    toast('Syncing tracker settings...', 'info');
+    const ok = await sendRaw('RCONF', 'Sync tracker settings', { silent: true });
     if (!ok) {
+      window.__sinotrackManualSyncPending = false;
       setReading(false);
       return;
     }
-    setTimeout(() => {
-      fetchLatestRconfFromEvents();
+    setTimeout(async () => {
+      await fetchLatestRconfFromEvents();
+      confirmManualSync();
     }, 3500);
-    setTimeout(() => {
-      fetchLatestRconfFromEvents();
+    setTimeout(async () => {
+      await fetchLatestRconfFromEvents();
+      confirmManualSync();
       setReading(false);
     }, 7500);
   };
@@ -822,7 +859,7 @@ const SinotrackCommandPanel = ({
   const handleToggleHardwareSwitch = async (hwItem, nextOn) => {
     setBusyHwKey(hwItem.rconfKey);
     const cmd = nextOn ? hwItem.onCmd(password) : hwItem.offCmd(password);
-    const title = `${nextOn ? 'Enable' : 'Disable'} ${hwItem.label}`;
+    const title = `${hwItem.label} ${nextOn ? 'enabled' : 'disabled'}`;
     const ok = await sendRaw(cmd, title);
     if (ok) {
       updateOptimisticConfig({ [hwItem.rconfKey]: nextOn ? 'ON' : 'OFF' });
@@ -841,7 +878,7 @@ const SinotrackCommandPanel = ({
       toast('Enter a phone number to bind', 'error');
       return;
     }
-    const ok = await sendRaw(`${rawNum}${password} ${slot}`, `Set U${slot} → ${rawNum}`);
+    const ok = await sendRaw(`${rawNum}${password} ${slot}`, `Slot U${slot} saved`);
     if (ok) {
       updateOptimisticConfig({ [`U${slot}`]: rawNum });
       setTimeout(() => sendRaw('RCONF', 'Verify U-slot config', { silent: true }), 2500);
@@ -850,7 +887,7 @@ const SinotrackCommandPanel = ({
   };
 
   const clearPhone = async (slot) => {
-    const ok = await sendRaw(`D10${slot}#`, `Clear U${slot} number (D10${slot}#)`);
+    const ok = await sendRaw(`D10${slot}#`, `Slot U${slot} cleared`);
     if (ok) {
       setPhones((prev) => ({ ...prev, [slot]: '' }));
       updateOptimisticConfig({ [`U${slot}`]: '' });
@@ -869,7 +906,7 @@ const SinotrackCommandPanel = ({
     const cmdCode = which === 1 ? '805' : '809';
     const rconfKey = which === 1 ? 'TIME1' : 'TIME2';
     const label = which === 1 ? 'Driving interval' : 'Parked interval';
-    const ok = await sendRaw(`${cmdCode}${password} ${sec}`, `Set ${label} to ${sec}s`);
+    const ok = await sendRaw(`${cmdCode}${password} ${sec}`, `${label} set to ${sec}s`);
     if (ok) {
       if (which === 1) setTime1(String(sec));
       else setTime2(String(sec));
@@ -2195,10 +2232,7 @@ const SinotrackCommandPanel = ({
               onChange={async (e) => {
                 const picked = TIMEZONE_OPTIONS.find((t) => t.code === e.target.value);
                 if (!picked) return;
-                const ok = await sendRaw(
-                  `896${password}${picked.code}`,
-                  `Set tracker timezone to ${picked.label.split('—')[0].trim()}`,
-                );
+                const ok = await sendRaw(`896${password}${picked.code}`, 'Timezone updated');
                 if (ok) {
                   updateOptimisticConfig({ 'TIME ZONE': picked.rconfVal });
                   setTimeout(() => sendRaw('RCONF', 'Verify timezone', { silent: true }), 2500);
@@ -2302,7 +2336,7 @@ const SinotrackCommandPanel = ({
                 component="button"
                 type="button"
                 onClick={async () => {
-                  const ok = await sendRaw(`710${password}`, 'Enforce GPRS data mode (710)');
+                  const ok = await sendRaw(`710${password}`, 'GPRS mode enabled');
                   if (ok) updateOptimisticConfig({ MODE: 'GPRS' });
                 }}
                 sx={{
@@ -2331,7 +2365,7 @@ const SinotrackCommandPanel = ({
               <Box
                 component="button"
                 type="button"
-                onClick={() => sendRaw('RESTART', 'Reboot tracker (RESTART)')}
+                onClick={() => sendRaw('RESTART', 'Rebooting tracker...')}
                 sx={{
                   appearance: 'none',
                   cursor: 'pointer',
@@ -2404,7 +2438,7 @@ const SinotrackCommandPanel = ({
                 type="button"
                 disabled={!rawCmd.trim()}
                 onClick={async () => {
-                  const ok = await sendRaw(rawCmd.trim(), `Custom command: ${rawCmd.trim()}`);
+                  const ok = await sendRaw(rawCmd.trim(), 'Custom command sent');
                   if (ok) setRawCmd('');
                 }}
                 sx={{
