@@ -1207,7 +1207,7 @@ const SinotrackStatusCard = ({
     : 0;
 
   const speedNum = position ? speedFromKnots(position.speed || 0, speedUnit) : 0;
-  const speedVal = speedNum.toFixed(1);
+  const speedVal = String(Math.round(speedNum));
   const speedUnitStr = speedUnitString(speedUnit, t);
   const distVal = distanceFromMeters(totalDist, distanceUnit).toFixed(1);
   const rawDailyDist = distanceFromMeters(liveDailyMeters, distanceUnit);

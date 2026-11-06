@@ -121,6 +121,16 @@ const LoginPage = () => {
       });
       if (response.ok) {
         const user = await response.json();
+        try {
+          if (user?.attributes?.sessionEpoch) {
+            window.localStorage.setItem(
+              `sessionEpoch_${user.id}`,
+              String(user.attributes.sessionEpoch),
+            );
+          }
+        } catch {
+          /* ignore storage failures */
+        }
         generateLoginToken();
         dispatch(sessionActions.updateUser(user));
         const target = window.sessionStorage.getItem('postLogin') || '/';
@@ -141,6 +151,12 @@ const LoginPage = () => {
     const response = await fetch(`/api/session?token=${encodeURIComponent(token)}`);
     if (response.ok) {
       const user = await response.json();
+      const epoch = user?.attributes?.sessionEpoch;
+      if (epoch && window.localStorage.getItem(`sessionEpoch_${user.id}`) !== String(epoch)) {
+        await fetch('/api/session', { method: 'DELETE' }).catch(() => {});
+        nativePostMessage('logout');
+        return;
+      }
       dispatch(sessionActions.updateUser(user));
       navigate('/');
     } else if (response.status === 401) {

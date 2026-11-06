@@ -12,6 +12,7 @@ import MotionController from './main/MotionController';
 import TermsDialog from './common/components/TermsDialog';
 import Loader from './common/components/Loader';
 import fetchOrThrow from './common/util/fetchOrThrow';
+import { nativePostMessage } from './common/components/NativeInterface';
 
 const useStyles = makeStyles()(() => ({
   page: {
@@ -53,7 +54,19 @@ const App = () => {
       if (!user) {
         const response = await fetch('/api/session', { signal });
         if (response.ok) {
-          dispatch(sessionActions.updateUser(await response.json()));
+          const fetched = await response.json();
+          const epoch = fetched?.attributes?.sessionEpoch;
+          if (
+            epoch &&
+            window.localStorage.getItem(`sessionEpoch_${fetched.id}`) !== String(epoch)
+          ) {
+            await fetch('/api/session', { method: 'DELETE' }).catch(() => {});
+            nativePostMessage('logout');
+            dispatch(sessionActions.updateUser(null));
+            navigate('/login', { replace: true });
+            return null;
+          }
+          dispatch(sessionActions.updateUser(fetched));
         } else {
           window.sessionStorage.setItem(
             'postLogin',

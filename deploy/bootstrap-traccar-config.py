@@ -135,7 +135,7 @@ COMPUTED_ATTRIBUTES = [
     {
         "description": "Sinotrack Power Cut & Low Battery Alarm",
         "attribute": "alarm",
-        "expression": '(io7 ? (io7 * 1) < 50 : false) ? "powerCut" : ((io8 ? (io8 * 1) <= 20 : false) ? "lowBattery" : (!ignition && (io7 ? ((io7 * 1) >= 50 && (io7 * 1) < 116) : false) ? "lowPower" : null))',
+        "expression": '((status != null && (status & 524288) == 0) || (io7 ? (io7 * 1) < 50 : false)) ? "powerCut" : ((io8 ? (io8 * 1) <= 20 : false) ? "lowBattery" : (!ignition && (io7 ? ((io7 * 1) >= 50 && (io7 * 1) < 116) : false) ? "lowPower" : null))',
         "type": "string",
     },
     {
