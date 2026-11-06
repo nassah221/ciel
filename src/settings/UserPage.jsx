@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   Accordion,
   AccordionSummary,
@@ -7,8 +7,6 @@ import {
   Typography,
   FormControl,
   InputLabel,
-  Select,
-  MenuItem,
   FormControlLabel,
   Checkbox,
   FormGroup,
@@ -21,34 +19,31 @@ import {
   DialogContent,
   DialogActions,
   Switch,
+  Container,
   useTheme,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMoreRounded';
 import SmartphoneRoundedIcon from '@mui/icons-material/SmartphoneRounded';
 import LaptopMacRoundedIcon from '@mui/icons-material/LaptopMacRounded';
+import DevicesRoundedIcon from '@mui/icons-material/DevicesRounded';
+import GroupRoundedIcon from '@mui/icons-material/GroupRounded';
+import PersonRoundedIcon from '@mui/icons-material/PersonRounded';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import PersonAddAlt1RoundedIcon from '@mui/icons-material/PersonAddAlt1Rounded';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
-import LockRoundedIcon from '@mui/icons-material/LockRounded';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForeverRounded';
 import CachedIcon from '@mui/icons-material/CachedRounded';
-import CloseIcon from '@mui/icons-material/CloseRounded';
-import ExitToAppIcon from '@mui/icons-material/ExitToAppRounded';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { nativePostMessage } from '../common/components/NativeInterface';
 import { useDispatch, useSelector } from 'react-redux';
 import EditItemView from './components/EditItemView';
-import EditAttributesAccordion from './components/EditAttributesAccordion';
 import { useTranslation } from '../common/components/LocalizationProvider';
-import useUserAttributes from '../common/attributes/useUserAttributes';
 import { sessionActions } from '../store';
-import SelectField from '../common/components/SelectField';
 import PasswordField from '../common/components/PasswordField';
 import SettingsMenu from './components/SettingsMenu';
-import useCommonUserAttributes from '../common/attributes/useCommonUserAttributes';
+import PageLayout from '../common/components/PageLayout';
 import { useAdministrator, useRestriction, useManager } from '../common/util/permissions';
 import { useCatch } from '../reactHelper';
-import useMapStyles from '../map/core/useMapStyles';
-import { map } from '../map/core/MapView';
 import useSettingsStyles from './common/useSettingsStyles';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 import { formatAgeShort } from '../common/util/formatter';
@@ -58,7 +53,6 @@ import {
   parseLinkedSessions,
   registerCurrentSession,
   revokeLinkedSession,
-  revokeOtherLinkedSessions,
   renameLinkedSession,
   cleanupCurrentSessionOnLogout,
 } from '../common/util/linkedSessions';
@@ -91,7 +85,7 @@ const switchTouchTarget = {
 
 const cardShell = (tok) => ({
   borderRadius: '16px',
-  padding: '16px',
+  padding: '14px',
   border: `1px solid ${tok.hairline}`,
   backgroundColor: tok.surface.deck,
   display: 'flex',
@@ -99,27 +93,39 @@ const cardShell = (tok) => ({
   gap: '12px',
 });
 
+const cardHeaderStyle = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 12,
+};
+
+const cardTitleRowStyle = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  minWidth: 0,
+};
+
 const cardTitleStyle = (tok) => ({
-  fontSize: 15,
-  fontWeight: 700,
+  fontSize: '0.82rem',
+  fontWeight: 800,
   lineHeight: 1.3,
   color: tok.text.primary,
 });
 
-const cardSubtitleStyle = (tok) => ({
-  fontSize: 12,
-  marginTop: '2px',
-  color: tok.text.secondary,
+const statusPillStyle = (tok, tone) => ({
+  borderRadius: 999,
+  padding: '1px 8px',
+  fontSize: '0.66rem',
+  fontWeight: 700,
+  backgroundColor: tone === 'paused' ? tok.amber.soft : tok.emerald.soft,
+  border: `1px solid ${tone === 'paused' ? tok.amber.border : tok.emerald.border}`,
+  color: tone === 'paused' ? tok.amber.text : tok.emerald.text,
+  whiteSpace: 'nowrap',
 });
 
 const driverHasCommands = (driver) => !driver.limitCommands && !driver.deviceReadonly;
-
-const driverPhoneCount = (driver) => {
-  const linked = parseLinkedSessions(driver).length;
-  if (linked > 0) return linked;
-  const tokens = driver.attributes?.notificationTokens;
-  return tokens ? String(tokens).split(',').filter(Boolean).length : 0;
-};
 
 const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
   const tok = useTheme().tokens;
@@ -165,15 +171,6 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
     // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, []);
 
-  const handleLogoutOthers = useCatch(async () => {
-    setBusy(true);
-    try {
-      applySaved(await revokeOtherLinkedSessions(user));
-    } finally {
-      setBusy(false);
-    }
-  });
-
   const handleLogoutOne = useCatch(async (sessionId) => {
     setBusy(true);
     try {
@@ -193,43 +190,18 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
 
   return (
     <div style={cardShell(tok)}>
-      <div
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
-      >
-        <div style={{ minWidth: 0 }}>
-          <div style={cardTitleStyle(tok)}>Linked Devices</div>
-          <div style={cardSubtitleStyle(tok)}>Signed into {user.email}</div>
+      <div style={cardHeaderStyle}>
+        <div style={cardTitleRowStyle}>
+          <DevicesRoundedIcon style={{ fontSize: 17, color: tok.accent.text }} />
+          <span style={cardTitleStyle(tok)}>Linked Devices</span>
         </div>
-        <Button
-          disableElevation
-          size="small"
-          onClick={handleLogoutOthers}
-          disabled={sessions.length <= 1 || busy}
-          sx={{
-            ...touchTarget,
-            flexShrink: 0,
-            height: 30,
-            minHeight: 30,
-            px: 1.5,
-            borderRadius: '8px',
-            backgroundColor: tok.crimson.soft,
-            border: `1px solid ${tok.crimson.border}`,
-            color: tok.crimson.text,
-            fontWeight: 700,
-            fontSize: '0.75rem',
-            whiteSpace: 'nowrap',
-            '&:hover': { backgroundColor: tok.crimson.softHover },
-            '&.Mui-disabled': { color: tok.text.secondary, border: `1px solid ${tok.hairline}` },
-          }}
-        >
-          Log out others
-        </Button>
       </div>
       {sessions.map((session, index) => {
         const isCurrent =
           session.id === mySessionId ||
           (currentIndex === -1 && sessions.length === 1 && index === 0);
         const lastSeen = isCurrent ? 'Active now' : formatAgeShort(session.lastSeenAt) || 'Never';
+        const platformLabel = (session.platform || 'Mobile App').replace(/^Traccar\s+/i, '');
         return (
           <div
             key={session.id}
@@ -244,8 +216,8 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
             <div
               style={{
                 flexShrink: 0,
-                width: 38,
-                height: 38,
+                width: 36,
+                height: 36,
                 borderRadius: '10px',
                 display: 'grid',
                 placeItems: 'center',
@@ -267,7 +239,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                   onChange={(e) => setRenameValue(e.target.value)}
                   onBlur={() => commitRename(session.id)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') commitRename(session.id);
+                    if (e.key === 'Enter') e.currentTarget.blur();
                     if (e.key === 'Escape') setRenamingId(null);
                   }}
                   style={{
@@ -284,7 +256,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                   }}
                 />
               ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span
                     style={{
                       fontSize: 13.5,
@@ -307,22 +279,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                   >
                     <EditRoundedIcon style={{ fontSize: 14 }} />
                   </IconButton>
-                  {isCurrent && (
-                    <span
-                      style={{
-                        borderRadius: '6px',
-                        padding: '2px 7px',
-                        fontSize: '0.64rem',
-                        fontWeight: 700,
-                        backgroundColor: tok.emerald.soft,
-                        border: `1px solid ${tok.emerald.border}`,
-                        color: tok.emerald.text,
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      THIS DEVICE
-                    </span>
-                  )}
+                  {isCurrent && <span style={statusPillStyle(tok, 'active')}>Current</span>}
                 </div>
               )}
               <div
@@ -335,32 +292,30 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {`${(session.platform || 'Mobile App').replace(/^Traccar\s+/i, '')}${session.pushToken ? ' · Push active' : ''} · ${lastSeen}`}
+                {`${platformLabel} · ${lastSeen}`}
               </div>
             </div>
             {!isCurrent && (
-              <Button
-                disableElevation
+              <IconButton
                 size="small"
                 disabled={busy}
                 onClick={() => handleLogoutOne(session.id)}
+                aria-label="Unlink device"
                 sx={{
                   ...touchTarget,
                   flexShrink: 0,
-                  height: 30,
-                  minHeight: 30,
-                  padding: '0 12px',
+                  width: 28,
+                  height: 28,
+                  p: 0,
                   borderRadius: '8px',
                   backgroundColor: tok.surface.raised,
                   border: `1px solid ${tok.hairline}`,
-                  color: tok.crimson.text,
-                  fontWeight: 600,
-                  fontSize: '0.75rem',
+                  color: tok.text.secondary,
                   '&:hover': { backgroundColor: tok.surface.hover },
                 }}
               >
-                Log out
-              </Button>
+                <CloseRoundedIcon style={{ fontSize: 15 }} />
+              </IconButton>
             )}
           </div>
         );
@@ -435,7 +390,18 @@ const SharedDriversCard = ({ user }) => {
   const handleAccountToggle = useCatch(async (driver, enabled) => {
     setBusy(true);
     try {
-      await saveDriver(driver, { disabled: !enabled });
+      const patch = enabled
+        ? { disabled: false }
+        : {
+            disabled: true,
+            attributes: {
+              ...(driver.attributes || {}),
+              notificationTokens: undefined,
+              linkedSessions: undefined,
+              sessionEpoch: new Date().toISOString(),
+            },
+          };
+      await saveDriver(driver, patch);
     } finally {
       setBusy(false);
     }
@@ -460,23 +426,6 @@ const SharedDriversCard = ({ user }) => {
       await saveDriver(driver, { password });
       setPasswords((prev) => ({ ...prev, [driver.id]: '' }));
       setStatus(`Password updated for ${driver.name}`);
-    } finally {
-      setBusy(false);
-    }
-  });
-
-  const handleLogoutPhones = useCatch(async (driver) => {
-    setBusy(true);
-    try {
-      await saveDriver(driver, {
-        attributes: {
-          ...(driver.attributes || {}),
-          notificationTokens: undefined,
-          linkedSessions: undefined,
-          sessionEpoch: new Date().toISOString(),
-        },
-      });
-      setStatus(`Signed out ${driver.name}'s phones`);
     } finally {
       setBusy(false);
     }
@@ -561,14 +510,10 @@ const SharedDriversCard = ({ user }) => {
 
   return (
     <div style={cardShell(tok)}>
-      <div
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
-      >
-        <div style={{ minWidth: 0 }}>
-          <div style={cardTitleStyle(tok)}>
-            Shared Drivers · {primaryDevice?.name || 'My Vehicle'}
-          </div>
-          <div style={cardSubtitleStyle(tok)}>Manage permissions & passwords inline</div>
+      <div style={cardHeaderStyle}>
+        <div style={cardTitleRowStyle}>
+          <GroupRoundedIcon style={{ fontSize: 17, color: tok.accent.text }} />
+          <span style={cardTitleStyle(tok)}>Shared Drivers</span>
         </div>
         <Button
           disableElevation
@@ -580,8 +525,8 @@ const SharedDriversCard = ({ user }) => {
             flexShrink: 0,
             height: 30,
             minHeight: 30,
-            padding: '0 12px',
-            borderRadius: '8px',
+            px: 1.5,
+            borderRadius: 999,
             backgroundColor: tok.accent.solid,
             color: tok.accent.onSolid,
             fontWeight: 700,
@@ -594,14 +539,13 @@ const SharedDriversCard = ({ user }) => {
         </Button>
       </div>
       {drivers.map((driver) => {
-        const phoneCount = driverPhoneCount(driver);
         const allowCommands = driverHasCommands(driver);
         return (
           <div
             key={driver.id}
             style={{
               borderRadius: '12px',
-              padding: '14px',
+              padding: '12px',
               border: `1px solid ${tok.hairline}`,
               backgroundColor: tok.surface.well,
               display: 'flex',
@@ -627,17 +571,22 @@ const SharedDriversCard = ({ user }) => {
                 {(driver.name || '?').charAt(0).toUpperCase()}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                  style={{
-                    fontSize: 14,
-                    fontWeight: 700,
-                    color: tok.text.primary,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {driver.name}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: 700,
+                      color: tok.text.primary,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {driver.name}
+                  </span>
+                  <span style={statusPillStyle(tok, driver.disabled ? 'paused' : 'active')}>
+                    {driver.disabled ? 'Paused' : 'Active'}
+                  </span>
                 </div>
                 <div
                   style={{
@@ -649,23 +598,9 @@ const SharedDriversCard = ({ user }) => {
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {`${driver.email} · ${phoneCount} ${phoneCount === 1 ? 'phone' : 'phones'} linked`}
+                  {driver.email}
                 </div>
               </div>
-              <span
-                style={{
-                  flexShrink: 0,
-                  borderRadius: '6px',
-                  padding: '2px 7px',
-                  fontSize: '0.64rem',
-                  fontWeight: 700,
-                  backgroundColor: driver.disabled ? tok.amber.soft : tok.emerald.soft,
-                  border: `1px solid ${driver.disabled ? tok.amber.border : tok.emerald.border}`,
-                  color: driver.disabled ? tok.amber.text : tok.emerald.text,
-                }}
-              >
-                {driver.disabled ? 'PAUSED' : 'ACTIVE'}
-              </span>
             </div>
             <div
               style={{
@@ -675,14 +610,9 @@ const SharedDriversCard = ({ user }) => {
                 gap: 12,
               }}
             >
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: tok.text.primary }}>
-                  Account Enabled
-                </div>
-                <div style={{ fontSize: 11, color: tok.text.secondary, marginTop: 1 }}>
-                  Live map, replay, reports & push alerts
-                </div>
-              </div>
+              <span style={{ fontSize: 13, fontWeight: 600, color: tok.text.primary }}>
+                Account Enabled
+              </span>
               <Switch
                 checked={!driver.disabled}
                 disabled={busy}
@@ -698,14 +628,9 @@ const SharedDriversCard = ({ user }) => {
                 gap: 12,
               }}
             >
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: tok.text.primary }}>
-                  Allow Fuel Cut & Commands
-                </div>
-                <div style={{ fontSize: 11, color: tok.text.secondary, marginTop: 1 }}>
-                  When off, Cut Fuel & Tracker Control are locked
-                </div>
-              </div>
+              <span style={{ fontSize: 13, fontWeight: 600, color: tok.text.primary }}>
+                Fuel Cut
+              </span>
               <Switch
                 checked={allowCommands}
                 disabled={busy}
@@ -725,7 +650,6 @@ const SharedDriversCard = ({ user }) => {
                 gap: '4px',
               }}
             >
-              <LockRoundedIcon style={{ fontSize: 14, marginLeft: 6, color: tok.text.secondary }} />
               <input
                 type="password"
                 value={passwords[driver.id] || ''}
@@ -770,44 +694,6 @@ const SharedDriversCard = ({ user }) => {
               >
                 Set Password
               </Button>
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                borderTop: `1px solid ${tok.hairline}`,
-                paddingTop: 10,
-              }}
-            >
-              <div style={{ fontSize: 11, color: tok.text.secondary, minWidth: 0 }}>
-                Commands attributed as &quot;{driver.name}&quot;
-              </div>
-              {phoneCount > 0 && (
-                <Button
-                  disableElevation
-                  size="small"
-                  disabled={busy}
-                  onClick={() => handleLogoutPhones(driver)}
-                  sx={{
-                    ...touchTarget,
-                    flexShrink: 0,
-                    height: 30,
-                    minHeight: 30,
-                    padding: '0 8px',
-                    borderRadius: '8px',
-                    backgroundColor: 'transparent',
-                    color: tok.crimson.text,
-                    fontWeight: 600,
-                    fontSize: '0.72rem',
-                    whiteSpace: 'nowrap',
-                    '&:hover': { backgroundColor: tok.crimson.soft },
-                  }}
-                >
-                  Log out phones
-                </Button>
-              )}
             </div>
           </div>
         );
@@ -857,7 +743,7 @@ const SharedDriversCard = ({ user }) => {
                 onChange={(e) => setDraft({ ...draft, allowCommands: e.target.checked })}
               />
             }
-            label="Allow Fuel Cut & Commands"
+            label="Fuel Cut"
           />
         </DialogContent>
         <DialogActions>
@@ -872,6 +758,216 @@ const SharedDriversCard = ({ user }) => {
           </Button>
         </DialogActions>
       </Dialog>
+    </div>
+  );
+};
+
+const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
+  const tok = useTheme().tokens;
+  const [editingName, setEditingName] = useState(false);
+  const [name, setName] = useState(item.name || '');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+
+  const save = async (patch) => {
+    setBusy(true);
+    try {
+      const response = await fetchOrThrow(`/api/users/${item.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...item, ...patch }),
+      });
+      const saved = await response.json();
+      setItem(saved);
+      dispatch(sessionActions.updateUser(saved));
+      return saved;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const commitName = useCatch(async () => {
+    setEditingName(false);
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === item.name) {
+      setName(item.name || '');
+      return;
+    }
+    await save({ name: trimmed });
+    setStatus('Profile updated');
+  });
+
+  const commitPassword = useCatch(async () => {
+    const trimmed = password.trim();
+    if (!trimmed) return;
+    await save({ password: trimmed });
+    setPassword('');
+    setStatus('Password updated');
+  });
+
+  return (
+    <div style={cardShell(tok)}>
+      <div style={cardHeaderStyle}>
+        <div style={cardTitleRowStyle}>
+          <PersonRoundedIcon style={{ fontSize: 17, color: tok.accent.text }} />
+          <span style={cardTitleStyle(tok)}>Profile</span>
+        </div>
+        <Button
+          disableElevation
+          size="small"
+          onClick={handleLogout}
+          sx={{
+            ...touchTarget,
+            flexShrink: 0,
+            height: 30,
+            minHeight: 30,
+            px: 1.5,
+            borderRadius: 999,
+            backgroundColor: tok.crimson.soft,
+            border: `1px solid ${tok.crimson.border}`,
+            color: tok.crimson.text,
+            fontWeight: 700,
+            fontSize: '0.75rem',
+            whiteSpace: 'nowrap',
+            '&:hover': { backgroundColor: tok.crimson.softHover },
+          }}
+        >
+          Sign out
+        </Button>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div
+          style={{
+            flexShrink: 0,
+            width: 38,
+            height: 38,
+            borderRadius: '50%',
+            display: 'grid',
+            placeItems: 'center',
+            backgroundColor: tok.accent.soft,
+            color: tok.accent.text,
+            fontWeight: 700,
+          }}
+        >
+          {(item.name || '?').charAt(0).toUpperCase()}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {editingName ? (
+            <input
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={commitName}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+                if (e.key === 'Escape') {
+                  setName(item.name || '');
+                  setEditingName(false);
+                }
+              }}
+              style={{
+                width: '100%',
+                height: 28,
+                padding: '0 8px',
+                borderRadius: '8px',
+                border: `1px solid ${tok.hairline}`,
+                backgroundColor: tok.surface.input,
+                color: tok.text.primary,
+                fontSize: 13.5,
+                fontWeight: 700,
+                outline: 'none',
+              }}
+            />
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <span
+                style={{
+                  fontSize: 14,
+                  fontWeight: 700,
+                  color: tok.text.primary,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {item.name}
+              </span>
+              <IconButton
+                size="small"
+                disabled={busy}
+                onClick={() => {
+                  setName(item.name || '');
+                  setEditingName(true);
+                }}
+                sx={{ ...touchTarget, p: 0.25, color: tok.text.secondary }}
+                aria-label="Edit name"
+              >
+                <EditRoundedIcon style={{ fontSize: 14 }} />
+              </IconButton>
+            </div>
+          )}
+          <div style={{ fontSize: 12, color: tok.text.secondary }}>{item.email}</div>
+        </div>
+      </div>
+      <div
+        style={{
+          height: 36,
+          borderRadius: '12px',
+          padding: '3px',
+          border: `1px solid ${tok.hairline}`,
+          backgroundColor: tok.surface.input,
+          display: 'flex',
+          alignItems: 'center',
+          gap: '4px',
+        }}
+      >
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="New password"
+          style={{
+            flex: 1,
+            minWidth: 0,
+            height: 28,
+            borderRadius: '8px',
+            border: 'none',
+            background: 'transparent',
+            color: tok.text.primary,
+            fontSize: 12,
+            padding: '0 6px',
+            outline: 'none',
+          }}
+        />
+        <Button
+          disableElevation
+          size="small"
+          disabled={busy || !password.trim()}
+          onClick={commitPassword}
+          sx={{
+            ...touchTarget,
+            flexShrink: 0,
+            height: 28,
+            minHeight: 28,
+            padding: '0 10px',
+            borderRadius: '8px',
+            backgroundColor: tok.accent.solid,
+            color: tok.accent.onSolid,
+            fontWeight: 700,
+            fontSize: '0.7rem',
+            '&:hover': { backgroundColor: tok.accent.fill },
+            '&.Mui-disabled': {
+              backgroundColor: tok.accent.solid,
+              color: tok.accent.onSolid,
+              opacity: 0.55,
+            },
+          }}
+        >
+          Set Password
+        </Button>
+      </div>
+      {status && <div style={{ fontSize: '0.66rem', color: tok.emerald.text }}>{status}</div>}
     </div>
   );
 };
@@ -893,17 +989,11 @@ const UserPage = () => {
   const totpEnable = useSelector((state) => state.session.server.attributes.totpEnable);
   const totpForce = useSelector((state) => state.session.server.attributes.totpForce);
 
-  const mapStyles = useMapStyles();
-  const commonUserAttributes = useCommonUserAttributes(t);
-  const userAttributes = useUserAttributes(t);
-
   const { id } = useParams();
   const [item, setItem] = useState(id === currentUser.id.toString() ? currentUser : null);
 
   const [deleteEmail, setDeleteEmail] = useState();
   const [deleteFailed, setDeleteFailed] = useState(false);
-  const [revokeDialogOpen, setRevokeDialogOpen] = useState(false);
-  const [revokeToken, setRevokeToken] = useState('');
 
   const handleDelete = useCatch(async () => {
     if (deleteEmail === currentUser.email) {
@@ -920,35 +1010,6 @@ const UserPage = () => {
     const response = await fetchOrThrow('/api/users/totp', { method: 'POST' });
     setItem({ ...item, totpKey: await response.text() });
   });
-
-  const closeRevokeDialog = () => {
-    setRevokeDialogOpen(false);
-    setRevokeToken('');
-  };
-
-  const handleRevokeToken = useCatch(async () => {
-    await fetchOrThrow('/api/session/token/revoke', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ token: revokeToken }).toString(),
-    });
-    closeRevokeDialog();
-  });
-
-  const [searchParams, setSearchParams] = useSearchParams();
-  const attribute = searchParams.get('attribute');
-
-  useEffect(() => {
-    if (item && attribute) {
-      if (!item.attributes.hasOwnProperty(attribute)) {
-        setItem({ ...item, attributes: { ...item.attributes, [attribute]: '' } });
-
-        const newParams = new URLSearchParams(searchParams);
-        newParams.delete('attribute');
-        setSearchParams(newParams, { replace: true });
-      }
-    }
-  }, [item, searchParams, setSearchParams, attribute]);
 
   const onItemSaved = (result) => {
     if (result.id === currentUser.id) {
@@ -973,6 +1034,52 @@ const UserPage = () => {
     (item.id || item.password || openIdForced) &&
     (admin || !totpForce || item.totpKey);
 
+  const sharedDriverCards = item && (manager || admin) ? <SharedDriversCard user={item} /> : null;
+
+  if (item && item.id === currentUser.id) {
+    return (
+      <PageLayout menu={<SettingsMenu />} breadcrumbs={['settingsTitle', 'settingsUser']}>
+        <Container maxWidth="xs" className={classes.container}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <ProfileCard
+              item={item}
+              setItem={setItem}
+              handleLogout={handleLogout}
+              dispatch={dispatch}
+            />
+            <LinkedDevicesCard user={item} setItem={setItem} dispatch={dispatch} />
+            {sharedDriverCards}
+            {registrationEnabled && !manager && (
+              <Accordion>
+                <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                  <Typography variant="subtitle1" color="error">
+                    {t('userDeleteAccount')}
+                  </Typography>
+                </AccordionSummary>
+                <AccordionDetails className={classes.details}>
+                  <TextField
+                    value={deleteEmail}
+                    onChange={(e) => setDeleteEmail(e.target.value)}
+                    label={t('userEmail')}
+                    error={deleteFailed}
+                  />
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    onClick={handleDelete}
+                    startIcon={<DeleteForeverIcon />}
+                  >
+                    {t('userDeleteAccount')}
+                  </Button>
+                </AccordionDetails>
+              </Accordion>
+            )}
+          </div>
+        </Container>
+      </PageLayout>
+    );
+  }
+
   return (
     <EditItemView
       endpoint="users"
@@ -986,420 +1093,167 @@ const UserPage = () => {
     >
       {item && (
         <>
-          {item.id === currentUser.id && (
-            <>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '14px 16px',
-                  borderRadius: 16,
-                  border: `1px solid ${tok.crimson.border}`,
-                  backgroundColor: tok.crimson.soft,
-                }}
-              >
-                <div>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {item.name}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {item.email} {item.administrator ? '· Administrator' : ''}
-                  </Typography>
-                </div>
-                <Button
-                  variant="contained"
-                  color="error"
-                  disableElevation
-                  startIcon={<ExitToAppIcon fontSize="small" />}
-                  sx={{
-                    position: 'relative',
-                    whiteSpace: 'nowrap',
-                    height: 36,
-                    minHeight: 36,
-                    px: 2,
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    borderRadius: 999,
-                    '&::after': { content: '""', position: 'absolute', inset: '-4px 0' },
-                  }}
-                  onClick={handleLogout}
-                >
-                  {t('loginLogout')}
-                </Button>
-              </div>
-              <LinkedDevicesCard user={item} setItem={setItem} dispatch={dispatch} />
-              {(manager || admin) && <SharedDriversCard user={item} />}
-            </>
-          )}
-          <Accordion defaultExpanded={!attribute}>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">{t('sharedRequired')}</Typography>
-            </AccordionSummary>
-            <AccordionDetails className={classes.details}>
-              <TextField
-                value={item.name || ''}
-                onChange={(e) => setItem({ ...item, name: e.target.value })}
-                label={t('sharedName')}
+          <div
+            style={{
+              padding: '14px',
+              borderRadius: '16px',
+              border: `1px solid ${tok.hairline}`,
+              backgroundColor: tok.surface.deck,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+            }}
+          >
+            <TextField
+              value={item.name || ''}
+              onChange={(e) => setItem({ ...item, name: e.target.value })}
+              label={t('sharedName')}
+            />
+            <TextField
+              value={item.email || ''}
+              onChange={(e) => setItem({ ...item, email: e.target.value })}
+              label={t('userEmail')}
+              disabled={fixedEmail}
+            />
+            {!openIdForced && (
+              <PasswordField
+                onChange={(e) => setItem({ ...item, password: e.target.value })}
+                label={t('userPassword')}
               />
-              <TextField
-                value={item.email || ''}
-                onChange={(e) => setItem({ ...item, email: e.target.value })}
-                label={t('userEmail')}
-                disabled={fixedEmail && item.id === currentUser.id}
-              />
-              {!openIdForced && (
-                <PasswordField
-                  onChange={(e) => setItem({ ...item, password: e.target.value })}
-                  label={t('userPassword')}
-                />
-              )}
-              {totpEnable && (
-                <FormControl>
-                  <InputLabel>{t('loginTotpKey')}</InputLabel>
-                  <OutlinedInput
-                    readOnly
-                    label={t('loginTotpKey')}
-                    value={item.totpKey || ''}
-                    endAdornment={
-                      <InputAdornment position="end">
-                        <IconButton size="small" edge="end" onClick={handleGenerateTotp}>
-                          <CachedIcon fontSize="small" />
-                        </IconButton>
-                        <IconButton
-                          size="small"
-                          edge="end"
-                          onClick={() => setItem({ ...item, totpKey: null })}
-                        >
-                          <CloseIcon fontSize="small" />
-                        </IconButton>
-                      </InputAdornment>
-                    }
-                  />
-                </FormControl>
-              )}
-            </AccordionDetails>
-          </Accordion>
-          <Accordion>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">{t('sharedPreferences')}</Typography>
-            </AccordionSummary>
-            <AccordionDetails className={classes.details}>
-              <TextField
-                value={item.phone || ''}
-                onChange={(e) => setItem({ ...item, phone: e.target.value })}
-                label={t('sharedPhone')}
-              />
+            )}
+            {totpEnable && (
               <FormControl>
-                <InputLabel>{t('mapDefault')}</InputLabel>
-                <Select
-                  label={t('mapDefault')}
-                  value={item.map || 'locationIqStreets'}
-                  onChange={(e) => setItem({ ...item, map: e.target.value })}
-                >
-                  {mapStyles
-                    .filter((style) => style.available)
-                    .map((style) => (
-                      <MenuItem key={style.id} value={style.id}>
-                        <Typography component="span">{style.title}</Typography>
-                      </MenuItem>
-                    ))}
-                </Select>
+                <InputLabel>{t('loginTotpKey')}</InputLabel>
+                <OutlinedInput
+                  readOnly
+                  label={t('loginTotpKey')}
+                  value={item.totpKey || ''}
+                  endAdornment={
+                    <InputAdornment position="end">
+                      <IconButton size="small" edge="end" onClick={handleGenerateTotp}>
+                        <CachedIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        edge="end"
+                        onClick={() => setItem({ ...item, totpKey: null })}
+                      >
+                        <CloseRoundedIcon fontSize="small" />
+                      </IconButton>
+                    </InputAdornment>
+                  }
+                />
               </FormControl>
-              <FormControl>
-                <InputLabel>{t('settingsCoordinateFormat')}</InputLabel>
-                <Select
-                  label={t('settingsCoordinateFormat')}
-                  value={item.coordinateFormat || 'dd'}
-                  onChange={(e) => setItem({ ...item, coordinateFormat: e.target.value })}
-                >
-                  <MenuItem value="dd">{t('sharedDecimalDegrees')}</MenuItem>
-                  <MenuItem value="ddm">{t('sharedDegreesDecimalMinutes')}</MenuItem>
-                  <MenuItem value="dms">{t('sharedDegreesMinutesSeconds')}</MenuItem>
-                </Select>
-              </FormControl>
-              <FormControl>
-                <InputLabel>{t('settingsSpeedUnit')}</InputLabel>
-                <Select
-                  label={t('settingsSpeedUnit')}
-                  value={(item.attributes && item.attributes.speedUnit) || 'kn'}
-                  onChange={(e) =>
-                    setItem({
-                      ...item,
-                      attributes: { ...item.attributes, speedUnit: e.target.value },
-                    })
-                  }
-                >
-                  <MenuItem value="kn">{t('sharedKn')}</MenuItem>
-                  <MenuItem value="kmh">{t('sharedKmh')}</MenuItem>
-                  <MenuItem value="mph">{t('sharedMph')}</MenuItem>
-                </Select>
-              </FormControl>
-              <FormControl>
-                <InputLabel>{t('settingsDistanceUnit')}</InputLabel>
-                <Select
-                  label={t('settingsDistanceUnit')}
-                  value={(item.attributes && item.attributes.distanceUnit) || 'km'}
-                  onChange={(e) =>
-                    setItem({
-                      ...item,
-                      attributes: { ...item.attributes, distanceUnit: e.target.value },
-                    })
-                  }
-                >
-                  <MenuItem value="km">{t('sharedKm')}</MenuItem>
-                  <MenuItem value="mi">{t('sharedMi')}</MenuItem>
-                  <MenuItem value="nmi">{t('sharedNmi')}</MenuItem>
-                </Select>
-              </FormControl>
-              <FormControl>
-                <InputLabel>{t('settingsAltitudeUnit')}</InputLabel>
-                <Select
-                  label={t('settingsAltitudeUnit')}
-                  value={(item.attributes && item.attributes.altitudeUnit) || 'm'}
-                  onChange={(e) =>
-                    setItem({
-                      ...item,
-                      attributes: { ...item.attributes, altitudeUnit: e.target.value },
-                    })
-                  }
-                >
-                  <MenuItem value="m">{t('sharedMeters')}</MenuItem>
-                  <MenuItem value="ft">{t('sharedFeet')}</MenuItem>
-                </Select>
-              </FormControl>
-              <FormControl>
-                <InputLabel>{t('settingsVolumeUnit')}</InputLabel>
-                <Select
-                  label={t('settingsVolumeUnit')}
-                  value={(item.attributes && item.attributes.volumeUnit) || 'ltr'}
-                  onChange={(e) =>
-                    setItem({
-                      ...item,
-                      attributes: { ...item.attributes, volumeUnit: e.target.value },
-                    })
-                  }
-                >
-                  <MenuItem value="ltr">{t('sharedLiter')}</MenuItem>
-                  <MenuItem value="usGal">{t('sharedUsGallon')}</MenuItem>
-                  <MenuItem value="impGal">{t('sharedImpGallon')}</MenuItem>
-                </Select>
-              </FormControl>
-              <SelectField
-                value={item.attributes && item.attributes.timezone}
-                onChange={(e) =>
-                  setItem({ ...item, attributes: { ...item.attributes, timezone: e.target.value } })
-                }
-                endpoint="/api/server/timezones"
-                keyGetter={(it) => it}
-                titleGetter={(it) => it}
-                label={t('sharedTimezone')}
-              />
-              <TextField
-                value={item.poiLayer || ''}
-                onChange={(e) => setItem({ ...item, poiLayer: e.target.value })}
-                label={t('mapPoiLayer')}
-              />
-            </AccordionDetails>
-          </Accordion>
-          <Accordion>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">{t('sharedLocation')}</Typography>
-            </AccordionSummary>
-            <AccordionDetails className={classes.details}>
-              <TextField
-                type="number"
-                value={item.latitude || 0}
-                onChange={(e) => setItem({ ...item, latitude: Number(e.target.value) })}
-                label={t('positionLatitude')}
-              />
-              <TextField
-                type="number"
-                value={item.longitude || 0}
-                onChange={(e) => setItem({ ...item, longitude: Number(e.target.value) })}
-                label={t('positionLongitude')}
-              />
-              <TextField
-                type="number"
-                value={item.zoom || 0}
-                onChange={(e) => setItem({ ...item, zoom: Number(e.target.value) })}
-                label={t('serverZoom')}
-              />
-              <Button
-                variant="outlined"
-                color="primary"
-                onClick={() => {
-                  const { lng, lat } = map.getCenter();
-                  setItem({
-                    ...item,
-                    latitude: Number(lat.toFixed(6)),
-                    longitude: Number(lng.toFixed(6)),
-                    zoom: Number(map.getZoom().toFixed(1)),
-                  });
-                }}
-              >
-                {t('mapCurrentLocation')}
-              </Button>
-            </AccordionDetails>
-          </Accordion>
-          <Accordion>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">{t('sharedPermissions')}</Typography>
-            </AccordionSummary>
-            <AccordionDetails className={classes.details}>
-              <TextField
-                label={t('userExpirationTime')}
-                type="date"
-                value={item.expirationTime ? item.expirationTime.split('T')[0] : '2099-01-01'}
-                onChange={(e) => {
-                  if (e.target.value) {
-                    setItem({ ...item, expirationTime: new Date(e.target.value).toISOString() });
-                  }
-                }}
-                disabled={!manager}
-              />
-              <TextField
-                type="number"
-                value={item.deviceLimit || 0}
-                onChange={(e) => setItem({ ...item, deviceLimit: Number(e.target.value) })}
-                label={t('userDeviceLimit')}
-                disabled={!admin}
-              />
-              <TextField
-                type="number"
-                value={item.userLimit || 0}
-                onChange={(e) => setItem({ ...item, userLimit: Number(e.target.value) })}
-                label={t('userUserLimit')}
-                disabled={!admin}
-              />
-              <Button variant="outlined" color="primary" onClick={() => setRevokeDialogOpen(true)}>
-                {t('userRevokeToken')}
-              </Button>
-              <FormGroup>
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={item.disabled}
-                      onChange={(e) => setItem({ ...item, disabled: e.target.checked })}
-                    />
-                  }
-                  label={t('sharedDisabled')}
-                  disabled={!manager}
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={item.administrator}
-                      onChange={(e) => setItem({ ...item, administrator: e.target.checked })}
-                    />
-                  }
-                  label={t('userAdmin')}
-                  disabled={!admin}
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={item.readonly}
-                      onChange={(e) => setItem({ ...item, readonly: e.target.checked })}
-                    />
-                  }
-                  label={t('serverReadonly')}
-                  disabled={!manager}
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={item.deviceReadonly}
-                      onChange={(e) => setItem({ ...item, deviceReadonly: e.target.checked })}
-                    />
-                  }
-                  label={t('userDeviceReadonly')}
-                  disabled={!manager}
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={item.limitCommands}
-                      onChange={(e) => setItem({ ...item, limitCommands: e.target.checked })}
-                    />
-                  }
-                  label={t('userLimitCommands')}
-                  disabled={!manager}
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={item.disableReports}
-                      onChange={(e) => setItem({ ...item, disableReports: e.target.checked })}
-                    />
-                  }
-                  label={t('userDisableReports')}
-                  disabled={!manager}
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={item.fixedEmail}
-                      onChange={(e) => setItem({ ...item, fixedEmail: e.target.checked })}
-                    />
-                  }
-                  label={t('userFixedEmail')}
-                  disabled={!manager}
-                />
-              </FormGroup>
-            </AccordionDetails>
-          </Accordion>
-          <EditAttributesAccordion
-            attribute={attribute}
-            attributes={item.attributes}
-            setAttributes={(attributes) => setItem({ ...item, attributes })}
-            definitions={{ ...commonUserAttributes, ...userAttributes }}
-            focusAttribute={attribute}
-          />
-          {registrationEnabled && item.id === currentUser.id && !manager && (
+            )}
+          </div>
+          {admin && (
             <Accordion>
               <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1" color="error">
-                  {t('userDeleteAccount')}
-                </Typography>
+                <Typography variant="subtitle1">{t('sharedPermissions')}</Typography>
               </AccordionSummary>
               <AccordionDetails className={classes.details}>
                 <TextField
-                  value={deleteEmail}
-                  onChange={(e) => setDeleteEmail(e.target.value)}
-                  label={t('userEmail')}
-                  error={deleteFailed}
+                  label={t('userExpirationTime')}
+                  type="date"
+                  value={item.expirationTime ? item.expirationTime.split('T')[0] : '2099-01-01'}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      setItem({ ...item, expirationTime: new Date(e.target.value).toISOString() });
+                    }
+                  }}
+                  disabled={!manager}
                 />
-                <Button
-                  variant="outlined"
-                  color="error"
-                  onClick={handleDelete}
-                  startIcon={<DeleteForeverIcon />}
-                >
-                  {t('userDeleteAccount')}
-                </Button>
+                <TextField
+                  type="number"
+                  value={item.deviceLimit || 0}
+                  onChange={(e) => setItem({ ...item, deviceLimit: Number(e.target.value) })}
+                  label={t('userDeviceLimit')}
+                  disabled={!admin}
+                />
+                <TextField
+                  type="number"
+                  value={item.userLimit || 0}
+                  onChange={(e) => setItem({ ...item, userLimit: Number(e.target.value) })}
+                  label={t('userUserLimit')}
+                  disabled={!admin}
+                />
+                <FormGroup>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={item.disabled}
+                        onChange={(e) => setItem({ ...item, disabled: e.target.checked })}
+                      />
+                    }
+                    label={t('sharedDisabled')}
+                    disabled={!manager}
+                  />
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={item.administrator}
+                        onChange={(e) => setItem({ ...item, administrator: e.target.checked })}
+                      />
+                    }
+                    label={t('userAdmin')}
+                    disabled={!admin}
+                  />
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={item.readonly}
+                        onChange={(e) => setItem({ ...item, readonly: e.target.checked })}
+                      />
+                    }
+                    label={t('serverReadonly')}
+                    disabled={!manager}
+                  />
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={item.deviceReadonly}
+                        onChange={(e) => setItem({ ...item, deviceReadonly: e.target.checked })}
+                      />
+                    }
+                    label={t('userDeviceReadonly')}
+                    disabled={!manager}
+                  />
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={item.limitCommands}
+                        onChange={(e) => setItem({ ...item, limitCommands: e.target.checked })}
+                      />
+                    }
+                    label={t('userLimitCommands')}
+                    disabled={!manager}
+                  />
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={item.disableReports}
+                        onChange={(e) => setItem({ ...item, disableReports: e.target.checked })}
+                      />
+                    }
+                    label={t('userDisableReports')}
+                    disabled={!manager}
+                  />
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={item.fixedEmail}
+                        onChange={(e) => setItem({ ...item, fixedEmail: e.target.checked })}
+                      />
+                    }
+                    label={t('userFixedEmail')}
+                    disabled={!manager}
+                  />
+                </FormGroup>
               </AccordionDetails>
             </Accordion>
           )}
         </>
       )}
-      <Dialog open={revokeDialogOpen} onClose={closeRevokeDialog} fullWidth maxWidth="xs">
-        <DialogContent className={classes.details}>
-          <TextField
-            value={revokeToken}
-            onChange={(e) => setRevokeToken(e.target.value)}
-            label={t('userToken')}
-            autoFocus
-            fullWidth
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={closeRevokeDialog}>{t('sharedCancel')}</Button>
-          <Button onClick={handleRevokeToken} disabled={!revokeToken} variant="contained">
-            {t('userRevokeToken')}
-          </Button>
-        </DialogActions>
-      </Dialog>
     </EditItemView>
   );
 };
