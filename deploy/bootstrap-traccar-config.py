@@ -111,7 +111,7 @@ COMPUTED_ATTRIBUTES = [
     {
         "description": "ST-906L GPS Satellites (io5)",
         "attribute": "sat",
-        "expression": "io5 ? io5 * 1 : null",
+        "expression": "io5 && io5.length() <= 3 ? io5 * 1 : null",
         "type": "number",
     },
     {
@@ -141,7 +141,7 @@ COMPUTED_ATTRIBUTES = [
     {
         "description": "Compact Telemetry (Satellites, Signal & Backup Battery)",
         "attribute": "Telemetry",
-        "expression": '(io5 ? io5 + " sat" : "") + (io6 ? " · " + io6 + "/31 CSQ" : "") + (io8 ? " · " + io8 + "%" : "")',
+        "expression": '(io5 && io5.length() <= 3 ? io5 + " sat" : "") + (io6 ? " · " + io6 + "/31 CSQ" : "") + (io8 ? " · " + io8 + "%" : "")',
         "type": "string",
     },
     {
