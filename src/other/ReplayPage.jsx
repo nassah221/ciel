@@ -1110,8 +1110,8 @@ const ReplayPage = () => {
   const isCurrentlyAtRest = Boolean(activeParkedChapter || isPositionAtRest(currentPosition));
 
   const speedNumeric = currentPosition
-    ? speedFromKnots(currentPosition.speed || 0, speedUnit).toFixed(1)
-    : '0.0';
+    ? String(Math.round(speedFromKnots(currentPosition.speed || 0, speedUnit)))
+    : '0';
   const speedUnitStr = speedUnitString(speedUnit, t);
   const compass = getCompassCardinal(currentPosition?.course);
   const rawPower =
