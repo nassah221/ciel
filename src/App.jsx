@@ -13,6 +13,12 @@ import TermsDialog from './common/components/TermsDialog';
 import Loader from './common/components/Loader';
 import fetchOrThrow from './common/util/fetchOrThrow';
 import { nativePostMessage } from './common/components/NativeInterface';
+import {
+  getLocalSessionId,
+  isSessionRevoked,
+  parseLinkedSessions,
+  registerCurrentSession,
+} from './common/util/linkedSessions';
 
 const useStyles = makeStyles()(() => ({
   page: {
@@ -55,18 +61,20 @@ const App = () => {
         const response = await fetch('/api/session', { signal });
         if (response.ok) {
           const fetched = await response.json();
-          const epoch = fetched?.attributes?.sessionEpoch;
-          if (
-            epoch &&
-            window.localStorage.getItem(`sessionEpoch_${fetched.id}`) !== String(epoch)
-          ) {
+          if (isSessionRevoked(fetched)) {
             await fetch('/api/session', { method: 'DELETE' }).catch(() => {});
             nativePostMessage('logout');
             dispatch(sessionActions.updateUser(null));
             navigate('/login', { replace: true });
             return null;
           }
-          dispatch(sessionActions.updateUser(fetched));
+          const myId = getLocalSessionId(fetched.id);
+          if (!myId || !parseLinkedSessions(fetched).some((session) => session.id === myId)) {
+            const synced = await registerCurrentSession(fetched).catch(() => fetched);
+            dispatch(sessionActions.updateUser(synced));
+          } else {
+            dispatch(sessionActions.updateUser(fetched));
+          }
         } else {
           window.sessionStorage.setItem(
             'postLogin',

@@ -22,6 +22,7 @@ import { sessionActions } from '../../store';
 import { useTranslation } from './LocalizationProvider';
 import { useRestriction } from '../util/permissions';
 import { nativePostMessage } from './NativeInterface';
+import { cleanupCurrentSessionOnLogout } from '../util/linkedSessions';
 
 const BottomMenu = () => {
   const theme = useTheme();
@@ -63,28 +64,7 @@ const BottomMenu = () => {
   const handleLogout = async () => {
     setAnchorEl(null);
 
-    const notificationToken = window.localStorage.getItem('notificationToken');
-    if (notificationToken && !user.readonly) {
-      window.localStorage.removeItem('notificationToken');
-      const tokens = user.attributes.notificationTokens?.split(',') || [];
-      if (tokens.includes(notificationToken)) {
-        const updatedUser = {
-          ...user,
-          attributes: {
-            ...user.attributes,
-            notificationTokens:
-              tokens.length > 1
-                ? tokens.filter((it) => it !== notificationToken).join(',')
-                : undefined,
-          },
-        };
-        await fetch(`/api/users/${user.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updatedUser),
-        });
-      }
-    }
+    await cleanupCurrentSessionOnLogout(user).catch(() => {});
 
     await fetch('/api/session', { method: 'DELETE' });
     nativePostMessage('logout');

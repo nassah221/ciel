@@ -32,6 +32,7 @@ import LogoImage from './LogoImage';
 import { useCatch } from '../reactHelper';
 import QrCodeDialog from '../common/components/QrCodeDialog';
 import PasswordField from '../common/components/PasswordField';
+import { isSessionRevoked, registerCurrentSession } from '../common/util/linkedSessions';
 
 const useStyles = makeStyles()((theme) => ({
   options: {
@@ -121,18 +122,11 @@ const LoginPage = () => {
       });
       if (response.ok) {
         const user = await response.json();
-        try {
-          if (user?.attributes?.sessionEpoch) {
-            window.localStorage.setItem(
-              `sessionEpoch_${user.id}`,
-              String(user.attributes.sessionEpoch),
-            );
-          }
-        } catch {
-          /* ignore storage failures */
-        }
+        const updatedUser = await registerCurrentSession(user, { forceNew: true }).catch(
+          () => user,
+        );
         generateLoginToken();
-        dispatch(sessionActions.updateUser(user));
+        dispatch(sessionActions.updateUser(updatedUser));
         const target = window.sessionStorage.getItem('postLogin') || '/';
         window.sessionStorage.removeItem('postLogin');
         navigate(target, { replace: true });
@@ -151,13 +145,13 @@ const LoginPage = () => {
     const response = await fetch(`/api/session?token=${encodeURIComponent(token)}`);
     if (response.ok) {
       const user = await response.json();
-      const epoch = user?.attributes?.sessionEpoch;
-      if (epoch && window.localStorage.getItem(`sessionEpoch_${user.id}`) !== String(epoch)) {
+      if (isSessionRevoked(user)) {
         await fetch('/api/session', { method: 'DELETE' }).catch(() => {});
         nativePostMessage('logout');
         return;
       }
-      dispatch(sessionActions.updateUser(user));
+      const updatedUser = await registerCurrentSession(user).catch(() => user);
+      dispatch(sessionActions.updateUser(updatedUser));
       navigate('/');
     } else if (response.status === 401) {
       nativePostMessage('logout');

@@ -626,6 +626,8 @@ const SinotrackStatusCard = ({
   const t = useTranslation();
 
   const deviceReadonly = useDeviceReadonly();
+  const readonly = useRestriction('readonly');
+  const limitCommands = useRestriction('limitCommands');
   const user = useSelector((state) => state.session.user);
   const shareDisabled = useRestriction('disableShare');
 
@@ -2116,7 +2118,7 @@ const SinotrackStatusCard = ({
                       type="button"
                       className={isFuelCut ? classes.primaryActionBtn : classes.dangerActionBtn}
                       onClick={() => setConfirmFuelModal(true)}
-                      disabled={disableActions || deviceReadonly}
+                      disabled={disableActions || deviceReadonly || readonly || limitCommands}
                     >
                       <PowerSettingsNewRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
                       <span>{isFuelCut ? 'Restore' : 'Cut Fuel'}</span>

@@ -19,6 +19,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from './LocalizationProvider';
 import BackIcon from './BackIcon';
+import { useRestriction } from '../util/permissions';
 
 // WCAG 2.5.5 / Material: minimum touch target.
 const MIN_TAP_SIZE = 44;
@@ -115,6 +116,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
   const userId = useSelector((state) => state.session.user?.id);
   const tok = theme.tokens;
   const isSettingsSection = breadcrumbs?.[0] === 'settingsTitle';
+  const limitCommands = useRestriction('limitCommands');
 
   const settingsSubtabs = [
     {
@@ -122,11 +124,15 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
       path: '/settings/preferences',
       match: (p) => p === '/settings/preferences',
     },
-    {
-      label: 'Tracker Control',
-      path: '/settings/tracker-control',
-      match: (p) => p === '/settings/tracker-control' || p.endsWith('/command'),
-    },
+    ...(!limitCommands
+      ? [
+          {
+            label: 'Tracker Control',
+            path: '/settings/tracker-control',
+            match: (p) => p === '/settings/tracker-control' || p.endsWith('/command'),
+          },
+        ]
+      : []),
     {
       label: 'Notifications',
       path: '/settings/notifications',

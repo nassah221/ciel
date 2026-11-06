@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useAsyncTask } from '../../reactHelper';
 import { sessionActions } from '../../store';
 import fetchOrThrow from '../util/fetchOrThrow';
+import { getLocalSessionId, parseLinkedSessions } from '../util/linkedSessions';
 import alarm from '../../resources/alarm.mp3';
 
 let chimeAudio;
@@ -147,6 +148,27 @@ window.updateNotificationToken = (token) => {
 };
 
 /**
+ * Copies the push token onto this device's linked session entry, so the Linked Devices
+ * list can tell which phone currently receives notifications.
+ */
+const withSessionPushToken = (user, token) => {
+  const myId = getLocalSessionId(user.id);
+  const linkedSessions = parseLinkedSessions(user);
+  if (!myId || !linkedSessions.some((session) => session.id === myId)) {
+    return user;
+  }
+  return {
+    ...user,
+    attributes: {
+      ...user.attributes,
+      linkedSessions: linkedSessions.map((session) =>
+        session.id === myId ? { ...session, pushToken: token } : session,
+      ),
+    },
+  };
+};
+
+/**
  * Requests a fresh push token from the native Traccar Manager wrapper via `login|<sessionToken>`
  * and persists it to the current user's `attributes.notificationTokens` on the server.
  */
@@ -183,10 +205,11 @@ export const ensureNativePushTokenSynced = async (user, dispatch) => {
       .filter(Boolean) || [];
 
   if (!existingTokens.includes(token)) {
+    const sessionUser = withSessionPushToken(user, token);
     const updatedUser = {
-      ...user,
+      ...sessionUser,
       attributes: {
-        ...user.attributes,
+        ...sessionUser.attributes,
         notificationTokens: [...existingTokens.slice(-2), token].join(','),
       },
     };
@@ -257,10 +280,11 @@ const NativeInterface = () => {
             .map((t) => t.trim())
             .filter(Boolean) || [];
         if (!tokens.includes(notificationToken)) {
+          const sessionUser = withSessionPushToken(user, notificationToken);
           const updatedUser = {
-            ...user,
+            ...sessionUser,
             attributes: {
-              ...user.attributes,
+              ...sessionUser.attributes,
               notificationTokens: [...tokens.slice(-2), notificationToken].join(','),
             },
           };
