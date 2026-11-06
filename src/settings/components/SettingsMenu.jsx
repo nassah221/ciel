@@ -27,6 +27,7 @@ const SettingsMenu = () => {
   const location = useLocation();
 
   const readonly = useRestriction('readonly');
+  const limitCommands = useRestriction('limitCommands');
   const admin = useAdministrator();
   const manager = useManager();
   const userId = useSelector((state) => state.session.user.id);
@@ -46,15 +47,17 @@ const SettingsMenu = () => {
         />
         {!readonly && (
           <>
-            <MenuItem
-              title="Tracker Control"
-              link="/settings/tracker-control"
-              icon={<SettingsRemoteRoundedIcon />}
-              selected={
-                location.pathname === '/settings/tracker-control' ||
-                location.pathname.endsWith('/command')
-              }
-            />
+            {!limitCommands && (
+              <MenuItem
+                title="Tracker Control"
+                link="/settings/tracker-control"
+                icon={<SettingsRemoteRoundedIcon />}
+                selected={
+                  location.pathname === '/settings/tracker-control' ||
+                  location.pathname.endsWith('/command')
+                }
+              />
+            )}
             <MenuItem
               title={t('sharedNotifications')}
               link="/settings/notifications"
