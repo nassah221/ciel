@@ -463,7 +463,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       fontSize: 'clamp(0.56rem, 2.9cqi, 0.8rem)',
       fontWeight: 600,
       color: theme.palette.text.secondary,
-      marginLeft: 'clamp(3px, 0.9cqi, 5px)',
+      marginLeft: '1px',
       letterSpacing: 0,
     },
     cellBadge: {
@@ -1378,8 +1378,7 @@ const SinotrackStatusCard = ({
             <div className={classes.metricLabel}>Speed</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {speedVal}
-                <span className={classes.metricUnit}>{speedUnitStr}</span>
+                {speedVal} <span className={classes.metricUnit}>{speedUnitStr}</span>
               </div>
               {isMoving ? (
                 <span
@@ -1412,7 +1411,7 @@ const SinotrackStatusCard = ({
             <div className={classes.metricLabel}>Car Battery</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary} style={{ color: voltageTone.fg }}>
-                {voltage != null ? voltage.toFixed(1) : '—'}
+                {voltage != null ? voltage.toFixed(1) : '—'}{' '}
                 <span className={classes.metricUnit}>V</span>
               </div>
               <span
@@ -1474,8 +1473,7 @@ const SinotrackStatusCard = ({
             <div className={classes.metricLabel}>Today&apos;s Drive</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {dailyDistVal}
-                <span className={classes.metricUnit}>{distUnitStr}</span>
+                {dailyDistVal} <span className={classes.metricUnit}>{distUnitStr}</span>
               </div>
               <span className={classes.cellBadge}>
                 {todayDriveTimeStr || (liveDailyMeters > 0 ? 'Active' : '0m')}
@@ -1498,7 +1496,7 @@ const SinotrackStatusCard = ({
             <div className={classes.metricLabel}>Odometer</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {Number(distVal).toLocaleString()}
+                {Number(distVal).toLocaleString()}{' '}
                 <span className={classes.metricUnit}>{distUnitStr}</span>
               </div>
             </div>
@@ -1584,8 +1582,7 @@ const SinotrackStatusCard = ({
             <div className={classes.metricLabel}>Engine Hours</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {hrs}
-                <span className={classes.metricUnit}>h</span>
+                {hrs} <span className={classes.metricUnit}>h</span>
               </div>
             </div>
           </div>

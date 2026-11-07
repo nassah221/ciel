@@ -149,7 +149,12 @@ mode"_ — the subtitle restates the label instead of explaining the behavior.
 
 - **Title:** a concise **2–3 word noun phrase** — `Auto Night Map`.
 - **Subtitle:** a single plain-English clause describing the behavior — `Switch the map to dark
-tiles when dark mode is on`.
+  tiles when dark mode is on`.
+- **Single primary solid CTA per view/card:** Account exposes one visible solid cyan `+ Add Driver`
+  action; per-driver password forms expand on row tap. Status Card keeps `Navigate` as its sole solid
+  cyan CTA, while `Restore` uses semantic emerald.
+- **Non-truncated Replay title:** the Replay dock header wraps cleanly when needed so the vehicle
+  title never truncates to `My ...`.
 
 #### 6. Tonal Selection vs. Solid CTA Hierarchy
 
@@ -166,6 +171,14 @@ be the primary action. Selection reads as a tinted surface; action reads as a fi
 Date pickers follow the same split: the selected day (or both range endpoints) is a solid endpoint
 cell (`accent.solid` + `accent.onSolid`, `borderRadius: 14`), the interior of a range is tonal
 (`accent.soft`, `accent.text`, `borderRadius: 10`).
+
+**Single Primary Solid CTA per View/Card:** keep one visible solid cyan action. On Account,
+`+ Add Driver` is the single solid cyan CTA and per-driver `Set Password` forms expand on row tap.
+On Status Card, `Navigate` is the sole solid cyan CTA; `Restore` uses semantic emerald.
+
+**Non-Clipping Mobile Sub-Nav (390px):** Settings sub-navigation (`Prefs`, `Control`, `Alerts`,
+`Vehicles`, `Account`) uses a 5-column grid so every destination remains visible at `390px` without
+horizontal overflow.
 
 #### 7. No Sticky Touch Hover (gate `:hover` behind `@media (hover: hover)`)
 
@@ -188,6 +201,10 @@ otherwise go see-through while latched). Tap focus rings are suppressed with
 `:focus:not(:focus-visible)`, so keyboard focus keeps its visible ring.
 
 #### 8. Shared Page & Card-Stack Spacing (`public/styles.css` & `useSettingsStyles.js`)
+
+**DOM-Spaced Metric Units:** every numeric readout includes a literal space character (`' '`) before
+its unit span (`108 km`, `0 km/h`, `12.8 V`, `14 stops`) so DOM text, screen readers, and copy-paste
+never fuse numbers and units.
 
 Every non-map page (`CombinedReportPage`, `PreferencesPage`, `CommandDevicePage`, `NotificationsPage`, `UserPage`) shares one layout contract via CSS custom properties in `public/styles.css` (`.page-scroll-shell`, `.page-card-stack`, `.card-stack`) and `useSettingsStyles.js`:
 
