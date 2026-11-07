@@ -32,14 +32,7 @@ import { useTranslation } from '../common/components/LocalizationProvider';
 import PositionValue from '../common/components/PositionValue';
 import usePositionAttributes from '../common/attributes/usePositionAttributes';
 import { useAttributePreference } from '../common/util/preferences';
-import {
-  formatAgeShort,
-  formatCourse,
-  formatDistance,
-  formatNumericHours,
-  formatSpeed,
-  formatTime,
-} from '../common/util/formatter';
+import { formatAgeShort, formatCourse, formatSpeed, formatTime } from '../common/util/formatter';
 import BackIcon from '../common/components/BackIcon';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 
@@ -128,7 +121,6 @@ const PositionPage = () => {
 
   const positionAttributes = usePositionAttributes(t);
   const speedUnit = useAttributePreference('speedUnit', 'kmh');
-  const distanceUnit = useAttributePreference('distanceUnit', 'km');
 
   const { id } = useParams();
   const [item, setItem] = useState();
@@ -178,8 +170,6 @@ const PositionPage = () => {
   const mccMnc =
     attrs.io1 && attrs.io2 ? `${attrs.io1}-${String(attrs.io2).padStart(2, '0')}` : null;
   const carrierName = mccMnc ? CARRIERS[mccMnc] || mccMnc : null;
-  const statusHex =
-    typeof rawStatus === 'number' ? `0x${(rawStatus >>> 0).toString(16).toUpperCase()}` : null;
 
   const stateBadge = isFuelCut
     ? { label: 'Immobilized', fg: theme.tokens.crimson.text, bg: theme.tokens.crimson.soft }
@@ -244,7 +234,7 @@ const PositionPage = () => {
                     variant="subtitle2"
                     sx={{ fontWeight: 700, lineHeight: 1.35, mb: 0.4 }}
                   >
-                    {item.address || `${item.latitude.toFixed(5)}°, ${item.longitude.toFixed(5)}°`}
+                    {item.address || 'Location fix'}
                   </Typography>
                   <Typography
                     variant="caption"
@@ -285,7 +275,7 @@ const PositionPage = () => {
                 label="Car Battery"
                 value={
                   voltage != null
-                    ? `${voltage.toFixed(2)} V · ${
+                    ? `${voltage.toFixed(1)} V · ${
                         voltage >= 13.4 ? 'Charging' : voltage < 12.0 ? 'Low' : 'Healthy'
                       }`
                     : '—'
@@ -323,15 +313,13 @@ const PositionPage = () => {
               <InfoRow
                 label="Satellites"
                 value={`${item.valid ? 'Valid Fix' : 'Last Known'}${
-                  sat != null ? ` · ${sat} Sat` : ''
+                  sat != null ? ` · ${sat} sat` : ''
                 }`}
                 color={item.valid && (sat == null || sat > 3) ? 'success.main' : 'warning.main'}
               />
               <InfoRow
                 label="Odometer"
-                value={`${formatDistance(attrs.totalDistance || 0, distanceUnit, t)}${
-                  attrs.hours ? ` · ${formatNumericHours(attrs.hours, t)}` : ''
-                }`}
+                value={`${Math.round((attrs.totalDistance || 0) / 1000).toLocaleString()} km`}
               />
             </Paper>
 
@@ -348,9 +336,7 @@ const PositionPage = () => {
               />
               <InfoRow
                 label="Cell Tower"
-                value={`${attrs.io3 && attrs.io4 ? `${attrs.io3}/${attrs.io4}` : '—'}${
-                  statusHex ? ` · ${statusHex}` : ''
-                }`}
+                value={`${attrs.io3 && attrs.io4 ? `${attrs.io3}/${attrs.io4}` : '—'}`}
               />
             </Paper>
 

@@ -335,7 +335,6 @@ const PreferencesPage = () => {
               {t('sharedSaved')}
             </Typography>
             <Button
-              variant="contained"
               disableElevation
               startIcon={<CachedIcon fontSize="small" />}
               sx={{
@@ -347,6 +346,10 @@ const PreferencesPage = () => {
                 fontSize: '0.8rem',
                 fontWeight: 700,
                 borderRadius: 999,
+                backgroundColor: tok.surface.well,
+                color: 'text.primary',
+                border: `1px solid ${tok.hairlineStrong}`,
+                '&:hover': { backgroundColor: tok.surface.hover },
                 '&::after': { content: '""', position: 'absolute', inset: '-4px 0' },
               }}
               onClick={async () => {

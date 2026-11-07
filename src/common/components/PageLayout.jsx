@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -121,6 +121,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
   const settingsSubtabs = [
     {
       label: 'Preferences',
+      shortLabel: 'Prefs',
       path: '/settings/preferences',
       match: (p) => p === '/settings/preferences',
     },
@@ -128,6 +129,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
       ? [
           {
             label: 'Tracker Control',
+            shortLabel: 'Control',
             path: '/settings/tracker-control',
             match: (p) => p === '/settings/tracker-control' || p.endsWith('/command'),
           },
@@ -135,11 +137,13 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
       : []),
     {
       label: 'Notifications',
+      shortLabel: 'Alerts',
       path: '/settings/notifications',
       match: (p) => p.startsWith('/settings/notification'),
     },
     {
       label: 'Vehicles',
+      shortLabel: 'Vehicles',
       path: '/settings/devices',
       match: (p) => p.startsWith('/settings/device') && !p.endsWith('/command'),
     },
@@ -147,6 +151,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
       ? [
           {
             label: 'Account',
+            shortLabel: 'Account',
             path: `/settings/user/${userId}`,
             match: (p) => p.startsWith('/settings/user'),
           },
@@ -162,57 +167,8 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
   const toggleDrawer = () => setMiniVariant(!miniVariant);
 
   // --- Settings sub-tab strip -------------------------------------------
-  // The strip is a horizontal scroller on narrow phones. Track which edges
-  // still hide content so only those edges get a fade, and keep the active
-  // tab scrolled into view when the route changes.
-  const stripRef = useRef(null);
-  const [stripEdges, setStripEdges] = useState({ start: false, end: false });
-
-  useEffect(() => {
-    const el = stripRef.current;
-    if (!el) return undefined;
-    const update = () => {
-      const max = el.scrollWidth - el.clientWidth;
-      setStripEdges({ start: el.scrollLeft > 2, end: max > 2 && el.scrollLeft < max - 2 });
-    };
-    update();
-    el.addEventListener('scroll', update, { passive: true });
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    Array.from(el.children).forEach((child) => observer.observe(child));
-    return () => {
-      el.removeEventListener('scroll', update);
-      observer.disconnect();
-    };
-  }, [isSettingsSection, desktop, settingsSubtabs.length]);
-
-  useEffect(() => {
-    const el = stripRef.current;
-    if (!el) return;
-    const active = el.querySelector('[data-active="true"]');
-    if (!active) return;
-    const stripRect = el.getBoundingClientRect();
-    const activeRect = active.getBoundingClientRect();
-    let delta = 0;
-    if (activeRect.left < stripRect.left + 8) {
-      delta = activeRect.left - stripRect.left - 8;
-    } else if (activeRect.right > stripRect.right - 8) {
-      delta = activeRect.right - stripRect.right + 8;
-    }
-    if (delta !== 0) {
-      el.scrollBy({ left: delta, behavior: 'smooth' });
-    }
-  }, [location.pathname]);
-
-  const stripMask = [
-    stripEdges.start
-      ? 'linear-gradient(to right, transparent 0, #000 28px)'
-      : 'linear-gradient(to right, #000 0, #000 100%)',
-    stripEdges.end
-      ? 'linear-gradient(to right, #000 calc(100% - 32px), transparent 100%)'
-      : 'linear-gradient(to right, #000 0, #000 100%)',
-  ].join(', ');
-
+  // A fixed five-column grid keeps every pill inside the mobile viewport;
+  // there is nothing to scroll, so no edge-fade tracking is needed.
   return (
     <div className={classes.root}>
       {desktop ? (
@@ -286,25 +242,15 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
           </Toolbar>
           {isSettingsSection && (
             <Box
-              ref={stripRef}
               data-testid="settings-subtabs"
               sx={{
-                display: 'flex',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
                 alignItems: 'center',
-                gap: 1,
-                overflowX: 'auto',
-                overflowY: 'hidden',
-                touchAction: 'pan-x',
-                overscrollBehaviorX: 'contain',
-                scrollPaddingInline: 16,
-                px: 2,
+                gap: 0.75,
+                px: 1.5,
                 py: 1,
                 borderBottom: `1px solid ${tok.hairline}`,
-                '&::-webkit-scrollbar': { display: 'none' },
-                // Edge fade: only the side that still has hidden content is
-                // masked, so the strip visibly reads as scrollable.
-                WebkitMaskImage: stripMask,
-                maskImage: stripMask,
               }}
             >
               {settingsSubtabs.map((tab) => {
@@ -316,6 +262,8 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                     type="button"
                     data-active={active ? 'true' : 'false'}
                     aria-current={active ? 'page' : undefined}
+                    aria-label={tab.label}
+                    title={tab.label}
                     onClick={() => navigate(tab.path)}
                     sx={{
                       appearance: 'none',
@@ -325,7 +273,8 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                       alignItems: 'center',
                       justifyContent: 'center',
                       height: 34,
-                      px: 1.75,
+                      px: 0.5,
+                      minWidth: 0,
                       borderRadius: 999,
                       border: active
                         ? `1.5px solid ${tok.accent.text}`
@@ -333,10 +282,12 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                       backgroundColor: active ? tok.accent.soft : tok.surface.well,
                       color: active ? tok.accent.text : 'text.secondary',
                       fontFamily: 'inherit',
-                      fontSize: '0.73rem',
+                      fontSize: '0.72rem',
                       fontWeight: active ? 800 : 600,
+                      textAlign: 'center',
                       whiteSpace: 'nowrap',
-                      flexShrink: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
                       transition: 'all 140ms ease',
                       '&::after': {
                         content: '""',
@@ -350,7 +301,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                       '&:active': { transform: 'scale(0.95)' },
                     }}
                   >
-                    {tab.label}
+                    {tab.shortLabel}
                   </Box>
                 );
               })}

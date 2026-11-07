@@ -1485,10 +1485,10 @@ const CombinedReportPage = () => {
                   mt: 0.2,
                 }}
               >
-                {summaryStats.totalDistStr}
+                {summaryStats.totalDistStr}{' '}
                 <Box
                   component="span"
-                  sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary', ml: 0.4 }}
+                  sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary', ml: 0.1 }}
                 >
                   {distUnitStr}
                 </Box>
@@ -1565,10 +1565,10 @@ const CombinedReportPage = () => {
                   mt: 0.2,
                 }}
               >
-                {summaryStats.maxSpeedStr}
+                {summaryStats.maxSpeedStr}{' '}
                 <Box
                   component="span"
-                  sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary', ml: 0.4 }}
+                  sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary', ml: 0.1 }}
                 >
                   {spdUnitStr}
                 </Box>
@@ -1600,10 +1600,10 @@ const CombinedReportPage = () => {
                   mt: 0.2,
                 }}
               >
-                {summaryStats.stopCount}
+                {summaryStats.stopCount}{' '}
                 <Box
                   component="span"
-                  sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary', ml: 0.4 }}
+                  sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary', ml: 0.1 }}
                 >
                   {summaryStats.stopCount === 1 ? 'stop' : 'stops'}
                 </Box>
