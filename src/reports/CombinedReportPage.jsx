@@ -165,15 +165,15 @@ const TripMetric = ({ icon, label, value, unit }) => (
     component="span"
     title={label}
     aria-label={`${label}: ${value}${unit ? ` ${unit}` : ''}`}
-    sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}
+    sx={{ display: 'inline-flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}
   >
     {icon}
     <Box component="span" sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'text.primary' }}>
       {value}
     </Box>
     {unit ? (
-      <Box component="span" sx={{ fontSize: '0.7rem', fontWeight: 600, color: 'text.secondary' }}>
-        {` ${unit}`}
+      <Box component="span" sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
+        {unit}
       </Box>
     ) : null}
   </Box>
@@ -1884,7 +1884,7 @@ const CombinedReportPage = () => {
                             minWidth: 0,
                             display: 'flex',
                             alignItems: 'center',
-                            columnGap: '10px',
+                            columnGap: '7px',
                             overflow: 'hidden',
                             fontVariantNumeric: 'tabular-nums',
                           }}
@@ -1893,7 +1893,7 @@ const CombinedReportPage = () => {
                             icon={
                               <ScheduleRoundedIcon
                                 aria-hidden
-                                sx={{ fontSize: 13, color: 'text.secondary' }}
+                                sx={{ fontSize: 12, color: 'text.secondary' }}
                               />
                             }
                             label="Drive time"
@@ -1903,17 +1903,18 @@ const CombinedReportPage = () => {
                             icon={
                               <SpeedRoundedIcon
                                 aria-hidden
-                                sx={{ fontSize: 13, color: 'text.secondary' }}
+                                sx={{ fontSize: 12, color: 'text.secondary' }}
                               />
                             }
                             label="Average speed"
                             value={avgSpd}
+                            unit={spdUnitStr}
                           />
                           <TripMetric
                             icon={
                               <TrendingUpRoundedIcon
                                 aria-hidden
-                                sx={{ fontSize: 13, color: 'text.secondary' }}
+                                sx={{ fontSize: 12, color: 'text.secondary' }}
                               />
                             }
                             label="Top speed"
