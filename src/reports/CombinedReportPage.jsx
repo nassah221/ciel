@@ -292,6 +292,22 @@ const CombinedReportPage = () => {
     [activeDeviceId, period, bounds.from, bounds.to],
   );
 
+  // Stepping off the current window means the row no longer shows a named preset,
+  // so it reports (and can be refined as) a Custom range. Keep the picker's range
+  // in sync with whatever window is on screen so "Custom" opens the same dates.
+  const isCustomWindow =
+    period === 'custom' || (stepOffset !== 0 && !(period === 'day' && stepOffset === -1));
+  const stepPeriod = (delta) => {
+    const next = delta < 0 ? stepOffset - 1 : Math.min(0, stepOffset + 1);
+    if (next === stepOffset) return;
+    setStepOffset(next);
+    if (period !== 'custom') {
+      const window = computePeriodBounds(period, next);
+      setCustomFrom(dayjs(window.from).format('YYYY-MM-DD'));
+      setCustomTo(dayjs(window.to).format('YYYY-MM-DD'));
+    }
+  };
+
   // Two-stage SWR report loader:
   // 1. Serves cached data in 0ms (zero spinner on repeat visits or after Map prefetch).
   // 2. Stage 1 fetches only lightweight trips/daily/stops/events and unblocks UI immediately.
@@ -1172,7 +1188,7 @@ const CombinedReportPage = () => {
                   size="small"
                   aria-label="Previous period"
                   title="Previous period"
-                  onClick={() => setStepOffset((offset) => offset - 1)}
+                  onClick={() => stepPeriod(-1)}
                   sx={{
                     ...hitArea,
                     width: 28,
@@ -1231,7 +1247,7 @@ const CombinedReportPage = () => {
                   aria-label="Next period"
                   title="Next period"
                   disabled={stepOffset >= 0}
-                  onClick={() => setStepOffset((offset) => Math.min(0, offset + 1))}
+                  onClick={() => stepPeriod(1)}
                   sx={{
                     ...hitArea,
                     width: 28,
@@ -1318,7 +1334,7 @@ const CombinedReportPage = () => {
                 {
                   id: '7d',
                   label: '7 Days',
-                  active: period === '7d',
+                  active: period === '7d' && stepOffset === 0,
                   onSelect: () => {
                     setPeriod('7d');
                     setStepOffset(0);
@@ -1327,7 +1343,7 @@ const CombinedReportPage = () => {
                 {
                   id: 'month',
                   label: 'Month',
-                  active: period === 'month',
+                  active: period === 'month' && stepOffset === 0,
                   onSelect: () => {
                     setPeriod('month');
                     setStepOffset(0);
@@ -1336,7 +1352,7 @@ const CombinedReportPage = () => {
                 {
                   id: 'custom',
                   label: 'Custom',
-                  active: period === 'custom',
+                  active: isCustomWindow,
                   onSelect: () => {
                     setPeriod('custom');
                     setStepOffset(0);
