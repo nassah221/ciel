@@ -1098,45 +1098,51 @@ const SinotrackCommandPanel = ({
                   key={item.key}
                   sx={{
                     display: 'grid',
-                    gridTemplateColumns: '1fr auto',
+                    gridTemplateColumns: 'auto 1fr auto',
                     alignItems: 'center',
                     gap: 1.25,
                     px: 1.75,
-                    py: 1.15,
+                    py: 1,
                     borderTop: index > 0 ? `1px solid ${hairline}` : 'none',
                     opacity: hwOff ? 0.5 : 1,
                     transition: 'opacity 180ms ease',
                   }}
                 >
-                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'flex-start',
+                      minWidth: 64,
+                      flexShrink: 0,
+                    }}
+                  >
                     <Box
-                      sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}
+                      sx={{
+                        px: 0.75,
+                        py: 0.12,
+                        borderRadius: 999,
+                        fontSize: '0.6rem',
+                        fontWeight: 800,
+                        backgroundColor: hwOff
+                          ? tok.amber.soft
+                          : effectiveOn
+                            ? tok.emerald.soft
+                            : tok.neutral.soft,
+                        color: hwOff
+                          ? tok.amber.text
+                          : effectiveOn
+                            ? tok.emerald.text
+                            : 'text.secondary',
+                      }}
                     >
-                      <Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }}>
-                        {item.label}
-                      </Typography>
-                      <Box
-                        sx={{
-                          px: 0.75,
-                          py: 0.12,
-                          borderRadius: 999,
-                          fontSize: '0.6rem',
-                          fontWeight: 800,
-                          backgroundColor: hwOff
-                            ? tok.amber.soft
-                            : effectiveOn
-                              ? tok.emerald.soft
-                              : tok.neutral.soft,
-                          color: hwOff
-                            ? tok.amber.text
-                            : effectiveOn
-                              ? tok.emerald.text
-                              : 'text.secondary',
-                        }}
-                      >
-                        {hwOff ? 'HARDWARE OFF' : effectiveOn ? 'ON' : 'OFF'}
-                      </Box>
+                      {hwOff ? 'Hardware off' : effectiveOn ? 'ON' : 'OFF'}
                     </Box>
+                  </Box>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }}>
+                      {item.label}
+                    </Typography>
                     <Typography
                       sx={{
                         fontSize: '0.69rem',
@@ -1639,7 +1645,7 @@ const SinotrackCommandPanel = ({
                     gridTemplateColumns: '1fr auto',
                     alignItems: 'center',
                     gap: 1.25,
-                    pt: idx > 0 ? 1.1 : 0,
+                    pt: idx > 0 ? 1 : 0,
                     borderTop: idx > 0 ? `1px solid ${hairline}` : 'none',
                   }}
                 >
@@ -1670,7 +1676,7 @@ const SinotrackCommandPanel = ({
                               : 'text.secondary',
                         }}
                       >
-                        {!isKnown ? 'UNSYNCED' : isOn ? 'ON' : 'OFF'}
+                        {!isKnown ? 'Unsynced' : isOn ? 'ON' : 'OFF'}
                       </Box>
                     </Box>
                     <Typography

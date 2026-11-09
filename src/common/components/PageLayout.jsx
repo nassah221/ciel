@@ -248,7 +248,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                 gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
                 alignItems: 'center',
                 gap: 0.75,
-                px: 1.5,
+                px: 2,
                 py: 1,
                 borderBottom: `1px solid ${tok.hairline}`,
               }}

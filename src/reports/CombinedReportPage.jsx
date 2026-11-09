@@ -1467,7 +1467,7 @@ const CombinedReportPage = () => {
           >
             <Box
               sx={{
-                p: '10px 13px',
+                p: '12px 16px',
                 borderRight: `1px solid ${hairline}`,
                 borderBottom: { xs: `1px solid ${hairline}`, sm: 'none' },
               }}
@@ -1508,7 +1508,7 @@ const CombinedReportPage = () => {
 
             <Box
               sx={{
-                p: '10px 13px',
+                p: '12px 16px',
                 borderRight: { xs: 'none', sm: `1px solid ${hairline}` },
                 borderBottom: { xs: `1px solid ${hairline}`, sm: 'none' },
               }}
@@ -1543,7 +1543,7 @@ const CombinedReportPage = () => {
 
             <Box
               sx={{
-                p: '10px 13px',
+                p: '12px 16px',
                 borderRight: `1px solid ${hairline}`,
               }}
             >
@@ -1586,7 +1586,7 @@ const CombinedReportPage = () => {
               </Typography>
             </Box>
 
-            <Box sx={{ p: '10px 13px' }}>
+            <Box sx={{ p: '12px 16px' }}>
               <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
                 Parked Stops
               </Typography>
@@ -1730,7 +1730,7 @@ const CombinedReportPage = () => {
               {trips.length === 0 ? (
                 <Box
                   sx={{
-                    p: 3.5,
+                    p: 2,
                     borderRadius: '16px',
                     backgroundColor: surfaceBg,
                     border: `1px solid ${cardEdge}`,
@@ -2171,7 +2171,7 @@ const CombinedReportPage = () => {
               {dailyRows.length === 0 ? (
                 <Box
                   sx={{
-                    p: 3.5,
+                    p: 2,
                     borderRadius: '16px',
                     backgroundColor: surfaceBg,
                     border: `1px solid ${cardEdge}`,
@@ -2197,7 +2197,7 @@ const CombinedReportPage = () => {
                     <Box
                       key={`${row.startTime}-${idx}`}
                       sx={{
-                        p: '11px 14px',
+                        p: '12px 14px',
                         borderRadius: '14px',
                         backgroundColor: surfaceBg,
                         border: `1px solid ${cardEdge}`,
@@ -2254,7 +2254,7 @@ const CombinedReportPage = () => {
               {stops.length === 0 ? (
                 <Box
                   sx={{
-                    p: 3.5,
+                    p: 2,
                     borderRadius: '16px',
                     backgroundColor: surfaceBg,
                     border: `1px solid ${cardEdge}`,
@@ -2499,7 +2499,7 @@ const CombinedReportPage = () => {
               {filteredEvents.length === 0 ? (
                 <Box
                   sx={{
-                    p: 3.5,
+                    p: 2,
                     borderRadius: '16px',
                     backgroundColor: surfaceBg,
                     border: `1px solid ${cardEdge}`,
@@ -2599,7 +2599,7 @@ const CombinedReportPage = () => {
                       {ev.isCommand && (
                         <Box
                           sx={{
-                            p: '8px 11px',
+                            p: '8px 12px',
                             borderRadius: '10px',
                             backgroundColor: wellBg,
                             border: `1px solid ${hairline}`,

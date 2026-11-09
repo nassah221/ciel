@@ -541,7 +541,7 @@ const MainToolbar = ({
             display: 'flex',
             alignItems: 'center',
             gap: 0.75,
-            px: 0.5,
+            px: 0,
             pt: 1,
             pb: 0.25,
             overflowX: 'auto',

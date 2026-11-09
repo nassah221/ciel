@@ -1432,7 +1432,7 @@ const SinotrackStatusCard = ({
       case 'status':
       case 'Status': {
         const relayColor = isFuelCut ? tok.crimson.text : tok.emerald.text;
-        const relayBorder = isFuelCut ? 'rgba(251, 113, 133, 0.45)' : 'rgba(52, 211, 153, 0.42)';
+        const relayBorder = isFuelCut ? tok.crimson.border : tok.emerald.border;
         const fuelSchedule = device?.attributes?.fuelSchedule;
         const scheduleNote =
           fuelSchedule?.enabled && fuelSchedule.cutTime && fuelSchedule.restoreTime
@@ -1518,7 +1518,7 @@ const SinotrackStatusCard = ({
                 className={classes.cellBadge}
                 style={{
                   color: satGood ? tok.accent.text : tok.amber.text,
-                  borderColor: satGood ? 'rgba(56, 189, 248, 0.42)' : 'rgba(251, 191, 36, 0.42)',
+                  borderColor: satGood ? tok.accent.border : tok.amber.border,
                 }}
               >
                 {satGood ? 'Locked' : 'Weak'}
@@ -1542,7 +1542,7 @@ const SinotrackStatusCard = ({
                 className={classes.cellBadge}
                 style={{
                   color: gsmStrong ? tok.emerald.text : tok.amber.text,
-                  borderColor: gsmStrong ? 'rgba(52, 211, 153, 0.42)' : 'rgba(251, 191, 36, 0.42)',
+                  borderColor: gsmStrong ? tok.emerald.border : tok.amber.border,
                 }}
               >
                 {gsmStrong ? 'Strong' : 'Fair'}
@@ -1566,7 +1566,7 @@ const SinotrackStatusCard = ({
                 className={classes.cellBadge}
                 style={{
                   color: tok.emerald.text,
-                  borderColor: 'rgba(52, 211, 153, 0.42)',
+                  borderColor: tok.emerald.border,
                 }}
               >
                 {batt != null && batt < 90 ? 'Backup' : 'Full'}
@@ -1685,7 +1685,7 @@ const SinotrackStatusCard = ({
                   onClick={handleCenterOnCar}
                   sx={{
                     color: followMode ? tok.accent.text : 'text.secondary',
-                    borderColor: followMode ? 'rgba(56, 189, 248, 0.5)' : undefined,
+                    borderColor: followMode ? tok.accent.border : undefined,
                   }}
                 >
                   <PlaceRoundedIcon sx={{ fontSize: 20 }} />
@@ -2157,10 +2157,12 @@ const SinotrackStatusCard = ({
           onClose={() => setAnchorEl(null)}
           anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
           transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-          PaperProps={{
-            sx: {
-              minWidth: 185,
-              mt: -0.5,
+          slotProps={{
+            paper: {
+              sx: {
+                minWidth: 185,
+                mt: -0.5,
+              },
             },
           }}
         >
