@@ -70,15 +70,15 @@ const hitArea = {
 };
 
 const formatDurationMs = (ms) => {
-  if (!ms || ms <= 0) return '0 m';
+  if (!ms || ms <= 0) return '0m';
   const totalMin = Math.max(1, Math.round(ms / 60000));
-  if (totalMin < 60) return `${totalMin} m`;
+  if (totalMin < 60) return `${totalMin}m`;
   const hr = Math.floor(totalMin / 60);
   const remMin = totalMin % 60;
-  if (hr < 24) return remMin > 0 ? `${hr} h ${remMin} m` : `${hr} h`;
+  if (hr < 24) return remMin > 0 ? `${hr}h ${remMin}m` : `${hr}h`;
   const days = Math.floor(hr / 24);
   const remHr = hr % 24;
-  return remHr > 0 ? `${days} d ${remHr} h` : `${days} d`;
+  return remHr > 0 ? `${days}d ${remHr}h` : `${days}d`;
 };
 
 const formatDateTimeShort = (iso) => {
@@ -1857,47 +1857,38 @@ const CombinedReportPage = () => {
                         }}
                       >
                         <Box
+                          component="span"
                           sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '14px',
                             minWidth: 0,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            fontSize: '0.7rem',
+                            fontWeight: 600,
+                            color: 'text.secondary',
+                            fontVariantNumeric: 'tabular-nums',
                           }}
                         >
-                          {[
-                            ['Drive', formatDurationMs(trip.duration)],
-                            ['Avg', `${avgSpd} ${spdUnitStr}`],
-                            ['Top', `${maxSpd} ${spdUnitStr}`],
-                          ].map(([label, value]) => (
-                            <Box
-                              key={label}
-                              sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}
-                            >
-                              <Box
-                                component="span"
-                                sx={{
-                                  fontSize: '0.58rem',
-                                  fontWeight: 600,
-                                  lineHeight: 1.2,
-                                  color: 'text.secondary',
-                                }}
-                              >
-                                {label}
-                              </Box>
-                              <Box
-                                component="span"
-                                sx={{
-                                  fontSize: '0.72rem',
-                                  fontWeight: 700,
-                                  lineHeight: 1.3,
-                                  fontVariantNumeric: 'tabular-nums',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {value}
-                              </Box>
-                            </Box>
-                          ))}
+                          <Box
+                            component="span"
+                            sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'text.primary' }}
+                          >
+                            {formatDurationMs(trip.duration)}
+                          </Box>
+                          {' · avg '}
+                          <Box
+                            component="span"
+                            sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'text.primary' }}
+                          >
+                            {avgSpd}
+                          </Box>
+                          {' · top '}
+                          <Box
+                            component="span"
+                            sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'text.primary' }}
+                          >
+                            {`${maxSpd} ${spdUnitStr}`}
+                          </Box>
                         </Box>
 
                         <Box
