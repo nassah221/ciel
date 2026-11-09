@@ -131,7 +131,6 @@ const NOTIFICATION_ITEMS = [
     type: 'alarm',
     alarmMatch: 'powerCut',
     rconfRequirement: 'POWER ALARM',
-    rconfLabel: 'Battery Cut',
     label: 'Battery Disconnected',
     desc: 'Alert if car battery is unplugged',
     attributes: { alarms: 'powerCut', uiKey: 'powerCut' },
@@ -149,7 +148,6 @@ const NOTIFICATION_ITEMS = [
     type: 'alarm',
     alarmMatch: 'vibration',
     rconfRequirement: 'SHAKE ALARM',
-    rconfLabel: 'Shock Sensor',
     label: 'Shock Alarm',
     desc: 'Alert if bumped while parked',
     attributes: { alarms: 'vibration,sos', uiKey: 'vibration' },
@@ -1108,7 +1106,7 @@ const SinotrackCommandPanel = ({
                         lineHeight: 1.3,
                       }}
                     >
-                      {hwOff ? `Turn on ${item.rconfLabel} in Tracker Control first` : item.desc}
+                      {hwOff ? 'Hardware control disabled' : item.desc}
                     </Typography>
                   </Box>
 
@@ -1726,21 +1724,13 @@ const SinotrackCommandPanel = ({
                 <Typography sx={{ fontSize: '0.75rem', fontWeight: 700 }}>
                   Driving Interval
                 </Typography>
-                <Box
-                  sx={{
-                    px: 1,
-                    py: '1px',
-                    borderRadius: 999,
-                    border: `1px solid ${activeTime1Num ? tok.accent.border : tok.neutral.border}`,
-                    fontSize: '0.66rem',
-                    fontWeight: 700,
-                    fontVariantNumeric: 'tabular-nums',
-                    backgroundColor: activeTime1Num ? tok.accent.soft : tok.neutral.soft,
-                    color: activeTime1Num ? tok.accent.text : 'text.secondary',
-                  }}
-                >
-                  {activeTime1Num ? `Active: ${activeTime1Num} s` : 'Not synced'}
-                </Box>
+                {activeTime1Num ? null : (
+                  <Typography
+                    sx={{ fontSize: '0.66rem', fontWeight: 700, color: 'text.secondary' }}
+                  >
+                    Not synced
+                  </Typography>
+                )}
               </Box>
 
               <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
@@ -1872,21 +1862,13 @@ const SinotrackCommandPanel = ({
                 <Typography sx={{ fontSize: '0.75rem', fontWeight: 700 }}>
                   Parked Interval
                 </Typography>
-                <Box
-                  sx={{
-                    px: 1,
-                    py: '1px',
-                    borderRadius: 999,
-                    border: `1px solid ${activeTime2Num ? tok.accent.border : tok.neutral.border}`,
-                    fontSize: '0.66rem',
-                    fontWeight: 700,
-                    fontVariantNumeric: 'tabular-nums',
-                    backgroundColor: activeTime2Num ? tok.accent.soft : tok.neutral.soft,
-                    color: activeTime2Num ? tok.accent.text : 'text.secondary',
-                  }}
-                >
-                  {activeTime2Num ? `Active: ${activeTime2Num} s` : 'Not synced'}
-                </Box>
+                {activeTime2Num ? null : (
+                  <Typography
+                    sx={{ fontSize: '0.66rem', fontWeight: 700, color: 'text.secondary' }}
+                  >
+                    Not synced
+                  </Typography>
+                )}
               </Box>
 
               <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
@@ -2029,7 +2011,6 @@ const SinotrackCommandPanel = ({
               { slot: 2, title: 'Secondary Admin' },
               { slot: 3, title: 'SOS Alert Number' },
             ].map(({ slot, title }, idx) => {
-              const boundVal = config?.[`U${slot}`] || '';
               return (
                 <Box
                   key={slot}
@@ -2051,21 +2032,6 @@ const SinotrackCommandPanel = ({
                     }}
                   >
                     <Typography sx={{ fontSize: '0.75rem', fontWeight: 700 }}>{title}</Typography>
-                    <Box
-                      sx={{
-                        px: 1,
-                        py: '1px',
-                        borderRadius: 999,
-                        border: `1px solid ${boundVal ? tok.emerald.border : tok.neutral.border}`,
-                        fontSize: '0.66rem',
-                        fontWeight: 700,
-                        fontVariantNumeric: 'tabular-nums',
-                        backgroundColor: boundVal ? tok.emerald.soft : tok.neutral.soft,
-                        color: boundVal ? tok.emerald.text : 'text.secondary',
-                      }}
-                    >
-                      {boundVal ? `Current: ${boundVal}` : 'Empty'}
-                    </Box>
                   </Box>
 
                   <Box
@@ -2083,7 +2049,7 @@ const SinotrackCommandPanel = ({
                   >
                     <TextField
                       size="small"
-                      placeholder="Enter phone number as-is"
+                      placeholder="Phone number"
                       value={phones[slot]}
                       onChange={(e) => setPhones((prev) => ({ ...prev, [slot]: e.target.value }))}
                       slotProps={{
