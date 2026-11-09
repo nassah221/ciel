@@ -23,14 +23,12 @@ import { devicesActions } from '../store';
 import {
   formatAgeShort,
   formatAlarm,
-  formatBoolean,
   formatPercentage,
   formatStatus,
 } from '../common/util/formatter';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { mapIconKey, mapIcons } from '../map/core/preloadImages';
 import { useAdministrator } from '../common/util/permissions';
-import EngineIcon from '../resources/images/data/engine.svg?react';
 import { useAttributePreference } from '../common/util/preferences';
 import GeofencesValue from '../common/components/GeofencesValue';
 import DriverValue from '../common/components/DriverValue';
@@ -208,22 +206,24 @@ const DeviceRow = ({ devices, index, style }) => {
               <Tooltip title={`${t('eventAlarm')}: ${formatAlarm(position.attributes.alarm, t)}`}>
                 <IconButton
                   size="small"
-                  sx={{ width: 34, height: 34, borderRadius: '8px', color: 'error.main' }}
+                  sx={{
+                    position: 'relative',
+                    width: 28,
+                    height: 28,
+                    borderRadius: '8px',
+                    color: 'error.main',
+                    '&::after': {
+                      content: '""',
+                      position: 'absolute',
+                      top: '50%',
+                      left: '50%',
+                      transform: 'translate(-50%, -50%)',
+                      width: 44,
+                      height: 44,
+                    },
+                  }}
                 >
                   <ErrorIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </Tooltip>
-            )}
-            {position.attributes.hasOwnProperty('ignition') && (
-              <Tooltip
-                title={`${t('positionIgnition')}: ${formatBoolean(position.attributes.ignition, t)}`}
-              >
-                <IconButton size="small" sx={{ width: 34, height: 34, borderRadius: '8px' }}>
-                  {position.attributes.ignition ? (
-                    <EngineIcon width={18} height={18} className={classes.success} />
-                  ) : (
-                    <EngineIcon width={18} height={18} className={classes.neutral} />
-                  )}
                 </IconButton>
               </Tooltip>
             )}
@@ -254,7 +254,24 @@ const DeviceRow = ({ devices, index, style }) => {
               <Tooltip
                 title={`${t('positionBatteryLevel')}: ${formatPercentage(position.attributes.batteryLevel)}`}
               >
-                <IconButton size="small" sx={{ width: 34, height: 34, borderRadius: '8px' }}>
+                <IconButton
+                  size="small"
+                  sx={{
+                    position: 'relative',
+                    width: 28,
+                    height: 28,
+                    borderRadius: '8px',
+                    '&::after': {
+                      content: '""',
+                      position: 'absolute',
+                      top: '50%',
+                      left: '50%',
+                      transform: 'translate(-50%, -50%)',
+                      width: 44,
+                      height: 44,
+                    },
+                  }}
+                >
                   {(position.attributes.batteryLevel > 70 &&
                     (position.attributes.charge ? (
                       <BatteryChargingFullIcon sx={{ fontSize: 18 }} className={classes.success} />
