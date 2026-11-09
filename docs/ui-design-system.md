@@ -101,6 +101,11 @@ leaving crescent-shaped dead spaces at each end of the container.
 chip then hovers over the control instead of reading with the label it qualifies. Chips go
 in-line after their label (`TIME1`, `TIME2`, `Tracker Timezone`, hardware switches).
 
+Scope: that in-line rule governs **header-bound readback chips** — a chip that qualifies a card title
+or a setting's label. **List-row state pills** (`Current`, `Active`, `Disabled`, `ON` / `OFF`,
+`Hardware off`, `Saved`) follow Law 12 instead: they lead the row in a shared badge column. Never mix
+the two — a header chip does not move into a column, and a row pill never floats right.
+
 #### 2. Visual Proportions vs. Touch Target Separation
 
 **Ban:** never satisfy the `44×44px` touch-target rule by setting `minHeight: 44px` directly on
@@ -149,7 +154,7 @@ mode"_ — the subtitle restates the label instead of explaining the behavior.
 
 - **Title:** a concise **2–3 word noun phrase** — `Auto Night Map`.
 - **Subtitle:** a single plain-English clause describing the behavior — `Switch the map to dark
-  tiles when dark mode is on`.
+tiles when dark mode is on`.
 - **Single primary solid CTA per view/card:** Account exposes one visible solid cyan `+ Add Driver`
   action; per-driver password forms expand on row tap. Status Card keeps `Navigate` as its sole solid
   cyan CTA, while `Restore` uses semantic emerald.
@@ -262,6 +267,28 @@ otherwise the concise toast.
 - **Copy:** push digests follow Law 10 — plain English, no emojis, no raw payloads, no raw alarm
   keys or protocol codes (`Fuel Cut`, not `🛑 Fuel Cut Engaged`; `Security Alert`, not
   `Security Alert (vibration)`).
+
+#### 12. State-Badge Column (`[VISUAL-LANG:BADGE-COLUMN]`)
+
+**One left edge for every state pill.** In a Settings list card, the semantic state pill (`Current`,
+`Active`, `Disabled`, `ON` / `OFF`, `Hardware off`) is the **first element of the row**, at the card's
+content edge — so every pill in a card starts at the same `x` and the label column starts at a second,
+equally shared `x`.
+
+```js
+// row:  [pill 64px]  [label + meta]  [control]
+pillColumn: { display: 'flex', alignItems: 'center', minWidth: 64, flexShrink: 0 },
+row:        { display: 'grid', gridTemplateColumns: 'auto 1fr auto', alignItems: 'center', gap: 12 },
+```
+
+- Pill keeps the shared spec: `borderRadius: 999`, `1px 8px` padding, `0.66rem`, `fontWeight: 700`,
+  `tok.<tone>.soft` fill + `tok.<tone>.border` border + `tok.<tone>.text` label.
+- **Ban:** a state chip floated to the row tail, `justifyContent: 'space-between'`-pushed, or centered —
+  and any second marker (7px status dot, platform icon) that repeats what the pill already says.
+- **Ban:** a chip whose left edge moves with the label's length (`ON` after `Engine Started` but at a
+  different `x` after `Speed Limit`). Rows must line up as a column, not as an inline text flow.
+- Header-bound chips (`Synced 2h ago`, `Current: UTC+5`, `Active: 30s`) stay **inline after the card
+  title** per Law 9 — they qualify the card, not a list row.
 
 ## 2. Lively GPU-Composited Animations & Touch Physics
 

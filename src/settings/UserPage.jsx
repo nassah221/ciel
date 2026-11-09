@@ -24,8 +24,6 @@ import {
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMoreRounded';
 import ExpandLessRoundedIcon from '@mui/icons-material/ExpandLessRounded';
-import SmartphoneRoundedIcon from '@mui/icons-material/SmartphoneRounded';
-import LaptopMacRoundedIcon from '@mui/icons-material/LaptopMacRounded';
 import DevicesRoundedIcon from '@mui/icons-material/DevicesRounded';
 import GroupRoundedIcon from '@mui/icons-material/GroupRounded';
 import PersonRoundedIcon from '@mui/icons-material/PersonRounded';
@@ -210,27 +208,20 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
               display: 'flex',
               alignItems: 'center',
               gap: 10,
-              paddingTop: index === 0 ? 0 : 10,
+              paddingTop: index === 0 ? 0 : 12,
               borderTop: index === 0 ? 'none' : `1px solid ${tok.hairline}`,
             }}
           >
             <div
               style={{
                 flexShrink: 0,
-                width: 36,
-                height: 36,
-                borderRadius: '10px',
-                display: 'grid',
-                placeItems: 'center',
-                backgroundColor: tok.surface.well,
-                color: tok.text.secondary,
+                minWidth: 64,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-start',
               }}
             >
-              {session.isMobile !== false ? (
-                <SmartphoneRoundedIcon style={{ fontSize: 20 }} />
-              ) : (
-                <LaptopMacRoundedIcon style={{ fontSize: 20 }} />
-              )}
+              {isCurrent && <span style={statusPillStyle(tok, 'active')}>Current</span>}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               {renamingId === session.id ? (
@@ -280,7 +271,6 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                   >
                     <EditRoundedIcon style={{ fontSize: 14 }} />
                   </IconButton>
-                  {isCurrent && <span style={statusPillStyle(tok, 'active')}>Current</span>}
                 </div>
               )}
               <div
@@ -575,15 +565,19 @@ const SharedDriversCard = ({ user }) => {
                 minWidth: 0,
               }}
             >
-              <span
+              <div
                 style={{
                   flexShrink: 0,
-                  width: 7,
-                  height: 7,
-                  borderRadius: '50%',
-                  backgroundColor: driver.disabled ? tok.neutral.solid : tok.emerald.solid,
+                  minWidth: 64,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-start',
                 }}
-              />
+              >
+                <span style={statusPillStyle(tok, driver.disabled ? 'paused' : 'active')}>
+                  {driver.disabled ? 'Disabled' : 'Active'}
+                </span>
+              </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div
                   style={{
@@ -610,9 +604,6 @@ const SharedDriversCard = ({ user }) => {
                   {driver.email} · {allowCommands ? 'Fuel Cut' : 'View Only'}
                 </div>
               </div>
-              <span style={statusPillStyle(tok, driver.disabled ? 'paused' : 'active')}>
-                {driver.disabled ? 'Disabled' : 'Active'}
-              </span>
               {isExpanded ? (
                 <ExpandLessRoundedIcon style={{ fontSize: 18, color: tok.text.secondary }} />
               ) : (

@@ -70,7 +70,7 @@ const useStyles = makeStyles()((theme) => {
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
-      padding: theme.spacing(1.3, 2),
+      padding: theme.spacing(1.5, 2),
       borderBottom: `1px solid ${theme.tokens.hairline}`,
       gap: theme.spacing(1.5),
       '&:last-child': {
@@ -226,7 +226,7 @@ const PositionPage = () => {
       <div className={classes.content}>
         {item && (
           <Container maxWidth="sm">
-            <Paper elevation={0} className={classes.card} sx={{ p: 2.25 }}>
+            <Paper elevation={0} className={classes.card} sx={{ p: 1.75 }}>
               <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, mb: 1 }}>
                 <PlaceRoundedIcon sx={{ fontSize: 20, color: 'primary.main', mt: 0.15 }} />
                 <Box>

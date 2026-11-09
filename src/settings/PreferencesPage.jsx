@@ -19,6 +19,7 @@ import {
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMoreRounded';
 import CachedIcon from '@mui/icons-material/CachedRounded';
+import DisplaySettingsRoundedIcon from '@mui/icons-material/DisplaySettingsRounded';
 import ContentCopyIcon from '@mui/icons-material/ContentCopyRounded';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import PageLayout from '../common/components/PageLayout';
@@ -303,26 +304,25 @@ const PreferencesPage = () => {
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 12,
-            padding: '14px 16px',
+            padding: '14px',
             borderRadius: 16,
             border: `1px solid ${tok.hairlineStrong}`,
             backgroundColor: tok.accent.soft,
           }}
         >
-          <div>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <DisplaySettingsRoundedIcon style={{ fontSize: 17, color: tok.accent.text }} />
+            <span style={{ fontSize: '0.82rem', fontWeight: 800, color: tok.text.primary }}>
               Interface
-            </Typography>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+            </span>
             <Typography
               variant="caption"
               aria-live="polite"
               sx={{
-                mr: 1,
                 px: 1,
                 py: 0.25,
                 borderRadius: 999,
+                fontSize: '0.66rem',
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
                 backgroundColor: tok.emerald.soft,
@@ -334,6 +334,8 @@ const PreferencesPage = () => {
             >
               {t('sharedSaved')}
             </Typography>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
             <Button
               disableElevation
               startIcon={<CachedIcon fontSize="small" />}

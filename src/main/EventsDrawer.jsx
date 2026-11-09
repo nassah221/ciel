@@ -8,6 +8,7 @@ import LocalParkingRounded from '@mui/icons-material/LocalParkingRounded';
 import SpeedRounded from '@mui/icons-material/SpeedRounded';
 import NotificationsActiveRounded from '@mui/icons-material/NotificationsActiveRounded';
 import SettingsRounded from '@mui/icons-material/SettingsRounded';
+import CloseRounded from '@mui/icons-material/CloseRounded';
 import { formatNotificationTitle, formatTime } from '../common/util/formatter';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { eventsActions } from '../store';
@@ -62,8 +63,14 @@ const EventsDrawer = ({ open, onClose }) => {
       anchor="right"
       open={open}
       onClose={onClose}
-      PaperProps={{
-        sx: { backgroundColor: tok.surface.page, width: theme.dimensions.eventsDrawerWidth },
+      slotProps={{
+        paper: {
+          sx: {
+            backgroundColor: tok.surface.page,
+            width: `min(${theme.dimensions.eventsDrawerWidth}, 88vw)`,
+            height: '100%',
+          },
+        },
       }}
     >
       <Box
@@ -74,6 +81,7 @@ const EventsDrawer = ({ open, onClose }) => {
           px: 2,
           py: 1.5,
           borderBottom: `1px solid ${tok.hairline}`,
+          flexShrink: 0,
         }}
       >
         <Typography
@@ -86,84 +94,120 @@ const EventsDrawer = ({ open, onClose }) => {
         >
           {t('reportEvents')}
         </Typography>
+        {events.length > 0 && (
+          <IconButton
+            size="small"
+            aria-label="Clear all events"
+            onClick={() => dispatch(eventsActions.deleteAll())}
+            sx={{ width: 32, height: 32, borderRadius: '10px', color: tok.crimson.text }}
+          >
+            <DeleteOutlineRounded sx={{ fontSize: 18 }} />
+          </IconButton>
+        )}
         <IconButton
           size="small"
-          onClick={() => dispatch(eventsActions.deleteAll())}
-          sx={{ width: 32, height: 32, borderRadius: '10px', color: tok.crimson.text }}
+          aria-label="Close events"
+          onClick={onClose}
+          sx={{ width: 32, height: 32, borderRadius: '10px', color: tok.text.secondary }}
         >
-          <DeleteOutlineRounded sx={{ fontSize: 18 }} />
+          <CloseRounded sx={{ fontSize: 18 }} />
         </IconButton>
       </Box>
-      <List sx={{ px: 1.5, py: 1.5 }} disablePadding>
-        {events.map((event) => (
-          <ListItemButton
-            key={event.id}
-            onClick={() => navigate(`/event/${event.id}`)}
-            disabled={!event.id}
-            sx={{
-              gap: 1.25,
-              p: '10px 12px',
-              mb: 1,
-              borderRadius: '12px',
-              backgroundColor: tok.surface.deck,
-              border: `1px solid ${tok.hairline}`,
-              alignItems: 'center',
-              '&.Mui-disabled': { opacity: 0.6 },
-            }}
-          >
-            <Box
+      {events.length === 0 ? (
+        <Box
+          sx={{
+            flexGrow: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 1,
+            px: 3,
+            pb: 8,
+            textAlign: 'center',
+          }}
+        >
+          <NotificationsNoneRounded sx={{ fontSize: 28, color: tok.neutral.text }} />
+          <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: 'text.primary' }}>
+            No events yet
+          </Typography>
+          <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
+            Vehicle alerts appear here as they happen.
+          </Typography>
+        </Box>
+      ) : (
+        <List sx={{ px: 2, py: 1.5 }} disablePadding>
+          {events.map((event) => (
+            <ListItemButton
+              key={event.id}
+              onClick={() => navigate(`/event/${event.id}`)}
+              disabled={!event.id}
               sx={{
-                width: 32,
-                height: 32,
-                borderRadius: '8px',
-                backgroundColor: tok.surface.well,
-                color: tok.accent.text,
-                display: 'flex',
+                gap: 1.25,
+                p: '10px 12px',
+                mb: 1,
+                borderRadius: '12px',
+                backgroundColor: tok.surface.deck,
+                border: `1px solid ${tok.hairline}`,
                 alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
+                '&.Mui-disabled': { opacity: 0.6 },
+                '&:last-of-type': { mb: 0 },
               }}
             >
-              {renderEventIcon(event)}
-            </Box>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography
+              <Box
                 sx={{
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  color: 'text.primary',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
+                  width: 32,
+                  height: 32,
+                  borderRadius: '8px',
+                  backgroundColor: tok.surface.well,
+                  color: tok.accent.text,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
                 }}
               >
-                {`${devices[event.deviceId]?.name || 'Vehicle'} · ${formatType(event)}`}
-              </Typography>
-              <Typography
-                sx={{
-                  fontSize: '0.68rem',
-                  fontWeight: 600,
-                  color: 'text.secondary',
-                  fontVariantNumeric: 'tabular-nums',
+                {renderEventIcon(event)}
+              </Box>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography
+                  sx={{
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: 'text.primary',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {`${devices[event.deviceId]?.name || 'Vehicle'} · ${formatType(event)}`}
+                </Typography>
+                <Typography
+                  sx={{
+                    fontSize: '0.68rem',
+                    fontWeight: 600,
+                    color: 'text.secondary',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {formatTime(event.eventTime, 'seconds')}
+                </Typography>
+              </Box>
+              <IconButton
+                size="small"
+                aria-label={t('sharedRemove')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dispatch(eventsActions.delete(event));
                 }}
+                sx={{ width: 28, height: 28, borderRadius: '8px', color: 'text.secondary' }}
               >
-                {formatTime(event.eventTime, 'seconds')}
-              </Typography>
-            </Box>
-            <IconButton
-              size="small"
-              aria-label={t('sharedRemove')}
-              onClick={(e) => {
-                e.stopPropagation();
-                dispatch(eventsActions.delete(event));
-              }}
-              sx={{ width: 28, height: 28, borderRadius: '8px', color: 'text.secondary' }}
-            >
-              <DeleteOutlineRounded sx={{ fontSize: 16 }} />
-            </IconButton>
-          </ListItemButton>
-        ))}
-      </List>
+                <DeleteOutlineRounded sx={{ fontSize: 16 }} />
+              </IconButton>
+            </ListItemButton>
+          ))}
+        </List>
+      )}
     </Drawer>
   );
 };
