@@ -1856,25 +1856,49 @@ const CombinedReportPage = () => {
                           borderTop: `1px solid ${hairline}`,
                         }}
                       >
-                        <Typography
+                        <Box
                           sx={{
-                            fontSize: '0.66rem',
-                            fontWeight: 600,
-                            color: 'text.secondary',
-                            fontVariantNumeric: 'tabular-nums',
-                            minWidth: 0,
                             display: 'flex',
-                            flexWrap: 'wrap',
-                            columnGap: '10px',
+                            alignItems: 'center',
+                            gap: '14px',
+                            minWidth: 0,
                           }}
                         >
-                          <span style={{ whiteSpace: 'nowrap' }}>
-                            {formatDurationMs(trip.duration)} drive
-                          </span>
-                          <span style={{ whiteSpace: 'nowrap' }}>
-                            Avg {avgSpd} {spdUnitStr} · Top {maxSpd} {spdUnitStr}
-                          </span>
-                        </Typography>
+                          {[
+                            ['Drive', formatDurationMs(trip.duration)],
+                            ['Avg', `${avgSpd} ${spdUnitStr}`],
+                            ['Top', `${maxSpd} ${spdUnitStr}`],
+                          ].map(([label, value]) => (
+                            <Box
+                              key={label}
+                              sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}
+                            >
+                              <Box
+                                component="span"
+                                sx={{
+                                  fontSize: '0.58rem',
+                                  fontWeight: 600,
+                                  lineHeight: 1.2,
+                                  color: 'text.secondary',
+                                }}
+                              >
+                                {label}
+                              </Box>
+                              <Box
+                                component="span"
+                                sx={{
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  lineHeight: 1.3,
+                                  fontVariantNumeric: 'tabular-nums',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {value}
+                              </Box>
+                            </Box>
+                          ))}
+                        </Box>
 
                         <Box
                           component="button"
