@@ -24,6 +24,8 @@ import {
   useTheme,
 } from '@mui/material';
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import LaptopMacRoundedIcon from '@mui/icons-material/LaptopMacRounded';
+import SmartphoneRoundedIcon from '@mui/icons-material/SmartphoneRounded';
 import ExpandLessRoundedIcon from '@mui/icons-material/ExpandLessRounded';
 import DevicesRoundedIcon from '@mui/icons-material/DevicesRounded';
 import GroupRoundedIcon from '@mui/icons-material/GroupRounded';
@@ -230,7 +232,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
               display: 'flex',
               alignItems: 'center',
               gap: 10,
-              paddingTop: index === 0 ? 0 : 12,
+              paddingTop: index === 0 ? 0 : 8,
               borderTop: index === 0 ? 'none' : `1px solid ${tok.hairline}`,
             }}
           >
@@ -243,7 +245,15 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                 justifyContent: 'flex-start',
               }}
             >
-              {isCurrent && <span style={statusPillStyle(tok, 'active')}>Current</span>}
+              {isCurrent ? (
+                <span style={statusPillStyle(tok, 'active')}>Current</span>
+              ) : /web browser|mac|windows|linux/i.test(
+                  `${platformLabel} ${session.label || ''}`,
+                ) ? (
+                <LaptopMacRoundedIcon style={{ fontSize: 20, color: tok.text.secondary }} />
+              ) : (
+                <SmartphoneRoundedIcon style={{ fontSize: 20, color: tok.text.secondary }} />
+              )}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               {renamingId === session.id ? (

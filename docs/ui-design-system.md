@@ -270,10 +270,17 @@ otherwise the concise toast.
 
 #### 12. State-Badge Column (`[VISUAL-LANG:BADGE-COLUMN]`)
 
-**One left edge for every state pill.** In a Settings list card, the semantic state pill (`Current`,
-`Active`, `Disabled`, `ON` / `OFF`, `Hardware off`) is the **first element of the row**, at the card's
+**One state signal per row.** A row states its condition exactly once. If the row carries a live
+control — a `Switch`, a checkbox, a toggle — the **control is the state**; a `ON` / `OFF` / `Disabled`
+pill beside it is banned as redundancy. A disabled control plus a plain-English reason in the row's
+description (`Turn on Shock Sensor in Tracker Control first`) is the whole message; do not dim the
+row's text to make the point.
+
+**Rows without a control** (linked devices, shared drivers) state their condition with a semantic pill
+(`Current`, `Active`, `Disabled`), and that pill is the **first element of the row** at the card's
 content edge — so every pill in a card starts at the same `x` and the label column starts at a second,
-equally shared `x`.
+equally shared `x`. Where a row has no pill of its own, that leading column carries the row's role
+icon (phone / laptop / vehicle) rather than sitting empty.
 
 ```js
 // row:  [pill 64px]  [label + meta]  [control]

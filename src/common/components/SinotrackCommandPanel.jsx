@@ -1059,54 +1059,14 @@ const SinotrackCommandPanel = ({
                   key={item.key}
                   sx={{
                     display: 'grid',
-                    gridTemplateColumns: 'auto 1fr auto',
+                    gridTemplateColumns: 'minmax(0, 1fr) auto',
                     alignItems: 'center',
                     gap: 1.5,
                     px: 1.75,
                     py: 1,
                     borderTop: index > 0 ? `1px solid ${hairline}` : 'none',
-                    opacity: hwOff ? 0.5 : 1,
-                    transition: `opacity ${fast}ms ${ease}`,
                   }}
                 >
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'flex-start',
-                      minWidth: 64,
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        px: 1,
-                        py: '1px',
-                        borderRadius: 999,
-                        border: `1px solid ${
-                          hwOff
-                            ? tok.amber.border
-                            : effectiveOn
-                              ? tok.emerald.border
-                              : tok.neutral.border
-                        }`,
-                        fontSize: '0.66rem',
-                        fontWeight: 700,
-                        backgroundColor: hwOff
-                          ? tok.amber.soft
-                          : effectiveOn
-                            ? tok.emerald.soft
-                            : tok.neutral.soft,
-                        color: hwOff
-                          ? tok.amber.text
-                          : effectiveOn
-                            ? tok.emerald.text
-                            : 'text.secondary',
-                      }}
-                    >
-                      {hwOff ? 'Hardware off' : effectiveOn ? 'ON' : 'OFF'}
-                    </Box>
-                  </Box>
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }}>
                       {item.label}
@@ -1166,23 +1126,25 @@ const SinotrackCommandPanel = ({
                   Speed Limit Alert
                 </Typography>
               </Box>
-              <Box
-                sx={{
-                  px: 1,
-                  py: '1px',
-                  borderRadius: 999,
-                  border: `1px solid ${
-                    currentSpeedKmh > 0 ? tok.accent.border : tok.neutral.border
-                  }`,
-                  fontSize: '0.66rem',
-                  fontWeight: 700,
-                  fontVariantNumeric: 'tabular-nums',
-                  backgroundColor: currentSpeedKmh > 0 ? tok.accent.soft : tok.neutral.soft,
-                  color: currentSpeedKmh > 0 ? tok.accent.text : 'text.secondary',
-                }}
-              >
-                {currentSpeedKmh > 0 ? `Active: ${currentSpeedKmh} km/h` : 'Disabled'}
-              </Box>
+              {/* The preset row below already states the value; the header chip
+                  only appears when it adds information (the bound limit). */}
+              {currentSpeedKmh > 0 && (
+                <Box
+                  sx={{
+                    px: 1,
+                    py: '1px',
+                    borderRadius: 999,
+                    border: `1px solid ${tok.accent.border}`,
+                    fontSize: '0.66rem',
+                    fontWeight: 700,
+                    fontVariantNumeric: 'tabular-nums',
+                    backgroundColor: tok.accent.soft,
+                    color: tok.accent.text,
+                  }}
+                >
+                  {`Active: ${currentSpeedKmh} km/h`}
+                </Box>
+              )}
             </Box>
 
             <Box
@@ -1622,38 +1584,13 @@ const SinotrackCommandPanel = ({
                   key={hw.rconfKey}
                   sx={{
                     display: 'grid',
-                    gridTemplateColumns: 'auto 1fr auto',
+                    gridTemplateColumns: 'minmax(0, 1fr) auto',
                     alignItems: 'center',
                     gap: 1.5,
                     pt: idx > 0 ? 1 : 0,
                     borderTop: idx > 0 ? `1px solid ${hairline}` : 'none',
                   }}
                 >
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'flex-start',
-                      minWidth: 64,
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        px: 1,
-                        py: '1px',
-                        borderRadius: 999,
-                        border: `1px solid ${isOn ? tok.emerald.border : tok.neutral.border}`,
-                        fontSize: '0.66rem',
-                        fontWeight: 700,
-                        fontVariantNumeric: 'tabular-nums',
-                        backgroundColor: isOn ? tok.emerald.soft : tok.neutral.soft,
-                        color: isOn ? tok.emerald.text : 'text.secondary',
-                      }}
-                    >
-                      {!isKnown ? 'Unsynced' : isOn ? 'ON' : 'OFF'}
-                    </Box>
-                  </Box>
                   <Box sx={{ minWidth: 0, flex: 1 }}>
                     <Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }}>{hw.label}</Typography>
                     <Typography
@@ -1664,7 +1601,7 @@ const SinotrackCommandPanel = ({
                         lineHeight: 1.3,
                       }}
                     >
-                      {hw.desc}
+                      {!isKnown ? 'Waiting for tracker settings — sync to refresh' : hw.desc}
                     </Typography>
                   </Box>
 
