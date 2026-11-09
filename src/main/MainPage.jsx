@@ -67,22 +67,14 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
     header: {
       pointerEvents: 'auto',
       zIndex: 6,
-      transition: `background-color 240ms ${EASE}, border-color 240ms ${EASE}`,
+      position: 'relative',
+      isolation: 'isolate',
+      backgroundColor: 'transparent',
       [theme.breakpoints.up('md')]: devicesOpen
-        ? {
-            borderBottom: `1px solid ${theme.palette.divider}`,
-            backgroundColor: theme.palette.background.paper,
-          }
-        : {
-            backgroundColor: 'transparent',
-            border: 'none',
-            boxShadow: 'none',
-          },
+        ? { borderBottom: `1px solid ${theme.palette.divider}` }
+        : { border: 'none', boxShadow: 'none' },
       [theme.breakpoints.down('md')]: devicesOpen
-        ? {
-            borderBottom: `1px solid ${theme.palette.divider}`,
-            backgroundColor: theme.palette.background.paper,
-          }
+        ? { borderBottom: `1px solid ${theme.palette.divider}` }
         : {
             position: 'fixed',
             top: theme.spacing(0.5),
@@ -90,8 +82,19 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
             right: 0,
             border: 'none',
             boxShadow: 'none',
-            backgroundColor: 'transparent',
           },
+    },
+    // The paper fill fades on its own layer. Transitioning `background-color`
+    // on the header itself makes Chromium repaint a 1px white seam across the
+    // viewport for a frame while the vehicle list opens.
+    headerBg: {
+      position: 'absolute',
+      inset: 0,
+      zIndex: -1,
+      pointerEvents: 'none',
+      backgroundColor: theme.palette.background.paper,
+      opacity: devicesOpen ? 1 : 0,
+      transition: `opacity 240ms ${EASE}`,
     },
     footer: {
       pointerEvents: devicesOpen ? 'auto' : 'none',
@@ -215,7 +218,13 @@ const MainPage = () => {
         </Suspense>
       )}
       <div className={classes.sidebar}>
-        <Paper square={devicesOpen || desktop} elevation={0} className={classes.header}>
+        <Paper
+          square={devicesOpen || desktop}
+          elevation={0}
+          className={classes.header}
+          style={{ backgroundColor: 'transparent' }}
+        >
+          <div className={classes.headerBg} />
           <MainToolbar
             filteredDevices={filteredDevices}
             devicesOpen={devicesOpen}
