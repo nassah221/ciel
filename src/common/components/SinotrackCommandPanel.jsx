@@ -1068,9 +1068,38 @@ const SinotrackCommandPanel = ({
                   }}
                 >
                   <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }}>
-                      {item.label}
-                    </Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                      <Typography
+                        sx={{
+                          fontWeight: 700,
+                          fontSize: '0.8rem',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {item.label}
+                      </Typography>
+                      {hwOff && (
+                        <Box
+                          sx={{
+                            flexShrink: 0,
+                            px: '6px',
+                            py: '1px',
+                            borderRadius: '999px',
+                            border: `1px solid ${tok.amber.border}`,
+                            backgroundColor: tok.amber.soft,
+                            color: tok.amber.text,
+                            fontSize: '0.66rem',
+                            fontWeight: 700,
+                            lineHeight: 1.4,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          Disabled
+                        </Box>
+                      )}
+                    </Box>
                     <Typography
                       sx={{
                         fontSize: '0.72rem',
@@ -1592,7 +1621,38 @@ const SinotrackCommandPanel = ({
                   }}
                 >
                   <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography sx={{ fontWeight: 700, fontSize: '0.8rem' }}>{hw.label}</Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                      <Typography
+                        sx={{
+                          fontWeight: 700,
+                          fontSize: '0.8rem',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {hw.label}
+                      </Typography>
+                      {!isKnown && (
+                        <Box
+                          sx={{
+                            flexShrink: 0,
+                            px: '6px',
+                            py: '1px',
+                            borderRadius: '999px',
+                            border: `1px solid ${tok.amber.border}`,
+                            backgroundColor: tok.amber.soft,
+                            color: tok.amber.text,
+                            fontSize: '0.66rem',
+                            fontWeight: 700,
+                            lineHeight: 1.4,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          Unsynced
+                        </Box>
+                      )}
+                    </Box>
                     <Typography
                       sx={{
                         fontSize: '0.72rem',
