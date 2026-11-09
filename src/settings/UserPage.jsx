@@ -5,6 +5,7 @@ import {
   AccordionSummary,
   AccordionDetails,
   Typography,
+  Box,
   FormControl,
   InputLabel,
   FormControlLabel,
@@ -22,7 +23,7 @@ import {
   Container,
   useTheme,
 } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMoreRounded';
+import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
 import ExpandLessRoundedIcon from '@mui/icons-material/ExpandLessRounded';
 import DevicesRoundedIcon from '@mui/icons-material/DevicesRounded';
 import GroupRoundedIcon from '@mui/icons-material/GroupRounded';
@@ -30,9 +31,10 @@ import PersonRoundedIcon from '@mui/icons-material/PersonRounded';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import PersonAddAlt1RoundedIcon from '@mui/icons-material/PersonAddAlt1Rounded';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
-import DeleteForeverIcon from '@mui/icons-material/DeleteForeverRounded';
-import CachedIcon from '@mui/icons-material/CachedRounded';
+import DeleteForeverRoundedIcon from '@mui/icons-material/DeleteForeverRounded';
+import CachedRoundedIcon from '@mui/icons-material/CachedRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
 import { nativePostMessage } from '../common/components/NativeInterface';
 import { useDispatch, useSelector } from 'react-redux';
 import EditItemView from './components/EditItemView';
@@ -102,7 +104,7 @@ const cardHeaderStyle = {
 const cardTitleRowStyle = {
   display: 'flex',
   alignItems: 'center',
-  gap: 8,
+  gap: '8px',
   minWidth: 0,
 };
 
@@ -125,6 +127,26 @@ const statusPillStyle = (tok, tone) => ({
 });
 
 const driverHasCommands = (driver) => !driver.limitCommands && !driver.deviceReadonly;
+
+/**
+ * docs §2 — expand/collapse unfolds on the CSS Grid `0fr <-> 1fr` mechanism,
+ * never on height. The wrapper animates; the child clips.
+ */
+const disclosureOuterStyle = (tok, open) => ({
+  display: 'grid',
+  gridTemplateRows: open ? '1fr' : '0fr',
+  opacity: open ? 1 : 0,
+  transition: `grid-template-rows ${tok.motion.duration.slow}ms ${tok.motion.easing}, opacity ${tok.motion.duration.base}ms ${tok.motion.easing}`,
+  pointerEvents: open ? 'auto' : 'none',
+});
+
+const disclosureInnerStyle = {
+  overflow: 'hidden',
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
+};
 
 const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
   const tok = useTheme().tokens;
@@ -267,9 +289,9 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                       setRenamingId(session.id);
                       setRenameValue(session.label || '');
                     }}
-                    sx={{ ...touchTarget, p: 0.25, color: tok.text.secondary }}
+                    sx={{ ...touchTarget, p: 0.5, color: tok.text.secondary }}
                   >
-                    <EditRoundedIcon style={{ fontSize: 14 }} />
+                    <EditRoundedIcon style={{ fontSize: 16 }} />
                   </IconButton>
                 </div>
               )}
@@ -302,10 +324,12 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                   backgroundColor: tok.surface.raised,
                   border: `1px solid ${tok.hairline}`,
                   color: tok.text.secondary,
-                  '&:hover': { backgroundColor: tok.surface.hover },
+                  '@media (hover: hover)': {
+                    '&:hover': { backgroundColor: tok.surface.hover },
+                  },
                 }}
               >
-                <CloseRoundedIcon style={{ fontSize: 15 }} />
+                <CloseRoundedIcon style={{ fontSize: 16 }} />
               </IconButton>
             )}
           </div>
@@ -511,20 +535,22 @@ const SharedDriversCard = ({ user }) => {
           disableElevation
           size="small"
           onClick={() => setAddOpen(true)}
-          startIcon={<PersonAddAlt1RoundedIcon style={{ fontSize: 15 }} />}
+          startIcon={<PersonAddAlt1RoundedIcon style={{ fontSize: 16 }} />}
           sx={{
             ...touchTarget,
             flexShrink: 0,
             height: 30,
             minHeight: 30,
             px: 1.5,
-            borderRadius: 999,
+            borderRadius: '999px',
             backgroundColor: tok.accent.solid,
             color: tok.accent.onSolid,
             fontWeight: 700,
             fontSize: '0.75rem',
             whiteSpace: 'nowrap',
-            '&:hover': { backgroundColor: tok.accent.fill },
+            '@media (hover: hover)': {
+              '&:hover': { backgroundColor: tok.accent.fill },
+            },
           }}
         >
           Add Driver
@@ -560,7 +586,7 @@ const SharedDriversCard = ({ user }) => {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 8,
+                gap: '8px',
                 cursor: 'pointer',
                 minWidth: 0,
               }}
@@ -605,13 +631,13 @@ const SharedDriversCard = ({ user }) => {
                 </div>
               </div>
               {isExpanded ? (
-                <ExpandLessRoundedIcon style={{ fontSize: 18, color: tok.text.secondary }} />
+                <ExpandLessRoundedIcon style={{ fontSize: 16, color: tok.text.secondary }} />
               ) : (
-                <ExpandMoreIcon style={{ fontSize: 18, color: tok.text.secondary }} />
+                <ExpandMoreRoundedIcon style={{ fontSize: 16, color: tok.text.secondary }} />
               )}
             </div>
-            {isExpanded && (
-              <>
+            <div style={disclosureOuterStyle(tok, isExpanded)} inert={!isExpanded}>
+              <div style={disclosureInnerStyle}>
                 <div
                   style={{
                     display: 'flex',
@@ -696,7 +722,9 @@ const SharedDriversCard = ({ user }) => {
                       color: tok.accent.onSolid,
                       fontWeight: 700,
                       fontSize: '0.7rem',
-                      '&:hover': { backgroundColor: tok.accent.fill },
+                      '@media (hover: hover)': {
+                        '&:hover': { backgroundColor: tok.accent.fill },
+                      },
                       '&.Mui-disabled': {
                         backgroundColor: tok.accent.solid,
                         color: tok.accent.onSolid,
@@ -707,8 +735,8 @@ const SharedDriversCard = ({ user }) => {
                     Set Password
                   </Button>
                 </div>
-              </>
-            )}
+              </div>
+            </div>
           </div>
         );
       })}
@@ -717,7 +745,7 @@ const SharedDriversCard = ({ user }) => {
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 6,
+            gap: '8px',
             borderTop: `1px solid ${tok.hairline}`,
             paddingTop: 8,
             fontSize: '0.66rem',
@@ -838,14 +866,16 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
             height: 30,
             minHeight: 30,
             px: 1.5,
-            borderRadius: 999,
+            borderRadius: '999px',
             backgroundColor: tok.surface.well,
             border: `1px solid ${tok.hairlineStrong}`,
             color: tok.text.secondary,
             fontWeight: 700,
             fontSize: '0.75rem',
             whiteSpace: 'nowrap',
-            '&:hover': { backgroundColor: tok.surface.hover },
+            '@media (hover: hover)': {
+              '&:hover': { backgroundColor: tok.surface.hover },
+            },
           }}
         >
           Sign out
@@ -915,10 +945,10 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
                   setName(item.name || '');
                   setEditingName(true);
                 }}
-                sx={{ ...touchTarget, p: 0.25, color: tok.text.secondary }}
+                sx={{ ...touchTarget, p: 0.5, color: tok.text.secondary }}
                 aria-label="Edit name"
               >
-                <EditRoundedIcon style={{ fontSize: 14 }} />
+                <EditRoundedIcon style={{ fontSize: 16 }} />
               </IconButton>
             </div>
           )}
@@ -949,70 +979,74 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
           Change password
         </span>
         {showPasswordForm ? (
-          <ExpandLessRoundedIcon style={{ fontSize: 18, color: tok.text.secondary }} />
+          <ExpandLessRoundedIcon style={{ fontSize: 16, color: tok.text.secondary }} />
         ) : (
-          <ExpandMoreIcon style={{ fontSize: 18, color: tok.text.secondary }} />
+          <ExpandMoreRoundedIcon style={{ fontSize: 16, color: tok.text.secondary }} />
         )}
       </div>
-      {showPasswordForm && (
-        <div
-          style={{
-            height: 36,
-            borderRadius: '12px',
-            padding: '3px',
-            border: `1px solid ${tok.hairline}`,
-            backgroundColor: tok.surface.input,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px',
-          }}
-        >
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="New password"
+      <div style={disclosureOuterStyle(tok, showPasswordForm)} inert={!showPasswordForm}>
+        <div style={{ ...disclosureInnerStyle, gap: 0 }}>
+          <div
             style={{
-              flex: 1,
-              minWidth: 0,
-              height: 28,
-              borderRadius: '8px',
-              border: 'none',
-              background: 'transparent',
-              color: tok.text.primary,
-              fontSize: 12,
-              padding: '0 6px',
-              outline: 'none',
-            }}
-          />
-          <Button
-            disableElevation
-            size="small"
-            disabled={busy || !password.trim()}
-            onClick={commitPassword}
-            sx={{
-              ...touchTarget,
-              flexShrink: 0,
-              height: 28,
-              minHeight: 28,
-              padding: '0 10px',
-              borderRadius: '8px',
-              backgroundColor: tok.accent.solid,
-              color: tok.accent.onSolid,
-              fontWeight: 700,
-              fontSize: '0.7rem',
-              '&:hover': { backgroundColor: tok.accent.fill },
-              '&.Mui-disabled': {
-                backgroundColor: tok.accent.solid,
-                color: tok.accent.onSolid,
-                opacity: 0.55,
-              },
+              height: 36,
+              borderRadius: '12px',
+              padding: '3px',
+              border: `1px solid ${tok.hairline}`,
+              backgroundColor: tok.surface.input,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
             }}
           >
-            Set Password
-          </Button>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="New password"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                height: 28,
+                borderRadius: '8px',
+                border: 'none',
+                background: 'transparent',
+                color: tok.text.primary,
+                fontSize: 12,
+                padding: '0 6px',
+                outline: 'none',
+              }}
+            />
+            <Button
+              disableElevation
+              size="small"
+              disabled={busy || !password.trim()}
+              onClick={commitPassword}
+              sx={{
+                ...touchTarget,
+                flexShrink: 0,
+                height: 28,
+                minHeight: 28,
+                padding: '0 10px',
+                borderRadius: '8px',
+                backgroundColor: tok.accent.solid,
+                color: tok.accent.onSolid,
+                fontWeight: 700,
+                fontSize: '0.7rem',
+                '@media (hover: hover)': {
+                  '&:hover': { backgroundColor: tok.accent.fill },
+                },
+                '&.Mui-disabled': {
+                  backgroundColor: tok.accent.solid,
+                  color: tok.accent.onSolid,
+                  opacity: 0.55,
+                },
+              }}
+            >
+              Set Password
+            </Button>
+          </div>
         </div>
-      )}
+      </div>
       {status && <div style={{ fontSize: '0.66rem', color: tok.emerald.text }}>{status}</div>}
     </div>
   );
@@ -1097,12 +1131,23 @@ const UserPage = () => {
             {sharedDriverCards}
             {registrationEnabled && !manager && (
               <Accordion>
-                <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                  <Typography variant="subtitle1" color="error">
-                    {t('userDeleteAccount')}
-                  </Typography>
+                <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    <DeleteForeverRoundedIcon
+                      sx={{ fontSize: 17, color: tok.crimson.text, flexShrink: 0 }}
+                    />
+                    <Typography
+                      variant="subtitle1"
+                      sx={{ fontSize: '0.82rem', fontWeight: 800, color: tok.crimson.text }}
+                    >
+                      {t('userDeleteAccount')}
+                    </Typography>
+                  </Box>
                 </AccordionSummary>
-                <AccordionDetails className={classes.details}>
+                <AccordionDetails
+                  className={classes.details}
+                  sx={{ px: '16px', pt: 0, pb: '16px' }}
+                >
                   <TextField
                     value={deleteEmail}
                     onChange={(e) => setDeleteEmail(e.target.value)}
@@ -1113,7 +1158,7 @@ const UserPage = () => {
                     variant="outlined"
                     color="error"
                     onClick={handleDelete}
-                    startIcon={<DeleteForeverIcon />}
+                    startIcon={<DeleteForeverRoundedIcon />}
                   >
                     {t('userDeleteAccount')}
                   </Button>
@@ -1177,7 +1222,7 @@ const UserPage = () => {
                   endAdornment={
                     <InputAdornment position="end">
                       <IconButton size="small" edge="end" onClick={handleGenerateTotp}>
-                        <CachedIcon fontSize="small" />
+                        <CachedRoundedIcon fontSize="small" />
                       </IconButton>
                       <IconButton
                         size="small"
@@ -1194,10 +1239,15 @@ const UserPage = () => {
           </div>
           {admin && (
             <Accordion>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1">{t('sharedPermissions')}</Typography>
+              <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <ShieldRoundedIcon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
+                  <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                    {t('sharedPermissions')}
+                  </Typography>
+                </Box>
               </AccordionSummary>
-              <AccordionDetails className={classes.details}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
                 <TextField
                   label={t('userExpirationTime')}
                   type="date"
@@ -1215,6 +1265,7 @@ const UserPage = () => {
                   onChange={(e) => setItem({ ...item, deviceLimit: Number(e.target.value) })}
                   label={t('userDeviceLimit')}
                   disabled={!admin}
+                  sx={{ '& .MuiInputBase-input': { fontVariantNumeric: 'tabular-nums' } }}
                 />
                 <TextField
                   type="number"
@@ -1222,6 +1273,7 @@ const UserPage = () => {
                   onChange={(e) => setItem({ ...item, userLimit: Number(e.target.value) })}
                   label={t('userUserLimit')}
                   disabled={!admin}
+                  sx={{ '& .MuiInputBase-input': { fontVariantNumeric: 'tabular-nums' } }}
                 />
                 <FormGroup>
                   <FormControlLabel

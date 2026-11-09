@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Table, TableHead, TableRow, TableCell, TableBody, IconButton } from '@mui/material';
-import GpsFixedIcon from '@mui/icons-material/GpsFixed';
-import LocationSearchingIcon from '@mui/icons-material/LocationSearching';
+import { Box, Table, TableHead, TableRow, TableCell, TableBody, IconButton } from '@mui/material';
+import GpsFixedRoundedIcon from '@mui/icons-material/GpsFixedRounded';
+import LocationSearchingRoundedIcon from '@mui/icons-material/LocationSearchingRounded';
 import { useSelector } from 'react-redux';
 import { useTheme } from '@mui/material/styles';
 import { formatAddress, formatTime } from '../common/util/formatter';
@@ -47,6 +47,7 @@ const EventReportPage = () => {
   const { classes } = useReportStyles();
   const t = useTranslation();
   const theme = useTheme();
+  const tok = theme.tokens;
 
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -252,87 +253,135 @@ const EventReportPage = () => {
           </>
         )}
         <div className={classes.containerMain}>
-          <div className={classes.header}>
-            <ReportFilter
-              onShow={onShow}
-              onExport={onExport}
-              onSchedule={onSchedule}
-              deviceType="multiple"
-              loading={loading}
-              formats={['xlsx']}
-            >
-              <div className={classes.filterItem}>
-                <SelectField
-                  multiple
-                  singleLine
-                  data={allEventTypes}
-                  value={eventTypes}
-                  allValue="allEvents"
-                  titleGetter={(it) => t(it.label)}
-                  onChange={(e) =>
-                    updateReportParams(searchParams, setSearchParams, 'eventType', e.target.value)
-                  }
-                  label={t('reportEventTypes')}
-                  fullWidth
-                />
-              </div>
-              {eventTypes[0] !== 'allEvents' && eventTypes.includes('alarm') && (
+          {/* Law 8: one 680px page column; the filter's own padding is the inset. */}
+          <Box
+            sx={{
+              maxWidth: 'var(--page-max-width, 680px)',
+              marginLeft: 'auto',
+              marginRight: 'auto',
+              paddingBottom: 'var(--page-pad-bottom, 24px)',
+              boxSizing: 'border-box',
+            }}
+          >
+            <div className={classes.header}>
+              <ReportFilter
+                onShow={onShow}
+                onExport={onExport}
+                onSchedule={onSchedule}
+                deviceType="multiple"
+                loading={loading}
+                formats={['xlsx']}
+              >
                 <div className={classes.filterItem}>
                   <SelectField
                     multiple
                     singleLine
-                    value={alarmTypes}
+                    data={allEventTypes}
+                    value={eventTypes}
+                    allValue="allEvents"
+                    titleGetter={(it) => t(it.label)}
                     onChange={(e) =>
-                      updateReportParams(searchParams, setSearchParams, 'alarmType', e.target.value)
+                      updateReportParams(searchParams, setSearchParams, 'eventType', e.target.value)
                     }
-                    data={alarms}
-                    keyGetter={(it) => it.key}
-                    label={t('sharedAlarms')}
+                    label={t('reportEventTypes')}
                     fullWidth
                   />
                 </div>
-              )}
-              <ColumnSelect columns={columns} setColumns={setColumns} columnsArray={columnsArray} />
-            </ReportFilter>
-          </div>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell className={classes.columnAction} />
-                <TableCell>{t('sharedDevice')}</TableCell>
-                {columns.map((key) => (
-                  <TableCell key={key}>{t(columnsMap.get(key))}</TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {!loading ? (
-                items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className={classes.columnAction} padding="none">
-                      {(item.positionId &&
-                        (selectedItem === item ? (
-                          <IconButton size="small" onClick={() => setSelectedItem(null)}>
-                            <GpsFixedIcon fontSize="small" />
-                          </IconButton>
-                        ) : (
-                          <IconButton size="small" onClick={() => setSelectedItem(item)}>
-                            <LocationSearchingIcon fontSize="small" />
-                          </IconButton>
-                        ))) ||
-                        ''}
-                    </TableCell>
-                    <TableCell>{devices[item.deviceId].name}</TableCell>
+                {eventTypes[0] !== 'allEvents' && eventTypes.includes('alarm') && (
+                  <div className={classes.filterItem}>
+                    <SelectField
+                      multiple
+                      singleLine
+                      value={alarmTypes}
+                      onChange={(e) =>
+                        updateReportParams(
+                          searchParams,
+                          setSearchParams,
+                          'alarmType',
+                          e.target.value,
+                        )
+                      }
+                      data={alarms}
+                      keyGetter={(it) => it.key}
+                      label={t('sharedAlarms')}
+                      fullWidth
+                    />
+                  </div>
+                )}
+                <ColumnSelect
+                  columns={columns}
+                  setColumns={setColumns}
+                  columnsArray={columnsArray}
+                />
+              </ReportFilter>
+            </div>
+            <Box
+              sx={{
+                borderRadius: '16px',
+                backgroundColor: tok.surface.deck,
+                border: `1px solid ${tok.hairlineStrong}`,
+                overflow: 'hidden',
+                // Aligns with the filter's 16px content inset (Law 8).
+                marginLeft: '16px',
+                marginRight: '16px',
+              }}
+            >
+              <Table
+                size="small"
+                sx={{
+                  fontVariantNumeric: 'tabular-nums',
+                  '& .MuiTableCell-root': {
+                    paddingTop: 12,
+                    paddingBottom: 12,
+                    borderColor: tok.hairline,
+                  },
+                  '& .MuiTableHead-root .MuiTableCell-root': {
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    color: 'text.secondary',
+                    backgroundColor: tok.surface.well,
+                  },
+                }}
+              >
+                <TableHead>
+                  <TableRow>
+                    <TableCell className={classes.columnAction} />
+                    <TableCell>{t('sharedDevice')}</TableCell>
                     {columns.map((key) => (
-                      <TableCell key={key}>{formatValue(item, key)}</TableCell>
+                      <TableCell key={key}>{t(columnsMap.get(key))}</TableCell>
                     ))}
                   </TableRow>
-                ))
-              ) : (
-                <TableShimmer columns={columns.length + 2} />
-              )}
-            </TableBody>
-          </Table>
+                </TableHead>
+                <TableBody>
+                  {!loading ? (
+                    items.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell className={classes.columnAction} padding="none">
+                          {(item.positionId &&
+                            (selectedItem === item ? (
+                              <IconButton size="small" onClick={() => setSelectedItem(null)}>
+                                <GpsFixedRoundedIcon fontSize="small" />
+                              </IconButton>
+                            ) : (
+                              <IconButton size="small" onClick={() => setSelectedItem(item)}>
+                                <LocationSearchingRoundedIcon fontSize="small" />
+                              </IconButton>
+                            ))) ||
+                            ''}
+                        </TableCell>
+                        <TableCell>{devices[item.deviceId].name}</TableCell>
+                        {columns.map((key) => (
+                          <TableCell key={key}>{formatValue(item, key)}</TableCell>
+                        ))}
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableShimmer columns={columns.length + 2} />
+                  )}
+                </TableBody>
+              </Table>
+            </Box>
+          </Box>
         </div>
       </div>
     </PageLayout>

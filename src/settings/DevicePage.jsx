@@ -12,7 +12,11 @@ import {
   Box,
   useTheme,
 } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMoreRounded';
+import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import ChecklistRoundedIcon from '@mui/icons-material/ChecklistRounded';
+import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
+import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
+import ImageRoundedIcon from '@mui/icons-material/ImageRounded';
 import { loadImage, prepareMedallionIcon } from '../map/core/mapUtil';
 import { mapIconKey, mapIcons, MARKER_PALETTE } from '../map/core/preloadImages';
 import FileInput from '../common/components/FileInput';
@@ -41,9 +45,11 @@ const VEHICLE_ICON_OPTIONS = [
 
 const VEHICLE_COLOR_OPTIONS = [
   {
+    // docs §4.4: "Auto" is the split Ocean Blue / Moving Emerald medallion.
+    // Hard-edged halves (0/50/50/100), never a blended hue gradient.
     id: 'auto',
     label: 'Auto',
-    background: `linear-gradient(135deg, ${MARKER_PALETTE.info.fill} 50%, ${MARKER_PALETTE.success.fill} 50%)`,
+    background: `linear-gradient(135deg, ${MARKER_PALETTE.info.fill} 0 50%, ${MARKER_PALETTE.success.fill} 50% 100%)`,
   },
   ...['info', 'cobalt', 'success', 'warning', 'error'].map((id) => ({
     id,
@@ -118,10 +124,17 @@ const DevicePage = () => {
       {item && (
         <>
           <Accordion defaultExpanded>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">{t('sharedRequired')}</Typography>
+            <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <ChecklistRoundedIcon
+                  sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }}
+                />
+                <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                  {t('sharedRequired')}
+                </Typography>
+              </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
               <TextField
                 value={item.name || ''}
                 onChange={(event) => setItem({ ...item, name: event.target.value })}
@@ -137,10 +150,17 @@ const DevicePage = () => {
             </AccordionDetails>
           </Accordion>
           <Accordion defaultExpanded>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">Vehicle</Typography>
+            <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <DirectionsCarRoundedIcon
+                  sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }}
+                />
+                <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                  Vehicle
+                </Typography>
+              </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
               <Box
                 sx={{
                   display: 'grid',
@@ -167,16 +187,17 @@ const DevicePage = () => {
                         flexDirection: 'column',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 0.75,
-                        py: 1.25,
-                        px: 0.5,
+                        gap: 1,
+                        py: 1,
+                        px: 1,
                         minHeight: 80,
-                        borderRadius: 3,
+                        borderRadius: '12px',
                         border: selected
                           ? `1.5px solid ${tok.accent.border}`
                           : `1px solid ${tok.hairline}`,
                         backgroundColor: selected ? tok.accent.soft : tok.surface.subtle,
-                        transition: 'all 150ms ease',
+                        transition:
+                          'background-color 150ms ease, border-color 150ms ease, color 150ms ease',
                       }}
                     >
                       <MedallionPreview iconKey={opt.id} fill={activeFill} />
@@ -233,12 +254,11 @@ const DevicePage = () => {
                         p: 0,
                         borderRadius: '50%',
                         background: option.background,
-                        border: '2.5px solid #FFFFFF',
+                        border: `2.5px solid ${tok.surface.deck}`,
                         boxShadow: selected
-                          ? `0 0 0 2.5px ${tok.accent.solid}, 0 2px 6px rgba(15, 23, 42, 0.35)`
-                          : `0 0 0 1px ${tok.hairlineStrong}, 0 1px 3px rgba(15, 23, 42, 0.25)`,
-                        transform: selected ? 'scale(1.12)' : 'scale(1)',
-                        transition: 'transform 150ms ease, box-shadow 150ms ease',
+                          ? `0 0 0 2.5px ${tok.accent.solid}, ${tok.shadow.deck}`
+                          : `0 0 0 1px ${tok.hairlineStrong}`,
+                        transition: 'box-shadow 150ms ease, border-color 150ms ease',
                         '&::after': {
                           content: '""',
                           position: 'absolute',
@@ -252,10 +272,15 @@ const DevicePage = () => {
             </AccordionDetails>
           </Accordion>
           <Accordion>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">{t('sharedExtra')}</Typography>
+            <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <TuneRoundedIcon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
+                <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                  {t('sharedExtra')}
+                </Typography>
+              </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
               <SelectField
                 value={item.groupId}
                 onChange={(event) => setItem({ ...item, groupId: Number(event.target.value) })}
@@ -323,10 +348,15 @@ const DevicePage = () => {
           </Accordion>
           {item.id && (
             <Accordion>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1">{t('attributeDeviceImage')}</Typography>
+              <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <ImageRoundedIcon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
+                  <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                    {t('attributeDeviceImage')}
+                  </Typography>
+                </Box>
               </AccordionSummary>
-              <AccordionDetails className={classes.details}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
                 <FileInput
                   placeholder={t('attributeDeviceImage')}
                   value={imageFile}

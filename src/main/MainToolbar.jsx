@@ -36,7 +36,6 @@ import { devicesActions } from '../store';
 import DeviceRow from './DeviceRow';
 
 const useStyles = makeStyles()((theme, { devicesOpen }) => {
-  const isDark = theme.palette.mode === 'dark';
   const tok = theme.tokens;
   return {
     wrapper: {
@@ -48,19 +47,14 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       height: 50,
       padding: '0 7px',
       borderRadius: 999,
-      backgroundColor: devicesOpen
-        ? isDark
-          ? tok.surface.raised
-          : tok.surface.hover
-        : tok.surface.glass,
-      border: `1px solid ${tok.hairlineStrong}`,
-      boxShadow: devicesOpen
-        ? 'none'
-        : isDark
-          ? '0 4px 14px -2px rgba(0, 0, 0, 0.45), 0 2px 5px -1px rgba(0, 0, 0, 0.3)'
-          : '0 4px 14px -2px rgba(15, 23, 42, 0.14), 0 2px 5px -1px rgba(15, 23, 42, 0.08)',
+      backgroundColor: devicesOpen ? tok.surface.raised : tok.surface.glass,
+      border: `1px solid ${tok.hairline}`,
+      boxShadow: devicesOpen ? 'none' : tok.shadow.deck,
       backdropFilter: 'blur(12px)',
       gap: 4,
+      transition: `border-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+      // Focus reads as a tonal accent ring on the pill, never a white UA outline.
+      '&:focus-within': { borderColor: tok.accent.border },
     },
     pillIconBtn: {
       position: 'relative',
@@ -86,6 +80,14 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       padding: '0 6px',
       color: theme.palette.text.primary,
       opacity: 0.95,
+      // iOS/Safari paint a white UA focus ring on the bare input for one frame.
+      // Focus is communicated by the pill's accent border instead.
+      outline: 'none',
+      appearance: 'none',
+      WebkitAppearance: 'none',
+      boxShadow: 'none',
+      WebkitTapHighlightColor: 'transparent',
+      '&:focus, &:focus-visible': { outline: 'none', boxShadow: 'none' },
     },
     carAvatarIcon: {
       width: 17,
@@ -104,11 +106,13 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       marginTop: 8,
       padding: theme.spacing(0.75, 0),
       backgroundColor: tok.surface.deck,
-      border: `1px solid ${tok.hairlineStrong}`,
-      boxShadow: isDark
-        ? '0 20px 44px -10px rgba(0, 0, 0, 0.72)'
-        : '0 16px 36px -8px rgba(15, 23, 42, 0.18)',
+      border: `1px solid ${tok.hairline}`,
+      boxShadow: tok.shadow.raised,
       overflow: 'hidden',
+      // MUI focuses the popover root/paper on open; Safari then paints a 1px
+      // UA focus ring that flashes as a bright line under the search pill.
+      outline: 'none',
+      '&:focus, &:focus-visible': { outline: 'none' },
     },
   };
 });
@@ -340,7 +344,7 @@ const MainToolbar = ({
             variant="dot"
             invisible={!filter.statuses.length && !filter.groups.length && !filter.geofences.length}
           >
-            <TuneRoundedIcon sx={{ fontSize: 19 }} />
+            <TuneRoundedIcon sx={{ fontSize: 20 }} />
           </Badge>
         </IconButton>
 
@@ -412,7 +416,8 @@ const MainToolbar = ({
                     height: 34,
                     backgroundColor: `${ringColor}28`,
                     border: `2px solid ${ringColor}`,
-                    transition: 'border-color 180ms ease, background-color 180ms ease',
+                    transition:
+                      'border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                 >
                   <img
@@ -552,17 +557,20 @@ const MainToolbar = ({
             sx={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 0.6,
-              px: 1.2,
-              py: 0.4,
-              borderRadius: 999,
+              gap: 0.75,
+              height: 34,
+              px: '16px',
+              borderRadius: '999px',
               cursor: 'pointer',
-              backgroundColor:
-                filter.statuses.length === 0 ? theme.tokens.accent.soft : 'action.hover',
-              color: filter.statuses.length === 0 ? 'primary.main' : 'text.secondary',
+              border: `1px solid ${
+                filter.statuses.length === 0 ? tok.accent.border : tok.hairlineStrong
+              }`,
+              backgroundColor: filter.statuses.length === 0 ? tok.accent.soft : tok.surface.hover,
+              color: filter.statuses.length === 0 ? tok.accent.text : 'text.secondary',
               fontSize: '0.72rem',
               fontWeight: filter.statuses.length === 0 ? 700 : 600,
               fontVariantNumeric: 'tabular-nums',
+              transition: `background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1)`,
             }}
           >
             All · {deviceList.length}
@@ -572,18 +580,18 @@ const MainToolbar = ({
             sx={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 0.6,
-              px: 1.2,
-              py: 0.4,
-              borderRadius: 999,
+              gap: 0.75,
+              height: 34,
+              px: '16px',
+              borderRadius: '999px',
               backgroundColor: tok.emerald.soft,
-              color: 'success.main',
+              color: tok.emerald.text,
               fontSize: '0.72rem',
               fontWeight: 600,
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'success.main' }} />
+            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: tok.emerald.text }} />
             Driving · {movingCount}
           </Box>
 
@@ -591,18 +599,18 @@ const MainToolbar = ({
             sx={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 0.6,
-              px: 1.2,
-              py: 0.4,
-              borderRadius: 999,
-              backgroundColor: tok.accent.soft,
-              color: 'info.main',
+              gap: 0.75,
+              height: 34,
+              px: '16px',
+              borderRadius: '999px',
+              backgroundColor: tok.amber.soft,
+              color: tok.amber.text,
               fontSize: '0.72rem',
               fontWeight: 600,
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'info.main' }} />
+            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: tok.amber.text }} />
             Parked · {parkedCount}
           </Box>
 
@@ -611,10 +619,10 @@ const MainToolbar = ({
               sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 0.6,
-                px: 1.2,
-                py: 0.4,
-                borderRadius: 999,
+                gap: 0.75,
+                height: 34,
+                px: '16px',
+                borderRadius: '999px',
                 backgroundColor: tok.neutral.soft,
                 color: 'text.secondary',
                 fontSize: '0.72rem',

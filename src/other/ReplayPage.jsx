@@ -13,7 +13,7 @@ import FastForwardRoundedIcon from '@mui/icons-material/FastForwardRounded';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import NearMeRoundedIcon from '@mui/icons-material/NearMeRounded';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import dayjs from 'dayjs';
@@ -40,14 +40,14 @@ const SPEED_CYCLE = [1, 2, 4, 8];
 const PARKED_MIN_MS = 5 * 60 * 1000; // 5 minutes threshold for Parked chapters
 
 const COMPASS_DIRS = [
-  { dir: 'N', arrow: '↑' },
-  { dir: 'NE', arrow: '↗' },
-  { dir: 'E', arrow: '→' },
-  { dir: 'SE', arrow: '↘' },
-  { dir: 'S', arrow: '↓' },
-  { dir: 'SW', arrow: '↙' },
-  { dir: 'W', arrow: '←' },
-  { dir: 'NW', arrow: '↖' },
+  { word: 'North', arrow: '↑' },
+  { word: 'North-East', arrow: '↗' },
+  { word: 'East', arrow: '→' },
+  { word: 'South-East', arrow: '↘' },
+  { word: 'South', arrow: '↓' },
+  { word: 'South-West', arrow: '↙' },
+  { word: 'West', arrow: '←' },
+  { word: 'North-West', arrow: '↖' },
 ];
 
 const getCompassCardinal = (deg) => {
@@ -169,6 +169,10 @@ const useStyles = makeStyles()((theme) => {
   const emerald = tok.emerald.text;
   const amber = tok.amber.text;
   const crimson = tok.crimson.text;
+  /* One easing curve + two durations for the whole dock (docs §2). */
+  const easing = tok.motion.easing;
+  const durFast = tok.motion.duration.fast;
+  const durBase = tok.motion.duration.base;
 
   return {
     root: {
@@ -202,25 +206,27 @@ const useStyles = makeStyles()((theme) => {
       pointerEvents: 'auto',
       containerType: 'inline-size',
       backgroundColor: surfaceBg,
-      padding: '8px clamp(14px, 4.2cqi, 18px) 14px',
+      padding: '8px clamp(14px, 4.2cqi, 18px) 16px',
       boxSizing: 'border-box',
       display: 'flex',
       flexDirection: 'column',
       gap: 8,
       touchAction: 'manipulation',
       [theme.breakpoints.up('md')]: {
-        borderRadius: 24,
+        /* Law 1 — card/sheet tier of the radius ladder. */
+        borderRadius: 16,
         border: `1px solid ${hairline}`,
-        boxShadow: isDark
-          ? '0 22px 48px -12px rgba(0, 0, 0, 0.76), 0 4px 14px -2px rgba(0, 0, 0, 0.45)'
-          : '0 20px 42px -12px rgba(15, 23, 42, 0.18), 0 4px 12px -2px rgba(15, 23, 42, 0.08)',
+        boxShadow: tok.elevation.sheet,
       },
       [theme.breakpoints.down('md')]: {
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
+        /* Law 1 — sheet tier of the radius ladder. */
+        borderTopLeftRadius: 16,
+        borderTopRightRadius: 16,
         borderBottomLeftRadius: 0,
         borderBottomRightRadius: 0,
         borderTop: `1px solid ${tok.hairlineStrong}`,
+        /* Bottom sheet flush to the viewport edge: elevation reads upward, so the
+           downward `elevation.sheet` token would be invisible here. */
         boxShadow: isDark
           ? '0 -10px 28px -6px rgba(0, 0, 0, 0.58)'
           : '0 -8px 24px -6px rgba(15, 23, 42, 0.14)',
@@ -229,8 +235,8 @@ const useStyles = makeStyles()((theme) => {
     sheetHandleWrap: {
       display: 'flex',
       justifyContent: 'center',
-      paddingTop: 2,
-      paddingBottom: 2,
+      paddingTop: 4,
+      paddingBottom: 4,
       cursor: 'pointer',
     },
     sheetHandle: {
@@ -243,7 +249,7 @@ const useStyles = makeStyles()((theme) => {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 6,
+      gap: 8,
       minWidth: 0,
       width: '100%',
       boxSizing: 'border-box',
@@ -254,7 +260,7 @@ const useStyles = makeStyles()((theme) => {
     headerLeft: {
       display: 'flex',
       alignItems: 'center',
-      gap: 6,
+      gap: 4,
       minWidth: 0,
       flex: '1 1 auto',
     },
@@ -268,7 +274,7 @@ const useStyles = makeStyles()((theme) => {
       backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
       position: 'relative',
-      transition: 'transform 120ms ease, color 120ms ease',
+      transition: `transform ${durFast}ms ${easing}, color ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — keep the 36px visual circle, extend the *hit* area to 44x44. */
       '&::after': {
         content: '""',
@@ -279,12 +285,14 @@ const useStyles = makeStyles()((theme) => {
         height: 44,
         transform: 'translate(-50%, -50%)',
       },
-      '&:hover': {
-        color: theme.palette.text.primary,
-        backgroundColor: wellBg,
+      '@media (hover: hover)': {
+        '&:hover': {
+          color: theme.palette.text.primary,
+          backgroundColor: wellBg,
+        },
       },
       '&:active': {
-        transform: 'scale(0.93)',
+        transform: 'scale(0.95)',
       },
     },
     deviceTitleBtn: {
@@ -303,16 +311,16 @@ const useStyles = makeStyles()((theme) => {
       fontSize: 'clamp(0.92rem, 4.1cqi, 1.05rem)',
       letterSpacing: '-0.02em',
       color: theme.palette.text.primary,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
+      /* Law 5 — the vehicle title wraps cleanly; it never truncates. */
+      whiteSpace: 'normal',
+      overflowWrap: 'break-word',
       minWidth: 0,
     },
     headerRight: {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'flex-end',
-      gap: 6,
+      gap: 8,
       flexShrink: 0,
     },
     /* Discoverable 1-Tap Date Stepper + Native Date Picker [ ‹ | Today · Oct 19 | › ] */
@@ -348,7 +356,7 @@ const useStyles = makeStyles()((theme) => {
       color: theme.palette.text.secondary,
       position: 'relative',
       flexShrink: 0,
-      transition: 'color 120ms ease, background-color 120ms ease',
+      transition: `color ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — 44px wide segment, hit area extended to 44px tall. */
       '&::after': {
         content: '""',
@@ -359,12 +367,14 @@ const useStyles = makeStyles()((theme) => {
         height: 44,
         transform: 'translate(-50%, -50%)',
       },
-      '&:hover:not(:disabled)': {
-        color: theme.palette.text.primary,
-        backgroundColor: tok.neutral.soft,
+      '@media (hover: hover)': {
+        '&:hover:not(:disabled)': {
+          color: theme.palette.text.primary,
+          backgroundColor: tok.neutral.soft,
+        },
       },
       '&:active:not(:disabled)': {
-        transform: 'scale(0.92)',
+        transform: 'scale(0.95)',
       },
       '&:disabled': {
         opacity: 0.3,
@@ -392,7 +402,7 @@ const useStyles = makeStyles()((theme) => {
       minWidth: 0,
       position: 'relative',
       userSelect: 'none',
-      transition: 'background-color 120ms ease, transform 120ms ease',
+      transition: `background-color ${durFast}ms ${easing}, transform ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — 104px wide label, hit area extended to 44px tall. */
       '&::after': {
         content: '""',
@@ -403,11 +413,13 @@ const useStyles = makeStyles()((theme) => {
         height: 44,
         transform: 'translate(-50%, -50%)',
       },
-      '&:hover': {
-        backgroundColor: tok.neutral.soft,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: tok.neutral.soft,
+        },
       },
       '&:active': {
-        transform: 'scale(0.96)',
+        transform: 'scale(0.95)',
       },
     },
     dateCenterLabel: {
@@ -417,9 +429,7 @@ const useStyles = makeStyles()((theme) => {
       minWidth: 0,
     },
     deviceTitleLabel: {
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap',
+      overflowWrap: 'break-word',
       minWidth: 0,
     },
     /* Clean, Less-Dense Telemetry + Chapter Row (Unboxed status on left, Next: Drive pill on right) */
@@ -429,7 +439,7 @@ const useStyles = makeStyles()((theme) => {
       justifyContent: 'space-between',
       gap: 8,
       minWidth: 0,
-      padding: '0 2px',
+      padding: '0 4px',
     },
     telemetryLeft: {
       display: 'flex',
@@ -473,18 +483,18 @@ const useStyles = makeStyles()((theme) => {
       alignItems: 'center',
       gap: 4,
       height: 28,
-      padding: '0 9px',
+      padding: '0 8px',
       borderRadius: 999,
       border: `1px solid ${tok.amber.border}`,
       backgroundColor: tok.amber.soft,
       color: amber,
       fontFamily: 'inherit',
-      fontSize: '0.66rem',
+      fontSize: '0.7rem',
       fontWeight: 700,
       fontVariantNumeric: 'tabular-nums',
       flexShrink: 0,
       position: 'relative',
-      transition: 'transform 120ms ease, background-color 120ms ease',
+      transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — the pill is 28px tall; grow the hit area upwards (by its own
          height) so it never covers the seekbar track or the date stepper. */
       '&::after': {
@@ -495,8 +505,10 @@ const useStyles = makeStyles()((theme) => {
         right: 0,
         height: '100%',
       },
-      '&:hover': {
-        backgroundColor: tok.amber.softHover,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: tok.amber.softHover,
+        },
       },
       '&:active': {
         transform: 'scale(0.95)',
@@ -505,7 +517,7 @@ const useStyles = makeStyles()((theme) => {
     /* Smooth Integrated Advanced Info Popup Drawer */
     infoDrawer: {
       display: 'grid',
-      transition: 'grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
+      transition: `grid-template-rows ${durBase}ms ${easing}, opacity ${durBase}ms ${easing}`,
     },
     infoDrawerInner: {
       overflow: 'hidden',
@@ -515,29 +527,22 @@ const useStyles = makeStyles()((theme) => {
       display: 'flex',
       flexDirection: 'column',
       gap: 8,
-      paddingTop: 2,
+      paddingTop: 4,
       paddingBottom: 4,
     },
     addressLine: {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 7,
+      gap: 8,
       minWidth: 0,
     },
     addressLeft: {
       display: 'flex',
       alignItems: 'center',
-      gap: 7,
+      gap: 8,
       minWidth: 0,
       flex: 1,
-    },
-    addressDot: {
-      width: 6,
-      height: 6,
-      borderRadius: '50%',
-      backgroundColor: accent,
-      flexShrink: 0,
     },
     addressText: {
       fontSize: 'clamp(0.76rem, 3.3cqi, 0.84rem)',
@@ -552,14 +557,14 @@ const useStyles = makeStyles()((theme) => {
     miniLinkGroup: {
       display: 'flex',
       alignItems: 'center',
-      gap: 5,
+      gap: 4,
       flexShrink: 0,
     },
     miniLinkPill: {
       cursor: 'pointer',
       display: 'inline-flex',
       alignItems: 'center',
-      gap: 3,
+      gap: 4,
       height: 24,
       padding: '0 8px',
       borderRadius: 999,
@@ -568,11 +573,11 @@ const useStyles = makeStyles()((theme) => {
       color: theme.palette.text.secondary,
       textDecoration: 'none',
       fontFamily: 'inherit',
-      fontSize: '0.66rem',
+      fontSize: '0.7rem',
       fontWeight: 700,
       flexShrink: 0,
       position: 'relative',
-      transition: 'transform 120ms ease, color 120ms ease',
+      transition: `transform ${durFast}ms ${easing}, color ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — the pill is 24px tall; the hit area grows downwards so it
          never covers the header row above it. */
       '&::after': {
@@ -583,15 +588,18 @@ const useStyles = makeStyles()((theme) => {
         right: 0,
         height: 44,
       },
-      '&:hover': {
-        color: theme.palette.text.primary,
+      '@media (hover: hover)': {
+        '&:hover': {
+          color: theme.palette.text.primary,
+        },
       },
       '&:active': {
-        transform: 'scale(0.94)',
+        transform: 'scale(0.95)',
       },
     },
     instrumentWell: {
-      borderRadius: 12,
+      /* Law 1 — nested well tier (8px). */
+      borderRadius: 8,
       backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
       overflow: 'hidden',
@@ -615,7 +623,7 @@ const useStyles = makeStyles()((theme) => {
       },
     },
     cellLabel: {
-      fontSize: 'clamp(0.6rem, 2.65cqi, 0.68rem)',
+      fontSize: 'clamp(0.66rem, 2.65cqi, 0.68rem)',
       fontWeight: 600,
       color: theme.palette.text.secondary,
       lineHeight: 1.15,
@@ -637,10 +645,10 @@ const useStyles = makeStyles()((theme) => {
       textOverflow: 'ellipsis',
     },
     cellBadge: {
-      fontSize: 'clamp(0.58rem, 2.5cqi, 0.66rem)',
+      fontSize: 'clamp(0.66rem, 2.5cqi, 0.66rem)',
       fontWeight: 700,
       fontVariantNumeric: 'tabular-nums',
-      padding: '2px 7px',
+      padding: '4px 8px',
       borderRadius: 999,
       flexShrink: 0,
       backgroundColor: tok.neutral.soft,
@@ -662,7 +670,7 @@ const useStyles = makeStyles()((theme) => {
     scrubberRow: {
       display: 'flex',
       alignItems: 'center',
-      padding: '0 2px',
+      padding: '0 4px',
     },
     segmentedTrackWrap: {
       position: 'relative',
@@ -691,12 +699,16 @@ const useStyles = makeStyles()((theme) => {
       overflow: 'hidden',
       transformOrigin: 'center center',
       willChange: 'transform',
-      transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease',
+      transition: `transform ${durBase}ms ${easing}, background-color ${durFast}ms ${easing}`,
     },
     chapterSegmentFill: {
       height: '100%',
+      width: '100%',
+      /* Stadium cap; the parent segment clips it to its own radius. */
       borderRadius: 999,
-      transition: 'width 120ms linear, background-color 180ms ease',
+      transformOrigin: 'left center',
+      willChange: 'transform',
+      transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
     },
     slider: {
       flex: 1,
@@ -721,8 +733,10 @@ const useStyles = makeStyles()((theme) => {
         width: 15,
         height: 15,
         border: `2px solid ${surfaceBg}`,
-        boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
-        transition: 'background-color 180ms ease, box-shadow 180ms ease',
+        /* The 2px surface-coloured ring is the thumb's separation from the
+           coloured track — no extra drop shadow (no hardcoded rgba). */
+        boxShadow: 'none',
+        transition: `background-color ${durFast}ms ${easing}`,
         '&:before': {
           boxShadow: 'none',
         },
@@ -786,7 +800,7 @@ const useStyles = makeStyles()((theme) => {
       backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
       position: 'relative',
-      transition: 'transform 120ms ease, background-color 120ms ease',
+      transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — keep the 34px circle, extend the *hit* area to 44x44. */
       '&::after': {
         content: '""',
@@ -797,11 +811,13 @@ const useStyles = makeStyles()((theme) => {
         height: 44,
         transform: 'translate(-50%, -50%)',
       },
-      '&:hover': {
-        backgroundColor: tok.neutral.soft,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: tok.neutral.soft,
+        },
       },
       '&:active': {
-        transform: 'scale(0.93)',
+        transform: 'scale(0.95)',
       },
       '&.Mui-disabled': {
         opacity: 0.35,
@@ -816,7 +832,7 @@ const useStyles = makeStyles()((theme) => {
       backgroundColor: tok.accent.solid,
       color: tok.accent.onSolid,
       position: 'relative',
-      transition: 'transform 120ms ease, filter 120ms ease',
+      transition: `transform ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — already 56px wide, hit area extended to 44px tall. */
       '&::after': {
         content: '""',
@@ -827,12 +843,13 @@ const useStyles = makeStyles()((theme) => {
         height: 44,
         transform: 'translate(-50%, -50%)',
       },
-      '&:hover': {
-        backgroundColor: tok.accent.solid,
-        filter: 'brightness(1.08)',
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: tok.accent.solid,
+        },
       },
       '&:active': {
-        transform: 'scale(0.94)',
+        transform: 'scale(0.95)',
       },
     },
     speedCycleBtn: {
@@ -853,7 +870,7 @@ const useStyles = makeStyles()((theme) => {
       fontVariantNumeric: 'tabular-nums',
       flexShrink: 0,
       position: 'relative',
-      transition: 'transform 120ms ease, background-color 120ms ease',
+      transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — 58px wide pill, hit area extended to 44px tall. */
       '&::after': {
         content: '""',
@@ -865,7 +882,7 @@ const useStyles = makeStyles()((theme) => {
         transform: 'translate(-50%, -50%)',
       },
       '&:active': {
-        transform: 'scale(0.94)',
+        transform: 'scale(0.95)',
       },
     },
     emptyDayBox: {
@@ -873,8 +890,9 @@ const useStyles = makeStyles()((theme) => {
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: 8,
-      padding: '10px 12px',
-      borderRadius: 12,
+      padding: '12px',
+      /* Law 1 — nested well tier (8px) inside the 16px dock card. */
+      borderRadius: 8,
       backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
       color: theme.palette.text.secondary,
@@ -1260,7 +1278,7 @@ const ReplayPage = () => {
                 size="small"
                 aria-label="Go back"
               >
-                <ArrowBackRoundedIcon sx={{ fontSize: 15 }} />
+                <ArrowBackRoundedIcon sx={{ fontSize: 16 }} />
               </IconButton>
               <button
                 type="button"
@@ -1283,7 +1301,7 @@ const ReplayPage = () => {
                   title="Previous day"
                   aria-label="Previous day"
                 >
-                  <ChevronLeftRoundedIcon sx={{ fontSize: 18 }} />
+                  <ChevronLeftRoundedIcon sx={{ fontSize: 20 }} />
                 </button>
                 <button
                   type="button"
@@ -1303,7 +1321,7 @@ const ReplayPage = () => {
                   title="Next day"
                   aria-label="Next day"
                 >
-                  <ChevronRightRoundedIcon sx={{ fontSize: 18 }} />
+                  <ChevronRightRoundedIcon sx={{ fontSize: 20 }} />
                 </button>
               </div>
 
@@ -1315,7 +1333,7 @@ const ReplayPage = () => {
                     size="small"
                     aria-label="Download KML"
                   >
-                    <DownloadRoundedIcon sx={{ fontSize: 15 }} />
+                    <DownloadRoundedIcon sx={{ fontSize: 16 }} />
                   </IconButton>
                 </Tooltip>
               )}
@@ -1358,7 +1376,6 @@ const ReplayPage = () => {
                     <div className={classes.infoDrawerContent}>
                       <div className={classes.addressLine}>
                         <div className={classes.addressLeft}>
-                          <span className={classes.addressDot} />
                           <div
                             className={classes.addressText}
                             title={currentPosition.address || ''}
@@ -1376,7 +1393,7 @@ const ReplayPage = () => {
                             className={classes.miniLinkPill}
                             onClick={() => navigate(`/position/${currentPosition.id}`)}
                           >
-                            <InfoOutlinedIcon sx={{ fontSize: 12 }} />
+                            <InfoRoundedIcon sx={{ fontSize: 14 }} />
                             <span>Details</span>
                           </button>
                           <a
@@ -1385,7 +1402,7 @@ const ReplayPage = () => {
                             rel="noreferrer"
                             href={`https://www.google.com/maps/dir/?api=1&destination=${currentPosition.latitude}%2C${currentPosition.longitude}`}
                           >
-                            <NearMeRoundedIcon sx={{ fontSize: 12 }} />
+                            <NearMeRoundedIcon sx={{ fontSize: 14 }} />
                             <span>Maps</span>
                           </a>
                         </div>
@@ -1399,8 +1416,12 @@ const ReplayPage = () => {
                               {isCurrentlyAtRest ? 'Stationary' : `${speedNumeric} ${speedUnitStr}`}
                             </span>
                             {!isCurrentlyAtRest && (
-                              <span className={classes.cellBadge}>
-                                {`${compass.arrow} ${compass.dir}`}
+                              <span
+                                className={classes.cellBadge}
+                                title={`Heading ${compass.word}`}
+                                aria-label={`Heading ${compass.word}`}
+                              >
+                                {`${compass.arrow} ${compass.word}`}
                               </span>
                             )}
                           </div>
@@ -1506,7 +1527,7 @@ const ReplayPage = () => {
                           ? `Next: Parked ${formatDurationShort(nextChapter.durationMs)}`
                           : `Next: Drive ${dayjs(nextChapter.startTime).format('h:mm A')}`}
                       </span>
-                      <FastForwardRoundedIcon sx={{ fontSize: 11 }} />
+                      <FastForwardRoundedIcon sx={{ fontSize: 16 }} />
                     </button>
                   )}
                 </div>
@@ -1557,7 +1578,7 @@ const ReplayPage = () => {
                             <div
                               className={classes.chapterSegmentFill}
                               style={{
-                                width: `${fillPct}%`,
+                                transform: `scaleX(${fillPct / 100})`,
                                 backgroundColor: fillColor,
                               }}
                             />
@@ -1575,7 +1596,14 @@ const ReplayPage = () => {
                     sx={{
                       '& .MuiSlider-thumb': {
                         backgroundColor: activeParkedChapter ? tok.amber.fill : tok.accent.solid,
-                        '&:hover, &.Mui-focusVisible': {
+                        '@media (hover: hover)': {
+                          '&:hover': {
+                            boxShadow: activeParkedChapter
+                              ? `0 0 0 5px ${tok.amber.border}`
+                              : `0 0 0 5px ${tok.accent.border}`,
+                          },
+                        },
+                        '&.Mui-focusVisible': {
                           boxShadow: activeParkedChapter
                             ? `0 0 0 5px ${tok.amber.border}`
                             : `0 0 0 5px ${tok.accent.border}`,
@@ -1603,7 +1631,7 @@ const ReplayPage = () => {
                     title="Rewind 5s"
                     aria-label="Rewind 5 seconds"
                   >
-                    <Replay5RoundedIcon sx={{ fontSize: 18 }} />
+                    <Replay5RoundedIcon sx={{ fontSize: 20 }} />
                   </IconButton>
                   <IconButton
                     className={classes.circleControlBtn}
@@ -1613,7 +1641,7 @@ const ReplayPage = () => {
                     title="Previous chapter / point"
                     aria-label="Previous chapter or point"
                   >
-                    <SkipPreviousRoundedIcon sx={{ fontSize: 18 }} />
+                    <SkipPreviousRoundedIcon sx={{ fontSize: 20 }} />
                   </IconButton>
                   <IconButton
                     className={classes.playBtn}
@@ -1623,9 +1651,9 @@ const ReplayPage = () => {
                     aria-label={playing ? 'Pause replay' : 'Play replay'}
                   >
                     {playing ? (
-                      <PauseRoundedIcon sx={{ fontSize: 22 }} />
+                      <PauseRoundedIcon sx={{ fontSize: 24 }} />
                     ) : (
-                      <PlayArrowRoundedIcon sx={{ fontSize: 22 }} />
+                      <PlayArrowRoundedIcon sx={{ fontSize: 24 }} />
                     )}
                   </IconButton>
                   <IconButton
@@ -1636,7 +1664,7 @@ const ReplayPage = () => {
                     title="Next chapter / point"
                     aria-label="Next chapter or point"
                   >
-                    <SkipNextRoundedIcon sx={{ fontSize: 18 }} />
+                    <SkipNextRoundedIcon sx={{ fontSize: 20 }} />
                   </IconButton>
                   <IconButton
                     className={classes.circleControlBtn}
@@ -1646,7 +1674,7 @@ const ReplayPage = () => {
                     title="Forward 5s"
                     aria-label="Forward 5 seconds"
                   >
-                    <Forward5RoundedIcon sx={{ fontSize: 18 }} />
+                    <Forward5RoundedIcon sx={{ fontSize: 20 }} />
                   </IconButton>
                 </div>
 

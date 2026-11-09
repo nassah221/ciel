@@ -13,9 +13,9 @@ import {
   useTheme,
 } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import MenuIcon from '@mui/icons-material/Menu';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeftRounded';
+import ChevronRightIcon from '@mui/icons-material/ChevronRightRounded';
+import MenuIcon from '@mui/icons-material/MenuRounded';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from './LocalizationProvider';
 import BackIcon from './BackIcon';
@@ -273,11 +273,11 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                       alignItems: 'center',
                       justifyContent: 'center',
                       height: 34,
-                      px: 0.5,
+                      px: 1,
                       minWidth: 0,
-                      borderRadius: 999,
+                      borderRadius: '999px',
                       border: active
-                        ? `1.5px solid ${tok.accent.text}`
+                        ? `1px solid ${tok.accent.border}`
                         : `1px solid ${tok.hairlineStrong}`,
                       backgroundColor: active ? tok.accent.soft : tok.surface.well,
                       color: active ? tok.accent.text : 'text.secondary',
@@ -288,7 +288,8 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
-                      transition: 'all 140ms ease',
+                      transition:
+                        'background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1)',
                       '&::after': {
                         content: '""',
                         position: 'absolute',

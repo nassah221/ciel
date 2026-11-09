@@ -1,6 +1,28 @@
 import { switchClasses } from '@mui/material/Switch';
 import { snackbarClasses } from '@mui/material/Snackbar';
 
+/**
+ * Hero-surface motion.
+ *
+ * The legacy curve (`tokens.motion.easing`) is always declared FIRST and the
+ * M3 Expressive spring SECOND on the same property, so a browser without CSS
+ * `linear()` support simply drops the second declaration and keeps the legacy
+ * curve. Never hand-roll another spring in a component — extend
+ * `tokens.motion.spring`.
+ *
+ * expressive = hero interactions (dialog / menu / snackbar / drawer enter).
+ * standard   = utilitarian / recurring (hover, focus, selection).
+ */
+const heroSpring = (theme, property = 'transform') => [
+  `${property} ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}`,
+  `${property} ${theme.tokens.motion.spring.expressiveDuration}ms ${theme.tokens.motion.spring.expressive}`,
+];
+
+const standardSpring = (theme, property = 'transform') => [
+  `${property} ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}`,
+  `${property} ${theme.tokens.motion.spring.standardDuration}ms ${theme.tokens.motion.spring.standard}`,
+];
+
 export default {
   MuiUseMediaQuery: {
     defaultProps: {
@@ -19,9 +41,12 @@ export default {
     },
     styleOverrides: {
       root: {
+        // Law 7 — on touch, a latched `:hover` must fall back to the element's
+        // own resting fill. `--omp-btn-rest-bg` lets an icon button that sits
+        // on a well / glass fill keep that fill instead of going see-through.
         '@media (hover: none)': {
           '&:hover': {
-            backgroundColor: 'transparent',
+            backgroundColor: 'var(--omp-btn-rest-bg, transparent)',
           },
         },
       },
@@ -49,8 +74,12 @@ export default {
           backgroundColor: theme.tokens.accent.soft,
           color: theme.tokens.accent.text,
           fontWeight: 700,
-          '&:hover': {
-            backgroundColor: theme.tokens.accent.soft,
+          // Law 7 — hover paint only where a pointer can actually hover, so a
+          // tap never latches a sticky selection fill.
+          '@media (hover: hover)': {
+            '&:hover': {
+              backgroundColor: theme.tokens.accent.soft,
+            },
           },
         },
       }),
@@ -72,11 +101,9 @@ export default {
         // this back to 16: a 16px field inside a 16px card (14px padding) makes
         // the two corner arcs cross.
         borderRadius: 12,
-        backgroundColor:
-          theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.035)',
+        backgroundColor: theme.tokens.surface.input,
         '& .MuiOutlinedInput-notchedOutline': {
-          borderColor:
-            theme.palette.mode === 'dark' ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.12)',
+          borderColor: theme.tokens.hairline,
         },
       }),
     },
@@ -151,15 +178,16 @@ export default {
           color: theme.tokens.accent.onControl,
         },
       }),
-      thumb: {
+      thumb: ({ theme }) => ({
         width: 20,
         height: 20,
-        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.3)',
-      },
+        // The thumb inherits `currentColor` from the switchBase (neutral when
+        // off, `accent.onControl` when on) — no raw colour here.
+        boxShadow: theme.tokens.shadow.control,
+      }),
       track: ({ theme }) => ({
         borderRadius: 999,
-        backgroundColor:
-          theme.palette.mode === 'dark' ? 'rgba(148, 163, 184, 0.28)' : 'rgba(15, 23, 42, 0.22)',
+        backgroundColor: theme.tokens.control.track,
         opacity: 1,
       }),
       sizeSmall: {
@@ -179,15 +207,29 @@ export default {
       },
     },
   },
+  MuiCheckbox: {
+    styleOverrides: {
+      // Stateful control tone — the same deeper brand step the Switch uses, so
+      // a checkbox and a switch read as one control family. The unchecked box
+      // stays neutral; only the checked state carries the brand.
+      root: ({ theme }) => ({
+        color: theme.tokens.neutral.text,
+        '&.Mui-checked, &.MuiCheckbox-indeterminate': {
+          color: theme.tokens.accent.control,
+        },
+      }),
+    },
+  },
   MuiDialog: {
     styleOverrides: {
       paper: ({ theme }) => ({
-        borderRadius: 24,
-        border: `1px solid ${theme.palette.divider}`,
-        boxShadow:
-          theme.palette.mode === 'dark'
-            ? '0 24px 48px -12px rgba(0, 0, 0, 0.65)'
-            : '0 20px 40px -12px rgba(15, 23, 42, 0.18)',
+        // Law 1 — dialog tier of the radius ladder (card / sheet / dialog 16px).
+        borderRadius: 16,
+        border: `1px solid ${theme.tokens.hairlineStrong}`,
+        boxShadow: theme.tokens.elevation.sheet,
+        // Hero surface: the legacy curve first, the M3 Expressive spring second.
+        // A browser without `linear()` support drops the second declaration.
+        transition: heroSpring(theme, 'transform'),
       }),
     },
   },
@@ -195,15 +237,23 @@ export default {
     styleOverrides: {
       paper: ({ theme }) => ({
         borderRadius: 16,
-        border: `1px solid ${theme.palette.divider}`,
-        boxShadow:
-          theme.palette.mode === 'dark'
-            ? '0 16px 36px -8px rgba(0, 0, 0, 0.6)'
-            : '0 12px 28px -6px rgba(15, 23, 42, 0.15)',
+        border: `1px solid ${theme.tokens.hairlineStrong}`,
+        boxShadow: theme.tokens.elevation.card,
+        transition: heroSpring(theme, 'transform'),
       }),
       list: {
         padding: '6px',
       },
+    },
+  },
+  MuiDrawer: {
+    styleOverrides: {
+      paper: ({ theme }) => ({
+        backgroundColor: theme.tokens.surface.deck,
+        boxShadow: theme.tokens.elevation.card,
+        // Hero surface — a drawer unfolds, so it earns the expressive spring.
+        transition: heroSpring(theme, 'transform'),
+      }),
     },
   },
   MuiAccordion: {
@@ -215,7 +265,7 @@ export default {
       root: ({ theme }) => ({
         borderRadius: '16px !important',
         border: `1px solid ${theme.tokens.hairline}`,
-        backgroundColor: theme.palette.background.paper,
+        backgroundColor: theme.tokens.surface.deck,
         margin: '0 !important',
         '&.Mui-expanded': {
           margin: '0 !important',
@@ -244,8 +294,8 @@ export default {
   MuiBottomNavigation: {
     styleOverrides: {
       root: ({ theme }) => ({
-        backgroundColor: theme.palette.background.paper,
-        borderTop: `1px solid ${theme.palette.divider}`,
+        backgroundColor: theme.tokens.surface.deck,
+        borderTop: `1px solid ${theme.tokens.hairline}`,
       }),
     },
   },
@@ -261,7 +311,8 @@ export default {
           borderRadius: 999,
           padding: '3px 16px',
           boxSizing: 'content-box',
-          transition: 'background-color 200ms ease, padding 200ms ease',
+          // Named properties only — never `transition: all`.
+          transition: `background-color ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}, padding ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}`,
         },
       }),
     },
@@ -292,6 +343,9 @@ export default {
             bottom: `${theme.dimensions.bottomBarHeight + 12}px`,
           },
         },
+        // A toast is a utilitarian, recurring surface — the M3 Standard spring,
+        // with the legacy curve declared first as the fallback.
+        transition: standardSpring(theme, 'transform'),
       }),
     },
   },

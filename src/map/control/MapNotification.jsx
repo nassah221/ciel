@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useTheme } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import { createRoot } from 'react-dom/client';
-import NotificationsIcon from '@mui/icons-material/Notifications';
+import NotificationsIcon from '@mui/icons-material/NotificationsRounded';
 import { map } from '../core/MapView';
 
 const useStyles = makeStyles()((theme) => ({
@@ -11,10 +11,13 @@ const useStyles = makeStyles()((theme) => ({
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      color: theme.palette.text.primary,
+      color: theme.tokens.text.primary,
     },
-    '&&.active': {
-      color: theme.palette.error.main,
+    '&.active': {
+      color: theme.tokens.crimson.text,
+    },
+    '& .MuiSvgIcon-root': {
+      fontSize: 20,
     },
   },
 }));

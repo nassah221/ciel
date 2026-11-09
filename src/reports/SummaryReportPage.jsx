@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  Box,
   FormControl,
   InputLabel,
   Select,
@@ -54,6 +55,7 @@ const SummaryReportPage = () => {
   const { classes } = useReportStyles();
   const t = useTranslation();
   const theme = useTheme();
+  const tok = theme.tokens;
 
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -144,59 +146,102 @@ const SummaryReportPage = () => {
 
   return (
     <PageLayout menu={<ReportsMenu />} breadcrumbs={['reportTitle', 'reportSummary']}>
-      <div className={classes.header}>
-        <ReportFilter
-          onShow={onShow}
-          onExport={onExport}
-          onSchedule={onSchedule}
-          deviceType="multiple"
-          loading={loading}
-          formats={['xlsx']}
+      {/* Law 8: one 680px page column; the filter's own padding is the inset. */}
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 'var(--card-gap, 12px)',
+          alignItems: 'stretch',
+          maxWidth: 'var(--page-max-width, 680px)',
+          marginLeft: 'auto',
+          marginRight: 'auto',
+          paddingBottom: 'var(--page-pad-bottom, 24px)',
+          boxSizing: 'border-box',
+        }}
+      >
+        <div className={classes.header}>
+          <ReportFilter
+            onShow={onShow}
+            onExport={onExport}
+            onSchedule={onSchedule}
+            deviceType="multiple"
+            loading={loading}
+            formats={['xlsx']}
+          >
+            <div className={classes.filterItem}>
+              <FormControl fullWidth>
+                <InputLabel>{t('sharedType')}</InputLabel>
+                <Select
+                  label={t('sharedType')}
+                  value={daily}
+                  onChange={(e) =>
+                    updateReportParams(searchParams, setSearchParams, 'daily', [
+                      String(e.target.value),
+                    ])
+                  }
+                >
+                  <MenuItem value={false}>{t('reportSummary')}</MenuItem>
+                  <MenuItem value>{t('reportDaily')}</MenuItem>
+                </Select>
+              </FormControl>
+            </div>
+            <ColumnSelect columns={columns} setColumns={setColumns} columnsArray={columnsArray} />
+          </ReportFilter>
+        </div>
+        <Box
+          sx={{
+            borderRadius: '16px',
+            backgroundColor: tok.surface.deck,
+            border: `1px solid ${tok.hairlineStrong}`,
+            overflow: 'hidden',
+            // Aligns with the filter's 16px content inset (Law 8).
+            marginLeft: '16px',
+            marginRight: '16px',
+          }}
         >
-          <div className={classes.filterItem}>
-            <FormControl fullWidth>
-              <InputLabel>{t('sharedType')}</InputLabel>
-              <Select
-                label={t('sharedType')}
-                value={daily}
-                onChange={(e) =>
-                  updateReportParams(searchParams, setSearchParams, 'daily', [
-                    String(e.target.value),
-                  ])
-                }
-              >
-                <MenuItem value={false}>{t('reportSummary')}</MenuItem>
-                <MenuItem value>{t('reportDaily')}</MenuItem>
-              </Select>
-            </FormControl>
-          </div>
-          <ColumnSelect columns={columns} setColumns={setColumns} columnsArray={columnsArray} />
-        </ReportFilter>
-      </div>
-      <Table>
-        <TableHead>
-          <TableRow>
-            <TableCell>{t('sharedDevice')}</TableCell>
-            {columns.map((key) => (
-              <TableCell key={key}>{t(columnsMap.get(key))}</TableCell>
-            ))}
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {!loading ? (
-            items.map((item) => (
-              <TableRow key={`${item.deviceId}_${Date.parse(item.startTime)}`}>
-                <TableCell>{devices[item.deviceId].name}</TableCell>
+          <Table
+            size="small"
+            sx={{
+              fontVariantNumeric: 'tabular-nums',
+              '& .MuiTableCell-root': {
+                paddingTop: 12,
+                paddingBottom: 12,
+                borderColor: tok.hairline,
+              },
+              '& .MuiTableHead-root .MuiTableCell-root': {
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                color: 'text.secondary',
+                backgroundColor: tok.surface.well,
+              },
+            }}
+          >
+            <TableHead>
+              <TableRow>
+                <TableCell>{t('sharedDevice')}</TableCell>
                 {columns.map((key) => (
-                  <TableCell key={key}>{formatValue(item, key)}</TableCell>
+                  <TableCell key={key}>{t(columnsMap.get(key))}</TableCell>
                 ))}
               </TableRow>
-            ))
-          ) : (
-            <TableShimmer columns={columns.length + 1} />
-          )}
-        </TableBody>
-      </Table>
+            </TableHead>
+            <TableBody>
+              {!loading ? (
+                items.map((item) => (
+                  <TableRow key={`${item.deviceId}_${Date.parse(item.startTime)}`}>
+                    <TableCell>{devices[item.deviceId].name}</TableCell>
+                    {columns.map((key) => (
+                      <TableCell key={key}>{formatValue(item, key)}</TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : (
+                <TableShimmer columns={columns.length + 1} />
+              )}
+            </TableBody>
+          </Table>
+        </Box>
+      </Box>
     </PageLayout>
   );
 };

@@ -12,4 +12,19 @@ export default {
   popupImageHeight: 144,
   cardContentMaxHeight: '40vh',
   qrCodeSize: 192,
+
+  /**
+   * Map control geometry (Law 1 ladder + §2.1 touch targets).
+   *
+   * `public/styles.css` hardcodes the same numbers because a static
+   * stylesheet cannot read the JS theme — keep the two in sync.
+   *
+   * - `mapControlSize` — 44×44 touch target for every MapLibre control.
+   * - `mapControlRadius` — the 12px control-shell tier.
+   * - `mapControlPillRadius` — the 999px standalone-pill tier (attribution
+   *   and scale pills).
+   */
+  mapControlSize: '44px',
+  mapControlRadius: '12px',
+  mapControlPillRadius: '999px',
 };

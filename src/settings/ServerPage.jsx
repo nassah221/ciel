@@ -6,6 +6,7 @@ import {
   AccordionDetails,
   Typography,
   Button,
+  Box,
   FormControl,
   Container,
   Checkbox,
@@ -14,8 +15,13 @@ import {
   Select,
   MenuItem,
   FormGroup,
+  useTheme,
 } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
+import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
+import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
+import FolderRoundedIcon from '@mui/icons-material/FolderRounded';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import FileInput from '../common/components/FileInput';
@@ -33,6 +39,19 @@ import useMapStyles from '../map/core/useMapStyles';
 import { map } from '../map/core/MapView';
 import useSettingsStyles from './common/useSettingsStyles';
 import fetchOrThrow from '../common/util/fetchOrThrow';
+
+// Law 9 card header: 17px Rounded accent icon + 0.82rem/800 title.
+const SectionHeader = ({ icon: Icon, children }) => {
+  const tok = useTheme().tokens;
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+      <Icon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
+      <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+        {children}
+      </Typography>
+    </Box>
+  );
+};
 
 const ServerPage = () => {
   const { classes } = useSettingsStyles();
@@ -73,10 +92,10 @@ const ServerPage = () => {
         {item && (
           <>
             <Accordion defaultExpanded>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1">{t('sharedPreferences')}</Typography>
+              <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+                <SectionHeader icon={SettingsRoundedIcon}>{t('sharedPreferences')}</SectionHeader>
               </AccordionSummary>
-              <AccordionDetails className={classes.details}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
                 <TextField
                   value={item.mapUrl || ''}
                   onChange={(event) => setItem({ ...item, mapUrl: event.target.value })}
@@ -221,27 +240,30 @@ const ServerPage = () => {
               </AccordionDetails>
             </Accordion>
             <Accordion>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1">{t('sharedLocation')}</Typography>
+              <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+                <SectionHeader icon={PlaceRoundedIcon}>{t('sharedLocation')}</SectionHeader>
               </AccordionSummary>
-              <AccordionDetails className={classes.details}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
                 <TextField
                   type="number"
                   value={item.latitude || 0}
                   onChange={(event) => setItem({ ...item, latitude: Number(event.target.value) })}
                   label={t('positionLatitude')}
+                  sx={{ '& .MuiInputBase-input': { fontVariantNumeric: 'tabular-nums' } }}
                 />
                 <TextField
                   type="number"
                   value={item.longitude || 0}
                   onChange={(event) => setItem({ ...item, longitude: Number(event.target.value) })}
                   label={t('positionLongitude')}
+                  sx={{ '& .MuiInputBase-input': { fontVariantNumeric: 'tabular-nums' } }}
                 />
                 <TextField
                   type="number"
                   value={item.zoom || 0}
                   onChange={(event) => setItem({ ...item, zoom: Number(event.target.value) })}
                   label={t('serverZoom')}
+                  sx={{ '& .MuiInputBase-input': { fontVariantNumeric: 'tabular-nums' } }}
                 />
                 <Button
                   variant="outlined"
@@ -261,10 +283,10 @@ const ServerPage = () => {
               </AccordionDetails>
             </Accordion>
             <Accordion>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1">{t('sharedPermissions')}</Typography>
+              <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+                <SectionHeader icon={ShieldRoundedIcon}>{t('sharedPermissions')}</SectionHeader>
               </AccordionSummary>
-              <AccordionDetails className={classes.details}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
                 <FormGroup>
                   <FormControlLabel
                     control={
@@ -332,10 +354,10 @@ const ServerPage = () => {
               </AccordionDetails>
             </Accordion>
             <Accordion>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1">{t('sharedFile')}</Typography>
+              <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+                <SectionHeader icon={FolderRoundedIcon}>{t('sharedFile')}</SectionHeader>
               </AccordionSummary>
-              <AccordionDetails className={classes.details}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
                 <FileInput
                   placeholder={t('sharedSelectFile')}
                   value={null}

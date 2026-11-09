@@ -1,4 +1,3 @@
-import { grey } from '@mui/material/colors';
 import { buildTokens } from './tokens';
 
 /**
@@ -50,7 +49,7 @@ export default (server, darkMode) => {
       main: t.accent.solid,
     },
     alwaysDark: {
-      main: grey[900],
+      main: t.print.ink,
     },
     divider: t.hairline,
   };

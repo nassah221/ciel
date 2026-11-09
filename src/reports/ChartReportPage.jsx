@@ -36,6 +36,7 @@ import fetchOrThrow from '../common/util/fetchOrThrow';
 const ChartReportPage = () => {
   const { classes, cx } = useReportStyles();
   const theme = useTheme();
+  const tok = theme.tokens;
   const t = useTranslation();
 
   const positionAttributes = usePositionAttributes(t);
@@ -118,14 +119,15 @@ const ChartReportPage = () => {
     [positionAttributes, units],
   );
 
+  // Chart palette from the semantic token layer — one accent for the primary
+  // series, quiet neutrals for the rest, so the chart never invents hues.
   const colorPalette = [
-    theme.palette.primary.main,
-    theme.palette.secondary.main,
-    theme.palette.error.main,
-    theme.palette.warning.main,
-    theme.palette.info.main,
-    theme.palette.success.main,
-    theme.palette.text.secondary,
+    tok.accent.text,
+    tok.emerald.text,
+    tok.amber.text,
+    tok.crimson.text,
+    tok.neutral.text,
+    tok.text.secondary,
   ];
 
   return (
@@ -196,31 +198,36 @@ const ChartReportPage = () => {
                   }}
                 >
                   <XAxis
-                    stroke={theme.palette.text.primary}
+                    stroke={tok.text.secondary}
                     dataKey={timeType}
                     type="number"
+                    tick={{ fill: tok.text.secondary, fontSize: 11 }}
                     tickFormatter={(value) => formatTime(value, 'time')}
                     domain={['dataMin', 'dataMax']}
                     scale="time"
                   />
                   <YAxis
-                    stroke={theme.palette.text.primary}
+                    stroke={tok.text.secondary}
                     type="number"
+                    tick={{ fill: tok.text.secondary, fontSize: 11 }}
                     tickFormatter={(value) => parseFloat(value.toFixed(2))}
                     domain={[minValue - valueRange / 5, maxValue + valueRange / 5]}
                   />
-                  <CartesianGrid stroke={theme.palette.divider} strokeDasharray="3 3" />
+                  <CartesianGrid stroke={tok.hairline} strokeDasharray="3 3" />
                   {selectedChartItem && (
                     <ReferenceLine
                       x={selectedChartItem[timeType]}
-                      stroke={theme.palette.text.primary}
+                      stroke={tok.text.secondary}
                       strokeDasharray="3 3"
                     />
                   )}
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: theme.palette.background.default,
-                      color: theme.palette.text.primary,
+                      backgroundColor: tok.surface.deck,
+                      color: tok.text.primary,
+                      border: `1px solid ${tok.hairlineStrong}`,
+                      borderRadius: '12px',
+                      fontVariantNumeric: 'tabular-nums',
                     }}
                     formatter={(value, key) => [value, positionAttributes[key]?.name || key]}
                     labelFormatter={(value) => formatTime(value, 'seconds')}
@@ -229,7 +236,7 @@ const ChartReportPage = () => {
                     dataKey={timeType}
                     height={30}
                     onChange={({ startIndex }) => setBrushStartIndex(startIndex)}
-                    stroke={theme.palette.primary.main}
+                    stroke={tok.accent.text}
                     tickFormatter={() => ''}
                   />
                   {selectedTypes.map((type, index) => (

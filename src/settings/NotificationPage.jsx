@@ -5,13 +5,17 @@ import {
   AccordionSummary,
   AccordionDetails,
   Typography,
+  Box,
   FormControlLabel,
   Checkbox,
   FormGroup,
   Button,
   TextField,
+  useTheme,
 } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
+import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 import { useTranslation, useTranslationKeys } from '../common/components/LocalizationProvider';
 import EditItemView from './components/EditItemView';
 import { prefixString, unprefixString } from '../common/util/stringUtils';
@@ -23,6 +27,7 @@ import fetchOrThrow from '../common/util/fetchOrThrow';
 
 const NotificationPage = () => {
   const { classes } = useSettingsStyles();
+  const tok = useTheme().tokens;
   const t = useTranslation();
 
   const [item, setItem] = useState();
@@ -62,10 +67,17 @@ const NotificationPage = () => {
       {item && (
         <>
           <Accordion defaultExpanded>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">{t('sharedRequired')}</Typography>
+            <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <NotificationsRoundedIcon
+                  sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }}
+                />
+                <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                  {t('sharedRequired')}
+                </Typography>
+              </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
               <SelectField
                 value={item.type}
                 onChange={(e) => setItem({ ...item, type: e.target.value })}
@@ -138,10 +150,15 @@ const NotificationPage = () => {
             </AccordionDetails>
           </Accordion>
           <Accordion>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">{t('sharedExtra')}</Typography>
+            <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <TuneRoundedIcon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
+                <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                  {t('sharedExtra')}
+                </Typography>
+              </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
               <TextField
                 value={item.description || ''}
                 onChange={(e) => setItem({ ...item, description: e.target.value })}

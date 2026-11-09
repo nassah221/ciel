@@ -33,6 +33,9 @@ import { messagesActions } from '../../store';
 import { useTranslation } from './LocalizationProvider';
 import { snackBarDurationShortMs } from '../util/duration';
 
+// One easing curve app-wide (docs/ui-design-system.md §2).
+const MOTION_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
 const toneFor = (tok, severity) => {
   switch (severity) {
     case 'error':
@@ -155,6 +158,12 @@ const MessageHandler = () => {
           autoHideDuration={duration}
           onClose={handleClose}
           anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+          slotProps={{
+            transition: {
+              timeout: 220,
+              easing: MOTION_EASING,
+            },
+          }}
           sx={{
             top: {
               xs: 'calc(env(safe-area-inset-top, 0px) + 12px)',
@@ -226,7 +235,7 @@ const MessageHandler = () => {
                   <Typography
                     sx={{
                       ml: 'auto',
-                      fontSize: '0.68rem',
+                      fontSize: '0.7rem',
                       fontWeight: 600,
                       color: 'text.secondary',
                       fontVariantNumeric: 'tabular-nums',
@@ -239,7 +248,7 @@ const MessageHandler = () => {
               <Typography
                 sx={{
                   mt: 0.35,
-                  fontSize: '0.73rem',
+                  fontSize: '0.75rem',
                   fontWeight: 500,
                   color: 'text.secondary',
                   whiteSpace: 'nowrap',
@@ -260,6 +269,12 @@ const MessageHandler = () => {
           autoHideDuration={duration}
           onClose={handleClose}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+          slotProps={{
+            transition: {
+              timeout: 200,
+              easing: MOTION_EASING,
+            },
+          }}
         >
           <Box
             data-testid="action-toast-card"

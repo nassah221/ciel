@@ -11,13 +11,13 @@ import {
   Box,
   useTheme,
 } from '@mui/material';
-import BatteryFullIcon from '@mui/icons-material/BatteryFull';
-import BatteryChargingFullIcon from '@mui/icons-material/BatteryChargingFull';
-import Battery60Icon from '@mui/icons-material/Battery60';
-import BatteryCharging60Icon from '@mui/icons-material/BatteryCharging60';
-import Battery20Icon from '@mui/icons-material/Battery20';
-import BatteryCharging20Icon from '@mui/icons-material/BatteryCharging20';
-import ErrorIcon from '@mui/icons-material/Error';
+import BatteryFullIcon from '@mui/icons-material/BatteryFullRounded';
+import BatteryChargingFullIcon from '@mui/icons-material/BatteryChargingFullRounded';
+import Battery60Icon from '@mui/icons-material/Battery60Rounded';
+import BatteryCharging60Icon from '@mui/icons-material/BatteryCharging60Rounded';
+import Battery20Icon from '@mui/icons-material/Battery20Rounded';
+import BatteryCharging20Icon from '@mui/icons-material/BatteryCharging20Rounded';
+import ErrorIcon from '@mui/icons-material/ErrorOutlineRounded';
 import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import { devicesActions } from '../store';
 import {
@@ -40,11 +40,11 @@ const useStyles = makeStyles()((theme) => ({
     borderRadius: 16,
     margin: theme.spacing(0.4, 1),
     padding: theme.spacing(1, 1.5),
-    transition: 'background-color 180ms ease',
+    transition: 'background-color 180ms cubic-bezier(0.22, 1, 0.36, 1)',
   },
   icon: {
-    width: '22px',
-    height: '22px',
+    width: '20px',
+    height: '20px',
     filter: 'brightness(0) invert(1)',
   },
   success: {
@@ -189,17 +189,28 @@ const DeviceRow = ({ devices, index, style }) => {
           slotProps={{
             primary: {
               noWrap: true,
-              sx: { fontWeight: 700, fontSize: '0.94rem', letterSpacing: '-0.01em' },
+              sx: {
+                fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                fontWeight: 700,
+                fontSize: '0.94rem',
+                letterSpacing: '-0.01em',
+              },
             },
-            secondary: { noWrap: true, sx: { fontSize: '0.78rem', mt: 0.2 } },
+            secondary: {
+              noWrap: true,
+              sx: { fontSize: '0.78rem', mt: 0.25, fontVariantNumeric: 'tabular-nums' },
+            },
           }}
         />
         {position && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             {position.attributes.hasOwnProperty('alarm') && (
               <Tooltip title={`${t('eventAlarm')}: ${formatAlarm(position.attributes.alarm, t)}`}>
-                <IconButton size="small">
-                  <ErrorIcon fontSize="small" className={classes.error} />
+                <IconButton
+                  size="small"
+                  sx={{ width: 34, height: 34, borderRadius: '8px', color: 'error.main' }}
+                >
+                  <ErrorIcon sx={{ fontSize: 18 }} />
                 </IconButton>
               </Tooltip>
             )}
@@ -207,7 +218,7 @@ const DeviceRow = ({ devices, index, style }) => {
               <Tooltip
                 title={`${t('positionIgnition')}: ${formatBoolean(position.attributes.ignition, t)}`}
               >
-                <IconButton size="small">
+                <IconButton size="small" sx={{ width: 34, height: 34, borderRadius: '8px' }}>
                   {position.attributes.ignition ? (
                     <EngineIcon width={18} height={18} className={classes.success} />
                   ) : (
@@ -221,10 +232,10 @@ const DeviceRow = ({ devices, index, style }) => {
                 sx={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 0.25,
+                  gap: 0.5,
                   px: 1,
-                  py: 0.35,
-                  borderRadius: 999,
+                  py: 0.5,
+                  borderRadius: '999px',
                   backgroundColor: isLowVoltage
                     ? theme.tokens.amber.soft
                     : theme.tokens.emerald.soft,
@@ -234,36 +245,32 @@ const DeviceRow = ({ devices, index, style }) => {
                   fontSize: '0.73rem',
                 }}
               >
-                <BoltRoundedIcon sx={{ fontSize: 13, mr: -0.2 }} />
+                <BoltRoundedIcon sx={{ fontSize: 16 }} />
                 {voltage.toFixed(1)}
-                <span
-                  style={{ fontWeight: 500, fontSize: '0.66rem', opacity: 0.85, marginLeft: 1 }}
-                >
-                  V
-                </span>
+                <span style={{ fontWeight: 500, fontSize: '0.66rem', opacity: 0.85 }}>{' V'}</span>
               </Box>
             )}
             {position.attributes.hasOwnProperty('batteryLevel') && (
               <Tooltip
                 title={`${t('positionBatteryLevel')}: ${formatPercentage(position.attributes.batteryLevel)}`}
               >
-                <IconButton size="small">
+                <IconButton size="small" sx={{ width: 34, height: 34, borderRadius: '8px' }}>
                   {(position.attributes.batteryLevel > 70 &&
                     (position.attributes.charge ? (
-                      <BatteryChargingFullIcon fontSize="small" className={classes.success} />
+                      <BatteryChargingFullIcon sx={{ fontSize: 18 }} className={classes.success} />
                     ) : (
-                      <BatteryFullIcon fontSize="small" className={classes.success} />
+                      <BatteryFullIcon sx={{ fontSize: 18 }} className={classes.success} />
                     ))) ||
                     (position.attributes.batteryLevel > 30 &&
                       (position.attributes.charge ? (
-                        <BatteryCharging60Icon fontSize="small" className={classes.warning} />
+                        <BatteryCharging60Icon sx={{ fontSize: 18 }} className={classes.warning} />
                       ) : (
-                        <Battery60Icon fontSize="small" className={classes.warning} />
+                        <Battery60Icon sx={{ fontSize: 18 }} className={classes.warning} />
                       ))) ||
                     (position.attributes.charge ? (
-                      <BatteryCharging20Icon fontSize="small" className={classes.error} />
+                      <BatteryCharging20Icon sx={{ fontSize: 18 }} className={classes.error} />
                     ) : (
-                      <Battery20Icon fontSize="small" className={classes.error} />
+                      <Battery20Icon sx={{ fontSize: 18 }} className={classes.error} />
                     ))}
                 </IconButton>
               </Tooltip>

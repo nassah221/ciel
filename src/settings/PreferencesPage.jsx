@@ -17,10 +17,13 @@ import {
   Box,
   useTheme,
 } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMoreRounded';
-import CachedIcon from '@mui/icons-material/CachedRounded';
+import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import CachedRoundedIcon from '@mui/icons-material/CachedRounded';
 import DisplaySettingsRoundedIcon from '@mui/icons-material/DisplaySettingsRounded';
-import ContentCopyIcon from '@mui/icons-material/ContentCopyRounded';
+import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
+import MapRoundedIcon from '@mui/icons-material/MapRounded';
+import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
+import CodeRoundedIcon from '@mui/icons-material/CodeRounded';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import PageLayout from '../common/components/PageLayout';
 import SettingsMenu from './components/SettingsMenu';
@@ -58,9 +61,11 @@ const VEHICLE_ICON_OPTIONS = [
 
 const VEHICLE_COLOR_OPTIONS = [
   {
+    // docs §4.4: "Auto" is the split Ocean Blue / Moving Emerald medallion.
+    // Hard-edged halves (0/50/50/100), never a blended hue gradient.
     id: 'auto',
     label: 'Auto',
-    background: `linear-gradient(135deg, ${MARKER_PALETTE.info.fill} 50%, ${MARKER_PALETTE.success.fill} 50%)`,
+    background: `linear-gradient(135deg, ${MARKER_PALETTE.info.fill} 0 50%, ${MARKER_PALETTE.success.fill} 50% 100%)`,
   },
   ...['info', 'cobalt', 'success', 'warning', 'error'].map((id) => ({
     id,
@@ -135,12 +140,13 @@ const Pill = ({ selected, onClick, children, sx }) => {
         fontWeight: selected ? 700 : 600,
         minHeight: 36,
         px: 1.5,
-        py: 0.6,
-        borderRadius: 999,
+        py: 0.5,
+        borderRadius: '999px',
         border: `1px solid ${selected ? tokens.accent.border : tokens.hairline}`,
         backgroundColor: selected ? tokens.accent.soft : 'transparent',
         color: selected ? tokens.accent.text : tokens.text.secondary,
-        transition: 'all 150ms ease',
+        transition:
+          'background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
         '&:active': { transform: 'scale(0.97)' },
         ...sx,
       }}
@@ -154,8 +160,8 @@ const PillGroup = ({ value, onChange, options, columns }) => (
   <Box
     sx={
       columns
-        ? { display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 0.75 }
-        : { display: 'flex', flexWrap: 'wrap', gap: 0.75 }
+        ? { display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 1 }
+        : { display: 'flex', flexWrap: 'wrap', gap: 1 }
     }
   >
     {options.map((option) => (
@@ -305,12 +311,12 @@ const PreferencesPage = () => {
             justifyContent: 'space-between',
             gap: 12,
             padding: '14px',
-            borderRadius: 16,
+            borderRadius: '16px',
             border: `1px solid ${tok.hairlineStrong}`,
             backgroundColor: tok.accent.soft,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
             <DisplaySettingsRoundedIcon style={{ fontSize: 17, color: tok.accent.text }} />
             <span style={{ fontSize: '0.82rem', fontWeight: 800, color: tok.text.primary }}>
               Interface
@@ -321,7 +327,7 @@ const PreferencesPage = () => {
               sx={{
                 px: 1,
                 py: 0.25,
-                borderRadius: 999,
+                borderRadius: '999px',
                 fontSize: '0.66rem',
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
@@ -338,7 +344,7 @@ const PreferencesPage = () => {
           <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
             <Button
               disableElevation
-              startIcon={<CachedIcon fontSize="small" />}
+              startIcon={<CachedRoundedIcon fontSize="small" />}
               sx={{
                 position: 'relative',
                 whiteSpace: 'nowrap',
@@ -347,11 +353,13 @@ const PreferencesPage = () => {
                 px: 2,
                 fontSize: '0.8rem',
                 fontWeight: 700,
-                borderRadius: 999,
+                borderRadius: '999px',
                 backgroundColor: tok.surface.well,
                 color: 'text.primary',
                 border: `1px solid ${tok.hairlineStrong}`,
-                '&:hover': { backgroundColor: tok.surface.hover },
+                '@media (hover: hover)': {
+                  '&:hover': { backgroundColor: tok.surface.hover },
+                },
                 '&::after': { content: '""', position: 'absolute', inset: '-4px 0' },
               }}
               onClick={async () => {
@@ -377,10 +385,15 @@ const PreferencesPage = () => {
         {!readonly && (
           <>
             <Accordion defaultExpanded>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1">Map</Typography>
+              <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <MapRoundedIcon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
+                  <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                    Map
+                  </Typography>
+                </Box>
               </AccordionSummary>
-              <AccordionDetails className={classes.details}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
                 <SettingRow
                   title="Auto Night Map"
                   control={
@@ -392,7 +405,7 @@ const PreferencesPage = () => {
                   }
                 />
                 <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
                     Styles
                   </Typography>
                   <PillGroup
@@ -409,7 +422,7 @@ const PreferencesPage = () => {
                   />
                 </Box>
                 <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
                     Trail
                   </Typography>
                   <PillGroup
@@ -419,7 +432,7 @@ const PreferencesPage = () => {
                   />
                 </Box>
                 <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
                     Heading
                   </Typography>
                   <PillGroup
@@ -431,10 +444,17 @@ const PreferencesPage = () => {
               </AccordionDetails>
             </Accordion>
             <Accordion defaultExpanded>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="subtitle1">Vehicle</Typography>
+              <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <DirectionsCarRoundedIcon
+                    sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }}
+                  />
+                  <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                    Vehicle
+                  </Typography>
+                </Box>
               </AccordionSummary>
-              <AccordionDetails className={classes.details}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
                 <Box
                   sx={{
                     display: 'grid',
@@ -464,16 +484,17 @@ const PreferencesPage = () => {
                           flexDirection: 'column',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: 0.75,
-                          py: 1.25,
-                          px: 0.5,
+                          gap: 1,
+                          py: 1,
+                          px: 1,
                           minHeight: 80,
-                          borderRadius: 3,
+                          borderRadius: '12px',
                           border: selected
                             ? `1.5px solid ${tok.accent.border}`
                             : `1px solid ${tok.hairline}`,
                           backgroundColor: selected ? tok.accent.soft : tok.surface.subtle,
-                          transition: 'all 150ms ease',
+                          transition:
+                            'background-color 150ms ease, border-color 150ms ease, color 150ms ease',
                         }}
                       >
                         <MedallionPreview iconKey={option.id} fill={activeFill} />
@@ -532,12 +553,11 @@ const PreferencesPage = () => {
                           p: 0,
                           borderRadius: '50%',
                           background: option.background,
-                          border: '2.5px solid #FFFFFF',
+                          border: `2.5px solid ${tok.surface.deck}`,
                           boxShadow: selected
-                            ? `0 0 0 2.5px ${tok.accent.solid}, 0 2px 6px rgba(15, 23, 42, 0.35)`
-                            : `0 0 0 1px ${tok.hairlineStrong}, 0 1px 3px rgba(15, 23, 42, 0.25)`,
-                          transform: selected ? 'scale(1.12)' : 'scale(1)',
-                          transition: 'transform 150ms ease, box-shadow 150ms ease',
+                            ? `0 0 0 2.5px ${tok.accent.solid}, ${tok.shadow.deck}`
+                            : `0 0 0 1px ${tok.hairlineStrong}`,
+                          transition: 'box-shadow 150ms ease, border-color 150ms ease',
                           '&::after': {
                             content: '""',
                             position: 'absolute',
@@ -549,10 +569,10 @@ const PreferencesPage = () => {
                   })}
                 </Box>
                 <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
                     Telemetry
                   </Typography>
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                     {POSITION_ITEMS.map((item) => (
                       <Pill
                         key={item.id}
@@ -569,10 +589,15 @@ const PreferencesPage = () => {
           </>
         )}
         <Accordion>
-          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-            <Typography variant="subtitle1">Developer</Typography>
+          <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+              <CodeRoundedIcon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
+              <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                Developer
+              </Typography>
+            </Box>
           </AccordionSummary>
-          <AccordionDetails className={classes.details}>
+          <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
             <TextField
               label={t('userExpirationTime')}
               type="date"
@@ -607,7 +632,7 @@ const PreferencesPage = () => {
                         onClick={generateToken}
                         disabled={!!token}
                       >
-                        <CachedIcon fontSize="small" />
+                        <CachedRoundedIcon fontSize="small" />
                       </IconButton>
                       <IconButton
                         size="small"
@@ -618,7 +643,7 @@ const PreferencesPage = () => {
                         onClick={() => navigator.clipboard.writeText(token)}
                         disabled={!token}
                       >
-                        <ContentCopyIcon fontSize="small" />
+                        <ContentCopyRoundedIcon fontSize="small" />
                       </IconButton>
                     </div>
                   </InputAdornment>

@@ -49,7 +49,7 @@ One value per role — there is no longer a second "instrument well" dark or a s
 ## 1. Core Visual & Anti-Slop Principles (`ui-taste`)
 
 - **Surface Palette:**
-  - `Sheet Deck`: `#111722` (dark) / `#FFFFFF` (light), `24px` top radius, `1px` subtle specular border.
+  - `Sheet Deck`: `#111722` (dark) / `#FFFFFF` (light), `16px` radius (Law 1 card/sheet tier — the old `24px` top radius is retired), `1px` subtle specular border.
   - `Instrument Well`: `#171F2E` (dark) / `#F3F6FA` (light), `16px` radius recessed container divided by hairline cross-hairs (`rgba(148, 163, 184, 0.14)`).
   - `Semantic Accents`: Telemetry Cyan (`#38BDF8` / `#0284C7`), Ignition Emerald (`#34D399` / `#059669`), Parked/Warning Amber (`#FBBF24` / `#D97706`), Immobilizer Crimson (`#FB7185` / `#E11D48`).
     _(Those are the **graphic fill** tones; accent text uses the deeper light-mode tone from §0.)_
@@ -323,6 +323,44 @@ Every interactive surface must feel physically connected—nothing pops in or ou
 
 - MapLibre's own controls are resized in `public/styles.css` (44x44).
 - Map-provider attribution links are exempt (legally required, not app controls).
+
+### 2.2 M3 Expressive Motion Schemes (verified against AOSP `MotionScheme`)
+
+Material 3 Expressive replaces a single easing+duration pair with **spring physics** grouped into two
+schemes. Spring tokens live in `theme.tokens.motion.spring` (`src/common/theme/tokens.js`) and are the
+only springs the app may use.
+
+| Scheme         | Use for                                                       | Spatial spring (ζ / k) | CSS duration |
+| -------------- | ------------------------------------------------------------- | ---------------------- | ------------ |
+| **Expressive** | hero interactions: sheet detents, replay dock, dialog enter   | `0.8 / 380` default    | `412ms`      |
+|                | small/herald elements inside a hero moment                    | `0.6 / 800` fast       | `348ms`      |
+| **Standard**   | utilitarian + recurring: hover, focus, toasts, chip selection | `0.9 / 700` default    | `220ms`      |
+|                | quick feedback inside a utility element                       | `0.9 / 1400` fast      | `156ms`      |
+
+- **Effects vs spatial.** Colour, opacity and border animations use the **effects** spec (critically
+  damped, `ζ 1.0`, `k 1600 / 3800 / 800`) — they must never carry spatial bounce. Transform, height
+  and entry/exit position use the **spatial** spec above.
+- **Bounce is allowed only in the expressive scheme**, and only on a hero interaction. Everywhere else
+  motion is monotonic. A component must never hand-roll its own spring.
+- **Progressive enhancement.** Declare the legacy curve first, the spring second, on the same property.
+  A browser without `linear()` support drops only the second declaration and keeps the first:
+  `transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'` → `transition: 'transform 412ms linear(…)'`.
+- **Durations remain Material's** where they already match (`DurationShort3 = 150ms` press,
+  `DurationMedium1–2 = 250–300ms` drawers). Do not invent new durations per component.
+
+**M3 alignment notes for the rest of the system (already true here, keep them):**
+
+- **Emphasized type is a first-class M3 Expressive role.** The type scale ships 15 baseline + 15
+  emphasized styles; emphasized styles are heavier. Our `700–800` Plus Jakarta titles/numerals are the
+  emphasized role, not a violation — do not "correct" them down to 400–600.
+- **Optical roundness** in M3 ("outer radius − padding = inner radius") _is_ Law 1. Same rule, same
+  ladder.
+- **Selection uses container roles** (`primaryContainer` / `onPrimaryContainer` in M3 terms): tonal
+  fill + on-container text. Solid `primary` is for prominent actions only — that is Law 6.
+- **Shape is versatile, not semantic**, and asymmetric inner corners (smaller radius on the shared
+  inner edge of tightly grouped items like button groups and split buttons) are permitted. Our
+  segmented controls keep discrete tonal pills with a gap instead; do not introduce asymmetric corners
+  ad hoc, and never encode meaning in a shape.
 
 ## 3. Key Surface Patterns
 

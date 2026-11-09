@@ -20,7 +20,7 @@ const isConfigReadback = (event) => {
 };
 
 const renderEventIcon = (event) => {
-  const sx = { fontSize: 17 };
+  const sx = { fontSize: 18 };
   if (isConfigReadback(event)) return <SettingsRounded sx={sx} />;
   switch (event.type) {
     case 'ignitionOn':
@@ -87,8 +87,8 @@ const EventsDrawer = ({ open, onClose }) => {
         <Typography
           sx={{
             flexGrow: 1,
-            fontFamily: '"Plus Jakarta Sans", sans-serif',
-            fontSize: '0.95rem',
+            fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+            fontSize: '0.82rem',
             fontWeight: 800,
           }}
         >
@@ -99,7 +99,7 @@ const EventsDrawer = ({ open, onClose }) => {
             size="small"
             aria-label="Clear all events"
             onClick={() => dispatch(eventsActions.deleteAll())}
-            sx={{ width: 32, height: 32, borderRadius: '10px', color: tok.crimson.text }}
+            sx={{ width: 32, height: 32, borderRadius: '8px', color: tok.crimson.text }}
           >
             <DeleteOutlineRounded sx={{ fontSize: 18 }} />
           </IconButton>
@@ -108,7 +108,7 @@ const EventsDrawer = ({ open, onClose }) => {
           size="small"
           aria-label="Close events"
           onClick={onClose}
-          sx={{ width: 32, height: 32, borderRadius: '10px', color: tok.text.secondary }}
+          sx={{ width: 32, height: 32, borderRadius: '8px', color: tok.text.secondary }}
         >
           <CloseRounded sx={{ fontSize: 18 }} />
         </IconButton>
@@ -127,11 +127,31 @@ const EventsDrawer = ({ open, onClose }) => {
             textAlign: 'center',
           }}
         >
-          <NotificationsNoneRounded sx={{ fontSize: 28, color: tok.neutral.text }} />
-          <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: 'text.primary' }}>
+          <Box
+            sx={{
+              width: 40,
+              height: 40,
+              borderRadius: '10px',
+              backgroundColor: tok.surface.well,
+              color: tok.neutral.text,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <NotificationsNoneRounded sx={{ fontSize: 20 }} />
+          </Box>
+          <Typography
+            sx={{
+              fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+              fontSize: '0.82rem',
+              fontWeight: 800,
+              color: 'text.primary',
+            }}
+          >
             No events yet
           </Typography>
-          <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
+          <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
             Vehicle alerts appear here as they happen.
           </Typography>
         </Box>
@@ -144,7 +164,7 @@ const EventsDrawer = ({ open, onClose }) => {
               disabled={!event.id}
               sx={{
                 gap: 1.25,
-                p: '10px 12px',
+                p: '12px',
                 mb: 1,
                 borderRadius: '12px',
                 backgroundColor: tok.surface.deck,

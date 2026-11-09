@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import {
   Button,
+  Box,
   Checkbox,
   OutlinedInput,
   FormControl,
@@ -14,10 +15,12 @@ import {
   AccordionSummary,
   Typography,
   AccordionDetails,
+  useTheme,
 } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import AddIcon from '@mui/icons-material/Add';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
+import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 import AddAttributeDialog from './AddAttributeDialog';
 import { useTranslation } from '../../common/components/LocalizationProvider';
 import useAttributeUnits from '../../common/util/useAttributeUnits';
@@ -37,6 +40,7 @@ const EditAttributesAccordion = ({
   focusAttribute,
 }) => {
   const { classes } = useSettingsStyles();
+  const tok = useTheme().tokens;
   const t = useTranslation();
 
   const features = useFeatures();
@@ -141,10 +145,15 @@ const EditAttributesAccordion = ({
     ''
   ) : (
     <Accordion defaultExpanded={!!attribute}>
-      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-        <Typography variant="subtitle1">{t('sharedAttributes')}</Typography>
+      <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <TuneRoundedIcon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
+          <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+            {t('sharedAttributes')}
+          </Typography>
+        </Box>
       </AccordionSummary>
-      <AccordionDetails className={classes.details}>
+      <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
         {convertToList(attributes).map(({ key, value, type, dataType }) => {
           if (type === 'boolean') {
             return (
@@ -158,12 +167,8 @@ const EditAttributesAccordion = ({
                   }
                   label={getAttributeName(key, dataType)}
                 />
-                <IconButton
-                  size="small"
-                  className={classes.removeButton}
-                  onClick={() => deleteAttribute(key)}
-                >
-                  <CloseIcon fontSize="small" />
+                <IconButton size="small" onClick={() => deleteAttribute(key)}>
+                  <CloseRoundedIcon fontSize="small" />
                 </IconButton>
               </Grid>
             );
@@ -177,10 +182,16 @@ const EditAttributesAccordion = ({
                 value={getDisplayValue(value, dataType)}
                 onChange={(e) => updateAttribute(key, e.target.value, type, dataType)}
                 autoFocus={focusAttribute === key}
+                slotProps={{
+                  input:
+                    type === 'number'
+                      ? { style: { fontVariantNumeric: 'tabular-nums' } }
+                      : undefined,
+                }}
                 endAdornment={
                   <InputAdornment position="end">
                     <IconButton size="small" edge="end" onClick={() => deleteAttribute(key)}>
-                      <CloseIcon fontSize="small" />
+                      <CloseRoundedIcon fontSize="small" />
                     </IconButton>
                   </InputAdornment>
                 }
@@ -192,7 +203,7 @@ const EditAttributesAccordion = ({
           variant="outlined"
           color="primary"
           onClick={() => setAddDialogShown(true)}
-          startIcon={<AddIcon />}
+          startIcon={<AddRoundedIcon />}
         >
           {t('sharedAdd')}
         </Button>

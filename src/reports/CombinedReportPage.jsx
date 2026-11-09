@@ -9,14 +9,15 @@ import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
-import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
-import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
-import CalendarTodayRoundedIcon from '@mui/icons-material/CalendarTodayRounded';
+import FileDownloadRoundedIcon from '@mui/icons-material/FileDownloadRounded';
+import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
+import ShowChartRoundedIcon from '@mui/icons-material/ShowChartRounded';
 
 import PageLayout from '../common/components/PageLayout';
 import M3DatePickerModal from '../common/components/M3DatePickerModal';
 import ReportsMenu from './components/ReportsMenu';
 import AddressValue from '../common/components/AddressValue';
+import VehicleSelect from '../common/components/VehicleSelect';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { useAttributePreference } from '../common/util/preferences';
 import {
@@ -25,7 +26,6 @@ import {
   speedFromKnots,
   speedUnitString,
 } from '../common/util/converter';
-import { mapIconKey, mapIcons } from '../map/core/preloadImages';
 import MapView, { map } from '../map/core/MapView';
 import MapGeofence from '../map/MapGeofence';
 import MapMarkers from '../map/MapMarkers';
@@ -70,15 +70,15 @@ const hitArea = {
 };
 
 const formatDurationMs = (ms) => {
-  if (!ms || ms <= 0) return '0m';
+  if (!ms || ms <= 0) return '0 m';
   const totalMin = Math.max(1, Math.round(ms / 60000));
-  if (totalMin < 60) return `${totalMin}m`;
+  if (totalMin < 60) return `${totalMin} m`;
   const hr = Math.floor(totalMin / 60);
   const remMin = totalMin % 60;
-  if (hr < 24) return remMin > 0 ? `${hr}h ${remMin}m` : `${hr}h`;
+  if (hr < 24) return remMin > 0 ? `${hr} h ${remMin} m` : `${hr} h`;
   const days = Math.floor(hr / 24);
   const remHr = hr % 24;
-  return remHr > 0 ? `${days}d ${remHr}h` : `${days}d`;
+  return remHr > 0 ? `${days} d ${remHr} h` : `${days} d`;
 };
 
 const formatDateTimeShort = (iso) => {
@@ -90,6 +90,9 @@ const formatDateTimeShort = (iso) => {
 };
 
 const formatTimeOnly = (iso) => (iso ? dayjs(iso).format('h:mm A') : '—');
+
+// One distance format for the whole page: whole units above 100, one decimal below.
+const formatKm = (km) => (km >= 100 ? Math.round(km).toLocaleString() : km.toFixed(1));
 
 const computePeriodBounds = (periodKey, offsetSteps = 0, customFrom = '', customTo = '') => {
   const now = dayjs();
@@ -545,15 +548,14 @@ const CombinedReportPage = () => {
     const perDayKm = totalKm / daysSpan;
 
     return {
-      totalDistStr: totalKm >= 100 ? Math.round(totalKm).toLocaleString() : totalKm.toFixed(1),
-      perDayStr: `${perDayKm.toFixed(1)} ${distUnitStr}/day`,
+      totalDistStr: formatKm(totalKm),
+      perDayStr: `${perDayKm.toFixed(1)} ${distUnitStr} / day`,
       driveTimeStr: formatDurationMs(totalDriveMs),
       tripCount: trips.length,
       maxSpeedStr: `${Math.round(speedFromKnots(maxSpeedKnots, speedUnit))}`,
       avgSpeedStr: `Avg ${Math.round(speedFromKnots(avgSpeedKnots, speedUnit))} ${spdUnitStr}`,
       stopCount: stops.length,
-      longestStopStr:
-        longestStopMs > 0 ? `Longest: ${formatDurationMs(longestStopMs)}` : 'No stops',
+      longestStopStr: longestStopMs > 0 ? `Longest ${formatDurationMs(longestStopMs)}` : 'No stops',
     };
   }, [
     dailyRows,
@@ -928,7 +930,10 @@ const CombinedReportPage = () => {
         voltage: volt,
       });
     }
-    const maxSpd = Math.max(40, ...sampled.map((s) => s.speed));
+    // Scale floor keeps a flat curve readable; the reported peak stays the
+    // real maximum so the legend never overstates the data.
+    const peakSpd = Math.max(0, ...sampled.map((s) => s.speed));
+    const maxSpd = Math.max(40, peakSpd);
     const volts = sampled.map((s) => s.voltage).filter((v) => v != null && v > 0);
     const minVolt = volts.length ? Math.min(11.5, ...volts) : 11.5;
     const maxVolt = volts.length ? Math.max(14.6, ...volts) : 14.6;
@@ -961,7 +966,7 @@ const CombinedReportPage = () => {
     return {
       speedPoints,
       voltPoints,
-      maxSpd: Math.round(maxSpd),
+      maxSpd: Math.round(peakSpd),
       minVolt: volts.length ? Math.min(...volts).toFixed(1) : null,
       maxVolt: volts.length ? Math.max(...volts).toFixed(1) : null,
       startTime: sampled[0]?.time,
@@ -1007,7 +1012,7 @@ const CombinedReportPage = () => {
           opacity: isOpen ? 1 : 0,
           marginTop: isOpen ? 6 : 0,
           transition:
-            'grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 210ms ease, margin-top 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+            'grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 210ms cubic-bezier(0.22, 1, 0.36, 1), margin-top 280ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         <div style={{ overflow: 'hidden', minHeight: 0 }}>
@@ -1128,99 +1133,38 @@ const CombinedReportPage = () => {
             containerType: 'inline-size',
           }}
         >
-          {/* ROW 1: Vehicle Selector Pills + CSV Export */}
+          {/* ROW 1: Vehicle · Date range · Export — one aligned control band */}
           <Box
             sx={{
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 1,
+              gap: '6px',
               width: '100%',
               minWidth: 0,
             }}
           >
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 0.85,
-                overflowX: 'auto',
-                overflowY: 'hidden',
-                touchAction: 'pan-x',
-                overscrollBehaviorX: 'contain',
-                py: 0.25,
-                flex: '1 1 0px',
-                width: 0,
-                minWidth: 0,
-                '&::-webkit-scrollbar': { display: 'none' },
+            <VehicleSelect
+              devices={deviceList}
+              value={activeDeviceId}
+              onChange={(deviceId) => {
+                const next = new URLSearchParams(searchParams);
+                next.set('deviceId', String(deviceId));
+                setSearchParams(next, { replace: true });
               }}
-            >
-              {deviceList.map((dev) => {
-                const selected = dev.id === activeDeviceId;
-                const iconSrc = mapIcons[mapIconKey(dev.category)];
-                return (
-                  <Box
-                    key={dev.id}
-                    component="button"
-                    type="button"
-                    onClick={() => {
-                      const next = new URLSearchParams(searchParams);
-                      next.set('deviceId', String(dev.id));
-                      setSearchParams(next, { replace: true });
-                    }}
-                    sx={{
-                      ...hitArea,
-                      position: 'relative',
-                      appearance: 'none',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 0.8,
-                      height: 34,
-                      minHeight: 34,
-                      px: 1.5,
-                      borderRadius: 999,
-                      border: selected ? `1px solid ${tok.accent.border}` : `1px solid ${hairline}`,
-                      backgroundColor: selected ? tok.accent.soft : surfaceBg,
-                      color: selected ? tok.accent.text : 'text.secondary',
-                      fontFamily: 'inherit',
-                      fontSize: '0.78rem',
-                      fontWeight: selected ? 800 : 600,
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                      transition:
-                        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease',
-                      '&:active': {
-                        transform: 'scale(0.95)',
-                      },
-                    }}
-                  >
-                    <img
-                      src={iconSrc}
-                      alt=""
-                      style={{
-                        width: 15,
-                        height: 15,
-                        filter: isDark ? 'brightness(0) invert(1)' : 'none',
-                        opacity: selected ? 1 : 0.7,
-                      }}
-                    />
-                    <span>{dev.name}</span>
-                  </Box>
-                );
-              })}
-            </Box>
+            />
 
-            {/* Replay-style stepper: ‹ | [calendar] Today · Oct 21 | › */}
+            {/* Replay-style date stepper: ‹ | [calendar] range | › */}
             <Box
               sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 height: 36,
-                borderRadius: 999,
+                flex: '1 1 auto',
+                minWidth: 0,
+                borderRadius: '999px',
                 backgroundColor: wellBg,
                 border: `1px solid ${hairline}`,
-                flexShrink: 0,
+                overflow: 'hidden',
               }}
             >
               {period !== 'custom' && (
@@ -1228,16 +1172,17 @@ const CombinedReportPage = () => {
                   size="small"
                   aria-label="Previous period"
                   title="Previous period"
-                  onClick={() => setStepOffset((s) => s - 1)}
+                  onClick={() => setStepOffset((offset) => offset - 1)}
                   sx={{
                     ...hitArea,
                     width: 28,
                     height: '100%',
                     p: 0,
-                    borderRadius: '999px 0 0 999px',
+                    borderRadius: 0,
                     border: 'none',
                     background: 'transparent',
                     color: 'text.secondary',
+                    flexShrink: 0,
                   }}
                 >
                   <ChevronLeftRoundedIcon sx={{ fontSize: 18 }} />
@@ -1254,24 +1199,31 @@ const CombinedReportPage = () => {
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 0.5,
+                  justifyContent: 'center',
+                  gap: '6px',
                   height: '100%',
-                  px: 1,
+                  flex: '1 1 auto',
+                  minWidth: 0,
+                  px: '6px',
                   border: 'none',
-                  borderRadius: period === 'custom' ? 999 : 0,
+                  borderRadius: period === 'custom' ? '999px' : 0,
                   background: 'transparent',
                   borderLeft: period !== 'custom' ? `1px solid ${hairline}` : 'none',
                   borderRight: period !== 'custom' ? `1px solid ${hairline}` : 'none',
                   fontFamily: 'inherit',
-                  fontSize: '0.72rem',
+                  fontSize: '0.7rem',
                   fontWeight: 700,
                   fontVariantNumeric: 'tabular-nums',
                   whiteSpace: 'nowrap',
                   color: 'text.primary',
                 }}
               >
-                <CalendarTodayRoundedIcon sx={{ fontSize: 13, color: tok.accent.text }} />
-                <span>{bounds.label}</span>
+                <Box
+                  component="span"
+                  sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                >
+                  {bounds.label}
+                </Box>
               </Box>
               {period !== 'custom' && (
                 <IconButton
@@ -1279,16 +1231,17 @@ const CombinedReportPage = () => {
                   aria-label="Next period"
                   title="Next period"
                   disabled={stepOffset >= 0}
-                  onClick={() => setStepOffset((s) => Math.min(0, s + 1))}
+                  onClick={() => setStepOffset((offset) => Math.min(0, offset + 1))}
                   sx={{
                     ...hitArea,
                     width: 28,
                     height: '100%',
                     p: 0,
-                    borderRadius: '0 999px 999px 0',
+                    borderRadius: 0,
                     border: 'none',
                     background: 'transparent',
                     color: 'text.secondary',
+                    flexShrink: 0,
                     '&.Mui-disabled': { color: 'text.disabled' },
                   }}
                 >
@@ -1296,6 +1249,7 @@ const CombinedReportPage = () => {
                 </IconButton>
               )}
             </Box>
+
             <Tooltip title="Export current view to CSV">
               <IconButton
                 size="small"
@@ -1306,14 +1260,14 @@ const CombinedReportPage = () => {
                   width: 36,
                   height: 36,
                   p: 0,
-                  borderRadius: 999,
-                  border: `1px solid ${cardEdge}`,
+                  borderRadius: '999px',
+                  border: `1px solid ${hairline}`,
                   backgroundColor: wellBg,
                   color: 'text.primary',
                   flexShrink: 0,
                 }}
               >
-                <FileDownloadOutlinedIcon sx={{ fontSize: 19 }} />
+                <FileDownloadRoundedIcon sx={{ fontSize: 18 }} />
               </IconButton>
             </Tooltip>
           </Box>
@@ -1334,7 +1288,7 @@ const CombinedReportPage = () => {
                 justifyContent: 'space-between',
                 gap: 0.5,
                 width: '100%',
-                overflowX: 'auto',
+                overflowX: 'hidden',
                 overflowY: 'hidden',
                 touchAction: 'pan-x',
                 overscrollBehaviorX: 'contain',
@@ -1364,7 +1318,7 @@ const CombinedReportPage = () => {
                 },
                 {
                   id: '7d',
-                  label: 'Last 7 days',
+                  label: '7 Days',
                   active: period === '7d',
                   onSelect: () => {
                     setPeriod('7d');
@@ -1373,7 +1327,7 @@ const CombinedReportPage = () => {
                 },
                 {
                   id: 'month',
-                  label: 'Last Month',
+                  label: 'Month',
                   active: period === 'month',
                   onSelect: () => {
                     setPeriod('month');
@@ -1403,23 +1357,23 @@ const CombinedReportPage = () => {
                       position: 'relative',
                       appearance: 'none',
                       cursor: 'pointer',
-                      flex: '1 0 auto',
+                      flex: '0 1 auto',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       height: 34,
                       minHeight: 34,
-                      px: 0.9,
-                      borderRadius: 999,
+                      px: 1,
+                      borderRadius: '999px',
                       border: active ? `1px solid ${tok.accent.border}` : `1px solid ${hairline}`,
                       backgroundColor: active ? tok.accent.soft : surfaceBg,
                       color: active ? tok.accent.text : 'text.secondary',
                       fontFamily: 'inherit',
-                      fontSize: '0.7rem',
-                      fontWeight: active ? 800 : 600,
+                      fontSize: '0.72rem',
+                      fontWeight: active ? 700 : 600,
                       whiteSpace: 'nowrap',
                       transition:
-                        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease',
+                        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1)',
                       '&:active': {
                         transform: 'scale(0.95)',
                       },
@@ -1457,47 +1411,46 @@ const CombinedReportPage = () => {
           <Box
             data-testid="reports-summary-well"
             sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' },
               borderRadius: '16px',
               backgroundColor: wellBg,
               border: `1px solid ${cardEdge}`,
               overflow: 'hidden',
             }}
           >
-            <Box
-              sx={{
-                p: '12px 16px',
-                borderRight: `1px solid ${hairline}`,
-                borderBottom: { xs: `1px solid ${hairline}`, sm: 'none' },
-              }}
-            >
+            {/* Hero figure: distance is the period's headline number. */}
+            <Box sx={{ p: '12px 16px', borderBottom: `1px solid ${hairline}` }}>
               <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
                 Distance
               </Typography>
-              <Typography
-                sx={{
-                  fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
-                  fontSize: '1.15rem',
-                  fontWeight: 800,
-                  fontVariantNumeric: 'tabular-nums',
-                  lineHeight: 1.15,
-                  mt: 0.2,
-                }}
-              >
-                {summaryStats.totalDistStr}{' '}
-                <Box
+              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5, mt: 0.5 }}>
+                <Typography
+                  sx={{
+                    fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                    fontSize: '2rem',
+                    fontWeight: 800,
+                    fontVariantNumeric: 'tabular-nums',
+                    lineHeight: 1.1,
+                    color: 'text.primary',
+                  }}
+                >
+                  {summaryStats.totalDistStr}
+                </Typography>
+                <Typography
                   component="span"
-                  sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary', ml: 0.1 }}
+                  sx={{
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    color: 'text.secondary',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
                 >
                   {distUnitStr}
-                </Box>
-              </Typography>
+                </Typography>
+              </Box>
               <Typography
                 sx={{
-                  fontSize: '0.64rem',
+                  fontSize: '0.66rem',
                   color: 'text.secondary',
-                  opacity: 0.85,
                   mt: 0.5,
                   fontVariantNumeric: 'tabular-nums',
                 }}
@@ -1506,119 +1459,121 @@ const CombinedReportPage = () => {
               </Typography>
             </Box>
 
+            {/* Quiet secondary stats — same reading order, one shared column. */}
             <Box
               sx={{
-                p: '12px 16px',
-                borderRight: { xs: 'none', sm: `1px solid ${hairline}` },
-                borderBottom: { xs: `1px solid ${hairline}`, sm: 'none' },
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
               }}
             >
-              <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
-                Drive Time
-              </Typography>
-              <Typography
+              <Box
                 sx={{
-                  fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
-                  fontSize: '1.15rem',
-                  fontWeight: 800,
-                  fontVariantNumeric: 'tabular-nums',
-                  lineHeight: 1.15,
-                  mt: 0.2,
+                  p: '12px 16px',
+                  borderRight: `1px solid ${hairline}`,
+                  minWidth: 0,
                 }}
               >
-                {summaryStats.driveTimeStr}
-              </Typography>
-              <Typography
-                sx={{
-                  fontSize: '0.64rem',
-                  color: 'text.secondary',
-                  opacity: 0.85,
-                  mt: 0.5,
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                {summaryStats.tripCount} {summaryStats.tripCount === 1 ? 'trip' : 'trips'}
-              </Typography>
-            </Box>
-
-            <Box
-              sx={{
-                p: '12px 16px',
-                borderRight: `1px solid ${hairline}`,
-              }}
-            >
-              <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
-                Top Speed
-              </Typography>
-              <Typography
-                sx={{
-                  fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
-                  fontSize: '1.15rem',
-                  fontWeight: 800,
-                  fontVariantNumeric: 'tabular-nums',
-                  lineHeight: 1.15,
-                  // Peer metric: the other three values in this well are
-                  // `text.primary`. A lone accent-coloured number reads as an
-                  // unexplained emphasis, so the accent is reserved for
-                  // interactive/selected state only.
-                  color: 'text.primary',
-                  mt: 0.2,
-                }}
-              >
-                {summaryStats.maxSpeedStr}{' '}
-                <Box
-                  component="span"
-                  sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary', ml: 0.1 }}
+                <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
+                  Drive time
+                </Typography>
+                <Typography
+                  sx={{
+                    fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                    fontSize: '0.95rem',
+                    fontWeight: 700,
+                    fontVariantNumeric: 'tabular-nums',
+                    lineHeight: 1.2,
+                    mt: 0.5,
+                  }}
                 >
-                  {spdUnitStr}
-                </Box>
-              </Typography>
-              <Typography
-                sx={{
-                  fontSize: '0.64rem',
-                  color: 'text.secondary',
-                  opacity: 0.85,
-                  mt: 0.5,
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                {summaryStats.avgSpeedStr}
-              </Typography>
-            </Box>
-
-            <Box sx={{ p: '12px 16px' }}>
-              <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
-                Parked Stops
-              </Typography>
-              <Typography
-                sx={{
-                  fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
-                  fontSize: '1.15rem',
-                  fontWeight: 800,
-                  fontVariantNumeric: 'tabular-nums',
-                  lineHeight: 1.15,
-                  mt: 0.2,
-                }}
-              >
-                {summaryStats.stopCount}{' '}
-                <Box
-                  component="span"
-                  sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary', ml: 0.1 }}
+                  {summaryStats.driveTimeStr}
+                </Typography>
+                <Typography
+                  sx={{
+                    fontSize: '0.66rem',
+                    color: 'text.secondary',
+                    mt: 0.5,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
                 >
-                  {summaryStats.stopCount === 1 ? 'stop' : 'stops'}
-                </Box>
-              </Typography>
-              <Typography
+                  {summaryStats.tripCount} {summaryStats.tripCount === 1 ? 'trip' : 'trips'}
+                </Typography>
+              </Box>
+
+              <Box
                 sx={{
-                  fontSize: '0.64rem',
-                  color: 'text.secondary',
-                  opacity: 0.85,
-                  mt: 0.5,
-                  fontVariantNumeric: 'tabular-nums',
+                  p: '12px 16px',
+                  borderRight: `1px solid ${hairline}`,
+                  minWidth: 0,
                 }}
               >
-                {summaryStats.longestStopStr}
-              </Typography>
+                <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
+                  Top speed
+                </Typography>
+                <Typography
+                  sx={{
+                    fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                    fontSize: '0.95rem',
+                    fontWeight: 700,
+                    fontVariantNumeric: 'tabular-nums',
+                    lineHeight: 1.2,
+                    color: 'text.primary',
+                    mt: 0.5,
+                  }}
+                >
+                  {summaryStats.maxSpeedStr}{' '}
+                  <Box
+                    component="span"
+                    sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary' }}
+                  >
+                    {spdUnitStr}
+                  </Box>
+                </Typography>
+                <Typography
+                  sx={{
+                    fontSize: '0.66rem',
+                    color: 'text.secondary',
+                    mt: 0.5,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {summaryStats.avgSpeedStr}
+                </Typography>
+              </Box>
+
+              <Box sx={{ p: '12px 16px', minWidth: 0 }}>
+                <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
+                  Parked stops
+                </Typography>
+                <Typography
+                  sx={{
+                    fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                    fontSize: '0.95rem',
+                    fontWeight: 700,
+                    fontVariantNumeric: 'tabular-nums',
+                    lineHeight: 1.2,
+                    mt: 0.5,
+                  }}
+                >
+                  {summaryStats.stopCount}{' '}
+                  <Box
+                    component="span"
+                    sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary' }}
+                  >
+                    {summaryStats.stopCount === 1 ? 'stop' : 'stops'}
+                  </Box>
+                </Typography>
+                <Typography
+                  sx={{
+                    fontSize: '0.66rem',
+                    color: 'text.secondary',
+                    mt: 0.5,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {summaryStats.longestStopStr}
+                </Typography>
+              </Box>
             </Box>
           </Box>
 
@@ -1690,7 +1645,7 @@ const CombinedReportPage = () => {
                     // vertical strut at 36px, the track padding covers the rest).
                     minHeight: 36,
                     height: 36,
-                    px: 0.75,
+                    px: 1,
                     borderRadius: '10px',
                     border: 'none',
                     backgroundColor: 'transparent',
@@ -1701,7 +1656,8 @@ const CombinedReportPage = () => {
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    transition: 'color 160ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    transition:
+                      'color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
                     '&:active': {
                       transform: 'scale(0.95)',
                     },
@@ -1748,7 +1704,7 @@ const CombinedReportPage = () => {
                 trips.map((trip, idx) => {
                   const cardKey = `trip-${trip.startTime}-${idx}`;
                   const isSel = openMapKey === cardKey;
-                  const distKm = distanceFromMeters(trip.distance || 0, distanceUnit).toFixed(1);
+                  const distKm = formatKm(distanceFromMeters(trip.distance || 0, distanceUnit));
                   const avgSpd = Math.round(speedFromKnots(trip.averageSpeed || 0, speedUnit));
                   const maxSpd = Math.round(speedFromKnots(trip.maxSpeed || 0, speedUnit));
                   const firstRoutePos = routePositions[0];
@@ -1769,16 +1725,12 @@ const CombinedReportPage = () => {
                         p: '12px 14px',
                         borderRadius: '16px',
                         backgroundColor: surfaceBg,
-                        border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${cardEdge}`,
+                        border: isSel ? `1px solid ${tok.accent.border}` : `1px solid ${cardEdge}`,
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 0.9,
-                        transition:
-                          'transform 170ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease',
-                        '&:active': {
-                          transform: 'scale(0.988)',
-                        },
+                        gap: 1,
+                        transition: 'border-color 180ms cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
                     >
                       <Box
@@ -1801,9 +1753,9 @@ const CombinedReportPage = () => {
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
                           <Box
                             sx={{
-                              px: 1.1,
-                              py: 0.25,
-                              borderRadius: 999,
+                              px: 1.5,
+                              py: 0.5,
+                              borderRadius: '999px',
                               backgroundColor: tok.accent.soft,
                               border: `1px solid ${tok.accent.border}`,
                               color: tok.accent.text,
@@ -1815,19 +1767,11 @@ const CombinedReportPage = () => {
                           >
                             {distKm} {distUnitStr}
                           </Box>
-                          <KeyboardArrowDownRoundedIcon
-                            sx={{
-                              fontSize: 18,
-                              color: isSel ? tok.accent.text : 'text.secondary',
-                              transform: isSel ? 'rotate(180deg)' : 'rotate(0deg)',
-                              transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-                            }}
-                          />
                         </Box>
                       </Box>
 
                       {/* Start -> End Route Timeline */}
-                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.65, pl: 0.25 }}>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, pl: 0.5 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                           <Box
                             sx={{
@@ -1889,24 +1833,32 @@ const CombinedReportPage = () => {
 
                       <Box
                         sx={{
-                          display: 'flex',
+                          display: 'grid',
+                          gridTemplateColumns: 'minmax(0, 1fr) auto',
                           alignItems: 'center',
-                          justifyContent: 'space-between',
-                          pt: 0.75,
+                          columnGap: '8px',
+                          pt: 1,
                           borderTop: `1px solid ${hairline}`,
-                          gap: 1,
                         }}
                       >
                         <Typography
                           sx={{
-                            fontSize: '0.7rem',
+                            fontSize: '0.66rem',
                             fontWeight: 600,
                             color: 'text.secondary',
                             fontVariantNumeric: 'tabular-nums',
+                            minWidth: 0,
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            columnGap: '10px',
                           }}
                         >
-                          {formatDurationMs(trip.duration)} drive · Avg {avgSpd} {spdUnitStr} · Top{' '}
-                          {maxSpd} {spdUnitStr}
+                          <span style={{ whiteSpace: 'nowrap' }}>
+                            {formatDurationMs(trip.duration)} drive
+                          </span>
+                          <span style={{ whiteSpace: 'nowrap' }}>
+                            Avg {avgSpd} {spdUnitStr} · Top {maxSpd} {spdUnitStr}
+                          </span>
                         </Typography>
 
                         <Box
@@ -1926,28 +1878,26 @@ const CombinedReportPage = () => {
                             position: 'relative',
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: 0.4,
-                            height: 25,
-                            px: 1.1,
-                            borderRadius: 999,
+                            gap: 0.5,
+                            height: 32,
+                            px: '14px',
+                            borderRadius: '999px',
                             border: 'none',
                             backgroundColor: tok.accent.solid,
                             color: tok.accent.onSolid,
                             fontFamily: 'inherit',
-                            fontSize: '0.69rem',
-                            fontWeight: 800,
+                            fontSize: '0.7rem',
+                            fontWeight: 700,
                             flexShrink: 0,
                             transition:
-                              'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease',
+                              'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms cubic-bezier(0.22, 1, 0.36, 1)',
                             '@media (hover: hover)': { '&:hover': { filter: 'brightness(1.08)' } },
-                            '&:active': { transform: 'scale(0.94)' },
-                            // The pill keeps its compact 25px visual, the
-                            // invisible expander gives it a 44px hit area.
+                            '&:active': { transform: 'scale(0.95)' },
                             ...hitArea,
                           }}
                           title="Replay this trip"
                         >
-                          <PlayArrowRoundedIcon sx={{ fontSize: 14 }} />
+                          <PlayArrowRoundedIcon sx={{ fontSize: 16 }} />
                           <span>Replay</span>
                         </Box>
                       </Box>
@@ -1975,17 +1925,42 @@ const CombinedReportPage = () => {
                     border: `1px solid ${cardEdge}`,
                   }}
                 >
-                  <Typography
-                    sx={{ fontSize: '0.68rem', fontWeight: 600, color: 'text.secondary', mb: 1.5 }}
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1,
+                      mb: 1.5,
+                    }}
                   >
-                    Daily Distance ({distUnitStr})
-                  </Typography>
+                    <BarChartRoundedIcon sx={{ fontSize: 17, color: tok.accent.text }} />
+                    <Typography
+                      sx={{
+                        fontSize: '0.82rem',
+                        fontWeight: 800,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      Daily Distance
+                    </Typography>
+                    <Box
+                      component="span"
+                      sx={{
+                        fontSize: '0.66rem',
+                        fontWeight: 600,
+                        color: 'text.secondary',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {distUnitStr}
+                    </Box>
+                  </Box>
                   <Box
                     sx={{
                       display: 'grid',
                       gridTemplateColumns: `repeat(${Math.min(14, dailyRows.length)}, minmax(0, 1fr))`,
                       alignItems: 'end',
-                      gap: 0.75,
+                      gap: 0.5,
                       height: 108,
                       pt: 2,
                     }}
@@ -1999,7 +1974,9 @@ const CombinedReportPage = () => {
                           1,
                           ...arr.map((r) => distanceFromMeters(r.distance || 0, distanceUnit)),
                         );
-                        const pct = Math.max(8, Math.round((val / maxVal) * 100));
+                        // A zero-distance day draws no bar — a minimum-height
+                        // stub would invent data that isn't there.
+                        const pct = val > 0 ? Math.max(4, Math.round((val / maxVal) * 100)) : 0;
                         const isToday = dayjs(row.startTime).isSame(dayjs(), 'day');
                         return (
                           <Box
@@ -2010,18 +1987,18 @@ const CombinedReportPage = () => {
                               alignItems: 'center',
                               justifyContent: 'flex-end',
                               height: '100%',
-                              gap: 0.4,
+                              gap: 0.5,
                             }}
                           >
                             <Typography
                               sx={{
-                                fontSize: '0.62rem',
+                                fontSize: '0.66rem',
                                 fontWeight: 700,
-                                color: isToday ? tok.emerald.text : 'text.secondary',
+                                color: isToday ? tok.accent.text : 'text.secondary',
                                 fontVariantNumeric: 'tabular-nums',
                               }}
                             >
-                              {val >= 10 ? Math.round(val) : val.toFixed(1)}
+                              {formatKm(val)}
                             </Typography>
                             <Box
                               sx={{
@@ -2029,15 +2006,16 @@ const CombinedReportPage = () => {
                                 maxWidth: 28,
                                 height: `${pct}%`,
                                 borderRadius: '6px',
-                                backgroundColor: isToday ? tok.emerald.solid : tok.accent.solid,
-                                opacity: isToday ? 0.95 : 0.72,
+                                // One accent per chart: ordinary days stay quiet
+                                // neutral, only today carries the accent.
+                                backgroundColor: isToday ? tok.accent.fill : tok.neutral.fill,
                                 transformOrigin: 'bottom',
                                 animation: 'barGrowUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both',
                               }}
                             />
                             <Typography
                               sx={{
-                                fontSize: '0.62rem',
+                                fontSize: '0.66rem',
                                 fontWeight: isToday ? 800 : 600,
                                 color: isToday ? 'text.primary' : 'text.secondary',
                               }}
@@ -2065,11 +2043,18 @@ const CombinedReportPage = () => {
                     sx={{
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'space-between',
+                      gap: 1,
                       mb: 1,
                     }}
                   >
-                    <Typography sx={{ fontSize: '0.76rem', fontWeight: 700 }}>
+                    <ShowChartRoundedIcon sx={{ fontSize: 17, color: tok.accent.text }} />
+                    <Typography
+                      sx={{
+                        fontSize: '0.82rem',
+                        fontWeight: 800,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
                       Telemetry History
                     </Typography>
                   </Box>
@@ -2114,10 +2099,11 @@ const CombinedReportPage = () => {
                       sx={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: 0.6,
-                        fontSize: '0.68rem',
+                        gap: 0.5,
+                        fontSize: '0.7rem',
                         fontWeight: 700,
                         color: tok.accent.text,
+                        fontVariantNumeric: 'tabular-nums',
                       }}
                     >
                       <svg width="16" height="8" aria-hidden="true">
@@ -2140,10 +2126,11 @@ const CombinedReportPage = () => {
                         sx={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: 0.6,
-                          fontSize: '0.68rem',
+                          gap: 0.5,
+                          fontSize: '0.7rem',
                           fontWeight: 700,
                           color: tok.emerald.text,
+                          fontVariantNumeric: 'tabular-nums',
                         }}
                       >
                         <svg width="16" height="8" aria-hidden="true">
@@ -2159,7 +2146,7 @@ const CombinedReportPage = () => {
                           />
                         </svg>
                         <span>
-                          Battery ({telemetryChartData.minVolt}V – {telemetryChartData.maxVolt}V)
+                          Battery ({telemetryChartData.minVolt} V – {telemetryChartData.maxVolt} V)
                         </span>
                       </Box>
                     )}
@@ -2184,7 +2171,7 @@ const CombinedReportPage = () => {
                 </Box>
               ) : (
                 dailyRows.map((row, idx) => {
-                  const distVal = distanceFromMeters(row.distance || 0, distanceUnit).toFixed(1);
+                  const distVal = formatKm(distanceFromMeters(row.distance || 0, distanceUnit));
                   const dayTripsMaxKnots = trips
                     .filter((tr) => dayjs(tr.startTime).isSame(dayjs(row.startTime), 'day'))
                     .reduce((mx, tr) => Math.max(mx, tr.maxSpeed || 0), 0);
@@ -2198,7 +2185,7 @@ const CombinedReportPage = () => {
                       key={`${row.startTime}-${idx}`}
                       sx={{
                         p: '12px 14px',
-                        borderRadius: '14px',
+                        borderRadius: '16px',
                         backgroundColor: surfaceBg,
                         border: `1px solid ${cardEdge}`,
                         display: 'flex',
@@ -2208,7 +2195,13 @@ const CombinedReportPage = () => {
                       }}
                     >
                       <Box>
-                        <Typography sx={{ fontWeight: 800, fontSize: '0.84rem' }}>
+                        <Typography
+                          sx={{
+                            fontWeight: 800,
+                            fontSize: '0.84rem',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
                           {isToday
                             ? `Today · ${dayjs(row.startTime).format('MMM D')}`
                             : dayjs(row.startTime).format('ddd · MMM D, YYYY')}
@@ -2217,7 +2210,7 @@ const CombinedReportPage = () => {
                           sx={{
                             fontSize: '0.7rem',
                             color: 'text.secondary',
-                            mt: 0.35,
+                            mt: 0.5,
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
@@ -2277,16 +2270,12 @@ const CombinedReportPage = () => {
                         p: '12px 14px',
                         borderRadius: '16px',
                         backgroundColor: surfaceBg,
-                        border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${cardEdge}`,
+                        border: isSel ? `1px solid ${tok.accent.border}` : `1px solid ${cardEdge}`,
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 0.75,
-                        transition:
-                          'transform 170ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease',
-                        '&:active': {
-                          transform: 'scale(0.988)',
-                        },
+                        gap: 0.5,
+                        transition: 'border-color 180ms cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
                     >
                       <Box
@@ -2302,20 +2291,26 @@ const CombinedReportPage = () => {
                             fontWeight: 800,
                             fontSize: '0.82rem',
                             fontVariantNumeric: 'tabular-nums',
+                            minWidth: 0,
+                            whiteSpace: 'normal',
                           }}
                         >
                           {formatDateTimeShort(stop.startTime)} → {formatTimeOnly(stop.endTime)}
                         </Typography>
                         <Box
                           sx={{
-                            px: 1.05,
-                            py: 0.22,
-                            borderRadius: 999,
-                            backgroundColor: tok.accent.soft,
-                            border: `1px solid ${tok.accent.border}`,
-                            color: tok.accent.text,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            flexShrink: 0,
+                            height: 26,
+                            px: '10px',
+                            borderRadius: '999px',
+                            backgroundColor: tok.amber.soft,
+                            border: `1px solid ${tok.amber.border}`,
+                            color: tok.amber.text,
                             fontWeight: 700,
-                            fontSize: '0.69rem',
+                            fontSize: '0.66rem',
+                            whiteSpace: 'nowrap',
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
@@ -2323,9 +2318,9 @@ const CombinedReportPage = () => {
                         </Box>
                       </Box>
 
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
                         <PlaceRoundedIcon
-                          sx={{ fontSize: 16, color: tok.accent.text, flexShrink: 0 }}
+                          sx={{ fontSize: 16, color: 'text.secondary', flexShrink: 0 }}
                         />
                         <Typography
                           sx={{
@@ -2363,29 +2358,22 @@ const CombinedReportPage = () => {
               <Box
                 sx={{
                   display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 0.75,
-                  flexWrap: 'nowrap',
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  gap: 1,
                   width: '100%',
-                  maxWidth: '100%',
                   minWidth: 0,
-                  overflow: 'hidden',
                 }}
               >
                 <Box
                   sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 0.6,
-                    overflowX: 'auto',
-                    overflowY: 'hidden',
-                    touchAction: 'pan-x',
-                    overscrollBehaviorX: 'contain',
-                    flex: '1 1 0px',
-                    width: 0,
+                    flexWrap: 'wrap',
+                    gap: '6px',
+                    rowGap: '8px',
+                    width: '100%',
                     minWidth: 0,
-                    '&::-webkit-scrollbar': { display: 'none' },
                   }}
                 >
                   {[
@@ -2407,20 +2395,20 @@ const CombinedReportPage = () => {
                           cursor: 'pointer',
                           height: 34,
                           minHeight: 34,
-                          px: 1.15,
-                          borderRadius: 999,
+                          px: 1.5,
+                          borderRadius: '999px',
                           border: active
                             ? `1px solid ${tok.accent.border}`
                             : `1px solid ${hairline}`,
                           backgroundColor: active ? tok.accent.soft : surfaceBg,
                           color: active ? tok.accent.text : 'text.secondary',
                           fontFamily: 'inherit',
-                          fontSize: '0.7rem',
-                          fontWeight: active ? 800 : 600,
+                          fontSize: '0.72rem',
+                          fontWeight: active ? 700 : 600,
                           whiteSpace: 'nowrap',
                           transition:
-                            'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease',
-                          '&:active': { transform: 'scale(0.94)' },
+                            'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1)',
+                          '&:active': { transform: 'scale(0.95)' },
                         }}
                       >
                         {f.label}
@@ -2438,24 +2426,29 @@ const CombinedReportPage = () => {
                     cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 0.4,
-                    minHeight: MIN_TAP_SIZE,
-                    px: 1.2,
-                    borderRadius: 999,
+                    justifyContent: 'center',
+                    gap: 0.5,
+                    height: 40,
+                    px: 1.5,
+                    borderRadius: '999px',
+                    alignSelf: 'stretch',
                     border: 'none',
                     backgroundColor: tok.accent.solid,
                     color: tok.accent.onSolid,
                     fontFamily: 'inherit',
-                    fontSize: '0.7rem',
+                    fontSize: '0.72rem',
                     fontWeight: 800,
                     flexShrink: 0,
-                    transition: 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease',
-                    '&:active': { transform: 'scale(0.94)' },
+                    transition:
+                      'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    '@media (hover: hover)': { '&:hover': { filter: 'brightness(1.08)' } },
+                    '&:active': { transform: 'scale(0.95)' },
+                    ...hitArea,
                   }}
                 >
                   <AddRoundedIcon
                     sx={{
-                      fontSize: 15,
+                      fontSize: 16,
                       transform: commandOpen ? 'rotate(45deg)' : 'rotate(0deg)',
                       transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
                     }}
@@ -2472,7 +2465,7 @@ const CombinedReportPage = () => {
                   opacity: commandOpen ? 1 : 0,
                   transform: commandOpen ? 'translateY(0)' : 'translateY(-4px)',
                   transition:
-                    'grid-template-rows 250ms cubic-bezier(0.22, 1, 0.36, 1), opacity 190ms ease, transform 250ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    'grid-template-rows 250ms cubic-bezier(0.22, 1, 0.36, 1), opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
                 <div style={{ overflow: 'hidden', minHeight: 0 }}>
@@ -2481,7 +2474,7 @@ const CombinedReportPage = () => {
                       p: 1.5,
                       borderRadius: '16px',
                       backgroundColor: surfaceBg,
-                      border: `1.5px solid ${tok.accent.text}`,
+                      border: `1px solid ${tok.accent.border}`,
                     }}
                   >
                     <SinotrackCommandPanel
@@ -2516,7 +2509,7 @@ const CombinedReportPage = () => {
                   const hasCoords = ev.latitude != null && ev.longitude != null;
                   const spdVal =
                     ev.speed != null
-                      ? `${speedFromKnots(ev.speed, speedUnit).toFixed(1)} ${spdUnitStr}`
+                      ? `${Math.round(speedFromKnots(ev.speed, speedUnit))} ${spdUnitStr}`
                       : null;
 
                   const cardKey = `ev-${ev.id}`;
@@ -2539,14 +2532,12 @@ const CombinedReportPage = () => {
                         p: '12px 14px',
                         borderRadius: '16px',
                         backgroundColor: surfaceBg,
-                        border: isSel ? `1.5px solid ${tok.accent.text}` : `1px solid ${cardEdge}`,
+                        border: isSel ? `1px solid ${tok.accent.border}` : `1px solid ${cardEdge}`,
                         cursor: hasCoords ? 'pointer' : 'default',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 0.85,
-                        transition:
-                          'transform 170ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease',
-                        '&:active': hasCoords ? { transform: 'scale(0.988)' } : undefined,
+                        gap: 1,
+                        transition: 'border-color 180ms cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
                     >
                       {/* Top Row: Event/Command Title + Timestamp */}
@@ -2558,7 +2549,7 @@ const CombinedReportPage = () => {
                           gap: 1,
                         }}
                       >
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.9, minWidth: 0 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                           <Box
                             sx={{
                               width: 8,
@@ -2572,6 +2563,7 @@ const CombinedReportPage = () => {
                             sx={{
                               fontWeight: 800,
                               fontSize: '0.84rem',
+                              fontVariantNumeric: 'tabular-nums',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
@@ -2600,12 +2592,12 @@ const CombinedReportPage = () => {
                         <Box
                           sx={{
                             p: '8px 12px',
-                            borderRadius: '10px',
+                            borderRadius: '8px',
                             backgroundColor: wellBg,
                             border: `1px solid ${hairline}`,
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: 0.45,
+                            gap: 0.5,
                           }}
                         >
                           <Box
@@ -2625,14 +2617,14 @@ const CombinedReportPage = () => {
                             </Typography>
                             <Box
                               sx={{
-                                px: 0.85,
-                                py: 0.15,
-                                borderRadius: 999,
+                                px: 1,
+                                py: 0.5,
+                                borderRadius: '999px',
                                 backgroundColor:
                                   ev.deliveryStatus === 'ACK' ? tok.emerald.soft : tok.accent.soft,
                                 color:
                                   ev.deliveryStatus === 'ACK' ? tok.emerald.text : tok.accent.text,
-                                fontSize: '0.62rem',
+                                fontSize: '0.66rem',
                                 fontWeight: 800,
                               }}
                             >
@@ -2667,10 +2659,10 @@ const CombinedReportPage = () => {
                           }}
                         >
                           <Box
-                            sx={{ display: 'flex', alignItems: 'center', gap: 0.6, minWidth: 0 }}
+                            sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}
                           >
                             <PlaceRoundedIcon
-                              sx={{ fontSize: 15, color: tok.accent.text, flexShrink: 0 }}
+                              sx={{ fontSize: 16, color: 'text.secondary', flexShrink: 0 }}
                             />
                             <Typography
                               sx={{
@@ -2698,14 +2690,14 @@ const CombinedReportPage = () => {
                           {(spdVal || ev.voltage != null) && (
                             <Typography
                               sx={{
-                                fontSize: '0.69rem',
+                                fontSize: '0.7rem',
                                 fontWeight: 600,
                                 color: 'text.secondary',
                                 fontVariantNumeric: 'tabular-nums',
                                 flexShrink: 0,
                               }}
                             >
-                              {[spdVal, ev.voltage != null ? `${ev.voltage.toFixed(1)}V` : null]
+                              {[spdVal, ev.voltage != null ? `${ev.voltage.toFixed(1)} V` : null]
                                 .filter(Boolean)
                                 .join(' · ')}
                             </Typography>

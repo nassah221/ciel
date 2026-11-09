@@ -32,7 +32,8 @@ import { useTranslation } from '../common/components/LocalizationProvider';
 import PositionValue from '../common/components/PositionValue';
 import usePositionAttributes from '../common/attributes/usePositionAttributes';
 import { useAttributePreference } from '../common/util/preferences';
-import { formatAgeShort, formatCourse, formatSpeed, formatTime } from '../common/util/formatter';
+import { formatAgeShort, formatCourse, formatTime } from '../common/util/formatter';
+import { speedFromKnots, speedUnitString } from '../common/util/converter';
 import BackIcon from '../common/components/BackIcon';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 
@@ -52,12 +53,12 @@ const useStyles = makeStyles()((theme) => {
     sectionHeader: {
       display: 'flex',
       alignItems: 'center',
-      gap: theme.spacing(0.75),
+      gap: theme.spacing(1),
       fontSize: '0.68rem',
       fontWeight: 600,
       color: theme.palette.text.secondary,
-      marginTop: theme.spacing(2.25),
-      marginBottom: theme.spacing(0.85),
+      marginTop: theme.spacing(2),
+      marginBottom: theme.spacing(1),
       paddingLeft: theme.spacing(0.5),
     },
     card: {
@@ -99,6 +100,25 @@ const CARRIERS = {
   '410-04': 'Zong PK',
   '410-06': 'Telenor PK',
   '410-07': 'Warid/Jazz PK',
+};
+
+/* Spell the heading out — a lone "S" in a row of text means nothing to anyone
+   who has not memorised compass notation (docs §4.3). */
+const CARDINAL_WORDS = {
+  N: 'North',
+  NE: 'North-East',
+  E: 'East',
+  SE: 'South-East',
+  S: 'South',
+  SW: 'South-West',
+  W: 'West',
+  NW: 'North-West',
+};
+
+const getCompassCardinal = (course) => {
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const norm = (((Number(course) || 0) % 360) + 360) % 360;
+  return dirs[Math.round(norm / 45) % 8];
 };
 
 const InfoRow = ({ label, value, color }) => {
@@ -199,24 +219,17 @@ const PositionPage = () => {
               sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 0.75,
-                px: 1.25,
-                py: 0.4,
+                gap: theme.spacing(1),
+                px: 1.5,
+                py: 0.5,
                 borderRadius: 999,
                 backgroundColor: stateBadge.bg,
                 color: stateBadge.fg,
                 fontSize: '0.74rem',
                 fontWeight: 700,
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
-              <Box
-                sx={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  backgroundColor: stateBadge.fg,
-                }}
-              />
               {stateBadge.label}
             </Box>
           )}
@@ -227,12 +240,12 @@ const PositionPage = () => {
         {item && (
           <Container maxWidth="sm">
             <Paper elevation={0} className={classes.card} sx={{ p: 1.75 }}>
-              <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, mb: 1 }}>
-                <PlaceRoundedIcon sx={{ fontSize: 20, color: 'primary.main', mt: 0.15 }} />
+              <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, mb: 1 }}>
+                <PlaceRoundedIcon sx={{ fontSize: 20, color: 'primary.main', mt: 0.25 }} />
                 <Box>
                   <Typography
                     variant="subtitle2"
-                    sx={{ fontWeight: 700, lineHeight: 1.35, mb: 0.4 }}
+                    sx={{ fontWeight: 700, lineHeight: 1.35, mb: 0.5 }}
                   >
                     {item.address || 'Location fix'}
                   </Typography>
@@ -247,7 +260,7 @@ const PositionPage = () => {
                   </Typography>
                 </Box>
               </Box>
-              <Box sx={{ pl: 3.75 }}>
+              <Box sx={{ pl: 4 }}>
                 <Link
                   href={`https://www.google.com/maps/search/?api=1&query=${item.latitude}%2C${item.longitude}`}
                   target="_blank"
@@ -256,18 +269,18 @@ const PositionPage = () => {
                   sx={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 0.5,
+                    gap: 1,
                     fontSize: '0.8rem',
                     fontWeight: 600,
                   }}
                 >
-                  Open in Google Maps <OpenInNewRoundedIcon sx={{ fontSize: 14 }} />
+                  Open in Google Maps <OpenInNewRoundedIcon sx={{ fontSize: 16 }} />
                 </Link>
               </Box>
             </Paper>
 
             <Box className={classes.sectionHeader}>
-              <BoltRoundedIcon sx={{ fontSize: 16, color: 'warning.main' }} />
+              <BoltRoundedIcon sx={{ fontSize: 17, color: 'text.secondary' }} />
               <span>Power</span>
             </Box>
             <Paper elevation={0} className={classes.card}>
@@ -292,13 +305,13 @@ const PositionPage = () => {
               />
               <InfoRow
                 label="Fuel Relay"
-                value={`${isFuelCut ? 'Fuel Cut' : 'Normal'}${batt != null ? ` · ${batt}%` : ''}`}
+                value={`${isFuelCut ? 'Fuel Cut' : 'Normal'}${batt != null ? ` · ${batt} %` : ''}`}
                 color={isFuelCut ? 'error.main' : 'success.main'}
               />
             </Paper>
 
             <Box className={classes.sectionHeader}>
-              <ExploreRoundedIcon sx={{ fontSize: 15, color: 'info.main' }} />
+              <ExploreRoundedIcon sx={{ fontSize: 17, color: 'text.secondary' }} />
               <span>Location</span>
             </Box>
             <Paper elevation={0} className={classes.card}>
@@ -306,7 +319,12 @@ const PositionPage = () => {
                 label="Speed"
                 value={
                   isMoving
-                    ? `${formatSpeed(item.speed, speedUnit, t)} · ${formatCourse(item.course)}`
+                    ? `${Math.round(speedFromKnots(item.speed || 0, speedUnit))} ${speedUnitString(
+                        speedUnit,
+                        t,
+                      )} · ${formatCourse(item.course)} ${
+                        CARDINAL_WORDS[getCompassCardinal(item.course)]
+                      }`
                     : 'Stationary'
                 }
               />
@@ -324,7 +342,7 @@ const PositionPage = () => {
             </Paper>
 
             <Box className={classes.sectionHeader}>
-              <CellTowerRoundedIcon sx={{ fontSize: 15, color: 'secondary.main' }} />
+              <CellTowerRoundedIcon sx={{ fontSize: 17, color: 'text.secondary' }} />
               <span>Cellular</span>
             </Box>
             <Paper elevation={0} className={classes.card}>
@@ -349,9 +367,13 @@ const PositionPage = () => {
               >
                 {showRaw ? 'Hide Raw Attributes' : 'Raw Attributes'}
               </Button>
-              <Collapse in={showRaw} timeout={240}>
+              <Collapse
+                in={showRaw}
+                timeout={theme.tokens.motion.duration.base}
+                easing={theme.tokens.motion.easing}
+              >
                 <Paper elevation={0} className={classes.card} sx={{ mt: 1 }}>
-                  <Table size="small">
+                  <Table size="small" sx={{ fontVariantNumeric: 'tabular-nums' }}>
                     <TableHead>
                       <TableRow>
                         <TableCell>{t('stateName')}</TableCell>

@@ -24,6 +24,28 @@ import { useRestriction } from '../util/permissions';
 import { nativePostMessage } from './NativeInterface';
 import { cleanupCurrentSessionOnLogout } from '../util/linkedSessions';
 
+// Law 6: bottom-nav selection is tonal (accent.soft fill + accent.text label),
+// never a solid brand fill. One easing curve, one duration.
+const navActionSx = (tok) => ({
+  minWidth: 64,
+  fontSize: '0.7rem',
+  fontWeight: 600,
+  fontVariantNumeric: 'tabular-nums',
+  '&.Mui-selected': {
+    color: tok.accent.text,
+  },
+  '&.Mui-selected .MuiSvgIcon-root': {
+    backgroundColor: tok.accent.soft,
+    borderRadius: '999px',
+    padding: '3px 16px',
+    boxSizing: 'content-box',
+    transition: 'background-color 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+  },
+  '&.Mui-selected .MuiBottomNavigationAction-label': {
+    fontWeight: 700,
+  },
+});
+
 const BottomMenu = () => {
   const theme = useTheme();
   const navigate = useNavigate();
@@ -119,36 +141,41 @@ const BottomMenu = () => {
           label={t('mapTitle')}
           icon={
             <Badge color="error" variant="dot" overlap="circular" invisible={socket !== false}>
-              <MapRoundedIcon />
+              <MapRoundedIcon sx={{ fontSize: 22 }} />
             </Badge>
           }
           value="map"
+          sx={navActionSx(theme.tokens)}
         />
         {!disableReports && (
           <BottomNavigationAction
             label={t('reportTitle')}
-            icon={<DescriptionRoundedIcon />}
+            icon={<DescriptionRoundedIcon sx={{ fontSize: 22 }} />}
             value="reports"
+            sx={navActionSx(theme.tokens)}
           />
         )}
         {!readonly && (
           <BottomNavigationAction
             label={t('settingsTitle')}
-            icon={<SettingsRoundedIcon />}
+            icon={<SettingsRoundedIcon sx={{ fontSize: 22 }} />}
             value="settings"
+            sx={navActionSx(theme.tokens)}
           />
         )}
         {readonly ? (
           <BottomNavigationAction
             label={t('loginLogout')}
-            icon={<ExitToAppRoundedIcon />}
+            icon={<ExitToAppRoundedIcon sx={{ fontSize: 22 }} />}
             value="logout"
+            sx={navActionSx(theme.tokens)}
           />
         ) : (
           <BottomNavigationAction
             label={t('settingsUser')}
-            icon={<PersonRoundedIcon />}
+            icon={<PersonRoundedIcon sx={{ fontSize: 22 }} />}
             value="account"
+            sx={navActionSx(theme.tokens)}
           />
         )}
       </BottomNavigation>

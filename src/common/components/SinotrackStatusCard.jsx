@@ -29,7 +29,7 @@ import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
 import NearMeRoundedIcon from '@mui/icons-material/NearMeRounded';
 import PowerSettingsNewRoundedIcon from '@mui/icons-material/PowerSettingsNewRounded';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import LockRoundedIcon from '@mui/icons-material/LockRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
@@ -181,9 +181,15 @@ const formatTimestampNice = (time, timeZone = 'Asia/Karachi') => {
 };
 
 const useStyles = makeStyles()((theme, { desktopPadding }) => {
-  const isDark = theme.palette.mode === 'dark';
   const t = theme.tokens;
   const hairline = t.hairline;
+  // One easing curve + one duration set for the whole card (docs §2).
+  const motion = {
+    easing: t.motion?.easing || 'cubic-bezier(0.22, 1, 0.36, 1)',
+    fast: t.motion?.duration?.fast || 150,
+    base: t.motion?.duration?.base || 220,
+    slow: t.motion?.duration?.slow || 280,
+  };
   return {
     root: {
       pointerEvents: 'none',
@@ -216,28 +222,24 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       [theme.breakpoints.up('md')]: {
         width: 'clamp(368px, 32vw, 424px)',
         maxWidth: '94vw',
-        borderRadius: 24,
+        borderRadius: 16,
         border: `1px solid ${t.hairlineStrong}`,
-        boxShadow: isDark
-          ? '0 22px 48px -12px rgba(0, 0, 0, 0.76), 0 4px 14px -2px rgba(0, 0, 0, 0.45)'
-          : '0 20px 42px -12px rgba(15, 23, 42, 0.18), 0 4px 12px -2px rgba(15, 23, 42, 0.08)',
+        boxShadow: t.shadow.sheet,
       },
       [theme.breakpoints.down('md')]: {
         width: '100%',
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
+        borderTopLeftRadius: 16,
+        borderTopRightRadius: 16,
         borderBottomLeftRadius: 0,
         borderBottomRightRadius: 0,
         borderTop: `1px solid ${t.hairlineStrong}`,
-        boxShadow: isDark
-          ? '0 -10px 28px -6px rgba(0, 0, 0, 0.58)'
-          : '0 -8px 24px -6px rgba(15, 23, 42, 0.14)',
+        boxShadow: t.shadow.sheet,
       },
     },
     sheetHandleWrap: {
       display: 'flex',
       justifyContent: 'center',
-      paddingTop: 10,
+      paddingTop: 8,
       paddingBottom: 8,
     },
     sheetHandle: {
@@ -251,8 +253,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       position: 'absolute',
       right: theme.spacing(1.75),
       top: -48,
-      width: 38,
-      height: 38,
+      width: 40,
+      height: 40,
       borderRadius: 12,
       // 44px touch target without enlarging the visual chip
       '&::after': {
@@ -266,17 +268,16 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       },
       backgroundColor: t.surface.glass,
       border: `1px solid ${t.hairlineStrong}`,
-      boxShadow: isDark
-        ? '0 4px 14px -2px rgba(0, 0, 0, 0.48), 0 2px 5px -1px rgba(0, 0, 0, 0.3)'
-        : '0 4px 14px -2px rgba(15, 23, 42, 0.14), 0 2px 5px -1px rgba(15, 23, 42, 0.08)',
+      boxShadow: t.shadow.deck,
       backdropFilter: 'blur(10px)',
-      transition:
-        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease',
-      '&:hover': {
-        backgroundColor: t.surface.hover,
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, border-color ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.surface.hover,
+        },
       },
       '&:active': {
-        transform: 'scale(0.94)',
+        transform: 'scale(0.95)',
       },
     },
     media: {
@@ -288,8 +289,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     header: {
       display: 'flex',
       flexDirection: 'column',
-      gap: 'clamp(4px, 1.5cqi, 7px)',
-      padding: '0 clamp(10px, 4cqi, 18px) clamp(6px, 2cqi, 10px)',
+      gap: 'clamp(4px, 1.5cqi, 8px)',
+      padding: '0 clamp(10px, 4cqi, 18px) clamp(8px, 2cqi, 8px)',
     },
     headerIconBtn: {
       position: 'relative',
@@ -308,27 +309,28 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       },
       border: `1px solid ${t.hairline}`,
       backgroundColor: t.surface.glass,
-      transition:
-        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease',
-      '&:hover': {
-        backgroundColor: theme.palette.action.hover,
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, border-color ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.surface.hover,
+        },
       },
       '&:active': {
-        transform: 'scale(0.93)',
+        transform: 'scale(0.95)',
       },
     },
     addressRow: {
       display: 'flex',
       alignItems: 'center',
-      gap: 7,
+      gap: 8,
       minWidth: 0,
-      marginTop: 1,
+      marginTop: 4,
     },
     addressDot: {
-      width: 7,
-      height: 7,
+      width: 8,
+      height: 8,
       borderRadius: '50%',
-      backgroundColor: theme.palette.info.main,
+      backgroundColor: t.accent.text,
       flexShrink: 0,
     },
     addressText: {
@@ -350,28 +352,28 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       gap: 8,
     },
     content: {
-      padding: 'clamp(2px, 0.6cqi, 4px) clamp(10px, 4cqi, 18px) clamp(6px, 2cqi, 10px)',
+      padding: 'clamp(4px, 0.6cqi, 4px) clamp(10px, 4cqi, 18px) clamp(8px, 2cqi, 8px)',
       '&:last-child': {
-        paddingBottom: 'clamp(6px, 2cqi, 10px)',
+        paddingBottom: 'clamp(8px, 2cqi, 8px)',
       },
     },
     stateDetailBox: {
       marginTop: 4,
       marginBottom: 8,
-      padding: theme.spacing(0.9, 1.25),
-      borderRadius: 12,
+      padding: theme.spacing(1, 1.5),
+      borderRadius: 8,
       backgroundColor: t.surface.well,
       border: `1px solid ${hairline}`,
       display: 'flex',
       flexDirection: 'column',
-      gap: 5,
+      gap: 4,
     },
     stateDetailRow: {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: theme.spacing(1),
-      fontSize: '0.72rem',
+      fontSize: '0.75rem',
       lineHeight: 1.3,
     },
     stateDetailLabel: {
@@ -379,7 +381,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       fontWeight: 600,
       display: 'inline-flex',
       alignItems: 'center',
-      gap: 6,
+      gap: 8,
       flexShrink: 0,
     },
     stateDetailValue: {
@@ -392,7 +394,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       whiteSpace: 'nowrap',
     },
     instrumentWell: {
-      borderRadius: 12,
+      borderRadius: 8,
       backgroundColor: t.surface.well,
       border: `1px solid ${hairline}`,
       overflow: 'hidden',
@@ -408,7 +410,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       willChange: 'height, opacity',
     },
     extraGridWrap: {
-      borderTop: `1px dashed ${isDark ? 'rgba(148, 163, 184, 0.22)' : 'rgba(15, 23, 42, 0.14)'}`,
+      borderTop: `1px dashed ${t.hairlineStrong}`,
       maxHeight: '34vh',
       overflowY: 'auto',
     },
@@ -428,7 +430,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       borderTop: `1px solid ${hairline}`,
     },
     metricLabel: {
-      fontSize: 'clamp(0.56rem, 2.8cqi, 0.74rem)',
+      fontSize: 'clamp(0.66rem, 2.8cqi, 0.74rem)',
       fontWeight: 600,
       color: theme.palette.text.secondary,
       letterSpacing: '0.01em',
@@ -460,33 +462,34 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     },
     metricUnit: {
       fontFamily: theme.typography.fontFamily,
-      fontSize: 'clamp(0.56rem, 2.9cqi, 0.8rem)',
+      fontSize: 'clamp(0.69rem, 2.9cqi, 0.8rem)',
       fontWeight: 600,
       color: theme.palette.text.secondary,
-      marginLeft: '1px',
+      // The literal space before the unit span is the whole gap (Law 8).
+      marginLeft: 0,
       letterSpacing: 0,
     },
     cellBadge: {
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 3.5,
+      gap: 4,
       height: 'clamp(17px, 5.1cqi, 23px)',
       padding: '0 clamp(4.5px, 1.8cqi, 9px)',
       borderRadius: 999,
-      fontSize: 'clamp(0.52rem, 2.55cqi, 0.7rem)',
+      fontSize: 'clamp(0.66rem, 2.55cqi, 0.7rem)',
       fontWeight: 700,
       fontVariantNumeric: 'tabular-nums',
       lineHeight: 1,
       whiteSpace: 'nowrap',
       flexShrink: 0,
       border: `1px solid ${hairline}`,
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(15, 23, 42, 0.03)',
+      backgroundColor: t.surface.subtle,
       color: theme.palette.text.primary,
     },
     cellSubLabel: {
       marginTop: 'clamp(4px, 1.5cqi, 7px)',
-      fontSize: 'clamp(0.54rem, 2.65cqi, 0.72rem)',
+      fontSize: 'clamp(0.69rem, 2.65cqi, 0.72rem)',
       fontWeight: 500,
       color: theme.palette.text.secondary,
       opacity: 0.86,
@@ -499,8 +502,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     actions: {
       display: 'grid',
       gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-      gap: 'clamp(4px, 1.8cqi, 9px)',
-      padding: 'clamp(2px, 0.7cqi, 4px) clamp(10px, 4cqi, 18px) clamp(8px, 2.8cqi, 14px)',
+      gap: 'clamp(4px, 1.8cqi, 8px)',
+      padding: 'clamp(4px, 0.7cqi, 4px) clamp(10px, 4cqi, 18px) clamp(8px, 2.8cqi, 12px)',
     },
     tonalActionBtn: {
       appearance: 'none',
@@ -519,19 +522,20 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       color: theme.palette.text.primary,
       fontFamily: theme.typography.fontFamily,
       fontWeight: 600,
-      fontSize: 'clamp(0.58rem, 3cqi, 0.8rem)',
+      fontSize: 'clamp(0.69rem, 3cqi, 0.8rem)',
       lineHeight: 1,
       whiteSpace: 'nowrap',
       cursor: 'pointer',
       textDecoration: 'none',
       boxSizing: 'border-box',
-      transition:
-        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease',
-      '&:hover': {
-        backgroundColor: t.surface.hoverSoft,
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, border-color ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.surface.hoverSoft,
+        },
       },
       '&:active': {
-        transform: 'scale(0.96)',
+        transform: 'scale(0.95)',
       },
       '&:disabled': {
         opacity: 0.45,
@@ -552,21 +556,61 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       padding: '0 clamp(4px, 1.8cqi, 8px)',
       borderRadius: 999,
       backgroundColor: t.crimson.soft,
-      color: theme.palette.error.main,
+      color: t.crimson.text,
       fontFamily: theme.typography.fontFamily,
       fontWeight: 700,
-      fontSize: 'clamp(0.58rem, 3cqi, 0.8rem)',
+      fontSize: 'clamp(0.69rem, 3cqi, 0.8rem)',
       lineHeight: 1,
       whiteSpace: 'nowrap',
       cursor: 'pointer',
       boxSizing: 'border-box',
-      transition:
-        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, opacity 150ms ease',
-      '&:hover': {
-        backgroundColor: t.crimson.softHover,
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.crimson.softHover,
+        },
       },
       '&:active': {
-        transform: 'scale(0.96)',
+        transform: 'scale(0.95)',
+      },
+      '&:disabled': {
+        opacity: 0.45,
+        cursor: 'default',
+      },
+    },
+    restoreActionBtn: {
+      appearance: 'none',
+      border: 'none',
+      outline: 'none',
+      margin: 0,
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 'clamp(3px, 1.2cqi, 5px)',
+      height: 'clamp(30px, 9.2cqi, 39px)',
+      width: '100%',
+      padding: '0 clamp(4px, 1.8cqi, 8px)',
+      borderRadius: 999,
+      // Restore is a semantic recovery action, not a brand CTA — Law 6 keeps
+      // solid cyan exclusively for Navigate.
+      backgroundColor: t.emerald.solid,
+      color: t.emerald.onSolid,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: 700,
+      fontSize: 'clamp(0.69rem, 3cqi, 0.8rem)',
+      lineHeight: 1,
+      whiteSpace: 'nowrap',
+      cursor: 'pointer',
+      textDecoration: 'none',
+      boxSizing: 'border-box',
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.emerald.fill,
+        },
+      },
+      '&:active': {
+        transform: 'scale(0.95)',
       },
       '&:disabled': {
         opacity: 0.45,
@@ -590,19 +634,20 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       color: t.accent.onSolid,
       fontFamily: theme.typography.fontFamily,
       fontWeight: 700,
-      fontSize: 'clamp(0.58rem, 3cqi, 0.8rem)',
+      fontSize: 'clamp(0.69rem, 3cqi, 0.8rem)',
       lineHeight: 1,
       whiteSpace: 'nowrap',
       cursor: 'pointer',
       textDecoration: 'none',
       boxSizing: 'border-box',
-      transition:
-        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, opacity 150ms ease',
-      '&:hover': {
-        filter: 'brightness(1.08)',
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.accent.fill,
+        },
       },
       '&:active': {
-        transform: 'scale(0.96)',
+        transform: 'scale(0.95)',
       },
       '&:disabled': {
         opacity: 0.45,
@@ -622,6 +667,11 @@ const SinotrackStatusCard = ({
   const { classes, cx } = useStyles({ desktopPadding });
   const theme = useTheme();
   const tok = theme.tokens;
+  // One easing curve + one duration set for every transition in the card.
+  const ease = tok.motion?.easing || 'cubic-bezier(0.22, 1, 0.36, 1)';
+  const fast = tok.motion?.duration?.fast || 150;
+  const base = tok.motion?.duration?.base || 220;
+  const slow = tok.motion?.duration?.slow || 280;
   const navigate = useNavigate();
   const t = useTranslation();
 
@@ -706,7 +756,7 @@ const SinotrackStatusCard = ({
       settleTimerRef.current = null;
       const { coreFullH, extraFullH } = measureSheetHeights();
       const targetExtraH = !nextCollapsed && nextExpandedFull && hasExtraMetrics ? extraFullH : 0;
-      const ease = '180ms cubic-bezier(0.2, 0, 0, 1)';
+      const detentEase = `${base}ms ${ease}`;
 
       if (extraWrapRef.current) {
         const curExtraH = extraWrapRef.current.offsetHeight;
@@ -715,7 +765,7 @@ const SinotrackStatusCard = ({
           extraWrapRef.current.style.height = `${curExtraH}px`;
 
           extraWrapRef.current.offsetHeight;
-          extraWrapRef.current.style.transition = `height ${ease}, opacity 150ms ease`;
+          extraWrapRef.current.style.transition = `height ${detentEase}, opacity ${fast}ms ${ease}`;
         } else if (!animate) {
           extraWrapRef.current.style.transition = 'none';
         }
@@ -738,7 +788,7 @@ const SinotrackStatusCard = ({
           bodyWrapRef.current.style.height = `${currentH}px`;
 
           bodyWrapRef.current.offsetHeight;
-          bodyWrapRef.current.style.transition = `height ${ease}`;
+          bodyWrapRef.current.style.transition = `height ${detentEase}`;
           bodyWrapRef.current.style.height = `${targetBodyH}px`;
           if (!nextCollapsed) {
             settleTimerRef.current = setTimeout(() => {
@@ -746,7 +796,7 @@ const SinotrackStatusCard = ({
                 bodyWrapRef.current.style.transition = 'none';
                 bodyWrapRef.current.style.height = 'auto';
               }
-            }, 190);
+            }, base + 10);
           }
         } else {
           bodyWrapRef.current.style.transition = 'none';
@@ -754,7 +804,7 @@ const SinotrackStatusCard = ({
         }
       }
     },
-    [measureSheetHeights, hasExtraMetrics],
+    [measureSheetHeights, hasExtraMetrics, base, ease, fast],
   );
 
   useEffect(
@@ -1213,7 +1263,8 @@ const SinotrackStatusCard = ({
   const speedUnitStr = speedUnitString(speedUnit, t);
   const distVal = distanceFromMeters(totalDist, distanceUnit).toFixed(1);
   const rawDailyDist = distanceFromMeters(liveDailyMeters, distanceUnit);
-  const dailyDistVal = rawDailyDist >= 10 ? rawDailyDist.toFixed(1) : rawDailyDist.toFixed(2);
+  // One distance format across the card (Pass 5) — one decimal, always.
+  const dailyDistVal = rawDailyDist.toFixed(1);
   const distUnitStr = distanceUnitString(distanceUnit, t);
   const signalPct = rssi != null ? Math.min(100, Math.round((rssi / 31) * 100)) : null;
 
@@ -1263,13 +1314,20 @@ const SinotrackStatusCard = ({
 
   const stateBadge =
     device?.status === 'offline'
-      ? { label: 'Offline', duration: '', fg: tok.neutral.text, bg: tok.neutral.soft }
+      ? {
+          label: 'Offline',
+          duration: '',
+          fg: tok.neutral.text,
+          bg: tok.neutral.soft,
+          border: tok.neutral.border,
+        }
       : isFuelCut
         ? {
             label: 'Immobilized',
             duration: durationText,
             fg: tok.crimson.text,
             bg: tok.crimson.soft,
+            border: tok.crimson.border,
           }
         : isMoving
           ? {
@@ -1277,12 +1335,14 @@ const SinotrackStatusCard = ({
               duration: durationText,
               fg: tok.emerald.text,
               bg: tok.emerald.soft,
+              border: tok.emerald.border,
             }
           : {
               label: 'Parked',
               duration: durationText,
               fg: tok.accent.text,
               bg: tok.accent.soft,
+              border: tok.accent.border,
             };
 
   // Smart Car Battery / Alternator Diagnosis (cross-checks voltage with ignition state)
@@ -1333,7 +1393,7 @@ const SinotrackStatusCard = ({
         fg: tok.amber.text,
         border: tok.amber.border,
         tag: 'Weak',
-        sub: `~${estSoc}% charge`,
+        sub: `~${estSoc} % charge`,
       };
     }
     if (voltage >= 12.4) {
@@ -1341,14 +1401,14 @@ const SinotrackStatusCard = ({
         fg: tok.accent.text,
         border: tok.accent.border,
         tag: 'Healthy',
-        sub: `~${estSoc}% charge`,
+        sub: `~${estSoc} % charge`,
       };
     }
     return {
       fg: tok.accent.text,
       border: tok.accent.border,
       tag: 'Fair',
-      sub: `~${estSoc}% charge`,
+      sub: `~${estSoc} % charge`,
     };
   })();
 
@@ -1459,7 +1519,7 @@ const SinotrackStatusCard = ({
               </span>
             </div>
             <div className={classes.cellSubLabel}>
-              {batt != null ? `Backup ${batt}%` : 'Starter relay'}
+              {batt != null ? `Backup ${batt} %` : 'Starter relay'}
               {scheduleNote}
             </div>
           </div>
@@ -1511,8 +1571,7 @@ const SinotrackStatusCard = ({
             <div className={classes.metricLabel}>GPS Satellites</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {sat ?? '—'}
-                <span className={classes.metricUnit}>sat</span>
+                {sat ?? '—'} <span className={classes.metricUnit}>sat</span>
               </div>
               <span
                 className={classes.cellBadge}
@@ -1535,7 +1594,7 @@ const SinotrackStatusCard = ({
             <div className={classes.metricLabel}>GSM Signal</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {signalPct != null ? `${signalPct}` : '—'}
+                {signalPct != null ? `${signalPct}` : '—'}{' '}
                 <span className={classes.metricUnit}>%</span>
               </div>
               <span
@@ -1559,8 +1618,7 @@ const SinotrackStatusCard = ({
             <div className={classes.metricLabel}>Backup Battery</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {batt != null ? `${batt}` : '—'}
-                <span className={classes.metricUnit}>%</span>
+                {batt != null ? `${batt}` : '—'} <span className={classes.metricUnit}>%</span>
               </div>
               <span
                 className={classes.cellBadge}
@@ -1599,7 +1657,7 @@ const SinotrackStatusCard = ({
               <div className={classes.metricPrimary}>
                 {isMoving ? (
                   <>
-                    {Math.round(position?.course || 0)}
+                    {Math.round(position?.course || 0)}{' '}
                     <span className={classes.metricUnit}>°</span>
                   </>
                 ) : (
@@ -1651,9 +1709,9 @@ const SinotrackStatusCard = ({
   const sheetTranslateY = !entered || closing ? '105%' : '0px';
   const linkParts = [];
   if (sat != null) linkParts.push(`${sat} sat`);
-  if (signalPct != null) linkParts.push(`${signalPct}% GSM`);
+  if (signalPct != null) linkParts.push(`${signalPct} % GSM`);
   if (batt != null && (batt < 95 || (voltage != null && voltage < 5))) {
-    linkParts.push(`${batt}% batt`);
+    linkParts.push(`${batt} % batt`);
   }
 
   return (
@@ -1664,9 +1722,7 @@ const SinotrackStatusCard = ({
             sx={{
               position: 'relative',
               transform: `translateY(${sheetTranslateY})`,
-              transition: closing
-                ? 'transform 210ms cubic-bezier(0.4, 0, 1, 1)'
-                : 'transform 240ms cubic-bezier(0.2, 0, 0, 1)',
+              transition: `transform ${closing ? fast : base}ms ${ease}`,
               willChange: 'transform',
             }}
           >
@@ -1778,7 +1834,7 @@ const SinotrackStatusCard = ({
                         }}
                         sx={{
                           appearance: 'none',
-                          border: `1px solid ${stateBadge.fg}55`,
+                          border: `1px solid ${stateBadge.border}`,
                           outline: 'none',
                           cursor: 'pointer',
                           position: 'relative',
@@ -1787,13 +1843,13 @@ const SinotrackStatusCard = ({
                           gap: 'clamp(3px, 1.4cqi, 6px)',
                           pl: 'clamp(6px, 2.4cqi, 9px)',
                           pr: 'clamp(5px, 2cqi, 8px)',
-                          py: 0.45,
+                          py: 0.5,
                           minHeight: 24,
                           borderRadius: 999,
                           backgroundColor: stateBadge.bg,
                           color: stateBadge.fg,
                           fontFamily: 'inherit',
-                          fontSize: 'clamp(0.55rem, 2.8cqi, 0.74rem)',
+                          fontSize: 'clamp(0.66rem, 2.8cqi, 0.74rem)',
                           fontWeight: 700,
                           letterSpacing: '0.01em',
                           flexShrink: 0,
@@ -1807,31 +1863,22 @@ const SinotrackStatusCard = ({
                             width: 'max(100%, 44px)',
                             height: 'max(100%, 44px)',
                           },
-                          transition: 'background-color 150ms ease, transform 120ms ease',
+                          transition: `background-color ${fast}ms ${ease}, border-color ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
                           '&:active': {
-                            transform: 'scale(0.97)',
+                            transform: 'scale(0.95)',
                           },
                         }}
                       >
-                        <Box
-                          sx={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: '50%',
-                            backgroundColor: stateBadge.fg,
-                            flexShrink: 0,
-                          }}
-                        />
                         <span>
                           {stateBadge.label}
                           {stateBadge.duration ? ` · ${stateBadge.duration}` : ''}
                         </span>
                         <KeyboardArrowDownRoundedIcon
                           sx={{
-                            fontSize: 15,
+                            fontSize: 16,
                             ml: 0.1,
                             mr: -0.2,
-                            transition: 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+                            transition: `transform ${base}ms ${ease}`,
                             transform: statusExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
                           }}
                         />
@@ -1840,7 +1887,7 @@ const SinotrackStatusCard = ({
 
                     <Box
                       className="no-drag"
-                      sx={{ display: 'flex', alignItems: 'center', gap: 0.65, flexShrink: 0 }}
+                      sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}
                     >
                       <IconButton
                         size="small"
@@ -1852,7 +1899,7 @@ const SinotrackStatusCard = ({
                           setAnchorEl(e.currentTarget);
                         }}
                       >
-                        <MoreVertRoundedIcon sx={{ fontSize: 16 }} />
+                        <MoreVertRoundedIcon sx={{ fontSize: 20 }} />
                       </IconButton>
 
                       <IconButton
@@ -1865,7 +1912,7 @@ const SinotrackStatusCard = ({
                           triggerAnimatedDismiss();
                         }}
                       >
-                        <CloseRoundedIcon sx={{ fontSize: 16 }} />
+                        <CloseRoundedIcon sx={{ fontSize: 20 }} />
                       </IconButton>
                     </Box>
                   </Box>
@@ -1877,8 +1924,7 @@ const SinotrackStatusCard = ({
                         display: 'grid',
                         gridTemplateRows: statusExpanded && !collapsed ? '1fr' : '0fr',
                         opacity: statusExpanded && !collapsed ? 1 : 0,
-                        transition:
-                          'grid-template-rows 180ms cubic-bezier(0.2, 0, 0, 1), opacity 150ms ease',
+                        transition: `grid-template-rows ${slow}ms ${ease}, opacity ${fast}ms ${ease}`,
                       }}
                     >
                       <div style={{ overflow: 'hidden', minHeight: 0 }}>
@@ -1890,8 +1936,8 @@ const SinotrackStatusCard = ({
                             <span className={classes.stateDetailLabel}>
                               <Box
                                 sx={{
-                                  width: 6,
-                                  height: 6,
+                                  width: 8,
+                                  height: 8,
                                   borderRadius: '50%',
                                   backgroundColor: tok.accent.solid,
                                 }}
@@ -1910,8 +1956,8 @@ const SinotrackStatusCard = ({
                             <span className={classes.stateDetailLabel}>
                               <Box
                                 sx={{
-                                  width: 6,
-                                  height: 6,
+                                  width: 8,
+                                  height: 8,
                                   borderRadius: '50%',
                                   backgroundColor: tok.emerald.solid,
                                 }}
@@ -1952,8 +1998,7 @@ const SinotrackStatusCard = ({
                         display: 'grid',
                         gridTemplateRows: !collapsed ? '1fr' : '0fr',
                         opacity: !collapsed ? 1 : 0,
-                        transition:
-                          'grid-template-rows 180ms cubic-bezier(0.2, 0, 0, 1), opacity 150ms ease',
+                        transition: `grid-template-rows ${slow}ms ${ease}, opacity ${fast}ms ${ease}`,
                       }}
                     >
                       <div style={{ overflow: 'hidden', minHeight: 0 }}>
@@ -1978,7 +2023,7 @@ const SinotrackStatusCard = ({
                         sx={{
                           display: 'flex',
                           alignItems: 'center',
-                          gap: 0.65,
+                          gap: 0.5,
                           color: 'text.secondary',
                           minWidth: 0,
                           flex: 1,
@@ -1986,8 +2031,8 @@ const SinotrackStatusCard = ({
                       >
                         <Box
                           sx={{
-                            width: 6,
-                            height: 6,
+                            width: 8,
+                            height: 8,
                             borderRadius: '50%',
                             backgroundColor: isFreshFix ? tok.emerald.solid : tok.amber.solid,
                             flexShrink: 0,
@@ -2008,7 +2053,7 @@ const SinotrackStatusCard = ({
                           {collapsed
                             ? [
                                 Number(speedVal) > 0 ? `${speedVal} ${speedUnitStr}` : null,
-                                voltage != null ? `${voltage.toFixed(1)}V` : null,
+                                voltage != null ? `${voltage.toFixed(1)} V` : null,
                                 position.address ||
                                   `${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}`,
                               ]
@@ -2056,19 +2101,20 @@ const SinotrackStatusCard = ({
                         <Box
                           sx={{
                             mb: 1,
-                            px: 1.25,
-                            py: 0.6,
-                            borderRadius: '12px',
+                            px: 1,
+                            py: 0.5,
+                            borderRadius: '8px',
+                            border: `1px solid ${tok.crimson.border}`,
                             backgroundColor: tok.crimson.soft,
-                            color: 'error.main',
+                            color: tok.crimson.text,
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 0.75,
+                            gap: 0.5,
                             fontWeight: 700,
-                            fontSize: '0.73rem',
+                            fontSize: '0.75rem',
                           }}
                         >
-                          <LockRoundedIcon sx={{ fontSize: 14 }} />
+                          <LockRoundedIcon sx={{ fontSize: 16 }} />
                           <span>Immobilizer engaged — fuel supply cut</span>
                         </Box>
                       </Collapse>
@@ -2108,16 +2154,16 @@ const SinotrackStatusCard = ({
                       onClick={() => navigate(`/replay?deviceId=${deviceId}`)}
                       disabled={disableActions || !position}
                     >
-                      <RouteRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                      <RouteRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
                       <span>Replay</span>
                     </button>
                     <button
                       type="button"
-                      className={isFuelCut ? classes.primaryActionBtn : classes.dangerActionBtn}
+                      className={isFuelCut ? classes.restoreActionBtn : classes.dangerActionBtn}
                       onClick={() => setConfirmFuelModal(true)}
                       disabled={disableActions || deviceReadonly || readonly || limitCommands}
                     >
-                      <PowerSettingsNewRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                      <PowerSettingsNewRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
                       <span>{isFuelCut ? 'Restore' : 'Cut Fuel'}</span>
                     </button>
                     <button
@@ -2126,7 +2172,7 @@ const SinotrackStatusCard = ({
                       onClick={() => navigate(`/position/${position?.id}`)}
                       disabled={!position}
                     >
-                      <InfoOutlinedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                      <InfoRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
                       <span>Details</span>
                     </button>
                     <a
@@ -2139,7 +2185,7 @@ const SinotrackStatusCard = ({
                           : '#'
                       }
                     >
-                      <NearMeRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                      <NearMeRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
                       <span>Navigate</span>
                     </a>
                   </div>
@@ -2174,7 +2220,7 @@ const SinotrackStatusCard = ({
                 navigate(`/settings/device/${deviceId}/command`);
               }}
             >
-              <SendRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+              <SendRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
               {t('deviceCommand')}
             </MenuItem>
           )}
@@ -2186,7 +2232,7 @@ const SinotrackStatusCard = ({
                 navigate(`/settings/device/${deviceId}`);
               }}
             >
-              <EditRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+              <EditRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
               {t('sharedEdit')}
             </MenuItem>
           )}
@@ -2198,7 +2244,7 @@ const SinotrackStatusCard = ({
                 handleGeofence();
               }}
             >
-              <PlaceRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+              <PlaceRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
               {t('sharedCreateGeofence')}
             </MenuItem>
           )}
@@ -2209,7 +2255,7 @@ const SinotrackStatusCard = ({
               navigate('/settings/preferences');
             }}
           >
-            <TuneRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+            <TuneRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
             Popup metrics
           </MenuItem>
           <MenuItem
@@ -2217,7 +2263,7 @@ const SinotrackStatusCard = ({
             target="_blank"
             href={`https://www.google.com/maps/search/?api=1&query=${position.latitude}%2C${position.longitude}`}
           >
-            <MapRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+            <MapRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
             {t('linkGoogleMaps')}
           </MenuItem>
           <MenuItem
@@ -2225,7 +2271,7 @@ const SinotrackStatusCard = ({
             target="_blank"
             href={`http://maps.apple.com/?ll=${position.latitude},${position.longitude}`}
           >
-            <NearMeRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+            <NearMeRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
             {t('linkAppleMaps')}
           </MenuItem>
           <MenuItem
@@ -2233,7 +2279,7 @@ const SinotrackStatusCard = ({
             target="_blank"
             href={`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${position.latitude}%2C${position.longitude}&heading=${position.course}`}
           >
-            <StreetviewRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+            <StreetviewRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
             {t('linkStreetView')}
           </MenuItem>
           {navigationAppTitle && navigationAppLink && (
@@ -2244,7 +2290,7 @@ const SinotrackStatusCard = ({
                 .replace('{latitude}', position.latitude)
                 .replace('{longitude}', position.longitude)}
             >
-              <NearMeRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+              <NearMeRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
               {navigationAppTitle}
             </MenuItem>
           )}
@@ -2256,7 +2302,7 @@ const SinotrackStatusCard = ({
                 navigate(`/settings/device/${deviceId}/share`);
               }}
             >
-              <ShareRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+              <ShareRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
               {t('sharedShare')}
             </MenuItem>
           )}
@@ -2286,9 +2332,30 @@ const SinotrackStatusCard = ({
           </Button>
           <Button
             variant="contained"
-            color={isFuelCut ? 'primary' : 'error'}
+            color={isFuelCut ? 'secondary' : 'error'}
             disabled={sendingFuel}
             onClick={handleFuelToggle}
+            // Restore is semantic emerald; only the primary CTA owns cyan (Law 6).
+            // The theme's `contained` override paints every non-error button
+            // with the accent fill, so the emerald tone is set here.
+            sx={
+              isFuelCut
+                ? {
+                    backgroundColor: tok.emerald.solid,
+                    color: tok.emerald.onSolid,
+                    '@media (hover: hover)': {
+                      '&:hover': {
+                        backgroundColor: tok.emerald.fill,
+                        filter: 'none',
+                      },
+                    },
+                    '&:active': {
+                      backgroundColor: tok.emerald.fill,
+                      filter: 'none',
+                    },
+                  }
+                : undefined
+            }
           >
             {sendingFuel ? 'Sending...' : isFuelCut ? 'Restore Fuel' : 'Cut Fuel'}
           </Button>

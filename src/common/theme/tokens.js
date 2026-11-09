@@ -141,6 +141,14 @@ export const buildTokens = (darkMode) => {
     red: crimson,
     neutral,
 
+    /**
+     * Stateful-control surfaces (Switch / Checkbox rail). The checked state
+     * uses the deeper brand step `accent.control`; this is the OFF track.
+     */
+    control: {
+      track: darkMode ? 'rgba(148, 163, 184, 0.28)' : 'rgba(15, 23, 42, 0.22)',
+    },
+
     surface: {
       page: darkMode ? '#0B0F17' : '#F4F6FB',
       deck: darkMode ? '#111722' : paper,
@@ -153,6 +161,9 @@ export const buildTokens = (darkMode) => {
       glass: darkMode ? 'rgba(17, 23, 34, 0.95)' : 'rgba(255, 255, 255, 0.96)',
       overlay: 'rgba(17, 23, 34, 0.85)',
       onOverlay: paper,
+      // Modal scrim behind a dialog — the dark tint that keeps a centred sheet
+      // readable against the map without tinting it cyan.
+      scrim: darkMode ? 'rgba(2, 6, 23, 0.68)' : 'rgba(15, 23, 42, 0.4)',
       handle: darkMode ? 'rgba(148, 163, 184, 0.36)' : 'rgba(15, 23, 42, 0.20)',
     },
 
@@ -165,6 +176,12 @@ export const buildTokens = (darkMode) => {
       onBrand: ink,
     },
 
+    // Print-only ink: a table cell printed on white paper must stay dark
+    // regardless of the on-screen mode.
+    print: {
+      ink: '#212121',
+    },
+
     shadow: {
       deck: darkMode
         ? '0 4px 14px -2px rgba(0, 0, 0, 0.48), 0 2px 5px -1px rgba(0, 0, 0, 0.3)'
@@ -172,6 +189,9 @@ export const buildTokens = (darkMode) => {
       raised: darkMode
         ? '0 8px 24px -6px rgba(0, 0, 0, 0.55)'
         : '0 8px 24px -6px rgba(15, 23, 42, 0.16)',
+      // Small control elevation (switch thumb, dense chips) — a tight neutral
+      // shadow, never a coloured glow.
+      control: '0 1px 3px rgba(0, 0, 0, 0.3)',
     },
 
     // Floating-overlay elevation, aliased to `shadow` for readable call sites.
@@ -187,6 +207,46 @@ export const buildTokens = (darkMode) => {
       pageMaxWidth: 680,
       cardGap: '12px',
       cardRadius: '16px',
+    },
+
+    /**
+     * Motion scheme.
+     *
+     * `easing` is the app's ONE legacy curve (docs/ui-design-system.md §2) and
+     * stays the fallback everywhere. The `spring` block carries the M3
+     * Expressive motion scheme as CSS `linear()` spring approximations so a
+     * hero surface can opt into physical motion where the browser supports
+     * `linear()`; an unsupported browser silently keeps the legacy curve.
+     *
+     * expressive = hero interactions (sheet expand, dock, dialog enter).
+     * standard   = utilitarian / recurring (hover, focus, toast, selection).
+     *
+     * Never hand-roll a second spring in a component — extend this block.
+     */
+    motion: {
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      duration: {
+        fast: 150, // M3 DurationShort3 — press feedback (scale(0.95))
+        base: 220, // default surface transition
+        slow: 280, // drawer unfold, grid-template-rows 0fr <-> 1fr
+      },
+      spring: {
+        // ponytail: M3 Expressive default spatial — damping 0.8, stiffness 380.
+        // 28-sample linear() approximation of the AOSP spring, settling at 0.2%.
+        expressive:
+          'linear(0.000, 0.035, 0.121, 0.232, 0.353, 0.472, 0.582, 0.678, 0.761, 0.828, 0.882, 0.924, 0.955, 0.978, 0.994, 1.004, 1.011, 1.014, 1.015, 1.015, 1.014, 1.012, 1.010, 1.008, 1.007, 1.005, 1.004, 1.003, 1.000)',
+        expressiveDuration: 412,
+        // ponytail: M3 Expressive fast spatial — damping 0.6, stiffness 800.
+        // Intentionally bouncy; hero micro-elements only, never recurring UI.
+        expressiveFast:
+          'linear(0.000, 0.053, 0.183, 0.349, 0.523, 0.685, 0.823, 0.931, 1.008, 1.058, 1.085, 1.095, 1.091, 1.080, 1.064, 1.048, 1.032, 1.019, 1.008, 1.000, 0.995, 0.992, 0.991, 0.991, 0.992, 0.994, 0.995, 0.997, 1.000)',
+        expressiveFastDuration: 348,
+        // ponytail: M3 Standard default spatial — damping 0.9, stiffness 700.
+        // The utilitarian curve for hover / focus / toast / selection.
+        standard:
+          'linear(0.000, 0.019, 0.067, 0.134, 0.211, 0.293, 0.374, 0.452, 0.526, 0.594, 0.655, 0.709, 0.757, 0.799, 0.835, 0.865, 0.891, 0.913, 0.931, 0.946, 0.958, 0.968, 0.976, 0.982, 0.987, 0.991, 0.994, 0.996, 1.000)',
+        standardDuration: 220,
+      },
     },
   };
 };
