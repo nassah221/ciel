@@ -123,7 +123,7 @@ const EventsDrawer = ({ open, onClose }) => {
             justifyContent: 'center',
             gap: 1,
             px: 3,
-            pb: 8,
+            pb: '32px',
             textAlign: 'center',
           }}
         >

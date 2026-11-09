@@ -50,7 +50,7 @@ One value per role — there is no longer a second "instrument well" dark or a s
 
 - **Surface Palette:**
   - `Sheet Deck`: `#111722` (dark) / `#FFFFFF` (light), `16px` radius (Law 1 card/sheet tier — the old `24px` top radius is retired), `1px` subtle specular border.
-  - `Instrument Well`: `#171F2E` (dark) / `#F3F6FA` (light), `16px` radius recessed container divided by hairline cross-hairs (`rgba(148, 163, 184, 0.14)`).
+  - `Instrument Well`: `#171F2E` (dark) / `#F3F6FA` (light), `8px` radius (Law 1 nested-well tier; the old `16px` is retired) recessed container divided by hairline cross-hairs (`rgba(148, 163, 184, 0.14)`).
   - `Semantic Accents`: Telemetry Cyan (`#38BDF8` / `#0284C7`), Ignition Emerald (`#34D399` / `#059669`), Parked/Warning Amber (`#FBBF24` / `#D97706`), Immobilizer Crimson (`#FB7185` / `#E11D48`).
     _(Those are the **graphic fill** tones; accent text uses the deeper light-mode tone from §0.)_
 - **Typography & Numerals:**
@@ -102,8 +102,8 @@ chip then hovers over the control instead of reading with the label it qualifies
 in-line after their label (`TIME1`, `TIME2`, `Tracker Timezone`, hardware switches).
 
 Scope: that in-line rule governs **header-bound readback chips** — a chip that qualifies a card title
-or a setting's label. **List-row state pills** (`Current`, `Active`, `Disabled`, `ON` / `OFF`,
-`Hardware off`, `Saved`) follow Law 12 instead: they lead the row in a shared badge column. Never mix
+or a setting's label. **List-row state pills** (`Current`, `Active`, `Disabled` on rows without a
+control, `Saved`) follow Law 12 instead: they lead the row in a shared badge column. Never mix
 the two — a header chip does not move into a column, and a row pill never floats right.
 
 #### 2. Visual Proportions vs. Touch Target Separation
