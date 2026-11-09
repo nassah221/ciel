@@ -19,8 +19,11 @@ import { prefetchReportFast } from '../common/util/reportCache';
 
 const MainMap = lazy(() => import('./MainMap'));
 
+// One easing curve app-wide (see docs/ui-design-system.md §2).
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
 const useStyles = makeStyles()((theme, { devicesOpen }) => {
-  const isDark = theme.palette.mode === 'dark';
+  const tok = theme.tokens;
   return {
     root: {
       height: '100%',
@@ -38,14 +41,12 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
             width: theme.dimensions.drawerWidthDesktop,
             margin: theme.spacing(1.5),
             zIndex: 3,
-            borderRadius: 24,
+            borderRadius: 16,
             overflow: 'hidden',
-            border: `1px solid ${theme.palette.divider}`,
-            boxShadow: isDark
-              ? '0 22px 48px -12px rgba(0, 0, 0, 0.68)'
-              : '0 20px 44px -12px rgba(15, 23, 42, 0.16)',
-            backgroundColor: theme.palette.background.paper,
-            transition: 'all 260ms cubic-bezier(0.2, 0, 0, 1)',
+            border: `1px solid ${tok.hairline}`,
+            boxShadow: tok.shadow.deck,
+            backgroundColor: tok.surface.deck,
+            transition: `background-color 260ms ${EASE}, border-color 260ms ${EASE}`,
           }
         : {
             position: 'fixed',
@@ -66,7 +67,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
     header: {
       pointerEvents: 'auto',
       zIndex: 6,
-      transition: 'all 240ms cubic-bezier(0.2, 0, 0, 1)',
+      transition: `background-color 240ms ${EASE}, border-color 240ms ${EASE}`,
       [theme.breakpoints.up('md')]: devicesOpen
         ? {
             borderBottom: `1px solid ${theme.palette.divider}`,
@@ -96,7 +97,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       pointerEvents: devicesOpen ? 'auto' : 'none',
       zIndex: 5,
       opacity: devicesOpen ? 1 : 0,
-      transition: 'opacity 220ms cubic-bezier(0.2, 0, 0, 1)',
+      transition: `opacity 220ms ${EASE}`,
     },
     middle: {
       flex: 1,
@@ -116,8 +117,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       opacity: devicesOpen ? 1 : 0,
       transform: devicesOpen ? 'translateY(0) scale(1)' : 'translateY(-14px) scale(0.985)',
       visibility: devicesOpen ? 'visible' : 'hidden',
-      transition:
-        'opacity 240ms cubic-bezier(0.2, 0, 0, 1), transform 260ms cubic-bezier(0.2, 0, 0, 1), visibility 260ms',
+      transition: `opacity 240ms ${EASE}, transform 260ms ${EASE}, visibility 260ms`,
       [theme.breakpoints.down('md')]: {
         paddingTop: 0,
       },
@@ -278,14 +278,14 @@ const MainPage = () => {
                 zIndex: 5,
                 width: 46,
                 height: 46,
-                borderRadius: '16px',
-                bgcolor: 'background.paper',
-                border: 1,
-                borderColor: 'divider',
-                boxShadow: 6,
+                borderRadius: '12px',
+                bgcolor: theme.tokens.surface.deck,
+                border: `1px solid ${theme.tokens.hairline}`,
+                boxShadow: theme.tokens.shadow.deck,
+                color: 'text.primary',
               }}
             >
-              <PlaceRoundedIcon sx={{ fontSize: 22 }} />
+              <PlaceRoundedIcon sx={{ fontSize: 20 }} />
             </IconButton>
           </Tooltip>
         )

@@ -12,8 +12,8 @@ import {
 } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import { createRoot } from 'react-dom/client';
-import LayersIcon from '@mui/icons-material/Layers';
-import TuneIcon from '@mui/icons-material/Tune';
+import LayersIcon from '@mui/icons-material/LayersRounded';
+import TuneIcon from '@mui/icons-material/TuneRounded';
 import { map } from '../core/MapView';
 import usePersistedState from '../../common/util/usePersistedState';
 import { useTranslation } from '../../common/components/LocalizationProvider';
@@ -47,7 +47,10 @@ const useStyles = makeStyles()((theme) => ({
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      color: theme.palette.text.primary,
+      color: theme.tokens.text.primary,
+    },
+    '& .MuiSvgIcon-root': {
+      fontSize: 20,
     },
   },
 }));
@@ -132,7 +135,7 @@ const MapSwitcher = ({ styles, selectedId, onSelect }) => {
                 width: 16,
                 height: 16,
                 borderRadius: '50%',
-                border: `2px solid ${active ? theme.tokens.accent.solid : theme.tokens.hairlineStrong}`,
+                border: `2px solid ${active ? theme.tokens.accent.border : theme.tokens.hairlineStrong}`,
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -145,7 +148,7 @@ const MapSwitcher = ({ styles, selectedId, onSelect }) => {
                     width: 8,
                     height: 8,
                     borderRadius: '50%',
-                    backgroundColor: theme.tokens.accent.solid,
+                    backgroundColor: theme.tokens.accent.fill,
                   }}
                 />
               )}

@@ -12,7 +12,7 @@ import {
   FormControlLabel,
   Switch,
 } from '@mui/material';
-import LinkIcon from '@mui/icons-material/Link';
+import LinkRoundedIcon from '@mui/icons-material/LinkRounded';
 import { useTheme } from '@mui/material/styles';
 import { useAsyncTask, useScrollToLoad, pageSize } from '../reactHelper';
 import { useTranslation } from '../common/components/LocalizationProvider';
@@ -100,14 +100,17 @@ const DevicesPage = () => {
   const actionConnections = {
     key: 'connections',
     title: t('sharedConnections'),
-    icon: <LinkIcon fontSize="small" />,
+    icon: <LinkRoundedIcon fontSize="small" />,
     handler: (deviceId) => navigate(`/settings/device/${deviceId}/connections`),
   };
 
   return (
     <PageLayout menu={<SettingsMenu />} breadcrumbs={['settingsTitle', 'deviceTitle']}>
       <SearchHeader keyword={searchKeyword} setKeyword={setSearchKeyword} />
-      <Table className={classes.table}>
+      <Table
+        className={classes.table}
+        sx={{ '& .MuiTableCell-body': { fontVariantNumeric: 'tabular-nums' } }}
+      >
         <TableHead>
           <TableRow>
             <TableCell>{t('sharedName')}</TableCell>

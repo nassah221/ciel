@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useDispatch } from 'react-redux';
-import VpnLockIcon from '@mui/icons-material/VpnLock';
+import VpnLockRoundedIcon from '@mui/icons-material/VpnLockRounded';
 import { makeStyles } from 'tss-react/mui';
 import {
   Autocomplete,
@@ -34,12 +34,12 @@ const officialServers = [
 const useStyles = makeStyles()((theme) => ({
   icon: {
     textAlign: 'center',
-    fontSize: '10rem',
+    fontSize: '3rem',
     color: theme.palette.neutral.main,
   },
   container: {
     textAlign: 'center',
-    padding: theme.spacing(5, 3),
+    padding: theme.spacing(4, 3),
   },
   field: {
     margin: theme.spacing(3, 0),
@@ -49,6 +49,7 @@ const useStyles = makeStyles()((theme) => ({
     marginBottom: theme.spacing(2),
     display: 'flex',
     justifyContent: 'space-evenly',
+    gap: theme.spacing(1.5),
     '& > *': {
       flexBasis: '30%',
     },
@@ -111,7 +112,7 @@ const ChangeServerPage = () => {
   return (
     <>
       <Container maxWidth="xs" className={classes.container}>
-        <VpnLockIcon className={classes.icon} />
+        <VpnLockRoundedIcon className={classes.icon} />
         <Autocomplete
           freeSolo
           className={classes.field}

@@ -13,8 +13,8 @@ import {
 } from '@mui/material';
 import { useSelector } from 'react-redux';
 import dayjs from 'dayjs';
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
+import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import { useTranslation } from '../../common/components/LocalizationProvider';
 import useReportStyles from '../common/useReportStyles';
 import SplitButton from '../../common/components/SplitButton';
@@ -101,7 +101,7 @@ const ReportFilter = ({ children, onShow, onExport, onSchedule, deviceType, load
     };
     if (onExport && loaded) {
       formats.forEach((format) => {
-        result[format] = `${t('reportExport')} (${format.toUpperCase()})`;
+        result[format] = `${t('reportExport')} (${format})`;
       });
       result.print = t('reportPrint');
     }
@@ -252,7 +252,7 @@ const ReportFilter = ({ children, onShow, onExport, onSchedule, deviceType, load
                       disabled={loading || !validRange}
                       onClick={() => shiftPeriod(-1)}
                     >
-                      <ChevronLeftIcon />
+                      <ChevronLeftRoundedIcon fontSize="small" />
                     </IconButton>
                   </InputAdornment>
                 }
@@ -264,7 +264,7 @@ const ReportFilter = ({ children, onShow, onExport, onSchedule, deviceType, load
                       disabled={loading || !validRange}
                       onClick={() => shiftPeriod(1)}
                     >
-                      <ChevronRightIcon />
+                      <ChevronRightRoundedIcon fontSize="small" />
                     </IconButton>
                   </InputAdornment>
                 }

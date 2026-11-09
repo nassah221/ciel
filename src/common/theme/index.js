@@ -10,7 +10,21 @@ export default (server, darkMode, direction) =>
     if (typeof document !== 'undefined' && document.body) {
       document.body.dataset.theme = darkMode ? 'dark' : 'light';
     }
+    const tokens = buildTokens(darkMode);
     return createTheme({
+      // Pass 9 — one easing curve app-wide. MUI ships four curves of its own
+      // (`cubic-bezier(0.4, 0, 0.2, 1)` etc.) and uses them for every built-in
+      // enter/exit transition, which would be a second curve behind the
+      // app's `tokens.motion.easing`. Point all four at the one design-system
+      // curve so a Dialog, Menu, Snackbar and Drawer all move the same way.
+      transitions: {
+        easing: {
+          easeInOut: tokens.motion.easing,
+          easeOut: tokens.motion.easing,
+          easeIn: tokens.motion.easing,
+          sharp: tokens.motion.easing,
+        },
+      },
       typography: {
         fontFamily:
           '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
@@ -45,9 +59,17 @@ export default (server, darkMode, direction) =>
         MuiCssBaseline: {
           styleOverrides: {
             html: { colorScheme: darkMode ? 'dark' : 'light' },
+            body: {
+              // Pass 5 — figures align on the digit app-wide. `font-variant-numeric`
+              // and `text-transform` are inherited CSS properties, so setting them
+              // on the body reaches every readout without a per-call-site opt-in.
+              fontVariantNumeric: 'tabular-nums',
+              // Pass 5 — sentence case everywhere; never auto-uppercased labels.
+              textTransform: 'none',
+            },
           },
         },
       },
-      tokens: buildTokens(darkMode),
+      tokens,
     });
   }, [server, darkMode, direction]);

@@ -6,6 +6,7 @@ import {
   AccordionSummary,
   AccordionDetails,
   Typography,
+  Box,
   FormControl,
   InputLabel,
   MenuItem,
@@ -14,8 +15,12 @@ import {
   createFilterOptions,
   Autocomplete,
   Button,
+  useTheme,
 } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import CalculateRoundedIcon from '@mui/icons-material/CalculateRounded';
+import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
+import ScienceRoundedIcon from '@mui/icons-material/ScienceRounded';
 import EditItemView from './components/EditItemView';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import usePositionAttributes from '../common/attributes/usePositionAttributes';
@@ -39,6 +44,7 @@ const allowedProperties = [
 
 const ComputedAttributePage = () => {
   const { classes } = useSettingsStyles();
+  const tok = useTheme().tokens;
   const t = useTranslation();
   const dispatch = useDispatch();
 
@@ -93,10 +99,17 @@ const ComputedAttributePage = () => {
       {item && (
         <>
           <Accordion defaultExpanded>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">{t('sharedRequired')}</Typography>
+            <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <CalculateRoundedIcon
+                  sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }}
+                />
+                <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                  {t('sharedRequired')}
+                </Typography>
+              </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
               <TextField
                 value={item.description || ''}
                 onChange={(e) => setItem({ ...item, description: e.target.value })}
@@ -157,23 +170,34 @@ const ComputedAttributePage = () => {
             </AccordionDetails>
           </Accordion>
           <Accordion>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">{t('sharedExtra')}</Typography>
+            <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <TuneRoundedIcon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
+                <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                  {t('sharedExtra')}
+                </Typography>
+              </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
               <TextField
                 type="number"
                 value={item.priority || 0}
                 onChange={(e) => setItem({ ...item, priority: Number(e.target.value) })}
                 label={t('sharedPriority')}
+                sx={{ '& .MuiInputBase-input': { fontVariantNumeric: 'tabular-nums' } }}
               />
             </AccordionDetails>
           </Accordion>
           <Accordion>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">{t('sharedTest')}</Typography>
+            <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <ScienceRoundedIcon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
+                <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                  {t('sharedTest')}
+                </Typography>
+              </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
               <SelectField
                 value={deviceId}
                 onChange={(e) => setDeviceId(Number(e.target.value))}

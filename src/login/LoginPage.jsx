@@ -13,8 +13,8 @@ import {
 } from '@mui/material';
 import CountryFlag from 'react-country-flag';
 import { makeStyles } from 'tss-react/mui';
-import VpnLockIcon from '@mui/icons-material/VpnLock';
-import QrCode2Icon from '@mui/icons-material/QrCode2';
+import VpnLockRoundedIcon from '@mui/icons-material/VpnLockRounded';
+import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded';
 import { useTheme } from '@mui/material/styles';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -190,13 +190,13 @@ const LoginPage = () => {
               open={showServerTooltip}
               arrow
             >
-              <VpnLockIcon />
+              <VpnLockRoundedIcon />
             </Tooltip>
           </IconButton>
         )}
         {!nativeEnvironment && (
           <IconButton color="primary" onClick={() => setShowQr(true)}>
-            <QrCode2Icon />
+            <QrCode2RoundedIcon />
           </IconButton>
         )}
         {languageEnabled && (
@@ -267,6 +267,7 @@ const LoginPage = () => {
                 type="number"
                 autoComplete="one-time-code"
                 onChange={(e) => setCode(e.target.value)}
+                sx={{ '& .MuiInputBase-input': { fontVariantNumeric: 'tabular-nums' } }}
               />
             )}
             <Button
@@ -281,7 +282,7 @@ const LoginPage = () => {
           </>
         )}
         {openIdEnabled && (
-          <Button onClick={() => handleOpenIdLogin()} variant="contained" color="primary">
+          <Button onClick={() => handleOpenIdLogin()} variant="outlined" color="primary">
             {t('loginOpenId')}
           </Button>
         )}

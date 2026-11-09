@@ -12,7 +12,7 @@ import {
 } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import { createRoot } from 'react-dom/client';
-import TravelExploreIcon from '@mui/icons-material/TravelExplore';
+import TravelExploreIcon from '@mui/icons-material/TravelExploreRounded';
 import { map } from '../core/MapView';
 import { toMapCoordinates } from '../core/mapUtil';
 import { messagesActions } from '../../store';
@@ -24,7 +24,10 @@ const useStyles = makeStyles()((theme) => ({
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      color: theme.palette.text.primary,
+      color: theme.tokens.text.primary,
+    },
+    '& .MuiSvgIcon-root': {
+      fontSize: 20,
     },
   },
   panel: {

@@ -29,8 +29,10 @@ const M3DatePickerModal = ({
   onSelectRange,
 }) => {
   const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
   const tok = theme.tokens;
+  /* One easing curve + one duration (docs §2). */
+  const easing = tok.motion.easing;
+  const durFast = tok.motion.duration.fast;
 
   const isRange = mode === 'range';
   const selectedDay = useMemo(
@@ -144,7 +146,7 @@ const M3DatePickerModal = ({
       slotProps={{
         backdrop: {
           sx: {
-            backgroundColor: isDark ? 'rgba(2, 6, 23, 0.68)' : 'rgba(15, 23, 42, 0.4)',
+            backgroundColor: tok.surface.scrim,
             backdropFilter: 'blur(6px)',
           },
         },
@@ -153,14 +155,13 @@ const M3DatePickerModal = ({
             width: '100%',
             maxWidth: 344,
             m: 2,
-            borderRadius: '28px',
+            /* Law 1 — dialog tier of the radius ladder. */
+            borderRadius: '16px',
             backgroundColor: surfaceBg,
             backgroundImage: 'none',
             border: `1px solid ${tok.hairlineStrong}`,
-            boxShadow: isDark
-              ? '0 24px 56px -12px rgba(0, 0, 0, 0.82)'
-              : '0 20px 48px -12px rgba(15, 23, 42, 0.22)',
-            p: '18px 18px 16px',
+            boxShadow: tok.elevation.sheet,
+            p: '16px',
             boxSizing: 'border-box',
             overflow: 'hidden',
           },
@@ -173,7 +174,7 @@ const M3DatePickerModal = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 10,
+          gap: 8,
           paddingBottom: 12,
           borderBottom: `1px solid ${hairline}`,
         }}
@@ -194,7 +195,7 @@ const M3DatePickerModal = ({
         </span>
 
         {/* Quick 1-Tap Jump Pills (Today / Yesterday) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {[
             { label: 'Yesterday', day: today.subtract(1, 'day') },
             { label: 'Today', day: today },
@@ -217,7 +218,7 @@ const M3DatePickerModal = ({
                   alignItems: 'center',
                   gap: 4,
                   height: 28,
-                  padding: '0 10px',
+                  padding: '0 12px',
                   borderRadius: 999,
                   appearance: 'none',
                   WebkitAppearance: 'none',
@@ -226,12 +227,12 @@ const M3DatePickerModal = ({
                   backgroundColor: isActive ? tok.accent.soft : wellBg,
                   color: isActive ? accent : theme.palette.text.secondary,
                   fontFamily: 'inherit',
-                  fontSize: '0.68rem',
+                  fontSize: '0.7rem',
                   fontWeight: 700,
-                  transition: 'transform 120ms ease',
+                  transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
                 }}
               >
-                {preset.label === 'Today' && <TodayRoundedIcon sx={{ fontSize: 12 }} />}
+                {preset.label === 'Today' && <TodayRoundedIcon sx={{ fontSize: 16 }} />}
                 <span>{preset.label}</span>
               </button>
             );
@@ -260,15 +261,15 @@ const M3DatePickerModal = ({
           {viewMonth.format('MMMM YYYY')}
         </span>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <IconButton
             size="small"
             aria-label="Previous month"
             data-testid="m3-prev-month"
             onClick={() => setViewMonth((m) => m.subtract(1, 'month'))}
             sx={{
-              width: 30,
-              height: 30,
+              width: 32,
+              height: 32,
               borderRadius: 999,
               appearance: 'none',
               WebkitAppearance: 'none',
@@ -282,10 +283,10 @@ const M3DatePickerModal = ({
               '@media (hover: hover)': {
                 '&:hover': { color: theme.palette.text.primary, backgroundColor: wellBg },
               },
-              '&:active': { transform: 'scale(0.92)' },
+              '&:active': { transform: 'scale(0.95)' },
             }}
           >
-            <ChevronLeftRoundedIcon sx={{ fontSize: 18 }} />
+            <ChevronLeftRoundedIcon sx={{ fontSize: 20 }} />
           </IconButton>
           <IconButton
             size="small"
@@ -294,8 +295,8 @@ const M3DatePickerModal = ({
             disabled={!canGoNextMonth}
             onClick={() => setViewMonth((m) => m.add(1, 'month'))}
             sx={{
-              width: 30,
-              height: 30,
+              width: 32,
+              height: 32,
               borderRadius: 999,
               appearance: 'none',
               WebkitAppearance: 'none',
@@ -307,11 +308,11 @@ const M3DatePickerModal = ({
               '@media (hover: hover)': {
                 '&:hover': { color: theme.palette.text.primary, backgroundColor: wellBg },
               },
-              '&:active': { transform: 'scale(0.92)' },
+              '&:active': { transform: 'scale(0.95)' },
               '&.Mui-disabled': { opacity: 0.3 },
             }}
           >
-            <ChevronRightRoundedIcon sx={{ fontSize: 18 }} />
+            <ChevronRightRoundedIcon sx={{ fontSize: 20 }} />
           </IconButton>
         </div>
       </div>
@@ -333,7 +334,7 @@ const M3DatePickerModal = ({
               fontWeight: 700,
               color: theme.palette.text.secondary,
               opacity: 0.7,
-              lineHeight: '26px',
+              lineHeight: '28px',
             }}
           >
             {wd}
@@ -347,7 +348,7 @@ const M3DatePickerModal = ({
           display: 'grid',
           gridTemplateColumns: 'repeat(7, 1fr)',
           rowGap: 4,
-          columnGap: 2,
+          columnGap: 4,
           justifyItems: 'center',
         }}
       >
@@ -407,8 +408,7 @@ const M3DatePickerModal = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                transition:
-                  'transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease, border-radius 150ms ease',
+                transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}, border-color ${durFast}ms ${easing}`,
               }}
             >
               {dayObj.date()}

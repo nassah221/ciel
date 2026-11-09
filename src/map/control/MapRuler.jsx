@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useTheme } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
-import StraightenIcon from '@mui/icons-material/Straighten';
+import StraightenIcon from '@mui/icons-material/StraightenRounded';
 import { map } from '../core/MapView';
 import { findFonts, toMapCoordinates } from '../core/mapUtil';
 import { useAttributePreference } from '../../common/util/preferences';
@@ -16,10 +16,14 @@ const useStyles = makeStyles()((theme) => ({
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      color: theme.palette.text.primary,
+      color: theme.tokens.text.primary,
+    },
+    '& .MuiSvgIcon-root': {
+      fontSize: 20,
     },
     '&.active': {
-      backgroundColor: theme.palette.action.selected,
+      backgroundColor: theme.tokens.accent.soft,
+      color: theme.tokens.accent.text,
       borderRadius: 'inherit',
     },
   },

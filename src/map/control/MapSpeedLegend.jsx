@@ -12,10 +12,30 @@ const gradientStops = Array.from({ length: 10 }, (_, i) => {
   return `rgb(${r}, ${g}, ${b})`;
 }).join(', ');
 
-const useStyles = makeStyles()(() => ({
+const useStyles = makeStyles()((theme) => ({
+  // MapLibre ships `.maplibregl-ctrl-scale` with a hardcoded #333 border and a
+  // translucent white fill; the token system owns both.
+  container: {
+    backgroundColor: theme.tokens.surface.glass,
+    border: `1px solid ${theme.tokens.hairline}`,
+    borderRadius: '12px',
+    padding: '6px 8px',
+    color: theme.tokens.text.secondary,
+    fontSize: '0.68rem',
+  },
   colorBar: {
     background: `linear-gradient(to right, ${gradientStops})`,
-    height: 10,
+    height: 8,
+    borderRadius: '4px',
+  },
+  label: {
+    display: 'block',
+    marginTop: 2,
+    color: theme.tokens.text.secondary,
+    fontFamily: '"Inter", sans-serif',
+    fontSize: '0.68rem',
+    fontWeight: 600,
+    fontVariantNumeric: 'tabular-nums',
   },
 }));
 
@@ -35,10 +55,11 @@ const MapSpeedLegend = ({ positions }) => {
     const control = {
       onAdd: () => {
         container = document.createElement('div');
-        container.className = 'maplibregl-ctrl maplibregl-ctrl-scale';
+        container.className = `maplibregl-ctrl maplibregl-ctrl-scale ${classes.container}`;
         const colorBar = document.createElement('div');
         colorBar.className = classes.colorBar;
         const label = document.createElement('span');
+        label.className = classes.label;
         const min = Math.round(speedFromKnots(minSpeed, speedUnit));
         const max = Math.round(speedFromKnots(maxSpeed, speedUnit));
         label.textContent = `${min} - ${max} ${speedUnitString(speedUnit, t)}`;
@@ -50,7 +71,15 @@ const MapSpeedLegend = ({ positions }) => {
     };
     map.addControl(control, theme.direction === 'rtl' ? 'bottom-right' : 'bottom-left');
     return () => map.removeControl(control);
-  }, [positions, speedUnit, t, theme.direction, classes.colorBar]);
+  }, [
+    positions,
+    speedUnit,
+    t,
+    theme.direction,
+    classes.colorBar,
+    classes.label,
+    classes.container,
+  ]);
 
   return null;
 };

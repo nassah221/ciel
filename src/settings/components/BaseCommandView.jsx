@@ -150,6 +150,11 @@ const BaseCommandView = ({
                 setItem(updateItem);
               }}
               label={name}
+              sx={
+                type === 'number'
+                  ? { '& .MuiInputBase-input': { fontVariantNumeric: 'tabular-nums' } }
+                  : undefined
+              }
             />
           );
         })}

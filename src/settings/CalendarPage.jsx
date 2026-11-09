@@ -7,12 +7,15 @@ import {
   AccordionSummary,
   AccordionDetails,
   Typography,
+  Box,
   FormControl,
   InputLabel,
   Select,
   MenuItem,
+  useTheme,
 } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import ChecklistRoundedIcon from '@mui/icons-material/ChecklistRounded';
 import FileInput from '../common/components/FileInput';
 import EditItemView from './components/EditItemView';
 import EditAttributesAccordion from './components/EditAttributesAccordion';
@@ -75,6 +78,7 @@ const simpleCalendar = () =>
 
 const CalendarPage = () => {
   const { classes } = useSettingsStyles();
+  const tok = useTheme().tokens;
   const dispatch = useDispatch();
   const t = useTranslation();
 
@@ -122,10 +126,17 @@ const CalendarPage = () => {
       {item && (
         <>
           <Accordion defaultExpanded>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="subtitle1">{t('sharedRequired')}</Typography>
+            <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <ChecklistRoundedIcon
+                  sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }}
+                />
+                <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
+                  {t('sharedRequired')}
+                </Typography>
+              </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
               <TextField
                 value={item.name || ''}
                 onChange={(event) => setItem({ ...item, name: event.target.value })}

@@ -13,10 +13,9 @@ const useStyles = makeStyles()((theme) => ({
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
-    background:
-      theme.palette.mode === 'dark'
-        ? 'linear-gradient(145deg, #0C4A6E 0%, #0F172A 100%)'
-        : 'linear-gradient(145deg, #0284C7 0%, #0C4A6E 100%)',
+    backgroundColor:
+      theme.palette.mode === 'dark' ? theme.tokens.surface.deck : theme.tokens.accent.soft,
+    borderRight: `1px solid ${theme.tokens.hairline}`,
     paddingBottom: theme.spacing(5),
     width: theme.dimensions.sidebarWidth,
     [theme.breakpoints.down('lg')]: {

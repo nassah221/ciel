@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useTheme } from '@mui/material/styles';
-import { IconButton, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
-import GpsFixedIcon from '@mui/icons-material/GpsFixed';
-import LocationSearchingIcon from '@mui/icons-material/LocationSearching';
+import { Box, IconButton, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import GpsFixedRoundedIcon from '@mui/icons-material/GpsFixedRounded';
+import LocationSearchingRoundedIcon from '@mui/icons-material/LocationSearchingRounded';
 import {
   formatAddress,
   formatDistance,
@@ -51,6 +51,7 @@ const StopReportPage = () => {
   const { classes } = useReportStyles();
   const t = useTranslation();
   const theme = useTheme();
+  const tok = theme.tokens;
 
   const devices = useSelector((state) => state.devices.items, deviceEquality(['id', 'name']));
 
@@ -163,54 +164,97 @@ const StopReportPage = () => {
           </>
         )}
         <div className={classes.containerMain}>
-          <div className={classes.header}>
-            <ReportFilter
-              onShow={onShow}
-              onExport={onExport}
-              onSchedule={onSchedule}
-              deviceType="multiple"
-              loading={loading}
-              formats={['xlsx']}
+          {/* Law 8: one 680px page column; the filter's own padding is the inset. */}
+          <Box
+            sx={{
+              maxWidth: 'var(--page-max-width, 680px)',
+              marginLeft: 'auto',
+              marginRight: 'auto',
+              paddingBottom: 'var(--page-pad-bottom, 24px)',
+              boxSizing: 'border-box',
+            }}
+          >
+            <div className={classes.header}>
+              <ReportFilter
+                onShow={onShow}
+                onExport={onExport}
+                onSchedule={onSchedule}
+                deviceType="multiple"
+                loading={loading}
+                formats={['xlsx']}
+              >
+                <ColumnSelect
+                  columns={columns}
+                  setColumns={setColumns}
+                  columnsArray={columnsArray}
+                />
+              </ReportFilter>
+            </div>
+            <Box
+              sx={{
+                borderRadius: '16px',
+                backgroundColor: tok.surface.deck,
+                border: `1px solid ${tok.hairlineStrong}`,
+                overflow: 'hidden',
+                // Aligns with the filter's 16px content inset (Law 8).
+                marginLeft: '16px',
+                marginRight: '16px',
+              }}
             >
-              <ColumnSelect columns={columns} setColumns={setColumns} columnsArray={columnsArray} />
-            </ReportFilter>
-          </div>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell className={classes.columnAction} />
-                <TableCell>{t('sharedDevice')}</TableCell>
-                {columns.map((key) => (
-                  <TableCell key={key}>{t(columnsMap.get(key))}</TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {!loading ? (
-                items.map((item) => (
-                  <TableRow key={item.positionId}>
-                    <TableCell className={classes.columnAction} padding="none">
-                      {selectedItem === item ? (
-                        <IconButton size="small" onClick={() => setSelectedItem(null)}>
-                          <GpsFixedIcon fontSize="small" />
-                        </IconButton>
-                      ) : (
-                        <IconButton size="small" onClick={() => setSelectedItem(item)}>
-                          <LocationSearchingIcon fontSize="small" />
-                        </IconButton>
-                      )}
-                    </TableCell>
-                    <TableCell>{devices[item.deviceId].name}</TableCell>
+              <Table
+                size="small"
+                sx={{
+                  fontVariantNumeric: 'tabular-nums',
+                  '& .MuiTableCell-root': {
+                    paddingTop: 12,
+                    paddingBottom: 12,
+                    borderColor: tok.hairline,
+                  },
+                  '& .MuiTableHead-root .MuiTableCell-root': {
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    color: 'text.secondary',
+                    backgroundColor: tok.surface.well,
+                  },
+                }}
+              >
+                <TableHead>
+                  <TableRow>
+                    <TableCell className={classes.columnAction} />
+                    <TableCell>{t('sharedDevice')}</TableCell>
                     {columns.map((key) => (
-                      <TableCell key={key}>{formatValue(item, key)}</TableCell>
+                      <TableCell key={key}>{t(columnsMap.get(key))}</TableCell>
                     ))}
                   </TableRow>
-                ))
-              ) : (
-                <TableShimmer columns={columns.length + 2} startAction />
-              )}
-            </TableBody>
-          </Table>
+                </TableHead>
+                <TableBody>
+                  {!loading ? (
+                    items.map((item) => (
+                      <TableRow key={item.positionId}>
+                        <TableCell className={classes.columnAction} padding="none">
+                          {selectedItem === item ? (
+                            <IconButton size="small" onClick={() => setSelectedItem(null)}>
+                              <GpsFixedRoundedIcon fontSize="small" />
+                            </IconButton>
+                          ) : (
+                            <IconButton size="small" onClick={() => setSelectedItem(item)}>
+                              <LocationSearchingRoundedIcon fontSize="small" />
+                            </IconButton>
+                          )}
+                        </TableCell>
+                        <TableCell>{devices[item.deviceId].name}</TableCell>
+                        {columns.map((key) => (
+                          <TableCell key={key}>{formatValue(item, key)}</TableCell>
+                        ))}
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableShimmer columns={columns.length + 2} startAction />
+                  )}
+                </TableBody>
+              </Table>
+            </Box>
+          </Box>
         </div>
       </div>
     </PageLayout>
