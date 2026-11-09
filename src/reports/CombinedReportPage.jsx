@@ -1285,7 +1285,6 @@ const CombinedReportPage = () => {
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
                 gap: 0.5,
                 width: '100%',
                 overflowX: 'hidden',
@@ -1357,7 +1356,7 @@ const CombinedReportPage = () => {
                       position: 'relative',
                       appearance: 'none',
                       cursor: 'pointer',
-                      flex: '0 1 auto',
+                      flex: '1 1 auto',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
