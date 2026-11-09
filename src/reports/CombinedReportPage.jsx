@@ -12,6 +12,9 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import FileDownloadRoundedIcon from '@mui/icons-material/FileDownloadRounded';
 import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
 import ShowChartRoundedIcon from '@mui/icons-material/ShowChartRounded';
+import ScheduleRoundedIcon from '@mui/icons-material/ScheduleRounded';
+import SpeedRoundedIcon from '@mui/icons-material/SpeedRounded';
+import TrendingUpRoundedIcon from '@mui/icons-material/TrendingUpRounded';
 
 import PageLayout from '../common/components/PageLayout';
 import M3DatePickerModal from '../common/components/M3DatePickerModal';
@@ -156,6 +159,25 @@ const inferInitialTab = (pathname, searchParams) => {
   if (pathname.endsWith('/events') || pathname.endsWith('/audit')) return 'events';
   return 'trips';
 };
+
+const TripMetric = ({ icon, label, value, unit }) => (
+  <Box
+    component="span"
+    title={label}
+    aria-label={`${label}: ${value}${unit ? ` ${unit}` : ''}`}
+    sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}
+  >
+    {icon}
+    <Box component="span" sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'text.primary' }}>
+      {value}
+    </Box>
+    {unit ? (
+      <Box component="span" sx={{ fontSize: '0.7rem', fontWeight: 600, color: 'text.secondary' }}>
+        {` ${unit}`}
+      </Box>
+    ) : null}
+  </Box>
+);
 
 const CombinedReportPage = () => {
   const theme = useTheme();
@@ -1860,35 +1882,44 @@ const CombinedReportPage = () => {
                           component="span"
                           sx={{
                             minWidth: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            columnGap: '10px',
                             overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            fontSize: '0.7rem',
-                            fontWeight: 600,
-                            color: 'text.secondary',
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
-                          <Box
-                            component="span"
-                            sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'text.primary' }}
-                          >
-                            {formatDurationMs(trip.duration)}
-                          </Box>
-                          {' · avg '}
-                          <Box
-                            component="span"
-                            sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'text.primary' }}
-                          >
-                            {avgSpd}
-                          </Box>
-                          {' · top '}
-                          <Box
-                            component="span"
-                            sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'text.primary' }}
-                          >
-                            {`${maxSpd} ${spdUnitStr}`}
-                          </Box>
+                          <TripMetric
+                            icon={
+                              <ScheduleRoundedIcon
+                                aria-hidden
+                                sx={{ fontSize: 13, color: 'text.secondary' }}
+                              />
+                            }
+                            label="Drive time"
+                            value={formatDurationMs(trip.duration)}
+                          />
+                          <TripMetric
+                            icon={
+                              <SpeedRoundedIcon
+                                aria-hidden
+                                sx={{ fontSize: 13, color: 'text.secondary' }}
+                              />
+                            }
+                            label="Average speed"
+                            value={avgSpd}
+                          />
+                          <TripMetric
+                            icon={
+                              <TrendingUpRoundedIcon
+                                aria-hidden
+                                sx={{ fontSize: 13, color: 'text.secondary' }}
+                              />
+                            }
+                            label="Top speed"
+                            value={maxSpd}
+                            unit={spdUnitStr}
+                          />
                         </Box>
 
                         <Box
@@ -2244,8 +2275,8 @@ const CombinedReportPage = () => {
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
-                          {formatDurationMs(row.engineHours)} drive time · Top {maxSpd} {spdUnitStr}{' '}
-                          · Avg {avgSpd} {spdUnitStr}
+                          {formatDurationMs(row.engineHours)} drive time · Avg {avgSpd} {spdUnitStr}{' '}
+                          · Top {maxSpd} {spdUnitStr}
                         </Typography>
                       </Box>
                       <Typography
