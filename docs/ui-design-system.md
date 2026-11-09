@@ -273,7 +273,7 @@ otherwise the concise toast.
 **One state signal per row.** A row states its condition exactly once. If the row carries a live
 control — a `Switch`, a checkbox, a toggle — the **control is the state**; a `ON` / `OFF` / `Disabled`
 pill beside it is banned as redundancy. A disabled control plus a plain-English reason in the row's
-description (`Turn on Shock Sensor in Tracker Control first`) is the whole message; do not dim the
+description (`Hardware control disabled`) is the whole message; do not dim the
 row's text to make the point.
 
 **Rows without a control** (linked devices, shared drivers) state their condition with a semantic pill
