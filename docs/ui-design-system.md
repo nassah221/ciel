@@ -282,6 +282,12 @@ content edge — so every pill in a card starts at the same `x` and the label co
 equally shared `x`. Where a row has no pill of its own, that leading column carries the row's role
 icon (phone / laptop / vehicle) rather than sitting empty.
 
+**Exception — a setting the hardware has switched off.** When the tracker reports the underlying
+hardware feature as off, the setting keeps its label and gains a small **amber `Disabled` chip
+inline, immediately after the name** (same `0.66rem` chip spec, `amber.soft` / `amber.border` /
+`amber.text`), with the plain-English reason on the description line and the control left visibly
+disabled. Amber = "blocked upstream", not "off", so it never repeats the switch's own state.
+
 ```js
 // row:  [pill 64px]  [label + meta]  [control]
 pillColumn: { display: 'flex', alignItems: 'center', minWidth: 64, flexShrink: 0 },
