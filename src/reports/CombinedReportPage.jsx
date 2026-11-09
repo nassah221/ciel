@@ -5,7 +5,7 @@ import dayjs from 'dayjs';
 import { Box, Typography, IconButton, CircularProgress, Tooltip, useTheme } from '@mui/material';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
-import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
+import ReplayRoundedIcon from '@mui/icons-material/ReplayRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
@@ -1959,7 +1959,7 @@ const CombinedReportPage = () => {
                           }}
                           title="Replay this trip"
                         >
-                          <PlayArrowRoundedIcon sx={{ fontSize: 16 }} />
+                          <ReplayRoundedIcon sx={{ fontSize: 16 }} />
                           <span>Replay</span>
                         </Box>
                       </Box>
