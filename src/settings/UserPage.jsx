@@ -223,7 +223,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
         const isCurrent =
           session.id === mySessionId ||
           (currentIndex === -1 && sessions.length === 1 && index === 0);
-        const lastSeen = isCurrent ? 'Active now' : formatAgeShort(session.lastSeenAt) || 'Never';
+        const lastSeen = isCurrent ? 'Active now' : formatAgeShort(session.lastSeenAt) || '—';
         const platformLabel = (session.platform || 'Mobile App').replace(/^Traccar\s+/i, '');
         return (
           <div
@@ -332,7 +332,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                   p: 0,
                   borderRadius: '8px',
                   backgroundColor: tok.surface.raised,
-                  border: `1px solid ${tok.hairline}`,
+                  '--omp-btn-rest-bg': tok.surface.raised,
                   color: tok.text.secondary,
                   '@media (hover: hover)': {
                     '&:hover': { backgroundColor: tok.surface.hover },
@@ -438,7 +438,6 @@ const SharedDriversCard = ({ user }) => {
     try {
       await saveDriver(driver, { limitCommands: !enabled, deviceReadonly: !enabled });
       await grantCommands(driver.id, enabled);
-      setStatus(`Commands ${enabled ? 'unlocked' : 'locked'} for ${driver.name}`);
     } finally {
       setBusy(false);
     }
@@ -451,7 +450,6 @@ const SharedDriversCard = ({ user }) => {
     try {
       await saveDriver(driver, { password });
       setPasswords((prev) => ({ ...prev, [driver.id]: '' }));
-      setStatus(`Password updated for ${driver.name}`);
     } finally {
       setBusy(false);
     }
@@ -575,8 +573,7 @@ const SharedDriversCard = ({ user }) => {
             style={{
               borderRadius: '12px',
               padding: '12px',
-              border: `1px solid ${isExpanded ? tok.accent.border : tok.hairline}`,
-              backgroundColor: tok.surface.well,
+              backgroundColor: isExpanded ? tok.surface.raised : tok.surface.well,
               display: 'flex',
               flexDirection: 'column',
               gap: 12,
@@ -689,7 +686,6 @@ const SharedDriversCard = ({ user }) => {
                     height: 36,
                     borderRadius: '12px',
                     padding: '3px',
-                    border: `1px solid ${tok.hairline}`,
                     backgroundColor: tok.surface.input,
                     display: 'flex',
                     alignItems: 'center',
@@ -736,9 +732,9 @@ const SharedDriversCard = ({ user }) => {
                         '&:hover': { backgroundColor: tok.accent.fill },
                       },
                       '&.Mui-disabled': {
-                        backgroundColor: tok.accent.solid,
-                        color: tok.accent.onSolid,
-                        opacity: 0.55,
+                        backgroundColor: tok.surface.well,
+                        color: tok.text.secondary,
+                        opacity: 1,
                       },
                     }}
                   >
@@ -750,22 +746,30 @@ const SharedDriversCard = ({ user }) => {
           </div>
         );
       })}
-      {status && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            borderTop: `1px solid ${tok.hairline}`,
-            paddingTop: 8,
-            fontSize: '0.66rem',
-            color: tok.text.secondary,
-          }}
-        >
-          <CheckCircleRoundedIcon style={{ fontSize: 13, color: tok.emerald.text }} />
-          {status}
+      <div
+        style={{
+          ...disclosureOuterStyle(tok, Boolean(status)),
+          marginBottom: status ? 0 : -12,
+        }}
+        inert={!status}
+      >
+        <div style={disclosureInnerStyle}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              borderTop: `1px solid ${tok.hairline}`,
+              paddingTop: 8,
+              fontSize: '0.66rem',
+              color: tok.text.secondary,
+            }}
+          >
+            <CheckCircleRoundedIcon style={{ fontSize: 13, color: tok.emerald.text }} />
+            {status}
+          </div>
         </div>
-      )}
+      </div>
       <Dialog open={addOpen} onClose={closeAdd} fullWidth maxWidth="xs">
         <DialogContent
           style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 20 }}
@@ -821,7 +825,6 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
   const [password, setPassword] = useState('');
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState('');
 
   const save = async (patch) => {
     setBusy(true);
@@ -848,7 +851,6 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
       return;
     }
     await save({ name: trimmed });
-    setStatus('Profile updated');
   });
 
   const commitPassword = useCatch(async () => {
@@ -856,7 +858,6 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
     if (!trimmed) return;
     await save({ password: trimmed });
     setPassword('');
-    setStatus('Password updated');
   });
 
   return (
@@ -1001,7 +1002,6 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
               height: 36,
               borderRadius: '12px',
               padding: '3px',
-              border: `1px solid ${tok.hairline}`,
               backgroundColor: tok.surface.input,
               display: 'flex',
               alignItems: 'center',
@@ -1046,9 +1046,9 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
                   '&:hover': { backgroundColor: tok.accent.fill },
                 },
                 '&.Mui-disabled': {
-                  backgroundColor: tok.accent.solid,
-                  color: tok.accent.onSolid,
-                  opacity: 0.55,
+                  backgroundColor: tok.surface.well,
+                  color: tok.text.secondary,
+                  opacity: 1,
                 },
               }}
             >
@@ -1057,7 +1057,6 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
           </div>
         </div>
       </div>
-      {status && <div style={{ fontSize: '0.66rem', color: tok.emerald.text }}>{status}</div>}
     </div>
   );
 };

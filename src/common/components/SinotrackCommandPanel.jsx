@@ -374,6 +374,9 @@ const SinotrackCommandPanel = ({
   const showChips = deviceList.length > 1;
   const showSectionA = initialSection === 'all' || initialSection === 'notifications';
   const showSectionB = initialSection === 'all' || initialSection === 'commands';
+  const hasSyncedSensors = HARDWARE_SWITCH_ITEMS.every((hw) =>
+    ['ON', 'OFF'].includes(String(config?.[hw.rconfKey] || '').toUpperCase()),
+  );
 
   const toast = useCallback(
     (message, severity = 'success') => {
@@ -573,7 +576,6 @@ const SinotrackCommandPanel = ({
           await sendRaw(`011${password}`, 'Arm power-cut detection', { silent: true });
           updateOptimisticConfig({ 'POWER ALARM': 'ON' });
         }
-        toast(`${item.label} alerts enabled`);
       } else if (rule) {
         if (rule.always) {
           await fetchOrThrow(`/api/notifications/${rule.id}`, {
@@ -590,7 +592,6 @@ const SinotrackCommandPanel = ({
             notificationId: Number(rule.id),
           }),
         });
-        toast(`${item.label} alerts disabled`);
       }
       await loadNotifications();
     } catch (err) {
@@ -609,9 +610,9 @@ const SinotrackCommandPanel = ({
         variant: 'event',
         title: device?.name || 'My Passo',
         badge: 'Test Alert',
-        subtitle: 'Heads-up banner and chime active',
+        subtitle: 'Test notification delivered',
         time: 'Now',
-        message: 'Heads-up banner and chime active',
+        message: 'Test notification delivered',
         severity: 'info',
         eventType: 'test',
         duration: 5000,
@@ -636,12 +637,7 @@ const SinotrackCommandPanel = ({
       triggerOsNotification(title, `${body} (background check)`, `test-push-bg-${Date.now()}`);
     }, 3500);
     const okCount = results.filter(Boolean).length;
-    toast(
-      okCount > 0
-        ? 'Push sent — swipe home or lock screen now (background push arrives in 3.5s)'
-        : 'Test notification failed',
-      okCount > 0 ? 'success' : 'error',
-    );
+    if (okCount === 0) toast('Test notification failed', 'error');
   };
 
   // ---- Section A: speed limit --------------------------------------------
@@ -761,9 +757,6 @@ const SinotrackCommandPanel = ({
       setSpeedKmh(value > 0 ? String(Math.round(value)) : '');
       if (value > 0) {
         await ensureOverspeedRule();
-        toast(`Speed limit set to ${Math.round(value)} km/h`);
-      } else {
-        toast('Speed limit turned off');
       }
     } catch (err) {
       toast(err?.message || 'Failed to save speed limit', 'error');
@@ -840,7 +833,6 @@ const SinotrackCommandPanel = ({
   const readConfig = async () => {
     setReading(true);
     window.__sinotrackManualSyncPending = true;
-    toast('Syncing tracker settings...', 'info');
     const ok = await sendRaw('RCONF', 'Sync tracker settings', { silent: true });
     if (!ok) {
       window.__sinotrackManualSyncPending = false;
@@ -1444,7 +1436,6 @@ const SinotrackCommandPanel = ({
                           py: 1,
                           borderRadius: '8px',
                           backgroundColor: wellBg,
-                          border: `1px solid ${hairline}`,
                         }}
                       >
                         <Typography
@@ -1595,16 +1586,34 @@ const SinotrackCommandPanel = ({
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
               <SensorsRoundedIcon sx={{ fontSize: 17, color: tok.accent.text }} />
-              <Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
                   Hardware Sensors
                 </Typography>
+                {!hasSyncedSensors && (
+                  <Box
+                    component="span"
+                    sx={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      px: 1,
+                      py: '1px',
+                      borderRadius: 999,
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      backgroundColor: tok.amber.soft,
+                      border: `1px solid ${tok.amber.border}`,
+                      color: tok.amber.text,
+                    }}
+                  >
+                    Unsynced
+                  </Box>
+                )}
               </Box>
             </Box>
 
             {HARDWARE_SWITCH_ITEMS.map((hw, idx) => {
               const rawVal = String(config?.[hw.rconfKey] || '').toUpperCase();
-              const isKnown = rawVal === 'ON' || rawVal === 'OFF';
               const isOn = rawVal === 'ON';
               return (
                 <Box
@@ -1631,25 +1640,6 @@ const SinotrackCommandPanel = ({
                       >
                         {hw.label}
                       </Typography>
-                      {!isKnown && (
-                        <Box
-                          sx={{
-                            flexShrink: 0,
-                            px: '6px',
-                            py: '1px',
-                            borderRadius: '999px',
-                            border: `1px solid ${tok.amber.border}`,
-                            backgroundColor: tok.amber.soft,
-                            color: tok.amber.text,
-                            fontSize: '0.66rem',
-                            fontWeight: 700,
-                            lineHeight: 1.4,
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          Unsynced
-                        </Box>
-                      )}
                     </Box>
                     <Typography
                       sx={{
@@ -1659,7 +1649,7 @@ const SinotrackCommandPanel = ({
                         lineHeight: 1.3,
                       }}
                     >
-                      {!isKnown ? 'Waiting for tracker settings — sync to refresh' : hw.desc}
+                      {hw.desc}
                     </Typography>
                   </Box>
 
@@ -1685,7 +1675,7 @@ const SinotrackCommandPanel = ({
                 lineHeight: 1.35,
               }}
             >
-              Keep Parked Sleep off for continuous updates. Ignition SMS and Call use SIM balance.
+              Ignition SMS and Call use SIM balance.
             </Typography>
           </Box>
 
@@ -2116,17 +2106,6 @@ const SinotrackCommandPanel = ({
                 </Box>
               );
             })}
-            <Typography
-              sx={{
-                fontSize: '0.66rem',
-                color: 'text.secondary',
-                pt: 1,
-                borderTop: `1px solid ${hairline}`,
-                lineHeight: 1.35,
-              }}
-            >
-              Saved in the exact format entered. Primary number receives SMS and call alerts.
-            </Typography>
           </Box>
 
           {/* 4. Standalone Card: Tracker Timezone (Dropdown Selector) */}

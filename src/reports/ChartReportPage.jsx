@@ -213,7 +213,7 @@ const ChartReportPage = () => {
                     tickFormatter={(value) => parseFloat(value.toFixed(2))}
                     domain={[minValue - valueRange / 5, maxValue + valueRange / 5]}
                   />
-                  <CartesianGrid stroke={tok.hairline} strokeDasharray="3 3" />
+                  <CartesianGrid stroke={tok.hairline} vertical={false} />
                   {selectedChartItem && (
                     <ReferenceLine
                       x={selectedChartItem[timeType]}

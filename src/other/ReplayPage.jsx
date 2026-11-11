@@ -271,6 +271,7 @@ const useStyles = makeStyles()((theme) => {
       flexShrink: 0,
       borderRadius: 999,
       color: theme.palette.text.secondary,
+      '--omp-btn-rest-bg': wellBg,
       backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
       position: 'relative',
@@ -797,6 +798,7 @@ const useStyles = makeStyles()((theme) => {
       padding: 0,
       borderRadius: 999,
       color: theme.palette.text.primary,
+      '--omp-btn-rest-bg': wellBg,
       backgroundColor: wellBg,
       border: `1px solid ${hairline}`,
       position: 'relative',
@@ -829,6 +831,7 @@ const useStyles = makeStyles()((theme) => {
       height: 36,
       padding: 0,
       borderRadius: 999,
+      '--omp-btn-rest-bg': tok.accent.solid,
       backgroundColor: tok.accent.solid,
       color: tok.accent.onSolid,
       position: 'relative',
@@ -846,9 +849,17 @@ const useStyles = makeStyles()((theme) => {
       '@media (hover: hover)': {
         '&:hover': {
           backgroundColor: tok.accent.solid,
+          filter: 'brightness(1.06)',
         },
       },
+      '&:hover': {
+        backgroundColor: tok.accent.solid,
+      },
+      '&:focus': {
+        backgroundColor: tok.accent.solid,
+      },
       '&:active': {
+        backgroundColor: tok.accent.solid,
         transform: 'scale(0.95)',
       },
     },
@@ -1260,11 +1271,7 @@ const ReplayPage = () => {
           onMouseUp={onPointerUp}
         >
           {loaded && (
-            <div
-              className={classes.sheetHandleWrap}
-              onClick={() => setShowCard((s) => !s)}
-              title="Tap or drag to toggle advanced info popup"
-            >
+            <div className={classes.sheetHandleWrap} onClick={() => setShowCard((s) => !s)}>
               <div className={classes.sheetHandle} />
             </div>
           )}
@@ -1285,7 +1292,7 @@ const ReplayPage = () => {
                 data-testid="replay-info-toggle"
                 className={classes.deviceTitleBtn}
                 onClick={() => loaded && setShowCard((s) => !s)}
-                title={`${deviceName || t('reportReplay')} — toggle advanced telemetry popup`}
+                title={deviceName || t('reportReplay')}
               >
                 <span className={classes.deviceTitleLabel}>{deviceName || t('reportReplay')}</span>
               </button>
@@ -1308,7 +1315,7 @@ const ReplayPage = () => {
                   data-testid="replay-date-picker-toggle"
                   className={classes.dateCenterBtn}
                   onClick={() => setDateModalOpen(true)}
-                  title={`Select replay date — ${formatReplayDateLabel(from)}`}
+                  title="Select date"
                 >
                   <span className={classes.dateCenterLabel}>{formatReplayDateLabel(from)}</span>
                 </button>
@@ -1418,7 +1425,6 @@ const ReplayPage = () => {
                             {!isCurrentlyAtRest && (
                               <span
                                 className={classes.cellBadge}
-                                title={`Heading ${compass.word}`}
                                 aria-label={`Heading ${compass.word}`}
                               >
                                 {`${compass.arrow} ${compass.word}`}
@@ -1598,15 +1604,11 @@ const ReplayPage = () => {
                         backgroundColor: activeParkedChapter ? tok.amber.fill : tok.accent.solid,
                         '@media (hover: hover)': {
                           '&:hover': {
-                            boxShadow: activeParkedChapter
-                              ? `0 0 0 5px ${tok.amber.border}`
-                              : `0 0 0 5px ${tok.accent.border}`,
+                            boxShadow: `0 0 0 5px ${tok.neutral.soft}`,
                           },
                         },
                         '&.Mui-focusVisible': {
-                          boxShadow: activeParkedChapter
-                            ? `0 0 0 5px ${tok.amber.border}`
-                            : `0 0 0 5px ${tok.accent.border}`,
+                          boxShadow: `0 0 0 5px ${tok.neutral.soft}`,
                         },
                       },
                     }}
@@ -1651,9 +1653,9 @@ const ReplayPage = () => {
                     aria-label={playing ? 'Pause replay' : 'Play replay'}
                   >
                     {playing ? (
-                      <PauseRoundedIcon sx={{ fontSize: 24 }} />
+                      <PauseRoundedIcon sx={{ fontSize: 24, color: tok.accent.onSolid }} />
                     ) : (
-                      <PlayArrowRoundedIcon sx={{ fontSize: 24 }} />
+                      <PlayArrowRoundedIcon sx={{ fontSize: 24, color: tok.accent.onSolid }} />
                     )}
                   </IconButton>
                   <IconButton
@@ -1684,7 +1686,7 @@ const ReplayPage = () => {
                     data-testid="replay-speed-cycle"
                     className={classes.speedCycleBtn}
                     onClick={cycleSpeed}
-                    title="Tap to cycle playback speed (1x → 2x → 4x → 8x)"
+                    title="Playback speed"
                     aria-label={`Playback speed ${speed}x. Tap to cycle playback speed`}
                   >
                     <span>{`${speed}x`}</span>

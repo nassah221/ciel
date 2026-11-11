@@ -32,7 +32,7 @@ const RemoveDialog = ({ open, endpoint, itemId, onResult }) => {
         sx={{
           borderRadius: '12px',
           backgroundColor: tok.surface.deck,
-          border: `1px solid ${tok.amber.border}`,
+          border: `1px solid ${tok.hairline}`,
           boxShadow: tok.elevation.card,
           p: '6px 10px 6px 6px',
           display: 'flex',

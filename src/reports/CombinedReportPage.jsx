@@ -1061,7 +1061,7 @@ const CombinedReportPage = () => {
               height: 'clamp(230px, 34vh, 285px)',
               borderRadius: '12px',
               overflow: 'hidden',
-              border: `1px solid ${isOpen ? tok.accent.border : hairline}`,
+              border: `1px solid ${hairline}`,
               transform: isOpen ? 'scale(1)' : 'scale(0.985)',
               transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
@@ -1133,6 +1133,7 @@ const CombinedReportPage = () => {
                     width: 36,
                     height: 36,
                     borderRadius: '12px',
+                    '--omp-btn-rest-bg': tok.surface.glass,
                     backgroundColor: tok.surface.glass,
                     border: `1px solid ${tok.hairline}`,
                     color: tok.text.primary,
@@ -1300,6 +1301,7 @@ const CombinedReportPage = () => {
                   p: 0,
                   borderRadius: '999px',
                   border: `1px solid ${hairline}`,
+                  '--omp-btn-rest-bg': wellBg,
                   backgroundColor: wellBg,
                   color: 'text.primary',
                   flexShrink: 0,
@@ -1691,6 +1693,7 @@ const CombinedReportPage = () => {
                     fontSize: 'clamp(0.66rem, 2.7cqi, 0.76rem)',
                     fontWeight: active ? 800 : 600,
                     whiteSpace: 'nowrap',
+                    fontVariantNumeric: 'tabular-nums',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     transition:
@@ -1732,9 +1735,6 @@ const CombinedReportPage = () => {
                 >
                   <Typography sx={{ fontWeight: 700, fontSize: '0.9rem' }}>
                     No trips recorded in this period
-                  </Typography>
-                  <Typography sx={{ fontSize: '0.76rem', color: 'text.secondary', mt: 0.5 }}>
-                    Try selecting 7 Days or Month above to view recent journeys.
                   </Typography>
                 </Box>
               ) : (
@@ -1787,24 +1787,20 @@ const CombinedReportPage = () => {
                         >
                           {formatDateTimeShort(trip.startTime)} → {formatTimeOnly(trip.endTime)}
                         </Typography>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
-                          <Box
-                            sx={{
-                              px: 1.5,
-                              py: 0.5,
-                              borderRadius: '999px',
-                              backgroundColor: tok.accent.soft,
-                              border: `1px solid ${tok.accent.border}`,
-                              color: tok.accent.text,
-                              fontWeight: 800,
-                              fontSize: '0.72rem',
-                              fontVariantNumeric: 'tabular-nums',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {distKm} {distUnitStr}
-                          </Box>
-                        </Box>
+                        <Typography
+                          component="span"
+                          sx={{
+                            fontFamily: '"Plus Jakarta Sans", Inter, sans-serif',
+                            fontWeight: 800,
+                            fontSize: '0.86rem',
+                            color: 'text.primary',
+                            fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {distKm} {distUnitStr}
+                        </Typography>
                       </Box>
 
                       {/* Start -> End Route Timeline */}
@@ -2031,15 +2027,17 @@ const CombinedReportPage = () => {
                       .slice(0, 14)
                       .reverse()
                       .map((row, i, arr) => {
-                        const val = distanceFromMeters(row.distance || 0, distanceUnit);
-                        const maxVal = Math.max(
-                          1,
+                        const peakKm = Math.max(
+                          0,
                           ...arr.map((r) => distanceFromMeters(r.distance || 0, distanceUnit)),
                         );
+                        const val = distanceFromMeters(row.distance || 0, distanceUnit);
+                        const maxVal = Math.max(1, peakKm);
                         // A zero-distance day draws no bar — a minimum-height
                         // stub would invent data that isn't there.
                         const pct = val > 0 ? Math.max(4, Math.round((val / maxVal) * 100)) : 0;
                         const isToday = dayjs(row.startTime).isSame(dayjs(), 'day');
+                        const showLabel = val > 0 && (isToday || val === peakKm);
                         return (
                           <Box
                             key={row.startTime || i}
@@ -2058,9 +2056,13 @@ const CombinedReportPage = () => {
                                 fontWeight: 700,
                                 color: isToday ? tok.accent.text : 'text.secondary',
                                 fontVariantNumeric: 'tabular-nums',
+                                lineHeight: 1.4,
+                                // Reserve the label row so every bar column keeps
+                                // the same vertical alignment (zero layout shift).
+                                visibility: showLabel ? 'visible' : 'hidden',
                               }}
                             >
-                              {formatKm(val)}
+                              {showLabel ? formatKm(val) : '\u00a0'}
                             </Typography>
                             <Box
                               sx={{
@@ -2359,25 +2361,20 @@ const CombinedReportPage = () => {
                         >
                           {formatDateTimeShort(stop.startTime)} → {formatTimeOnly(stop.endTime)}
                         </Typography>
-                        <Box
+                        <Typography
+                          component="span"
                           sx={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            flexShrink: 0,
-                            height: 26,
-                            px: '10px',
-                            borderRadius: '999px',
-                            backgroundColor: tok.amber.soft,
-                            border: `1px solid ${tok.amber.border}`,
-                            color: tok.amber.text,
-                            fontWeight: 700,
-                            fontSize: '0.66rem',
-                            whiteSpace: 'nowrap',
+                            fontFamily: '"Plus Jakarta Sans", Inter, sans-serif',
+                            fontWeight: 800,
+                            fontSize: '0.82rem',
+                            color: 'text.primary',
                             fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
                           }}
                         >
-                          Parked {formatDurationMs(stop.duration)}
-                        </Box>
+                          {formatDurationMs(stop.duration)}
+                        </Typography>
                       </Box>
 
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
@@ -2468,6 +2465,7 @@ const CombinedReportPage = () => {
                           fontSize: '0.72rem',
                           fontWeight: active ? 700 : 600,
                           whiteSpace: 'nowrap',
+                          fontVariantNumeric: 'tabular-nums',
                           transition:
                             'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1)',
                           '&:active': { transform: 'scale(0.95)' },
@@ -2705,7 +2703,7 @@ const CombinedReportPage = () => {
                               ? `Tracker Reply: ${ev.replyText}${
                                   ev.replyLatencySec ? ` (${ev.replyLatencySec}s)` : ''
                                 }`
-                              : 'Awaiting tracker confirmation'}
+                              : 'Pending'}
                           </Typography>
                         </Box>
                       )}
@@ -2744,7 +2742,7 @@ const CombinedReportPage = () => {
                                   originalAddress={ev.address}
                                 />
                               ) : (
-                                ev.address || 'Location logged'
+                                ev.address || '—'
                               )}
                             </Typography>
                           </Box>

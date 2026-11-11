@@ -31,7 +31,7 @@ Light mode uses the darker `text` tone so it clears AA on its own tint:
 | emerald | `#34D399`   | `#047857`    | `rgba(5,150,105,.10)`   | 4.93:1           |
 | amber   | `#FBBF24`   | `#92400E`    | `rgba(217,119,6,.10)`   | 6.37:1           |
 | crimson | `#FB7185`   | `#BE123C`    | `rgba(225,29,72,.10)`   | 5.36:1           |
-| neutral | `#94A3B8`   | `#64748B`    | `rgba(100,116,139,.12)` | —                |
+| neutral | `#94A3B8`   | `#526075`    | `rgba(100,116,139,.12)` | 5.89:1 (on well) |
 
 **Indigo is banned.** It was the old MUI `primary`, and it made the bottom-nav label, Switch
 knob, Checkbox and login CTA disagree with every custom surface. `palette.primary` is now the

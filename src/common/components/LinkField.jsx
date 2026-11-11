@@ -1,7 +1,5 @@
 import { Autocomplete, TextField } from '@mui/material';
 import { useState } from 'react';
-import { useDispatch } from 'react-redux';
-import { messagesActions } from '../../store';
 import { useCatchCallback, useAsyncTask } from '../../reactHelper';
 import { useTranslation } from './LocalizationProvider';
 import fetchOrThrow from '../util/fetchOrThrow';
@@ -18,7 +16,6 @@ const LinkField = ({
   titleGetter = defaultTitleGetter,
 }) => {
   const t = useTranslation();
-  const dispatch = useDispatch();
   const [active, setActive] = useState(false);
   const [items, setItems] = useState();
   const [linked, setLinked] = useState();
@@ -73,13 +70,10 @@ const LinkField = ({
             );
           });
         await Promise.all(results);
-        if (results.length > 0) {
-          dispatch(messagesActions.push({ message: t('sharedSaved'), severity: 'success' }));
-        }
         setLinked(value);
       }
     },
-    [linked, baseId, keyBase, keyLink, dispatch, t],
+    [linked, baseId, keyBase, keyLink],
   );
 
   return (

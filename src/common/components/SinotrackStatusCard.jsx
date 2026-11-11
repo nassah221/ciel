@@ -267,6 +267,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
         height: 'max(100%, 44px)',
       },
       backgroundColor: t.surface.glass,
+      '--omp-btn-rest-bg': t.surface.glass,
       border: `1px solid ${t.hairlineStrong}`,
       boxShadow: t.shadow.deck,
       backdropFilter: 'blur(10px)',
@@ -309,6 +310,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       },
       border: `1px solid ${t.hairline}`,
       backgroundColor: t.surface.glass,
+      // keep resting fill on touch hover so the chip never goes see-through
+      '--omp-btn-rest-bg': t.surface.glass,
       transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, border-color ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
@@ -363,7 +366,6 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       padding: theme.spacing(1, 1.5),
       borderRadius: 8,
       backgroundColor: t.surface.well,
-      border: `1px solid ${hairline}`,
       display: 'flex',
       flexDirection: 'column',
       gap: 4,
@@ -396,7 +398,6 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     instrumentWell: {
       borderRadius: 8,
       backgroundColor: t.surface.well,
-      border: `1px solid ${hairline}`,
       overflow: 'hidden',
     },
     instrumentGrid: {
@@ -410,7 +411,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       willChange: 'height, opacity',
     },
     extraGridWrap: {
-      borderTop: `1px dashed ${t.hairlineStrong}`,
+      borderTop: `1px solid ${t.hairline}`,
       maxHeight: '34vh',
       overflowY: 'auto',
     },
@@ -1544,7 +1545,7 @@ const SinotrackStatusCard = ({
                 ? `Last trip: ${lastTripDistVal} ${distUnitStr}`
                 : totalDist > 0
                   ? `Total: ${Math.round(distanceFromMeters(totalDist, distanceUnit)).toLocaleString()} ${distUnitStr}`
-                  : 'Since midnight'}
+                  : ''}
             </div>
           </div>
         );
@@ -1728,13 +1729,7 @@ const SinotrackStatusCard = ({
           >
             {/* Floating "Center on Selected Car" FAB riding right above the sheet */}
             {position && (
-              <Tooltip
-                title={
-                  followMode
-                    ? `Following ${device?.name || 'vehicle'} (pan map to unstick)`
-                    : `Center & follow ${device?.name || 'vehicle'}`
-                }
-              >
+              <Tooltip title={followMode ? 'Following' : 'Center on vehicle'}>
                 <IconButton
                   className={classes.floatingCenterFab}
                   aria-label="Center map on selected vehicle"
@@ -1983,7 +1978,7 @@ const SinotrackStatusCard = ({
                                           }).format(new Date(activityInfo.lastTripEnd))}`
                                         : ''
                                     }`
-                                  : 'No recent engine/move events (7d)'}
+                                  : '—'}
                             </span>
                           </div>
                         </div>
@@ -2104,7 +2099,6 @@ const SinotrackStatusCard = ({
                             px: 1,
                             py: 0.5,
                             borderRadius: '8px',
-                            border: `1px solid ${tok.crimson.border}`,
                             backgroundColor: tok.crimson.soft,
                             color: tok.crimson.text,
                             display: 'flex',

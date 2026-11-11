@@ -142,8 +142,8 @@ const Pill = ({ selected, onClick, children, sx }) => {
         px: 1.5,
         py: 0.5,
         borderRadius: '999px',
-        border: `1px solid ${selected ? tokens.accent.border : tokens.hairline}`,
-        backgroundColor: selected ? tokens.accent.soft : 'transparent',
+        border: `1px solid ${selected ? tokens.accent.border : 'transparent'}`,
+        backgroundColor: selected ? tokens.accent.soft : tokens.surface.well,
         color: selected ? tokens.accent.text : tokens.text.secondary,
         transition:
           'background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -312,8 +312,8 @@ const PreferencesPage = () => {
             gap: 12,
             padding: '14px',
             borderRadius: '16px',
-            border: `1px solid ${tok.hairlineStrong}`,
-            backgroundColor: tok.accent.soft,
+            border: `1px solid ${tok.hairline}`,
+            backgroundColor: tok.surface.deck,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
@@ -553,11 +553,10 @@ const PreferencesPage = () => {
                           p: 0,
                           borderRadius: '50%',
                           background: option.background,
-                          border: `2.5px solid ${tok.surface.deck}`,
                           boxShadow: selected
                             ? `0 0 0 2.5px ${tok.accent.solid}, ${tok.shadow.deck}`
                             : `0 0 0 1px ${tok.hairlineStrong}`,
-                          transition: 'box-shadow 150ms ease, border-color 150ms ease',
+                          transition: 'box-shadow 150ms ease',
                           '&::after': {
                             content: '""',
                             position: 'absolute',

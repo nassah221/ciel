@@ -367,13 +367,7 @@ const MainToolbar = ({
 
         {/* Google-Maps-style Selected Car Avatar Ring inside right end of search pill */}
         {selectedDevice && (
-          <Tooltip
-            title={
-              deviceList.length > 1
-                ? `${selectedDevice.name} (tap to center · swipe ↑/↓ to switch)`
-                : `Center on ${selectedDevice.name}`
-            }
-          >
+          <Tooltip title={selectedDevice.name}>
             <IconButton
               size="small"
               aria-label={`Selected vehicle: ${selectedDevice.name}`}
@@ -524,7 +518,7 @@ const MainToolbar = ({
               value={filterSort}
               onChange={(e) => setFilterSort(e.target.value)}
             >
-              <MenuItem value="">{'\u00a0'}</MenuItem>
+              <MenuItem value="">Default</MenuItem>
               <MenuItem value="name">{t('sharedName')}</MenuItem>
               <MenuItem value="lastUpdate">{t('deviceLastUpdate')}</MenuItem>
             </Select>
@@ -563,7 +557,7 @@ const MainToolbar = ({
               borderRadius: '999px',
               cursor: 'pointer',
               border: `1px solid ${
-                filter.statuses.length === 0 ? tok.accent.border : tok.hairlineStrong
+                filter.statuses.length === 0 ? tok.accent.border : 'transparent'
               }`,
               backgroundColor: filter.statuses.length === 0 ? tok.accent.soft : tok.surface.hover,
               color: filter.statuses.length === 0 ? tok.accent.text : 'text.secondary',
