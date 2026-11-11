@@ -11,6 +11,7 @@
  *   accent.text  on surface.page .......... 8.36:1 dark / 5.93:1 light
  *   accent.text  on accent.soft ........... 6.32:1 dark / 4.98:1 light
  *   semantic.text on semantic.soft ........ >= 4.6:1 in both modes
+ *   neutral.text on surface.well ......... 6.45:1 dark / 5.89:1 light
  *
  * The brand hue is the Tailwind "sky" family so every surface reads as one
  * colour system:
@@ -127,7 +128,7 @@ export const buildTokens = (darkMode) => {
     : {
         solid: '#64748B',
         onSolid: paper,
-        text: '#64748B',
+        text: '#526075',
         soft: 'rgba(100, 116, 139, 0.12)',
         softHover: 'rgba(100, 116, 139, 0.20)',
         border: 'rgba(100, 116, 139, 0.28)',
@@ -172,7 +173,7 @@ export const buildTokens = (darkMode) => {
 
     text: {
       primary: darkMode ? '#F8FAFC' : '#0B111E',
-      secondary: darkMode ? '#94A3B8' : '#64748B',
+      secondary: darkMode ? '#94A3B8' : '#526075',
       onBrand: ink,
     },
 

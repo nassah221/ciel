@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate, useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -34,6 +34,17 @@ const SharePage = () => {
     dayjs().add(1, 'week').locale('en').format('YYYY-MM-DDTHH:mm'),
   );
   const [link, setLink] = useState();
+  const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(copiedTimerRef.current), []);
+
+  const handleCopy = () => {
+    navigator.clipboard?.writeText(link);
+    setCopied(true);
+    clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = setTimeout(() => setCopied(false), 1600);
+  };
 
   const handleShare = useCatchCallback(async () => {
     const expirationTime = dayjs(expiration).toISOString();
@@ -83,10 +94,11 @@ const SharePage = () => {
             type="button"
             color="primary"
             variant="contained"
-            onClick={() => navigator.clipboard?.writeText(link)}
+            onClick={handleCopy}
             disabled={!link}
+            sx={{ minWidth: 88 }}
           >
-            {t('sharedCopy')}
+            {copied ? 'Copied' : t('sharedCopy')}
           </Button>
         </div>
       </Container>

@@ -194,8 +194,8 @@ const DevicePage = () => {
                         borderRadius: '12px',
                         border: selected
                           ? `1.5px solid ${tok.accent.border}`
-                          : `1px solid ${tok.hairline}`,
-                        backgroundColor: selected ? tok.accent.soft : tok.surface.subtle,
+                          : '1.5px solid transparent',
+                        backgroundColor: selected ? tok.accent.soft : tok.surface.well,
                         transition:
                           'background-color 150ms ease, border-color 150ms ease, color 150ms ease',
                       }}
@@ -254,9 +254,8 @@ const DevicePage = () => {
                         p: 0,
                         borderRadius: '50%',
                         background: option.background,
-                        border: `2.5px solid ${tok.surface.deck}`,
                         boxShadow: selected
-                          ? `0 0 0 2.5px ${tok.accent.solid}, ${tok.shadow.deck}`
+                          ? `0 0 0 2.5px ${tok.accent.solid}`
                           : `0 0 0 1px ${tok.hairlineStrong}`,
                         transition: 'box-shadow 150ms ease, border-color 150ms ease',
                         '&::after': {

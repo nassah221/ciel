@@ -151,9 +151,6 @@ const EventsDrawer = ({ open, onClose }) => {
           >
             No events yet
           </Typography>
-          <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
-            Vehicle alerts appear here as they happen.
-          </Typography>
         </Box>
       ) : (
         <List sx={{ px: 2, py: 1.5 }} disablePadding>
@@ -168,7 +165,6 @@ const EventsDrawer = ({ open, onClose }) => {
                 mb: 1,
                 borderRadius: '12px',
                 backgroundColor: tok.surface.deck,
-                border: `1px solid ${tok.hairline}`,
                 alignItems: 'center',
                 '&.Mui-disabled': { opacity: 0.6 },
                 '&:last-of-type': { mb: 0 },

@@ -276,9 +276,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                       px: 1,
                       minWidth: 0,
                       borderRadius: '999px',
-                      border: active
-                        ? `1px solid ${tok.accent.border}`
-                        : `1px solid ${tok.hairlineStrong}`,
+                      border: active ? `1px solid ${tok.accent.border}` : '1px solid transparent',
                       backgroundColor: active ? tok.accent.soft : tok.surface.well,
                       color: active ? tok.accent.text : 'text.secondary',
                       fontFamily: 'inherit',
