@@ -16,7 +16,17 @@ const PasswordField = ({ slotProps, ...others }) => {
           ...slotProps?.input,
           endAdornment: (
             <InputAdornment position="end">
-              <IconButton onClick={() => setShowPassword(!showPassword)} edge="end" size="small">
+              <IconButton
+                onClick={() => setShowPassword(!showPassword)}
+                edge="end"
+                size="small"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                // Password managers must not treat the reveal toggle as a second
+                // credential field, or they offer to save/fill into the icon.
+                data-1p-ignore="true"
+                data-bwignore="true"
+                data-lpignore="true"
+              >
                 {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
               </IconButton>
             </InputAdornment>
