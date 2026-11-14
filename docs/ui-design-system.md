@@ -464,11 +464,14 @@ Rules:
 - The follow camera may pull **back** from an over-zoomed map; it never yanks a deliberately wide view inward.
 - Verified: the scale control now reads **"100 m"** on load (was "5 m").
 
-### 4.3 Heading is spelled out
+### 4.3 Speed and Heading cells lock the readout
 
-The Speed cell's heading badge shows the **full cardinal word** (`↓ South`), not a lone `S` —
-a single letter at badge size is unreadable and means nothing to anyone who has not memorised
-compass notation. The badge also carries `title` / `aria-label` with the word and the bearing.
+The Speed cell's primary readout (`31 km/h`, `Stationary`) is `flexShrink: 0`, so it can never be
+crushed into `31…` on narrow mobile cards. The right-hand pill shows the **arrow plus the 8-wind
+compass code** (`↖ NW`, `↗ NE`, `↓ S`), which keeps intercardinal headings inside the pill width.
+The full spelled-out heading and bearing stay in `title` and `aria-label`
+(`Heading North-West (315°)` / `Heading North-West, 315 degrees`) so no information is lost to
+assistive tech or long-press tooltips.
 
 ### 4.4 Deterministic 4-Tier Map Layer Hierarchy & Hued Vehicle Medallions (`useMapLayer.js`, `mapUtil.js`, `preloadImages.js`)
 

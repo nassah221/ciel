@@ -94,8 +94,9 @@ const getCompassCardinal = (course) => {
   return dirs[Math.floor(norm / 45)];
 };
 
-// Spell the cardinal out. A lone "S" in a badge is unreadable at badge size and
-// means nothing to anyone who has not memorised compass notation.
+// Spelled-out direction for `title` and `aria-label` only: the compact 2×2
+// instrument pills show the arrow plus the 8-wind code ("↖ NW"), while screen
+// readers and hover tooltips get "North-West".
 const CARDINAL_WORDS = {
   N: 'North',
   NE: 'North-East',
@@ -189,6 +190,57 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     fast: t.motion.duration.fast,
     base: t.motion.duration.base,
     slow: t.motion.duration.slow,
+  };
+  // Shared geometry for all four action pills. `flex: 1 1 auto` sizes each pill
+  // from its own icon + gap + label width and spreads the leftover slack
+  // evenly, so no label is squeezed against its trailing edge.
+  const actionBtnBase = {
+    appearance: 'none',
+    border: 'none',
+    outline: 'none',
+    margin: 0,
+    position: 'relative',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: '1 1 auto',
+    minWidth: 0,
+    gap: 'clamp(3.5px, 1.2cqi, 5px)',
+    height: 'clamp(32px, 9.2cqi, 38px)',
+    padding: '0 clamp(6px, 2.2cqi, 10px)',
+    borderRadius: 999,
+    fontFamily: theme.typography.fontFamily,
+    fontSize: 'clamp(0.69rem, 3cqi, 0.8rem)',
+    lineHeight: 1,
+    whiteSpace: 'nowrap',
+    cursor: 'pointer',
+    textDecoration: 'none',
+    boxSizing: 'border-box',
+    transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
+    // M3 optical compensation: a 24×24 viewBox glyph carries ~2.1px of
+    // transparent left sidebearing, so leftEdgeToInk would exceed
+    // rightEdgeAfterText without pulling the icon left.
+    '& > svg': {
+      marginLeft: -2,
+      flexShrink: 0,
+    },
+    // Law 2: 44px vertical hit-area without inflating the visual pill.
+    '&::after': {
+      content: '""',
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: '50%',
+      transform: 'translateY(-50%)',
+      height: 'max(100%, 44px)',
+    },
+    '&:active': {
+      transform: t.press.button,
+    },
+    '&:disabled': {
+      opacity: 0.45,
+      cursor: 'default',
+    },
   };
   return {
     root: {
@@ -511,162 +563,59 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       textOverflow: 'ellipsis',
     },
     actions: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-      gap: 'clamp(4px, 1.8cqi, 8px)',
+      display: 'flex',
+      alignItems: 'center',
+      gap: 'clamp(5px, 1.8cqi, 8px)',
       padding: 'clamp(4px, 0.7cqi, 4px) clamp(10px, 4cqi, 18px) clamp(8px, 2.8cqi, 12px)',
     },
     tonalActionBtn: {
-      appearance: 'none',
-      border: 'none',
-      outline: 'none',
-      margin: 0,
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 'clamp(3px, 1.2cqi, 5px)',
-      height: 'clamp(30px, 9.2cqi, 39px)',
-      width: '100%',
-      padding: '0 clamp(4px, 1.8cqi, 8px)',
-      borderRadius: 999,
+      ...actionBtnBase,
       backgroundColor: t.control.fill,
       boxShadow: t.shadow.button,
       color: t.text.primary,
-      fontFamily: theme.typography.fontFamily,
       fontWeight: 600,
-      fontSize: 'clamp(0.69rem, 3cqi, 0.8rem)',
-      lineHeight: 1,
-      whiteSpace: 'nowrap',
-      cursor: 'pointer',
-      textDecoration: 'none',
-      boxSizing: 'border-box',
-      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
           backgroundColor: t.control.fillHover,
         },
       },
-      '&:active': {
-        transform: t.press.button,
-      },
-      '&:disabled': {
-        opacity: 0.45,
-        cursor: 'default',
-      },
     },
     dangerActionBtn: {
-      appearance: 'none',
-      border: 'none',
-      outline: 'none',
-      margin: 0,
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 'clamp(3px, 1.2cqi, 5px)',
-      height: 'clamp(30px, 9.2cqi, 39px)',
-      width: '100%',
-      padding: '0 clamp(4px, 1.8cqi, 8px)',
-      borderRadius: 999,
+      ...actionBtnBase,
       backgroundColor: t.crimson.soft,
       boxShadow: t.shadow.badge,
       color: t.crimson.text,
-      fontFamily: theme.typography.fontFamily,
       fontWeight: 700,
-      fontSize: 'clamp(0.69rem, 3cqi, 0.8rem)',
-      lineHeight: 1,
-      whiteSpace: 'nowrap',
-      cursor: 'pointer',
-      boxSizing: 'border-box',
-      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
           backgroundColor: t.crimson.softHover,
         },
       },
-      '&:active': {
-        transform: t.press.button,
-      },
-      '&:disabled': {
-        opacity: 0.45,
-        cursor: 'default',
-      },
     },
     restoreActionBtn: {
-      appearance: 'none',
-      border: 'none',
-      outline: 'none',
-      margin: 0,
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 'clamp(3px, 1.2cqi, 5px)',
-      height: 'clamp(30px, 9.2cqi, 39px)',
-      width: '100%',
-      padding: '0 clamp(4px, 1.8cqi, 8px)',
-      borderRadius: 999,
+      ...actionBtnBase,
       // Restore is a semantic recovery action, not a brand CTA — Law 6 keeps
       // solid cyan exclusively for Navigate.
       backgroundColor: t.emerald.solid,
       boxShadow: t.shadow.button,
       color: t.emerald.onSolid,
-      fontFamily: theme.typography.fontFamily,
       fontWeight: 700,
-      fontSize: 'clamp(0.69rem, 3cqi, 0.8rem)',
-      lineHeight: 1,
-      whiteSpace: 'nowrap',
-      cursor: 'pointer',
-      textDecoration: 'none',
-      boxSizing: 'border-box',
-      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
           backgroundColor: t.emerald.fill,
         },
       },
-      '&:active': {
-        transform: t.press.button,
-      },
-      '&:disabled': {
-        opacity: 0.45,
-        cursor: 'default',
-      },
     },
     primaryActionBtn: {
-      appearance: 'none',
-      border: 'none',
-      outline: 'none',
-      margin: 0,
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 'clamp(3px, 1.2cqi, 5px)',
-      height: 'clamp(30px, 9.2cqi, 39px)',
-      width: '100%',
-      padding: '0 clamp(4px, 1.8cqi, 8px)',
-      borderRadius: 999,
+      ...actionBtnBase,
       backgroundColor: t.accent.solid,
       boxShadow: t.shadow.primary,
       color: t.accent.onSolid,
-      fontFamily: theme.typography.fontFamily,
       fontWeight: 700,
-      fontSize: 'clamp(0.69rem, 3cqi, 0.8rem)',
-      lineHeight: 1,
-      whiteSpace: 'nowrap',
-      cursor: 'pointer',
-      textDecoration: 'none',
-      boxSizing: 'border-box',
-      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
           backgroundColor: t.accent.fill,
         },
-      },
-      '&:active': {
-        transform: t.press.button,
-      },
-      '&:disabled': {
-        opacity: 0.45,
-        cursor: 'default',
       },
     },
   };
@@ -1440,7 +1389,7 @@ const SinotrackStatusCard = ({
           <div key={key} className={cellClasses} style={cellStyle}>
             <div className={classes.metricLabel}>Speed</div>
             <div className={classes.cellValueRow}>
-              <div className={classes.metricPrimary}>
+              <div className={classes.metricPrimary} style={{ flexShrink: 0 }}>
                 {speedVal} <span className={classes.metricUnit}>{speedUnitStr}</span>
               </div>
               {isMoving ? (
@@ -1450,7 +1399,7 @@ const SinotrackStatusCard = ({
                   aria-label={`Heading ${cardinalWord}, ${Math.round(position?.course || 0)} degrees`}
                 >
                   <span style={{ color: stateBadge.fg, fontWeight: 800 }}>{arrow}</span>
-                  <span>{cardinalWord}</span>
+                  <span>{cardinal}</span>
                 </span>
               ) : (
                 <span className={classes.cellBadge} aria-label="Stationary">
@@ -1632,7 +1581,7 @@ const SinotrackStatusCard = ({
           <div key={key} className={cellClasses} style={cellStyle}>
             <div className={classes.metricLabel}>Heading</div>
             <div className={classes.cellValueRow}>
-              <div className={classes.metricPrimary}>
+              <div className={classes.metricPrimary} style={{ flexShrink: 0 }}>
                 {isMoving ? (
                   <>
                     {Math.round(position?.course || 0)}{' '}
@@ -1645,10 +1594,10 @@ const SinotrackStatusCard = ({
               {isMoving ? (
                 <span
                   className={classes.cellBadge}
-                  title={`Heading ${cardinalWord}`}
+                  title={`Heading ${cardinalWord} (${Math.round(position?.course || 0)}°)`}
                   aria-label={`Heading ${cardinalWord}, ${Math.round(position?.course || 0)} degrees`}
                 >
-                  {formatCourse(position?.course)} {cardinalWord}
+                  {formatCourse(position?.course)} {cardinal}
                 </span>
               ) : (
                 <span className={classes.cellBadge}>Stationary</span>
@@ -2128,7 +2077,7 @@ const SinotrackStatusCard = ({
                       onClick={() => navigate(`/replay?deviceId=${deviceId}`)}
                       disabled={disableActions || !position}
                     >
-                      <RouteRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
+                      <RouteRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
                       <span>Replay</span>
                     </button>
                     <button
@@ -2137,7 +2086,7 @@ const SinotrackStatusCard = ({
                       onClick={() => setConfirmFuelModal(true)}
                       disabled={disableActions || deviceReadonly || readonly || limitCommands}
                     >
-                      <PowerSettingsNewRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
+                      <PowerSettingsNewRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
                       <span>{isFuelCut ? 'Restore' : 'Cut Fuel'}</span>
                     </button>
                     <button
@@ -2146,7 +2095,7 @@ const SinotrackStatusCard = ({
                       onClick={() => navigate(`/position/${position?.id}`)}
                       disabled={!position}
                     >
-                      <InfoRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
+                      <InfoRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
                       <span>Details</span>
                     </button>
                     <a
@@ -2159,7 +2108,7 @@ const SinotrackStatusCard = ({
                           : '#'
                       }
                     >
-                      <NearMeRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
+                      <NearMeRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
                       <span>Navigate</span>
                     </a>
                   </div>

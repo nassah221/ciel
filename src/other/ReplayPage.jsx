@@ -40,14 +40,14 @@ const SPEED_CYCLE = [1, 2, 4, 8];
 const PARKED_MIN_MS = 5 * 60 * 1000; // 5 minutes threshold for Parked chapters
 
 const COMPASS_DIRS = [
-  { word: 'North', arrow: '↑' },
-  { word: 'North-East', arrow: '↗' },
-  { word: 'East', arrow: '→' },
-  { word: 'South-East', arrow: '↘' },
-  { word: 'South', arrow: '↓' },
-  { word: 'South-West', arrow: '↙' },
-  { word: 'West', arrow: '←' },
-  { word: 'North-West', arrow: '↖' },
+  { code: 'N', word: 'North', arrow: '↑' },
+  { code: 'NE', word: 'North-East', arrow: '↗' },
+  { code: 'E', word: 'East', arrow: '→' },
+  { code: 'SE', word: 'South-East', arrow: '↘' },
+  { code: 'S', word: 'South', arrow: '↓' },
+  { code: 'SW', word: 'South-West', arrow: '↙' },
+  { code: 'W', word: 'West', arrow: '←' },
+  { code: 'NW', word: 'North-West', arrow: '↖' },
 ];
 
 const getCompassCardinal = (deg) => {
@@ -1432,15 +1432,16 @@ const ReplayPage = () => {
                         <div className={classes.instrumentCell}>
                           <div className={classes.cellLabel}>Speed</div>
                           <div className={classes.cellValueRow}>
-                            <span className={classes.cellPrimary}>
+                            <span className={classes.cellPrimary} style={{ flexShrink: 0 }}>
                               {isCurrentlyAtRest ? 'Stationary' : `${speedNumeric} ${speedUnitStr}`}
                             </span>
                             {!isCurrentlyAtRest && (
                               <span
                                 className={classes.cellBadge}
-                                aria-label={`Heading ${compass.word}`}
+                                title={`Heading ${compass.word} (${Math.round(currentPosition?.course || 0)}°)`}
+                                aria-label={`Heading ${compass.word}, ${Math.round(currentPosition?.course || 0)} degrees`}
                               >
-                                {`${compass.arrow} ${compass.word}`}
+                                {`${compass.arrow} ${compass.code}`}
                               </span>
                             )}
                           </div>
