@@ -89,8 +89,9 @@ const switchTouchTarget = {
 const cardShell = (tok) => ({
   borderRadius: '16px',
   padding: '14px',
-  border: `1px solid ${tok.hairline}`,
+  border: 'none',
   backgroundColor: tok.surface.deck,
+  boxShadow: tok.shadow.card,
   display: 'flex',
   flexDirection: 'column',
   gap: '12px',
@@ -123,7 +124,8 @@ const statusPillStyle = (tok, tone) => ({
   fontSize: '0.66rem',
   fontWeight: 700,
   backgroundColor: tone === 'paused' ? tok.amber.soft : tok.emerald.soft,
-  border: `1px solid ${tone === 'paused' ? tok.amber.border : tok.emerald.border}`,
+  border: 'none',
+  boxShadow: tok.shadow.badge,
   color: tone === 'paused' ? tok.amber.text : tok.emerald.text,
   whiteSpace: 'nowrap',
 });
@@ -233,7 +235,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
               alignItems: 'center',
               gap: 10,
               paddingTop: index === 0 ? 0 : 8,
-              borderTop: index === 0 ? 'none' : `1px solid ${tok.hairline}`,
+              borderTop: index === 0 ? 'none' : `${tok.lineWidth} solid ${tok.hairline}`,
             }}
           >
             <div
@@ -271,7 +273,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                     height: 28,
                     padding: '0 8px',
                     borderRadius: '8px',
-                    border: `1px solid ${tok.hairline}`,
+                    border: 'none',
                     backgroundColor: tok.surface.input,
                     color: tok.text.primary,
                     fontSize: 13.5,
@@ -331,8 +333,9 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                   height: 28,
                   p: 0,
                   borderRadius: '8px',
-                  backgroundColor: tok.surface.raised,
-                  '--omp-btn-rest-bg': tok.surface.raised,
+                  backgroundColor: tok.control.fill,
+                  boxShadow: tok.shadow.button,
+                  '--omp-btn-rest-bg': tok.control.fill,
                   color: tok.text.secondary,
                   '@media (hover: hover)': {
                     '&:hover': { backgroundColor: tok.surface.hover },
@@ -553,12 +556,14 @@ const SharedDriversCard = ({ user }) => {
             borderRadius: '999px',
             backgroundColor: tok.accent.solid,
             color: tok.accent.onSolid,
+            boxShadow: tok.shadow.primary,
             fontWeight: 700,
             fontSize: '0.75rem',
             whiteSpace: 'nowrap',
             '@media (hover: hover)': {
               '&:hover': { backgroundColor: tok.accent.fill },
             },
+            '&:active': { transform: tok.press.button },
           }}
         >
           Add Driver
@@ -579,7 +584,7 @@ const SharedDriversCard = ({ user }) => {
               gap: 12,
             }}
           >
-            <div
+            <Box
               role="button"
               tabIndex={0}
               aria-expanded={isExpanded}
@@ -590,12 +595,18 @@ const SharedDriversCard = ({ user }) => {
                   setExpandedDriverId(isExpanded ? null : driver.id);
                 }
               }}
-              style={{
+              sx={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
                 cursor: 'pointer',
                 minWidth: 0,
+                mx: '-6px',
+                px: '6px',
+                borderRadius: '8px',
+                transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                '@media (hover: hover)': { backgroundColor: tok.surface.hover },
+                '&:active': { transform: tok.press.card },
               }}
             >
               <div
@@ -642,7 +653,7 @@ const SharedDriversCard = ({ user }) => {
               ) : (
                 <ExpandMoreRoundedIcon style={{ fontSize: 16, color: tok.text.secondary }} />
               )}
-            </div>
+            </Box>
             <div style={disclosureOuterStyle(tok, isExpanded)} inert={!isExpanded}>
               <div style={disclosureInnerStyle}>
                 <div
@@ -726,14 +737,17 @@ const SharedDriversCard = ({ user }) => {
                       borderRadius: '8px',
                       backgroundColor: tok.accent.solid,
                       color: tok.accent.onSolid,
+                      boxShadow: tok.shadow.primary,
                       fontWeight: 700,
                       fontSize: '0.7rem',
                       '@media (hover: hover)': {
                         '&:hover': { backgroundColor: tok.accent.fill },
                       },
+                      '&:active:not(:disabled)': { transform: tok.press.button },
                       '&.Mui-disabled': {
-                        backgroundColor: tok.surface.well,
-                        color: tok.text.secondary,
+                        backgroundColor: tok.control.disabledBg,
+                        color: tok.control.disabledText,
+                        boxShadow: 'none',
                         opacity: 1,
                       },
                     }}
@@ -759,7 +773,7 @@ const SharedDriversCard = ({ user }) => {
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              borderTop: `1px solid ${tok.hairline}`,
+              borderTop: `${tok.lineWidth} solid ${tok.hairline}`,
               paddingTop: 8,
               fontSize: '0.66rem',
               color: tok.text.secondary,
@@ -803,7 +817,18 @@ const SharedDriversCard = ({ user }) => {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={closeAdd}>{t('sharedCancel')}</Button>
+          <Button
+            onClick={closeAdd}
+            sx={{
+              backgroundColor: tok.control.fill,
+              color: tok.text.primary,
+              boxShadow: tok.shadow.button,
+              '@media (hover: hover)': { backgroundColor: tok.control.fillHover },
+              '&:active': { transform: tok.press.button },
+            }}
+          >
+            {t('sharedCancel')}
+          </Button>
           <Button
             variant="contained"
             disableElevation
@@ -878,15 +903,17 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
             minHeight: 30,
             px: 1.5,
             borderRadius: '999px',
-            backgroundColor: tok.surface.well,
-            border: `1px solid ${tok.hairlineStrong}`,
+            backgroundColor: tok.control.fill,
+            border: 'none',
+            boxShadow: tok.shadow.button,
             color: tok.text.secondary,
             fontWeight: 700,
             fontSize: '0.75rem',
             whiteSpace: 'nowrap',
             '@media (hover: hover)': {
-              '&:hover': { backgroundColor: tok.surface.hover },
+              '&:hover': { backgroundColor: tok.control.fillHover },
             },
+            '&:active': { transform: tok.press.button },
           }}
         >
           Sign out
@@ -927,7 +954,7 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
                 height: 28,
                 padding: '0 8px',
                 borderRadius: '8px',
-                border: `1px solid ${tok.hairline}`,
+                border: 'none',
                 backgroundColor: tok.surface.input,
                 color: tok.text.primary,
                 fontSize: 13.5,
@@ -966,8 +993,8 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
           <div style={{ fontSize: 12, color: tok.text.secondary }}>{item.email}</div>
         </div>
       </div>
-      <div style={{ borderTop: `1px solid ${tok.hairline}` }} />
-      <div
+      <div style={{ borderTop: `${tok.lineWidth} solid ${tok.hairline}` }} />
+      <Box
         role="button"
         tabIndex={0}
         aria-expanded={showPasswordForm}
@@ -978,12 +1005,18 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
             setShowPasswordForm((prev) => !prev);
           }
         }}
-        style={{
+        sx={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 12,
           cursor: 'pointer',
+          mx: '-6px',
+          px: '6px',
+          borderRadius: '8px',
+          transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+          '@media (hover: hover)': { backgroundColor: tok.surface.hover },
+          '&:active': { transform: tok.press.card },
         }}
       >
         <span style={{ fontSize: 13, fontWeight: 700, color: tok.text.primary }}>
@@ -994,7 +1027,7 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
         ) : (
           <ExpandMoreRoundedIcon style={{ fontSize: 16, color: tok.text.secondary }} />
         )}
-      </div>
+      </Box>
       <div style={disclosureOuterStyle(tok, showPasswordForm)} inert={!showPasswordForm}>
         <div style={{ ...disclosureInnerStyle, gap: 0 }}>
           <div
@@ -1040,14 +1073,17 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
                 borderRadius: '8px',
                 backgroundColor: tok.accent.solid,
                 color: tok.accent.onSolid,
+                boxShadow: tok.shadow.primary,
                 fontWeight: 700,
                 fontSize: '0.7rem',
                 '@media (hover: hover)': {
                   '&:hover': { backgroundColor: tok.accent.fill },
                 },
+                '&:active:not(:disabled)': { transform: tok.press.button },
                 '&.Mui-disabled': {
-                  backgroundColor: tok.surface.well,
-                  color: tok.text.secondary,
+                  backgroundColor: tok.control.disabledBg,
+                  color: tok.control.disabledText,
+                  boxShadow: 'none',
                   opacity: 1,
                 },
               }}
@@ -1197,8 +1233,9 @@ const UserPage = () => {
             style={{
               padding: '14px',
               borderRadius: '16px',
-              border: `1px solid ${tok.hairline}`,
+              border: 'none',
               backgroundColor: tok.surface.deck,
+              boxShadow: tok.shadow.card,
               display: 'flex',
               flexDirection: 'column',
               gap: 14,

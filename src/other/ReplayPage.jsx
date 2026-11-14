@@ -160,14 +160,12 @@ const buildReplayChapters = (positions) => {
 };
 
 const useStyles = makeStyles()((theme) => {
-  const isDark = theme.palette.mode === 'dark';
   const tok = theme.tokens;
   const surfaceBg = tok.surface.deck;
   const wellBg = tok.surface.well;
   const hairline = tok.hairline;
   const accent = tok.accent.text;
   const emerald = tok.emerald.text;
-  const amber = tok.amber.text;
   const crimson = tok.crimson.text;
   /* One easing curve + two durations for the whole dock (docs §2). */
   const easing = tok.motion.easing;
@@ -212,11 +210,12 @@ const useStyles = makeStyles()((theme) => {
       flexDirection: 'column',
       gap: 8,
       touchAction: 'manipulation',
+      border: 'none',
       [theme.breakpoints.up('md')]: {
-        /* Law 1 — card/sheet tier of the radius ladder. */
+        /* Law 1 — card/sheet tier of the radius ladder. The card shadow carries
+           its own ring, so no CSS border is added on top of it. */
         borderRadius: 16,
-        border: `1px solid ${hairline}`,
-        boxShadow: tok.elevation.sheet,
+        boxShadow: tok.shadow.card,
       },
       [theme.breakpoints.down('md')]: {
         /* Law 1 — sheet tier of the radius ladder. */
@@ -224,12 +223,9 @@ const useStyles = makeStyles()((theme) => {
         borderTopRightRadius: 16,
         borderBottomLeftRadius: 0,
         borderBottomRightRadius: 0,
-        borderTop: `1px solid ${tok.hairlineStrong}`,
-        /* Bottom sheet flush to the viewport edge: elevation reads upward, so the
-           downward `elevation.sheet` token would be invisible here. */
-        boxShadow: isDark
-          ? '0 -10px 28px -6px rgba(0, 0, 0, 0.58)'
-          : '0 -8px 24px -6px rgba(15, 23, 42, 0.14)',
+        /* Bottom sheet flush to the viewport edge: elevation reads upward, and
+           the token already draws the top hairline as a negative-Y ring. */
+        boxShadow: tok.shadow.upwardSheet,
       },
     },
     sheetHandleWrap: {
@@ -293,7 +289,7 @@ const useStyles = makeStyles()((theme) => {
         },
       },
       '&:active': {
-        transform: 'scale(0.95)',
+        transform: tok.press.icon,
       },
     },
     deviceTitleBtn: {
@@ -330,8 +326,9 @@ const useStyles = makeStyles()((theme) => {
       alignItems: 'center',
       height: 32,
       borderRadius: 999,
-      backgroundColor: wellBg,
-      border: `1px solid ${hairline}`,
+      backgroundColor: tok.control.fill,
+      border: 'none',
+      boxShadow: tok.shadow.button,
       flexShrink: 0,
       position: 'relative',
       /* No overflow clipping: the arrow hit areas extend past the segment box. */
@@ -375,7 +372,7 @@ const useStyles = makeStyles()((theme) => {
         },
       },
       '&:active:not(:disabled)': {
-        transform: 'scale(0.95)',
+        transform: tok.press.icon,
       },
       '&:disabled': {
         opacity: 0.3,
@@ -391,8 +388,8 @@ const useStyles = makeStyles()((theme) => {
       maxWidth: 132,
       padding: '0 8px',
       border: 'none',
-      borderLeft: `1px solid ${hairline}`,
-      borderRight: `1px solid ${hairline}`,
+      borderLeft: `${tok.lineWidth} solid ${hairline}`,
+      borderRight: `${tok.lineWidth} solid ${hairline}`,
       background: 'transparent',
       color: theme.palette.text.primary,
       fontFamily: 'inherit',
@@ -420,7 +417,7 @@ const useStyles = makeStyles()((theme) => {
         },
       },
       '&:active': {
-        transform: 'scale(0.95)',
+        transform: tok.press.button,
       },
     },
     dateCenterLabel: {
@@ -486,9 +483,11 @@ const useStyles = makeStyles()((theme) => {
       height: 28,
       padding: '0 8px',
       borderRadius: 999,
-      border: `1px solid ${tok.amber.border}`,
-      backgroundColor: tok.amber.soft,
-      color: amber,
+      border: 'none',
+      backgroundColor: tok.accent.soft,
+      color: accent,
+      boxShadow: tok.shadow.badge,
+      '--omp-btn-rest-bg': tok.accent.soft,
       fontFamily: 'inherit',
       fontSize: '0.7rem',
       fontWeight: 700,
@@ -508,11 +507,11 @@ const useStyles = makeStyles()((theme) => {
       },
       '@media (hover: hover)': {
         '&:hover': {
-          backgroundColor: tok.amber.softHover,
+          backgroundColor: tok.accent.softHover,
         },
       },
       '&:active': {
-        transform: 'scale(0.95)',
+        transform: tok.press.button,
       },
     },
     /* Smooth Integrated Advanced Info Popup Drawer */
@@ -595,14 +594,14 @@ const useStyles = makeStyles()((theme) => {
         },
       },
       '&:active': {
-        transform: 'scale(0.95)',
+        transform: tok.press.button,
       },
     },
     instrumentWell: {
-      /* Law 1 — nested well tier (8px). */
+      /* Law 1 — nested well tier (8px). A well sinks: recessed fill, no border. */
       borderRadius: 8,
-      backgroundColor: wellBg,
-      border: `1px solid ${hairline}`,
+      backgroundColor: tok.surface.well,
+      border: 'none',
       overflow: 'hidden',
       display: 'grid',
       gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
@@ -614,8 +613,8 @@ const useStyles = makeStyles()((theme) => {
       flexDirection: 'column',
       justifyContent: 'center',
       gap: 2,
-      borderRight: `1px solid ${hairline}`,
-      borderBottom: `1px solid ${hairline}`,
+      borderRight: `${tok.lineWidth} solid ${hairline}`,
+      borderBottom: `${tok.lineWidth} solid ${hairline}`,
       '&:nth-of-type(2n)': {
         borderRight: 'none',
       },
@@ -773,8 +772,8 @@ const useStyles = makeStyles()((theme) => {
       padding: '0 10px',
       borderRadius: 999,
       flexShrink: 0,
-      border: `1px solid ${hairline}`,
-      backgroundColor: wellBg,
+      border: 'none',
+      backgroundColor: tok.surface.well,
       color: theme.palette.text.secondary,
       fontSize: '0.7rem',
       fontWeight: 700,
@@ -798,9 +797,10 @@ const useStyles = makeStyles()((theme) => {
       padding: 0,
       borderRadius: 999,
       color: theme.palette.text.primary,
-      '--omp-btn-rest-bg': wellBg,
-      backgroundColor: wellBg,
-      border: `1px solid ${hairline}`,
+      '--omp-btn-rest-bg': tok.control.fill,
+      backgroundColor: tok.control.fill,
+      border: 'none',
+      boxShadow: tok.shadow.button,
       position: 'relative',
       transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — keep the 34px circle, extend the *hit* area to 44x44. */
@@ -815,14 +815,15 @@ const useStyles = makeStyles()((theme) => {
       },
       '@media (hover: hover)': {
         '&:hover': {
-          backgroundColor: tok.neutral.soft,
+          backgroundColor: tok.control.fillHover,
         },
       },
-      '&:active': {
-        transform: 'scale(0.95)',
+      '&:active:not(:disabled)': {
+        transform: tok.press.icon,
       },
       '&.Mui-disabled': {
         opacity: 0.35,
+        boxShadow: 'none',
       },
     },
     /* Material 3 Expressive Stadium Pill Play/Pause Button (56x36px) */
@@ -834,6 +835,8 @@ const useStyles = makeStyles()((theme) => {
       '--omp-btn-rest-bg': tok.accent.solid,
       backgroundColor: tok.accent.solid,
       color: tok.accent.onSolid,
+      border: 'none',
+      boxShadow: tok.shadow.primary,
       position: 'relative',
       transition: `transform ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — already 56px wide, hit area extended to 44px tall. */
@@ -852,15 +855,12 @@ const useStyles = makeStyles()((theme) => {
           filter: 'brightness(1.06)',
         },
       },
-      '&:hover': {
-        backgroundColor: tok.accent.solid,
-      },
       '&:focus': {
         backgroundColor: tok.accent.solid,
       },
       '&:active': {
         backgroundColor: tok.accent.solid,
-        transform: 'scale(0.95)',
+        transform: tok.press.button,
       },
     },
     speedCycleBtn: {
@@ -872,9 +872,11 @@ const useStyles = makeStyles()((theme) => {
       minWidth: 58,
       padding: '0 10px',
       borderRadius: 999,
-      border: `1px solid ${tok.accent.border}`,
+      border: 'none',
       backgroundColor: tok.accent.soft,
       color: accent,
+      boxShadow: tok.shadow.badge,
+      '--omp-btn-rest-bg': tok.accent.soft,
       fontFamily: 'inherit',
       fontSize: '0.76rem',
       fontWeight: 800,
@@ -892,8 +894,13 @@ const useStyles = makeStyles()((theme) => {
         height: 44,
         transform: 'translate(-50%, -50%)',
       },
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: tok.accent.softHover,
+        },
+      },
       '&:active': {
-        transform: 'scale(0.95)',
+        transform: tok.press.button,
       },
     },
     emptyDayBox: {
@@ -1179,33 +1186,39 @@ const ReplayPage = () => {
     });
   }, []);
 
+  /* Shneiderman rule 2 — keyboard accelerators for the transport row. Live only
+     once positions are loaded and while no dialog/field owns the keyboard. */
   useEffect(() => {
-    if (!loaded) {
+    if (!loaded || dateModalOpen) {
       return undefined;
     }
     const onKeyDown = (event) => {
-      const target = event.target;
+      const tag = event.target?.tagName;
       if (
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.isContentEditable
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        event.target?.isContentEditable ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey
       ) {
         return;
       }
-      if (event.code === 'ArrowLeft') {
-        event.preventDefault();
-        seekBy(-1);
-      } else if (event.code === 'ArrowRight') {
-        event.preventDefault();
-        seekBy(1);
-      } else if (event.code === 'Space') {
+      if (event.code === 'Space') {
         event.preventDefault();
         togglePlay();
+      } else if (event.code === 'ArrowLeft') {
+        event.preventDefault();
+        setIndex((prev) => Math.max(prev - 1, 0));
+      } else if (event.code === 'ArrowRight') {
+        event.preventDefault();
+        setIndex((prev) => Math.min(prev + 1, positions.length - 1));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [loaded, seekBy, togglePlay]);
+  }, [loaded, dateModalOpen, positions.length, togglePlay]);
 
   const handleDownload = () => {
     const query = new URLSearchParams({ deviceId: selectedDeviceId, from, to });

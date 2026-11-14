@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -35,6 +35,35 @@ import { followZoom } from '../map/core/mapZoom';
 import { devicesActions } from '../store';
 import DeviceRow from './DeviceRow';
 
+// Browsers that understand `linear()` get the M3 Expressive spring; the rest fall
+// back to the single app easing so the transition is never dropped entirely.
+const supportsLinearEasing =
+  typeof CSS !== 'undefined' && typeof CSS.supports === 'function'
+    ? CSS.supports('transition-timing-function', 'linear(0, 1)')
+    : false;
+
+const avatarSpringBack = (tok) =>
+  supportsLinearEasing
+    ? `transform ${tok.motion.spring.expressiveFastDuration}ms ${tok.motion.spring.expressiveFast}`
+    : `transform ${tok.motion.duration.modal}ms ${tok.motion.easing}`;
+
+// Tonal state chips: tinted fill + tinted rim from `currentColor`, no CSS border.
+const statusPillSx = (tok, tone) => ({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 0.75,
+  height: 34,
+  px: '16px',
+  borderRadius: '999px',
+  border: 'none',
+  backgroundColor: tone.soft,
+  boxShadow: tok.shadow.badge,
+  color: tone.text,
+  fontSize: '0.72rem',
+  fontWeight: 600,
+  fontVariantNumeric: 'tabular-nums',
+});
+
 const useStyles = makeStyles()((theme, { devicesOpen }) => {
   const tok = theme.tokens;
   return {
@@ -48,20 +77,24 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       padding: '0 7px',
       borderRadius: 999,
       backgroundColor: devicesOpen ? tok.surface.raised : tok.surface.glass,
-      border: `1px solid ${tok.hairline}`,
-      boxShadow: devicesOpen ? 'none' : tok.shadow.deck,
+      border: 'none',
+      boxShadow: tok.shadow.card,
       backdropFilter: 'blur(12px)',
       gap: 4,
-      transition: `border-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+      transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
       // Focus reads as a tonal accent ring on the pill, never a white UA outline.
-      '&:focus-within': { borderColor: tok.accent.border },
+      '&:focus-within': {
+        boxShadow: `0 0 0 2px ${tok.focusRing}, ${tok.shadow.card}`,
+      },
     },
     pillIconBtn: {
       position: 'relative',
       width: 36,
       height: 36,
-      color: theme.palette.text.primary,
+      color: tok.text.primary,
       flexShrink: 0,
+      transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+      '&:active': { transform: tok.press.icon },
       // 44px touch target without enlarging the visual chip
       '&::after': {
         content: '""',
@@ -78,7 +111,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       fontSize: '0.9rem',
       fontWeight: 500,
       padding: '0 6px',
-      color: theme.palette.text.primary,
+      color: tok.text.primary,
       opacity: 0.95,
       // iOS/Safari paint a white UA focus ring on the bare input for one frame.
       // Focus is communicated by the pill's accent border instead.
@@ -106,8 +139,8 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       marginTop: 8,
       padding: theme.spacing(0.75, 0),
       backgroundColor: tok.surface.deck,
-      border: `1px solid ${tok.hairline}`,
-      boxShadow: tok.shadow.raised,
+      border: 'none',
+      boxShadow: tok.shadow.menu,
       overflow: 'hidden',
       // MUI focuses the popover root/paper on open; Safari then paints a 1px
       // UA focus ring that flashes as a bright line under the search pill.
@@ -147,6 +180,7 @@ const MainToolbar = ({
   const geofences = useSelector((state) => state.geofences.items);
 
   const toolbarRef = useRef();
+  const searchInputRef = useRef(null);
   const avatarInnerRef = useRef(null);
   const avatarSwipeRef = useRef({ active: false, swiping: false, startY: 0, lastY: 0 });
   const avatarSuppressClickUntilRef = useRef(0);
@@ -228,12 +262,11 @@ const MainToolbar = ({
     // Single device or short pull -> elastic spring-back in direction of gesture
     if (deviceList.length <= 1 || Math.abs(dy) < 11) {
       const peak = Math.sign(dy || 1) * Math.max(8, Math.min(12, Math.abs(dy) * 0.55));
-      el.style.transition = 'transform 75ms cubic-bezier(0.2, 0, 0, 1)';
+      el.style.transition = `transform ${tok.motion.duration.exit}ms ${tok.motion.easing}`;
       el.style.transform = `translateY(${peak.toFixed(1)}px) scale(0.94)`;
       setTimeout(() => {
         if (!avatarInnerRef.current) return;
-        avatarInnerRef.current.style.transition =
-          'transform 240ms cubic-bezier(0.34, 1.65, 0.64, 1)';
+        avatarInnerRef.current.style.transition = avatarSpringBack(tok);
         avatarInnerRef.current.style.transform = 'translateY(0px) scale(1)';
       }, 70);
       return;
@@ -250,7 +283,7 @@ const MainToolbar = ({
     const exitY = dir > 0 ? -20 : 20;
     const enterY = dir > 0 ? 20 : -20;
 
-    el.style.transition = 'transform 85ms cubic-bezier(0.4, 0, 1, 1), opacity 75ms ease';
+    el.style.transition = `transform ${tok.motion.duration.exit}ms ${tok.motion.easing}, opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}`;
     el.style.transform = `translateY(${exitY}px) scale(0.82)`;
     el.style.opacity = '0';
 
@@ -274,8 +307,7 @@ const MainToolbar = ({
       avatarInnerRef.current.style.transform = `translateY(${enterY}px) scale(0.84)`;
 
       avatarInnerRef.current.offsetHeight;
-      avatarInnerRef.current.style.transition =
-        'transform 190ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease';
+      avatarInnerRef.current.style.transition = `transform ${tok.motion.duration.swap}ms ${tok.motion.easing}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`;
       avatarInnerRef.current.style.transform = 'translateY(0px) scale(1)';
       avatarInnerRef.current.style.opacity = '1';
     }, 85);
@@ -294,6 +326,28 @@ const MainToolbar = ({
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
   };
+
+  // Shneiderman's Rule 2 (universal shortcuts): `/` or Cmd/Ctrl+K reaches the
+  // search field from anywhere, without stealing keys from a live text field.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      const target = event.target;
+      const typing =
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (typing || event.isComposing) return;
+      const isSlash = event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey;
+      const isCommandK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
+      if (!isSlash && !isCommandK) return;
+      event.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const deviceStatusCount = (status) => deviceList.filter((d) => d.status === status).length;
 
@@ -326,6 +380,7 @@ const MainToolbar = ({
 
         <InputBase
           className={classes.searchInput}
+          inputRef={searchInputRef}
           placeholder={t('sharedSearchDevices')}
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
@@ -410,8 +465,7 @@ const MainToolbar = ({
                     height: 34,
                     backgroundColor: `${ringColor}28`,
                     border: `2px solid ${ringColor}`,
-                    transition:
-                      'border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    transition: `border-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                   }}
                 >
                   <img
@@ -534,7 +588,10 @@ const MainToolbar = ({
         </div>
       </Popover>
 
-      <Collapse in={Boolean(devicesOpen && deviceList.length > 0)} timeout={220}>
+      <Collapse
+        in={Boolean(devicesOpen && deviceList.length > 0)}
+        timeout={tok.motion.duration.base}
+      >
         <Box
           sx={{
             display: 'flex',
@@ -547,7 +604,16 @@ const MainToolbar = ({
           }}
         >
           <Box
+            role="button"
+            tabIndex={0}
+            aria-pressed={filter.statuses.length === 0}
             onClick={() => setFilter({ ...filter, statuses: [] })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setFilter({ ...filter, statuses: [] });
+              }
+            }}
             sx={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -556,76 +622,38 @@ const MainToolbar = ({
               px: '16px',
               borderRadius: '999px',
               cursor: 'pointer',
-              border: `1px solid ${
-                filter.statuses.length === 0 ? tok.accent.border : 'transparent'
-              }`,
-              backgroundColor: filter.statuses.length === 0 ? tok.accent.soft : tok.surface.hover,
-              color: filter.statuses.length === 0 ? tok.accent.text : 'text.secondary',
+              border: 'none',
+              backgroundColor: filter.statuses.length === 0 ? tok.accent.soft : tok.control.fill,
+              boxShadow: filter.statuses.length === 0 ? tok.shadow.badge : tok.shadow.button,
+              color: filter.statuses.length === 0 ? tok.accent.text : tok.text.secondary,
               fontSize: '0.72rem',
               fontWeight: filter.statuses.length === 0 ? 700 : 600,
               fontVariantNumeric: 'tabular-nums',
-              transition: `background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1)`,
+              transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+              '@media (hover: hover)': {
+                '&:hover': {
+                  backgroundColor:
+                    filter.statuses.length === 0 ? tok.accent.softHover : tok.control.fillHover,
+                },
+              },
+              '&:active': { transform: tok.press.button },
             }}
           >
             All · {deviceList.length}
           </Box>
 
-          <Box
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 0.75,
-              height: 34,
-              px: '16px',
-              borderRadius: '999px',
-              backgroundColor: tok.emerald.soft,
-              color: tok.emerald.text,
-              fontSize: '0.72rem',
-              fontWeight: 600,
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
+          <Box sx={statusPillSx(tok, tok.emerald)}>
             <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: tok.emerald.text }} />
             Driving · {movingCount}
           </Box>
 
-          <Box
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 0.75,
-              height: 34,
-              px: '16px',
-              borderRadius: '999px',
-              backgroundColor: tok.amber.soft,
-              color: tok.amber.text,
-              fontSize: '0.72rem',
-              fontWeight: 600,
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
+          <Box sx={statusPillSx(tok, tok.amber)}>
             <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: tok.amber.text }} />
             Parked · {parkedCount}
           </Box>
 
           {offlineCount > 0 && (
-            <Box
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 0.75,
-                height: 34,
-                px: '16px',
-                borderRadius: '999px',
-                backgroundColor: tok.neutral.soft,
-                color: 'text.secondary',
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              Offline · {offlineCount}
-            </Box>
+            <Box sx={statusPillSx(tok, tok.neutral)}>Offline · {offlineCount}</Box>
           )}
         </Box>
       </Collapse>

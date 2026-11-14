@@ -38,7 +38,8 @@ const useStyles = makeStyles()((theme) => ({
     borderRadius: 16,
     margin: theme.spacing(0.4, 1),
     padding: theme.spacing(1, 1.5),
-    transition: 'background-color 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+    transition: `background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+    '&:active': { transform: theme.tokens.press.card },
   },
   icon: {
     width: '20px',
@@ -46,16 +47,16 @@ const useStyles = makeStyles()((theme) => ({
     filter: 'brightness(0) invert(1)',
   },
   success: {
-    color: theme.palette.success.main,
+    color: theme.tokens.emerald.text,
   },
   warning: {
-    color: theme.palette.warning.main,
+    color: theme.tokens.amber.text,
   },
   error: {
-    color: theme.palette.error.main,
+    color: theme.tokens.crimson.text,
   },
   neutral: {
-    color: theme.palette.neutral.main,
+    color: theme.tokens.neutral.text,
   },
   selected: {
     backgroundColor: theme.tokens.accent.soft,
@@ -211,7 +212,9 @@ const DeviceRow = ({ devices, index, style }) => {
                     width: 28,
                     height: 28,
                     borderRadius: '8px',
-                    color: 'error.main',
+                    color: theme.tokens.crimson.text,
+                    transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+                    '&:active': { transform: theme.tokens.press.icon },
                     '&::after': {
                       content: '""',
                       position: 'absolute',
@@ -236,10 +239,12 @@ const DeviceRow = ({ devices, index, style }) => {
                   px: 1,
                   py: 0.5,
                   borderRadius: '999px',
+                  border: 'none',
                   backgroundColor: isLowVoltage
                     ? theme.tokens.amber.soft
                     : theme.tokens.emerald.soft,
-                  color: isLowVoltage ? 'warning.main' : 'success.main',
+                  color: isLowVoltage ? theme.tokens.amber.text : theme.tokens.emerald.text,
+                  boxShadow: theme.tokens.shadow.badge,
                   fontVariantNumeric: 'tabular-nums',
                   fontWeight: 700,
                   fontSize: '0.73rem',
@@ -261,6 +266,8 @@ const DeviceRow = ({ devices, index, style }) => {
                     width: 28,
                     height: 28,
                     borderRadius: '8px',
+                    transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+                    '&:active': { transform: theme.tokens.press.icon },
                     '&::after': {
                       content: '""',
                       position: 'absolute',

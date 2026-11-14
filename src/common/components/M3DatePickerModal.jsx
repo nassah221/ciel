@@ -1,13 +1,43 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Dialog, IconButton, useTheme } from '@mui/material';
+import { Box, Dialog, IconButton, useTheme } from '@mui/material';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import TodayRoundedIcon from '@mui/icons-material/TodayRounded';
 import dayjs from 'dayjs';
+import { makeStyles } from 'tss-react/mui';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 const asDay = (iso) => (iso ? dayjs(iso).startOf('day') : null);
+
+const useStyles = makeStyles()((theme) => ({
+  headline: {
+    fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
+    fontWeight: 800,
+    letterSpacing: '-0.025em',
+    lineHeight: 1.15,
+    whiteSpace: 'nowrap',
+    color: theme.tokens.text.primary,
+  },
+  monthLabel: {
+    fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
+    fontSize: '0.9rem',
+    fontWeight: 800,
+    letterSpacing: '-0.01em',
+    color: theme.tokens.text.primary,
+  },
+  weekday: {
+    fontSize: '0.68rem',
+    fontWeight: 700,
+    color: theme.tokens.text.secondary,
+    opacity: 0.7,
+    lineHeight: '28px',
+  },
+  dayEmpty: {
+    width: 38,
+    height: 38,
+  },
+}));
 
 /**
  * M3 date picker.
@@ -30,6 +60,7 @@ const M3DatePickerModal = ({
 }) => {
   const theme = useTheme();
   const tok = theme.tokens;
+  const { classes } = useStyles();
   /* One easing curve + one duration (docs §2). */
   const easing = tok.motion.easing;
   const durFast = tok.motion.duration.fast;
@@ -85,11 +116,6 @@ const M3DatePickerModal = ({
     .startOf('month')
     .isBefore(maxAllowed.add(1, 'day'));
 
-  const surfaceBg = tok.surface.deck;
-  const wellBg = tok.surface.well;
-  const hairline = tok.hairline;
-  const accent = tok.accent.text;
-
   const applyRange = (start, end) => {
     onSelectRange?.(
       (start || today).format('YYYY-MM-DD'),
@@ -128,6 +154,20 @@ const M3DatePickerModal = ({
     applyRange(day, day);
   };
 
+  const canApply = !isRange || !!draftStart;
+
+  /* Shneiderman rule 4 — Enter commits a valid draft range. */
+  const handlePaperKeyDown = (event) => {
+    if (event.key !== 'Enter' || !canApply) return;
+    event.preventDefault();
+    if (isRange) {
+      applyRange(draftStart, draftEnd);
+    } else {
+      onSelect(selectedDay.format('YYYY-MM-DD'));
+      onClose();
+    }
+  };
+
   const headline = (() => {
     if (!isRange) return selectedDay.format('ddd, MMM D');
     if (draftStart && draftEnd && draftStart.isSame(draftEnd, 'day')) {
@@ -137,6 +177,49 @@ const M3DatePickerModal = ({
       draftEnd ? draftEnd.format('MMM D') : '...'
     }`;
   })();
+
+  const pillSx = (isActive) => ({
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    height: 28,
+    px: '12px',
+    borderRadius: '999px',
+    appearance: 'none',
+    outline: 'none',
+    border: 'none',
+    backgroundColor: isActive ? tok.accent.soft : tok.control.fill,
+    color: isActive ? tok.accent.text : tok.text.secondary,
+    boxShadow: isActive ? tok.shadow.badge : tok.shadow.button,
+    fontFamily: 'inherit',
+    fontSize: '0.7rem',
+    fontWeight: 700,
+    transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}, box-shadow ${durFast}ms ${easing}`,
+    '@media (hover: hover)': {
+      '&:hover': { backgroundColor: isActive ? tok.accent.softHover : tok.control.fillHover },
+    },
+    '&:active': { transform: tok.press.button },
+  });
+
+  const secondaryBtnSx = {
+    cursor: 'pointer',
+    height: 32,
+    px: '14px',
+    borderRadius: '999px',
+    appearance: 'none',
+    outline: 'none',
+    border: 'none',
+    backgroundColor: tok.control.fill,
+    color: tok.text.primary,
+    boxShadow: tok.shadow.button,
+    fontFamily: 'inherit',
+    fontSize: '0.74rem',
+    fontWeight: 700,
+    transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
+    '@media (hover: hover)': { '&:hover': { backgroundColor: tok.control.fillHover } },
+    '&:active': { transform: tok.press.button },
+  };
 
   return (
     <Dialog
@@ -151,16 +234,17 @@ const M3DatePickerModal = ({
           },
         },
         paper: {
+          onKeyDown: handlePaperKeyDown,
           sx: {
             width: '100%',
             maxWidth: 344,
             m: 2,
             /* Law 1 — dialog tier of the radius ladder. */
             borderRadius: '16px',
-            backgroundColor: surfaceBg,
+            backgroundColor: tok.surface.raised,
             backgroundImage: 'none',
-            border: `1px solid ${tok.hairlineStrong}`,
-            boxShadow: tok.elevation.sheet,
+            border: 'none',
+            boxShadow: tok.shadow.modal,
             p: '16px',
             boxSizing: 'border-box',
             overflow: 'hidden',
@@ -169,33 +253,27 @@ const M3DatePickerModal = ({
       }}
     >
       {/* M3 Expressive Header Block */}
-      <div
-        style={{
+      <Box
+        sx={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 8,
-          paddingBottom: 12,
-          borderBottom: `1px solid ${hairline}`,
+          gap: '8px',
+          pb: '12px',
+          borderBottom: `${tok.lineWidth} solid ${tok.hairline}`,
         }}
       >
-        <span
+        <Box
+          component="span"
           data-testid="m3-date-headline"
-          style={{
-            fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
-            fontSize: isRange ? '1.15rem' : '1.3rem',
-            fontWeight: 800,
-            letterSpacing: '-0.025em',
-            lineHeight: 1.15,
-            whiteSpace: 'nowrap',
-            color: theme.palette.text.primary,
-          }}
+          className={classes.headline}
+          sx={{ fontSize: isRange ? '1.15rem' : '1.3rem' }}
         >
           {headline}
-        </span>
+        </Box>
 
         {/* Quick 1-Tap Jump Pills (Today / Yesterday) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {[
             { label: 'Yesterday', day: today.subtract(1, 'day') },
             { label: 'Today', day: today },
@@ -207,61 +285,39 @@ const M3DatePickerModal = ({
                 draftEnd.isSame(preset.day, 'day')
               : selectedDay.isSame(preset.day, 'day');
             return (
-              <button
+              <Box
                 key={preset.label}
+                component="button"
                 type="button"
                 data-testid={`m3-quick-${preset.label.toLowerCase()}`}
+                aria-pressed={isActive}
                 onClick={() => handlePreset(preset.day)}
-                style={{
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  height: 28,
-                  padding: '0 12px',
-                  borderRadius: 999,
-                  appearance: 'none',
-                  WebkitAppearance: 'none',
-                  outline: 'none',
-                  border: `1px solid ${isActive ? tok.accent.border : hairline}`,
-                  backgroundColor: isActive ? tok.accent.soft : wellBg,
-                  color: isActive ? accent : theme.palette.text.secondary,
-                  fontFamily: 'inherit',
-                  fontSize: '0.7rem',
-                  fontWeight: 700,
-                  transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
-                }}
+                sx={pillSx(isActive)}
               >
                 {preset.label === 'Today' && <TodayRoundedIcon sx={{ fontSize: 16 }} />}
                 <span>{preset.label}</span>
-              </button>
+              </Box>
             );
           })}
-        </div>
-      </div>
+        </Box>
+      </Box>
 
       {/* Month & Year Navigation Bar */}
-      <div
-        style={{
+      <Box
+        sx={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '12px 2px 8px',
+          pt: '12px',
+          pb: '8px',
+          px: '2px',
         }}
       >
-        <span
-          style={{
-            fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
-            fontSize: '0.9rem',
-            fontWeight: 800,
-            letterSpacing: '-0.01em',
-            color: theme.palette.text.primary,
-          }}
-        >
+        <Box component="span" className={classes.monthLabel}>
           {viewMonth.format('MMMM YYYY')}
-        </span>
+        </Box>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <IconButton
             size="small"
             aria-label="Previous month"
@@ -270,20 +326,21 @@ const M3DatePickerModal = ({
             sx={{
               width: 32,
               height: 32,
-              borderRadius: 999,
+              borderRadius: '999px',
               appearance: 'none',
-              WebkitAppearance: 'none',
               outline: 'none',
-              backgroundColor: wellBg,
-              border: `1px solid ${hairline}`,
-              color: theme.palette.text.secondary,
-              // Resting fill, so a latched touch :hover stays invisible
-              // (see the touch block in public/styles.css).
-              '--omp-btn-rest-bg': wellBg,
+              backgroundColor: tok.control.fill,
+              border: 'none',
+              boxShadow: tok.shadow.button,
+              color: tok.text.secondary,
+              /* Resting fill, so a latched touch :hover stays invisible
+                 (see the touch block in public/styles.css). */
+              '--omp-btn-rest-bg': tok.control.fill,
+              transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
               '@media (hover: hover)': {
-                '&:hover': { color: theme.palette.text.primary, backgroundColor: wellBg },
+                '&:hover': { color: tok.text.primary, backgroundColor: tok.control.fillHover },
               },
-              '&:active': { transform: 'scale(0.95)' },
+              '&:active': { transform: tok.press.icon },
             }}
           >
             <ChevronLeftRoundedIcon sx={{ fontSize: 20 }} />
@@ -297,64 +354,56 @@ const M3DatePickerModal = ({
             sx={{
               width: 32,
               height: 32,
-              borderRadius: 999,
+              borderRadius: '999px',
               appearance: 'none',
-              WebkitAppearance: 'none',
               outline: 'none',
-              backgroundColor: wellBg,
-              border: `1px solid ${hairline}`,
-              color: theme.palette.text.secondary,
-              '--omp-btn-rest-bg': wellBg,
+              backgroundColor: tok.control.fill,
+              border: 'none',
+              boxShadow: tok.shadow.button,
+              color: tok.text.secondary,
+              '--omp-btn-rest-bg': tok.control.fill,
+              transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
               '@media (hover: hover)': {
-                '&:hover': { color: theme.palette.text.primary, backgroundColor: wellBg },
+                '&:hover': { color: tok.text.primary, backgroundColor: tok.control.fillHover },
               },
-              '&:active': { transform: 'scale(0.95)' },
-              '&.Mui-disabled': { opacity: 0.3 },
+              '&:active:not(:disabled)': { transform: tok.press.icon },
+              '&.Mui-disabled': { opacity: 0.3, boxShadow: 'none' },
             }}
           >
             <ChevronRightRoundedIcon sx={{ fontSize: 20 }} />
           </IconButton>
-        </div>
-      </div>
+        </Box>
+      </Box>
 
       {/* 7-Column Weekday Header */}
-      <div
-        style={{
+      <Box
+        sx={{
           display: 'grid',
           gridTemplateColumns: 'repeat(7, 1fr)',
           textAlign: 'center',
-          paddingBottom: 4,
+          pb: '4px',
         }}
       >
         {WEEKDAYS.map((wd, idx) => (
-          <span
-            key={`${wd}-${idx}`}
-            style={{
-              fontSize: '0.68rem',
-              fontWeight: 700,
-              color: theme.palette.text.secondary,
-              opacity: 0.7,
-              lineHeight: '28px',
-            }}
-          >
+          <Box component="span" key={`${wd}-${idx}`} className={classes.weekday}>
             {wd}
-          </span>
+          </Box>
         ))}
-      </div>
+      </Box>
 
       {/* 7-Column Day Grid (M3 Expressive Stadium/Circle Cells) */}
-      <div
-        style={{
+      <Box
+        sx={{
           display: 'grid',
           gridTemplateColumns: 'repeat(7, 1fr)',
-          rowGap: 4,
-          columnGap: 4,
+          rowGap: '4px',
+          columnGap: '4px',
           justifyItems: 'center',
         }}
       >
         {calendarCells.map((dayObj, idx) => {
           if (!dayObj) {
-            return <div key={`empty-${idx}`} style={{ width: 38, height: 38 }} />;
+            return <Box key={`empty-${idx}`} className={classes.dayEmpty} />;
           }
           const isToday = dayObj.isSame(today, 'day');
           const isDisabled = dayObj.isAfter(maxAllowed, 'day');
@@ -367,39 +416,44 @@ const M3DatePickerModal = ({
             !!draftEnd &&
             dayObj.isAfter(draftStart, 'day') &&
             dayObj.isBefore(draftEnd, 'day');
-          const radius = isEndpoint ? 14 : isInRange ? 10 : 999;
+          const radius = isEndpoint ? '14px' : isInRange ? '10px' : '999px';
 
           return (
-            <button
-              key={dayObj.format('YYYY-MM-DD')}
+            <Box
+              component="button"
               type="button"
+              key={dayObj.format('YYYY-MM-DD')}
               disabled={isDisabled}
               data-testid={`m3-day-${dayObj.date()}`}
               data-in-range={isInRange ? 'true' : undefined}
+              aria-pressed={isEndpoint}
               onClick={() => handlePickDay(dayObj)}
-              style={{
+              sx={{
                 cursor: isDisabled ? 'default' : 'pointer',
                 width: 38,
                 height: 38,
-                padding: 0,
+                p: 0,
                 borderRadius: radius,
                 appearance: 'none',
-                WebkitAppearance: 'none',
                 outline: 'none',
-                border:
-                  !isEndpoint && !isInRange && isToday
-                    ? `1.5px solid ${accent}`
-                    : '1.5px solid transparent',
+                border: 'none',
                 backgroundColor: isEndpoint
                   ? tok.accent.solid
                   : isInRange
                     ? tok.accent.soft
                     : 'transparent',
+                /* Selected endpoints rise; today reads as an inset ring so the
+                   cell keeps its exact 38px footprint. */
+                boxShadow: isEndpoint
+                  ? tok.shadow.primary
+                  : isToday
+                    ? `inset 0 0 0 1.5px ${tok.accent.text}`
+                    : 'none',
                 color: isEndpoint
                   ? tok.accent.onSolid
                   : isInRange || isToday
-                    ? accent
-                    : theme.palette.text.primary,
+                    ? tok.accent.text
+                    : tok.text.primary,
                 opacity: isDisabled ? 0.25 : 1,
                 fontFamily: 'inherit',
                 fontSize: '0.82rem',
@@ -408,99 +462,94 @@ const M3DatePickerModal = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}, border-color ${durFast}ms ${easing}`,
+                transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}, box-shadow ${durFast}ms ${easing}`,
+                '@media (hover: hover)': {
+                  '&:hover:not(:disabled)': {
+                    backgroundColor: isEndpoint
+                      ? tok.accent.solid
+                      : isInRange
+                        ? tok.accent.softHover
+                        : tok.surface.hover,
+                  },
+                },
+                '&:active:not(:disabled)': { transform: tok.press.icon },
               }}
             >
               {dayObj.date()}
-            </button>
+            </Box>
           );
         })}
-      </div>
+      </Box>
 
       {/* Footer Actions */}
-      <div
-        style={{
+      <Box
+        sx={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: isRange ? 'space-between' : 'flex-end',
-          gap: 8,
-          paddingTop: 12,
-          marginTop: 8,
-          borderTop: `1px solid ${hairline}`,
+          gap: '8px',
+          pt: '12px',
+          mt: '8px',
+          borderTop: `${tok.lineWidth} solid ${tok.hairline}`,
         }}
       >
         {isRange ? (
           <>
-            <button
+            <Box
+              component="button"
               type="button"
               data-testid="m3-date-cancel"
               onClick={onClose}
-              style={{
-                cursor: 'pointer',
-                height: 32,
-                padding: '0 14px',
-                borderRadius: 999,
-                appearance: 'none',
-                WebkitAppearance: 'none',
-                outline: 'none',
-                border: `1px solid ${hairline}`,
-                backgroundColor: wellBg,
-                color: theme.palette.text.secondary,
-                fontFamily: 'inherit',
-                fontSize: '0.74rem',
-                fontWeight: 700,
-              }}
+              sx={secondaryBtnSx}
             >
               Cancel
-            </button>
-            <button
+            </Box>
+            <Box
+              component="button"
               type="button"
               data-testid="m3-date-apply"
+              disabled={!canApply}
               onClick={() => applyRange(draftStart, draftEnd)}
-              style={{
-                cursor: 'pointer',
+              sx={{
+                cursor: canApply ? 'pointer' : 'default',
                 height: 32,
-                padding: '0 16px',
-                borderRadius: 999,
+                px: '16px',
+                borderRadius: '999px',
                 appearance: 'none',
-                WebkitAppearance: 'none',
                 outline: 'none',
                 border: 'none',
-                backgroundColor: tok.accent.solid,
-                color: tok.accent.onSolid,
+                backgroundColor: canApply ? tok.accent.solid : tok.control.disabledBg,
+                color: canApply ? tok.accent.onSolid : tok.control.disabledText,
+                boxShadow: canApply ? tok.shadow.primary : 'none',
+                opacity: 1,
                 fontFamily: 'inherit',
                 fontSize: '0.74rem',
                 fontWeight: 800,
+                transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
+                '@media (hover: hover)': {
+                  '&:hover:not(:disabled)': {
+                    backgroundColor: tok.accent.solid,
+                    filter: 'brightness(1.06)',
+                  },
+                },
+                '&:active:not(:disabled)': { transform: tok.press.button },
               }}
             >
               Apply
-            </button>
+            </Box>
           </>
         ) : (
-          <button
+          <Box
+            component="button"
             type="button"
             data-testid="m3-date-close"
             onClick={onClose}
-            style={{
-              cursor: 'pointer',
-              height: 32,
-              padding: '0 14px',
-              borderRadius: 999,
-              appearance: 'none',
-              WebkitAppearance: 'none',
-              outline: 'none',
-              border: `1px solid ${hairline}`,
-              backgroundColor: wellBg,
-              color: theme.palette.text.secondary,
-              fontFamily: 'inherit',
-              fontSize: '0.74rem',
-              fontWeight: 700,
-            }}
+            sx={secondaryBtnSx}
           >
             Close
-          </button>
+          </Box>
         )}
-      </div>
+      </Box>
     </Dialog>
   );
 };

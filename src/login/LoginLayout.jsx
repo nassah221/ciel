@@ -7,7 +7,7 @@ const useStyles = makeStyles()((theme) => ({
   root: {
     display: 'flex',
     height: '100%',
-    backgroundColor: theme.palette.background.default,
+    backgroundColor: theme.tokens.surface.page,
   },
   sidebar: {
     display: 'flex',
@@ -15,7 +15,7 @@ const useStyles = makeStyles()((theme) => ({
     alignItems: 'center',
     backgroundColor:
       theme.palette.mode === 'dark' ? theme.tokens.surface.deck : theme.tokens.accent.soft,
-    borderRight: `1px solid ${theme.tokens.hairline}`,
+    borderRight: `${theme.tokens.lineWidth} solid ${theme.tokens.hairline}`,
     paddingBottom: theme.spacing(5),
     width: theme.dimensions.sidebarWidth,
     [theme.breakpoints.down('lg')]: {
@@ -31,8 +31,8 @@ const useStyles = makeStyles()((theme) => ({
     justifyContent: 'center',
     alignItems: 'center',
     flex: 1,
-    backgroundColor: theme.palette.background.paper,
-    boxShadow: '-2px 0px 24px rgba(0, 0, 0, 0.25)',
+    backgroundColor: theme.tokens.surface.deck,
+    boxShadow: theme.tokens.shadow.modal,
     [theme.breakpoints.up('lg')]: {
       padding: theme.spacing(0, 25, 0, 0),
     },
@@ -52,7 +52,7 @@ const LoginLayout = ({ children }) => {
     <main className={classes.root}>
       <div className={classes.sidebar}>
         {!useMediaQuery(theme.breakpoints.down('lg')) && (
-          <LogoImage color={theme.palette.secondary.contrastText} />
+          <LogoImage color={theme.tokens.emerald.onSolid} />
         )}
       </div>
       <Paper className={classes.paper}>

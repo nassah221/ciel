@@ -181,7 +181,6 @@ const TripMetric = ({ icon, label, value, unit }) => (
 
 const CombinedReportPage = () => {
   const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
   const tok = theme.tokens;
   const navigate = useNavigate();
   const location = useLocation();
@@ -280,6 +279,26 @@ const CombinedReportPage = () => {
     },
     [],
   );
+
+  // Shneiderman Rule 6 (easy reversal): Escape collapses the expanded card
+  // preview without touching the page. The date picker handles its own Escape.
+  useEffect(() => {
+    if (!openMapKey || dateModalOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      clearTimeout(closeMapTimerRef.current);
+      setOpenMapKey(null);
+      closeMapTimerRef.current = setTimeout(() => {
+        setRenderedMapKey(null);
+        setSelectedTrip(null);
+        setSelectedTripRoute(null);
+        setSelectedPin(null);
+      }, 280);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [openMapKey, dateModalOpen]);
 
   // Continuously resize MapLibre canvas during the 280ms expand/collapse transition
   useEffect(() => {
@@ -1013,15 +1032,38 @@ const CombinedReportPage = () => {
   }, [routePositions, speedUnit]);
 
   const hairline = tok.hairline;
-  // Outer surfaces (cards, groups, control tracks) get the stronger hairline so
-  // they read as distinct planes; internal dividers keep the soft hairline.
-  const cardEdge = tok.hairlineStrong;
+  // Tactile × M3 planes: the page is the ground, cards are raised decks (ring +
+  // crisp drop, never a CSS border — the ring lives in `tok.shadow.card`), wells
+  // sink into the card with no edge at all, and only internal dividers draw a
+  // hairline (0.5px in dark so the lines never glow).
   const surfaceBg = tok.surface.deck;
   const wellBg = tok.surface.well;
-  // Light mode: the page sits on a white map, so it needs a slightly deeper
-  // tint than the cards to keep the three planes apart. Dark mode keeps the
-  // near-black page so the existing dark surfaces are untouched.
-  const pageBg = isDark ? tok.surface.page : tok.surface.hover;
+  const pageBg = tok.surface.page;
+  const divider = `${tok.lineWidth} solid ${tok.hairline}`;
+  const cardBase = {
+    backgroundColor: surfaceBg,
+    border: 'none',
+    boxShadow: tok.shadow.card,
+  };
+  // Selectable cards: the open card swaps its ring for the accent ring, and only
+  // a closed card squeezes/hovers — pressing inside an open inline map must not
+  // shove the map.
+  const selectableCard = (isSel, interactive = true) => ({
+    ...cardBase,
+    boxShadow: isSel ? `0 0 0 1.5px ${tok.accent.border}, ${tok.shadow.card}` : tok.shadow.card,
+    cursor: interactive ? 'pointer' : 'default',
+    transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+    ...(interactive &&
+      !isSel && {
+        '@media (hover: hover)': { '&:hover': { backgroundColor: tok.surface.hover } },
+        '&:active': { transform: tok.press.card },
+      }),
+  });
+  const raisedControl = {
+    border: 'none',
+    backgroundColor: tok.control.fill,
+    boxShadow: tok.shadow.button,
+  };
 
   const toneColor = (tone) => {
     switch (tone) {
@@ -1061,7 +1103,7 @@ const CombinedReportPage = () => {
               height: 'clamp(230px, 34vh, 285px)',
               borderRadius: '12px',
               overflow: 'hidden',
-              border: `1px solid ${hairline}`,
+              border: 'none',
               transform: isOpen ? 'scale(1)' : 'scale(0.985)',
               transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
@@ -1135,7 +1177,7 @@ const CombinedReportPage = () => {
                     borderRadius: '12px',
                     '--omp-btn-rest-bg': tok.surface.glass,
                     backgroundColor: tok.surface.glass,
-                    border: `1px solid ${tok.hairline}`,
+                    border: 'none',
                     color: tok.text.primary,
                     boxShadow: tok.shadow.deck,
                     backdropFilter: 'blur(10px)',
@@ -1144,6 +1186,7 @@ const CombinedReportPage = () => {
                         backgroundColor: tok.surface.glass,
                       },
                     },
+                    '&:active:not(:disabled)': { transform: tok.press.icon },
                     ...hitArea,
                   }}
                 >
@@ -1201,8 +1244,7 @@ const CombinedReportPage = () => {
                 flex: '1 1 auto',
                 minWidth: 0,
                 borderRadius: '999px',
-                backgroundColor: wellBg,
-                border: `1px solid ${hairline}`,
+                ...raisedControl,
                 overflow: 'hidden',
               }}
             >
@@ -1222,6 +1264,11 @@ const CombinedReportPage = () => {
                     background: 'transparent',
                     color: 'text.secondary',
                     flexShrink: 0,
+                    transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                    '@media (hover: hover)': {
+                      '&:hover': { backgroundColor: tok.control.fillHover },
+                    },
+                    '&:active:not(:disabled)': { transform: tok.press.button },
                   }}
                 >
                   <ChevronLeftRoundedIcon sx={{ fontSize: 18 }} />
@@ -1247,14 +1294,18 @@ const CombinedReportPage = () => {
                   border: 'none',
                   borderRadius: period === 'custom' ? '999px' : 0,
                   background: 'transparent',
-                  borderLeft: period !== 'custom' ? `1px solid ${hairline}` : 'none',
-                  borderRight: period !== 'custom' ? `1px solid ${hairline}` : 'none',
+                  borderLeft: period !== 'custom' ? divider : 'none',
+                  borderRight: period !== 'custom' ? divider : 'none',
                   fontFamily: 'inherit',
                   fontSize: '0.7rem',
                   fontWeight: 700,
                   fontVariantNumeric: 'tabular-nums',
                   whiteSpace: 'nowrap',
                   color: 'text.primary',
+                  '@media (hover: hover)': {
+                    '&:hover': { backgroundColor: tok.control.fillHover },
+                  },
+                  '&:active': { transform: tok.press.button },
                 }}
               >
                 <Box
@@ -1281,7 +1332,12 @@ const CombinedReportPage = () => {
                     background: 'transparent',
                     color: 'text.secondary',
                     flexShrink: 0,
-                    '&.Mui-disabled': { color: 'text.disabled' },
+                    transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                    '@media (hover: hover)': {
+                      '&:hover': { backgroundColor: tok.control.fillHover },
+                    },
+                    '&:active:not(:disabled)': { transform: tok.press.button },
+                    '&.Mui-disabled': { color: 'text.disabled', opacity: 0.4 },
                   }}
                 >
                   <ChevronRightRoundedIcon sx={{ fontSize: 18 }} />
@@ -1300,11 +1356,17 @@ const CombinedReportPage = () => {
                   height: 36,
                   p: 0,
                   borderRadius: '999px',
-                  border: `1px solid ${hairline}`,
-                  '--omp-btn-rest-bg': wellBg,
-                  backgroundColor: wellBg,
+                  border: 'none',
+                  '--omp-btn-rest-bg': tok.control.fill,
+                  backgroundColor: tok.control.fill,
+                  boxShadow: tok.shadow.button,
                   color: 'text.primary',
                   flexShrink: 0,
+                  transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                  '@media (hover: hover)': {
+                    '&:hover': { backgroundColor: tok.control.fillHover },
+                  },
+                  '&:active:not(:disabled)': { transform: tok.press.icon },
                 }}
               >
                 <FileDownloadRoundedIcon sx={{ fontSize: 18 }} />
@@ -1404,17 +1466,23 @@ const CombinedReportPage = () => {
                       minHeight: 34,
                       px: 1,
                       borderRadius: '999px',
-                      border: active ? `1px solid ${tok.accent.border}` : `1px solid ${hairline}`,
-                      backgroundColor: active ? tok.accent.soft : surfaceBg,
+                      border: 'none',
+                      backgroundColor: active ? tok.accent.soft : tok.control.fill,
                       color: active ? tok.accent.text : 'text.secondary',
+                      boxShadow: active ? tok.shadow.badge : tok.shadow.button,
                       fontFamily: 'inherit',
                       fontSize: '0.72rem',
                       fontWeight: active ? 700 : 600,
                       whiteSpace: 'nowrap',
-                      transition:
-                        'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                      '@media (hover: hover)': {
+                        '&:hover': {
+                          backgroundColor: active ? tok.accent.softHover : tok.control.fillHover,
+                          color: active ? tok.accent.text : 'text.primary',
+                        },
+                      },
                       '&:active': {
-                        transform: 'scale(0.95)',
+                        transform: tok.press.button,
                       },
                     }}
                   >
@@ -1452,12 +1520,13 @@ const CombinedReportPage = () => {
             sx={{
               borderRadius: '16px',
               backgroundColor: wellBg,
-              border: `1px solid ${cardEdge}`,
+              border: 'none',
+              boxShadow: 'none',
               overflow: 'hidden',
             }}
           >
             {/* Hero figure: distance is the period's headline number. */}
-            <Box sx={{ p: '12px 16px', borderBottom: `1px solid ${hairline}` }}>
+            <Box sx={{ p: '12px 16px', borderBottom: divider }}>
               <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
                 Distance
               </Typography>
@@ -1508,7 +1577,7 @@ const CombinedReportPage = () => {
               <Box
                 sx={{
                   p: '12px 16px',
-                  borderRight: `1px solid ${hairline}`,
+                  borderRight: divider,
                   minWidth: 0,
                 }}
               >
@@ -1542,7 +1611,7 @@ const CombinedReportPage = () => {
               <Box
                 sx={{
                   p: '12px 16px',
-                  borderRight: `1px solid ${hairline}`,
+                  borderRight: divider,
                   minWidth: 0,
                 }}
               >
@@ -1628,8 +1697,9 @@ const CombinedReportPage = () => {
               // and the tabs inside it are 14 − 4 = 10px. Equal radii do NOT
               // nest — they leave pinched wedges in the corners.
               borderRadius: '14px',
-              backgroundColor: surfaceBg,
-              border: `1px solid ${cardEdge}`,
+              backgroundColor: wellBg,
+              border: 'none',
+              boxShadow: 'none',
               overflow: 'hidden',
             }}
           >
@@ -1645,9 +1715,16 @@ const CombinedReportPage = () => {
                 width: 'calc((100% - 8px) / 4)',
                 borderRadius: '10px',
                 backgroundColor: tok.accent.soft,
-                border: `1px solid ${tok.accent.border}`,
+                border: 'none',
+                boxShadow: tok.shadow.badge,
                 transform: `translateX(${tabIndex * 100}%)`,
-                transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                // Legacy curve first; the M3 Standard spring overrides it only
+                // where the browser can parse `linear()`. (An sx array would be
+                // read as breakpoints, so the swap goes through @supports.)
+                transition: `transform ${tok.motion.duration.base}ms ${tok.motion.easing}`,
+                '@supports (transition-timing-function: linear(0, 1))': {
+                  transition: `transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`,
+                },
                 pointerEvents: 'none',
               }}
             />
@@ -1696,10 +1773,9 @@ const CombinedReportPage = () => {
                     fontVariantNumeric: 'tabular-nums',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    transition:
-                      'color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                     '&:active': {
-                      transform: 'scale(0.95)',
+                      transform: tok.press.button,
                     },
                   }}
                   title={tab.label}
@@ -1728,8 +1804,7 @@ const CombinedReportPage = () => {
                   sx={{
                     p: 2,
                     borderRadius: '16px',
-                    backgroundColor: surfaceBg,
-                    border: `1px solid ${cardEdge}`,
+                    ...cardBase,
                     textAlign: 'center',
                   }}
                 >
@@ -1761,13 +1836,10 @@ const CombinedReportPage = () => {
                       sx={{
                         p: '12px 14px',
                         borderRadius: '16px',
-                        backgroundColor: surfaceBg,
-                        border: isSel ? `1px solid ${tok.accent.border}` : `1px solid ${cardEdge}`,
-                        cursor: 'pointer',
+                        ...selectableCard(isSel),
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 1,
-                        transition: 'border-color 180ms cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
                     >
                       <Box
@@ -1871,7 +1943,7 @@ const CombinedReportPage = () => {
                           alignItems: 'center',
                           columnGap: '8px',
                           pt: 1,
-                          borderTop: `1px solid ${hairline}`,
+                          borderTop: divider,
                         }}
                       >
                         <Box
@@ -1943,14 +2015,14 @@ const CombinedReportPage = () => {
                             border: 'none',
                             backgroundColor: tok.accent.solid,
                             color: tok.accent.onSolid,
+                            boxShadow: tok.shadow.primary,
                             fontFamily: 'inherit',
                             fontSize: '0.7rem',
                             fontWeight: 700,
                             flexShrink: 0,
-                            transition:
-                              'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms cubic-bezier(0.22, 1, 0.36, 1)',
-                            '@media (hover: hover)': { '&:hover': { filter: 'brightness(1.08)' } },
-                            '&:active': { transform: 'scale(0.95)' },
+                            transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, filter ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                            '@media (hover: hover)': { '&:hover': { filter: 'brightness(1.06)' } },
+                            '&:active': { transform: tok.press.button },
                             ...hitArea,
                           }}
                           title="Replay this trip"
@@ -1979,8 +2051,7 @@ const CombinedReportPage = () => {
                   sx={{
                     p: 1.75,
                     borderRadius: '16px',
-                    backgroundColor: surfaceBg,
-                    border: `1px solid ${cardEdge}`,
+                    ...cardBase,
                   }}
                 >
                   <Box
@@ -2099,8 +2170,7 @@ const CombinedReportPage = () => {
                   sx={{
                     p: 1.75,
                     borderRadius: '16px',
-                    backgroundColor: surfaceBg,
-                    border: `1px solid ${cardEdge}`,
+                    ...cardBase,
                   }}
                 >
                   <Box
@@ -2224,8 +2294,7 @@ const CombinedReportPage = () => {
                   sx={{
                     p: 2,
                     borderRadius: '16px',
-                    backgroundColor: surfaceBg,
-                    border: `1px solid ${cardEdge}`,
+                    ...cardBase,
                     textAlign: 'center',
                   }}
                 >
@@ -2250,8 +2319,7 @@ const CombinedReportPage = () => {
                       sx={{
                         p: '12px 14px',
                         borderRadius: '16px',
-                        backgroundColor: surfaceBg,
-                        border: `1px solid ${cardEdge}`,
+                        ...cardBase,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -2313,8 +2381,7 @@ const CombinedReportPage = () => {
                   sx={{
                     p: 2,
                     borderRadius: '16px',
-                    backgroundColor: surfaceBg,
-                    border: `1px solid ${cardEdge}`,
+                    ...cardBase,
                     textAlign: 'center',
                   }}
                 >
@@ -2333,13 +2400,10 @@ const CombinedReportPage = () => {
                       sx={{
                         p: '12px 14px',
                         borderRadius: '16px',
-                        backgroundColor: surfaceBg,
-                        border: isSel ? `1px solid ${tok.accent.border}` : `1px solid ${cardEdge}`,
-                        cursor: 'pointer',
+                        ...selectableCard(isSel),
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 0.5,
-                        transition: 'border-color 180ms cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
                     >
                       <Box
@@ -2456,19 +2520,25 @@ const CombinedReportPage = () => {
                           minHeight: 34,
                           px: 1.5,
                           borderRadius: '999px',
-                          border: active
-                            ? `1px solid ${tok.accent.border}`
-                            : `1px solid ${hairline}`,
-                          backgroundColor: active ? tok.accent.soft : surfaceBg,
+                          border: 'none',
+                          backgroundColor: active ? tok.accent.soft : tok.control.fill,
                           color: active ? tok.accent.text : 'text.secondary',
+                          boxShadow: active ? tok.shadow.badge : tok.shadow.button,
                           fontFamily: 'inherit',
                           fontSize: '0.72rem',
                           fontWeight: active ? 700 : 600,
                           whiteSpace: 'nowrap',
                           fontVariantNumeric: 'tabular-nums',
-                          transition:
-                            'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1)',
-                          '&:active': { transform: 'scale(0.95)' },
+                          transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                          '@media (hover: hover)': {
+                            '&:hover': {
+                              backgroundColor: active
+                                ? tok.accent.softHover
+                                : tok.control.fillHover,
+                              color: active ? tok.accent.text : 'text.primary',
+                            },
+                          },
+                          '&:active': { transform: tok.press.button },
                         }}
                       >
                         {f.label}
@@ -2495,14 +2565,14 @@ const CombinedReportPage = () => {
                     border: 'none',
                     backgroundColor: tok.accent.solid,
                     color: tok.accent.onSolid,
+                    boxShadow: tok.shadow.primary,
                     fontFamily: 'inherit',
                     fontSize: '0.72rem',
                     fontWeight: 800,
                     flexShrink: 0,
-                    transition:
-                      'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms cubic-bezier(0.22, 1, 0.36, 1)',
-                    '@media (hover: hover)': { '&:hover': { filter: 'brightness(1.08)' } },
-                    '&:active': { transform: 'scale(0.95)' },
+                    transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, filter ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                    '@media (hover: hover)': { '&:hover': { filter: 'brightness(1.06)' } },
+                    '&:active': { transform: tok.press.button },
                     ...hitArea,
                   }}
                 >
@@ -2533,8 +2603,8 @@ const CombinedReportPage = () => {
                     sx={{
                       p: 1.5,
                       borderRadius: '16px',
-                      backgroundColor: surfaceBg,
-                      border: `1px solid ${tok.accent.border}`,
+                      ...cardBase,
+                      boxShadow: `0 0 0 1.5px ${tok.accent.border}, ${tok.shadow.card}`,
                     }}
                   >
                     <SinotrackCommandPanel
@@ -2554,8 +2624,7 @@ const CombinedReportPage = () => {
                   sx={{
                     p: 2,
                     borderRadius: '16px',
-                    backgroundColor: surfaceBg,
-                    border: `1px solid ${cardEdge}`,
+                    ...cardBase,
                     textAlign: 'center',
                   }}
                 >
@@ -2591,13 +2660,10 @@ const CombinedReportPage = () => {
                       sx={{
                         p: '12px 14px',
                         borderRadius: '16px',
-                        backgroundColor: surfaceBg,
-                        border: isSel ? `1px solid ${tok.accent.border}` : `1px solid ${cardEdge}`,
-                        cursor: hasCoords ? 'pointer' : 'default',
+                        ...selectableCard(isSel, hasCoords),
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 1,
-                        transition: 'border-color 180ms cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
                     >
                       {/* Top Row: Event/Command Title + Timestamp */}
@@ -2654,7 +2720,8 @@ const CombinedReportPage = () => {
                             p: '8px 12px',
                             borderRadius: '8px',
                             backgroundColor: wellBg,
-                            border: `1px solid ${hairline}`,
+                            border: 'none',
+                            boxShadow: 'none',
                             display: 'flex',
                             flexDirection: 'column',
                             gap: 0.5,
@@ -2684,6 +2751,7 @@ const CombinedReportPage = () => {
                                   ev.deliveryStatus === 'ACK' ? tok.emerald.soft : tok.accent.soft,
                                 color:
                                   ev.deliveryStatus === 'ACK' ? tok.emerald.text : tok.accent.text,
+                                boxShadow: tok.shadow.badge,
                                 fontSize: '0.66rem',
                                 fontWeight: 800,
                               }}

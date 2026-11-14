@@ -28,7 +28,7 @@ Light mode uses the darker `text` tone so it clears AA on its own tint:
 
 |         | dark `text` | light `text` | light `soft`            | measured on tint |
 | ------- | ----------- | ------------ | ----------------------- | ---------------- |
-| emerald | `#34D399`   | `#047857`    | `rgba(5,150,105,.10)`   | 4.93:1           |
+| emerald | `#34D399`   | `#046B4F`    | `rgba(5,150,105,.10)`   | 5.22:1           |
 | amber   | `#FBBF24`   | `#92400E`    | `rgba(217,119,6,.10)`   | 6.37:1           |
 | crimson | `#FB7185`   | `#BE123C`    | `rgba(225,29,72,.10)`   | 5.36:1           |
 | neutral | `#94A3B8`   | `#526075`    | `rgba(100,116,139,.12)` | 5.89:1 (on well) |
@@ -37,20 +37,29 @@ Light mode uses the darker `text` tone so it clears AA on its own tint:
 knob, Checkbox and login CTA disagree with every custom surface. `palette.primary` is now the
 brand cyan, so stock MUI components and custom ones are the same colour.
 
-### Surfaces
+### Surfaces, Tactile Controls & Crisp Shadow Ladder (`kosta4a/tactile-design`)
 
 `surface.page` · `surface.deck` (sheet/card) · `surface.well` (recessed instrument well) ·
-`surface.raised` · `surface.hover` · `surface.hoverSoft` · `surface.subtle` · `surface.input` ·
-`surface.glass` · `surface.overlay` · `surface.handle`.
-One value per role — there is no longer a second "instrument well" dark or a second "sheet deck" dark.
+`surface.raised` · `surface.control` / `control.fill` (raised pressable control) ·
+`surface.hover` · `surface.hoverSoft` · `surface.selected` · `surface.subtle` ·
+`surface.input` / `surface.inputFocus` · `surface.glass` · `surface.overlay` · `surface.handle`.
+
+- **Controls rise; fields and wells sink:**
+  - Secondary buttons, resting filter/preset/sub-nav pills, date-stepper shells, and transport circles use `control.fill` (`#FFFFFF` in light so controls never look like disabled grey; `#1E293B` = deck + 2 steps in dark) + `shadow.button` (`border: 'none'`).
+  - Text/number inputs (`MuiOutlinedInput`), segmented-tab tracks, and `2×2` telemetry wells sink into `surface.well` / `surface.input` (`border: 'none'`, `boxShadow: 'none'`), deepening one step (`surface.inputFocus`) on focus with a `2px` `focusRing`.
+  - `MuiSwitch` keeps a pure white tactile thumb (`control.thumb = #FFFFFF`) in **both** light and dark so the knob never reads as a dark hole in the track.
+- **Crisp ring + negative-spread drop ladder (`tokens.shadow`):**
+  - Light shadows use `--shadow-ink` (`11, 17, 30`) with a `1px` alpha ring + tight `1px` drop; dark shadows use a **solid `0.5px` step-shifted outline** + tight pure-black drop (`0 1px 2px rgba(0,0,0,0.52)`), drawn via `box-shadow` so layout dimensions never shift a subpixel between themes. No hazy `24px` blurs, no lit top inset edges, no coloured glows, and **no double borders** (`border: 'none'` wherever `shadow.*` supplies the ring).
+  - Structural internal rules (`borderTop`, `borderBottom`, `2×2` well crosshairs) use `tokens.lineWidth` (`0.5px` in dark, `1px` in light) + `tokens.hairline`.
+  - Tinted badges and tonal selection pills use `shadow.badge` (`currentColor`-derived `1px` light ring / `0.5px` dark shade outline + black drop).
 
 ---
 
 ## 1. Core Visual & Anti-Slop Principles (`ui-taste`)
 
 - **Surface Palette:**
-  - `Sheet Deck`: `#111722` (dark) / `#FFFFFF` (light), `16px` radius (Law 1 card/sheet tier — the old `24px` top radius is retired), `1px` subtle specular border.
-  - `Instrument Well`: `#171F2E` (dark) / `#F3F6FA` (light), `8px` radius (Law 1 nested-well tier; the old `16px` is retired) recessed container divided by hairline cross-hairs (`rgba(148, 163, 184, 0.14)`).
+  - `Sheet Deck`: `#111722` (dark) / `#FFFFFF` (light), `16px` radius (Law 1 card/sheet tier — the old `24px` top radius is retired). Its edge is `tokens.shadow.card` (1px shadow-ink ring + tight drop in light, solid `0.5px` outline + black drop in dark) — **no CSS border**, so the ring can never double up.
+  - `Instrument Well`: `tokens.surface.well` (`#161F2E` dark / `#EFF3F8` light), `8px` radius (Law 1 nested-well tier; the old `16px` is retired), borderless and shadowless so it truly sinks, divided by `tokens.lineWidth` + `tokens.hairline` cross-hairs (`0.5px` in dark).
   - `Semantic Accents`: Telemetry Cyan (`#38BDF8` / `#0284C7`), Ignition Emerald (`#34D399` / `#059669`), Parked/Warning Amber (`#FBBF24` / `#D97706`), Immobilizer Crimson (`#FB7185` / `#E11D48`).
     _(Those are the **graphic fill** tones; accent text uses the deeper light-mode tone from §0.)_
 - **Typography & Numerals:**
@@ -307,8 +316,20 @@ row:        { display: 'grid', gridTemplateColumns: 'auto 1fr auto', alignItems:
 
 Every interactive surface must feel physically connected—nothing pops in or out abruptly:
 
-- **Tactile Press Feedback (`public/styles.css`):** `transform: scale(0.95)` over `150ms cubic-bezier(0.22, 1, 0.36, 1)`.
-- **Smooth Container Unfolding:** All expandable drawers (Status timeline, Replay Advanced Info Popup, Inline Map Sub-Containers in Reports, Custom Command drawer) animate via CSS Grid `grid-template-rows: 0fr <-> 1fr` + `opacity` (`220ms–280ms cubic-bezier(0.22, 1, 0.36, 1)`).
+- **Target-Proportional Tactile Squeeze (`tokens.press` & `public/styles.css`):**
+  - `press.card` (`scale(0.99)`): clickable report cards, vehicle rows, expandable driver disclosures.
+  - `press.button` (`scale(0.97)`): buttons, filter/preset/sub-nav pills, segmented tabs (`150ms cubic-bezier(0.22, 1, 0.36, 1)`).
+  - `press.icon` (`scale(0.94)`): compact icon buttons, round transport buttons, MapLibre controls, sheet grab handle.
+  - Disabled controls suppress press squeeze (`scale(1)`), and disabled dark primaries go solid (`control.disabledBg` / `control.disabledText`, `boxShadow: 'none'`) so they never glow.
+- **Native Mobile & Coarse-Pointer Ergonomics (`public/styles.css`, `components.js`):**
+  - `touch-action: manipulation` and `user-select: none` on all controls; `overscroll-behavior: none` on `html, body` and scroll shells.
+  - `16px` input font-size floor under `@media (pointer: coarse)` prevents iOS Safari from auto-zooming the viewport on tap.
+- **Shneiderman's Eight Golden Rules Integration:**
+  - **Consistency & Memory Load:** One tactile visual grammar across all 9 routes (raised = pressable, sunken = input/well, tonal cyan = selected, solid cyan = sole primary CTA).
+  - **Universal Usability (Keyboard Accelerators & Zero-Delay Tooltips):** `MuiTooltip` uses `enterDelay: 0`; `/` or `⌘K`/`Ctrl+K` focuses map search; `Space` and `ArrowLeft`/`ArrowRight` drive Replay playback; `Escape` dismisses modals, drawers, and expanded inline report maps.
+  - **Informative Feedback & Closure:** Immediate pre-promise clipboard tick (`1200ms` emerald check, zero toast) on coordinate copy; `180deg` chevron flip on open menus; crisp 2-part/3-part modal closure (`Cancel` left, `Apply`/confirm right).
+  - **Error Prevention:** Commit actions (`Set`, `Save`, `Apply`, `Clear`) stay disabled until inputs are valid and changed from the bound tracker value; destructive actions wear crimson only on final dialog confirmation.
+- **Smooth Container Unfolding:** All expandable drawers (Status timeline, Replay Advanced Info Popup, Inline Map Sub-Containers in Reports, Account Disclosures, Custom Command drawer) animate via CSS Grid `grid-template-rows: 0fr <-> 1fr` + `opacity` (`220ms–280ms cubic-bezier(0.22, 1, 0.36, 1)`).
 - **120fps Direct DOM Drag Physics (`SinotrackStatusCard.jsx`, `MainToolbar.jsx`):**
   - Whole-sheet vertical drag (`7px` vertical drag-slop with `onClickCapture` click suppression after drag) scrubs DOM `ref.style.height` / `transform` directly during `touchmove` with **zero React re-renders per frame**.
   - `bodyWrapRef` stays `height: 'auto'` during Half ↔ Full expand transitions so the bottom action row never jumps.
