@@ -17,8 +17,10 @@
  * Tactile surface hierarchy (kosta4a/tactile-design × M3 Expressive):
  *   - Controls rise: white + 1px shadow-ink ring + 1px drop in light;
  *     parent + 2 steps (#1E293B) + solid 0.5px outline + tight black drop in dark.
- *   - Fields & instrument wells sink: borderless recessed fill (`surface.well` /
- *     `surface.input`), deepening one step on focus (`surface.inputFocus`).
+ *   - Fields sink into `surface.input` (deepening to `surface.inputFocus` on
+ *     focus) but keep a `hairline` rim: MUI's floating label is a legend cut
+ *     into that rim, so a borderless field leaves the label unstaked.
+ *   - Instrument wells sink with no rim and no shadow (`surface.well`).
  *   - Crisp negative-spread shadows only: never hazy blurs, never lit top edges,
  *     never coloured glows in dark mode.
  */

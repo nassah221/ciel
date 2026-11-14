@@ -101,36 +101,63 @@ export default {
       },
     },
   },
+  MuiInputLabel: {
+    styleOverrides: {
+      // The floated label sits on the well fill and inside the notch gap, so it
+      // reads on both surfaces. Focus is already carried by the 2px ring, so the
+      // label only steps up to primary ink instead of adding a third accent.
+      root: ({ theme }) => ({
+        color: theme.tokens.text.secondary,
+        transition: `color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+        '&.Mui-focused': {
+          color: theme.tokens.text.primary,
+        },
+        '&.Mui-error': {
+          color: theme.tokens.crimson.text,
+        },
+        '&.Mui-disabled': {
+          color: theme.tokens.control.disabledText,
+        },
+      }),
+    },
+  },
   MuiOutlinedInput: {
     styleOverrides: {
       root: ({ theme }) => ({
-        // Tactile field well (Law 1 12px control shell): fields sink into the
-        // surface with no wireframe border at rest, deepening one step on focus
-        // with a crisp 2px focus ring.
+        // Tactile field well (Law 1 12px control shell): the fill is the
+        // affordance, so the rim stays a hairline. It cannot go transparent —
+        // MUI's floating label is a legend cut into that rim, and with no rim
+        // the shrunk label floats unstaked over the well's top edge while the
+        // focus and error rings draw straight through the text.
         borderRadius: 12,
         backgroundColor: theme.tokens.surface.input,
         transition: `background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, box-shadow ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
         '& .MuiOutlinedInput-notchedOutline': {
-          borderColor: 'transparent',
+          borderColor: theme.tokens.hairline,
           borderWidth: '1px',
           transition: `border-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
         },
         '@media (hover: hover)': {
           '&:hover:not(.Mui-disabled):not(.Mui-focused) .MuiOutlinedInput-notchedOutline': {
-            borderColor: theme.tokens.hairline,
+            borderColor: theme.tokens.hairlineStrong,
           },
         },
         '&.Mui-focused': {
           backgroundColor: theme.tokens.surface.inputFocus,
           boxShadow: `0 0 0 2px ${theme.tokens.focusRing}`,
           '& .MuiOutlinedInput-notchedOutline': {
-            borderColor: 'transparent',
+            borderColor: theme.tokens.hairlineStrong,
           },
         },
         '&.Mui-error': {
-          boxShadow: `0 0 0 1px ${theme.tokens.crimson.text}`,
           '& .MuiOutlinedInput-notchedOutline': {
-            borderColor: 'transparent',
+            borderColor: theme.tokens.crimson.text,
+          },
+        },
+        '&.Mui-error.Mui-focused': {
+          boxShadow: `0 0 0 2px ${theme.tokens.crimson.border}`,
+          '& .MuiOutlinedInput-notchedOutline': {
+            borderColor: theme.tokens.crimson.text,
           },
         },
         '&.Mui-disabled': {

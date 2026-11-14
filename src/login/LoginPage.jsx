@@ -241,9 +241,17 @@ const LoginPage = () => {
               value={email}
               autoComplete="username"
               autoFocus={!email}
+              slotProps={{
+                htmlInput: {
+                  inputMode: 'email',
+                  autoCapitalize: 'none',
+                  autoCorrect: 'off',
+                  spellCheck: false,
+                },
+              }}
               onChange={(e) => setEmail(e.target.value)}
               onInput={(e) => setEmail(e.target.value)}
-              helperText={failed && 'Invalid username or password'}
+              helperText={failed && t('loginFailed')}
             />
             <PasswordField
               required
@@ -267,6 +275,7 @@ const LoginPage = () => {
                 type="number"
                 autoComplete="one-time-code"
                 onChange={(e) => setCode(e.target.value)}
+                slotProps={{ htmlInput: { inputMode: 'numeric' } }}
                 sx={{ '& .MuiInputBase-input': { fontVariantNumeric: 'tabular-nums' } }}
               />
             )}

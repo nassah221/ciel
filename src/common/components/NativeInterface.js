@@ -124,7 +124,11 @@ export const generateLoginToken = async () => {
     } catch {
       token = '';
     }
-    nativePostMessage(`login|${token}`);
+    // The wrapper saves whatever follows `login|` over the token in secure
+    // storage, so an empty token would erase a working one and the next
+    // handshake would 401 → `logout` → delete it for good. A bare `login` still
+    // registers for push, it just leaves the stored token untouched.
+    nativePostMessage(token ? `login|${token}` : 'login');
   }
 };
 
