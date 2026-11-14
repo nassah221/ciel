@@ -253,14 +253,14 @@ const PreferencesPage = () => {
     const nextUser = { ...user, attributes: { ...attributes, ...changes } };
     setAttributes(nextUser.attributes);
     dispatch(sessionActions.updateUser(nextUser));
-    const response = await fetchOrThrow(`/api/users/${user.id}`, {
+    const response = await fetchOrThrow(`api/users/${user.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(nextUser),
     });
     dispatch(sessionActions.updateUser(await response.json()));
     if (nextDevice) {
-      const deviceResponse = await fetchOrThrow(`/api/devices/${nextDevice.id}`, {
+      const deviceResponse = await fetchOrThrow(`api/devices/${nextDevice.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(nextDevice),
@@ -272,7 +272,7 @@ const PreferencesPage = () => {
 
   const generateToken = useCatch(async () => {
     const expiration = dayjs(tokenExpiration, 'YYYY-MM-DD').toISOString();
-    const response = await fetchOrThrow('/api/session/token', {
+    const response = await fetchOrThrow('api/session/token', {
       method: 'POST',
       body: new URLSearchParams(`expiration=${expiration}`),
     });

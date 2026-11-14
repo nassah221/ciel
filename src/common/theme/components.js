@@ -144,9 +144,9 @@ export default {
         },
         '&.Mui-focused': {
           backgroundColor: theme.tokens.surface.inputFocus,
-          boxShadow: `0 0 0 2px ${theme.tokens.focusRing}`,
           '& .MuiOutlinedInput-notchedOutline': {
-            borderColor: theme.tokens.hairlineStrong,
+            borderColor: theme.tokens.focusRing,
+            borderWidth: '2px',
           },
         },
         '&.Mui-error': {
@@ -155,9 +155,9 @@ export default {
           },
         },
         '&.Mui-error.Mui-focused': {
-          boxShadow: `0 0 0 2px ${theme.tokens.crimson.border}`,
           '& .MuiOutlinedInput-notchedOutline': {
             borderColor: theme.tokens.crimson.text,
+            borderWidth: '2px',
           },
         },
         '&.Mui-disabled': {

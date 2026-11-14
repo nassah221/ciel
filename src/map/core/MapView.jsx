@@ -78,7 +78,7 @@ const MapView = ({ children }) => {
   const mapStyles = useMapStyles();
   const activeMapStyles = useAttributePreference(
     'activeMapStyles',
-    'locationIqStreets,locationIqDark,openFreeMap',
+    'openFreeMap,locationIqStreets,locationIqDark',
   );
 
   // Dark map: when the app is in dark mode, use the dark counterpart of the
@@ -89,8 +89,7 @@ const MapView = ({ children }) => {
 
   // The user's explicit pick (null = follow the default for the current theme).
   const [explicitStyleId, setExplicitStyleId] = usePersistedState('selectedMapStyle', null);
-  const defaultStyleId = usePreference('map', 'googleRoad');
-
+  const defaultStyleId = usePreference('map', 'openFreeMap');
   const maxZoom = useAttributePreference('web.maxZoom');
 
   const styles = useMemo(() => {
@@ -115,7 +114,7 @@ const MapView = ({ children }) => {
 
   useAsyncTask(async () => {
     if (theme.direction === 'rtl') {
-      maplibregl.setRTLTextPlugin('/mapbox-gl-rtl-text.js');
+      maplibregl.setRTLTextPlugin(new URL('mapbox-gl-rtl-text.js', document.baseURI).href);
     }
   }, [theme.direction]);
 

@@ -978,7 +978,7 @@ const ReplayPage = () => {
     setPlaying(false);
     try {
       const query = new URLSearchParams({ deviceId: devId, from: queryFrom, to: queryTo });
-      const response = await fetchOrThrow(`/api/positions?${query.toString()}`);
+      const response = await fetchOrThrow(`api/positions?${query.toString()}`);
       const data = await response.json();
       setIndex(0);
       setPositions(Array.isArray(data) ? data : []);
@@ -1222,7 +1222,7 @@ const ReplayPage = () => {
 
   const handleDownload = () => {
     const query = new URLSearchParams({ deviceId: selectedDeviceId, from, to });
-    window.location.assign(`/api/positions/kml?${query.toString()}`);
+    window.location.assign(`api/positions/kml?${query.toString()}`);
   };
 
   // Whole-dock vertical swipe to expand/collapse Advanced Info Popup

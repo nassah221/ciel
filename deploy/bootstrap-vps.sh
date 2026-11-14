@@ -29,6 +29,7 @@ set +a
 SSH_HOST="${TRACCAR_SSH_HOST:?Set TRACCAR_SSH_HOST in .env}"
 SSH_KEY="${TRACCAR_SSH_KEY:-$HOME/.ssh/abs}"
 REMOTE_DIR="${TRACCAR_REMOTE_DIR:-/root/traccar}"
+TRACCAR_IMAGE="${TRACCAR_IMAGE:-traccar/traccar:6.17.0}"
 SSH_OPTS="-i $SSH_KEY -o BatchMode=yes"
 
 echo "==> 1. Preparing remote directories on $SSH_HOST:$REMOTE_DIR..."
@@ -57,8 +58,8 @@ echo "==> 4. Extracting stock web UI (if needed) and starting Traccar container.
 ssh $SSH_OPTS "$SSH_HOST" "
   chmod +x $REMOTE_DIR/toggle-web.sh /root/sinotrack-tee.py /root/tc-cmd.sh /root/traccar-analyze.py /root/traccar-history-retention.py
   if [ -z \"\$(ls -A $REMOTE_DIR/web-stock 2>/dev/null)\" ]; then
-    docker pull traccar/traccar:latest
-    cid=\$(docker create traccar/traccar:latest)
+    docker pull $TRACCAR_IMAGE
+    cid=\$(docker create $TRACCAR_IMAGE)
     docker cp \"\$cid:/opt/traccar/web/.\" $REMOTE_DIR/web-stock/
     docker rm \"\$cid\"
     rsync -a $REMOTE_DIR/web-stock/ $REMOTE_DIR/web/

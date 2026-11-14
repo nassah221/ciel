@@ -247,10 +247,10 @@ export const prefetchReportFast = async (deviceId, period, fromIso, toIso) => {
 
     try {
       const [tripsRes, dailyRes, stopsRes, eventsRes] = await Promise.all([
-        fetch(`/api/reports/trips?${qBase.toString()}`, { headers }).catch(() => null),
-        fetch(`/api/reports/summary?${qDaily.toString()}`, { headers }).catch(() => null),
-        fetch(`/api/reports/stops?${qBase.toString()}`, { headers }).catch(() => null),
-        fetch(`/api/reports/events?${qBase.toString()}`, { headers }).catch(() => null),
+        fetch(`api/reports/trips?${qBase.toString()}`, { headers }).catch(() => null),
+        fetch(`api/reports/summary?${qDaily.toString()}`, { headers }).catch(() => null),
+        fetch(`api/reports/stops?${qBase.toString()}`, { headers }).catch(() => null),
+        fetch(`api/reports/events?${qBase.toString()}`, { headers }).catch(() => null),
       ]);
 
       const [tripsData, dailyData, stopsData, eventsData] = await Promise.all([

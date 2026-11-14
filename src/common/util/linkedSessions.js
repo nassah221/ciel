@@ -123,7 +123,7 @@ export const isSessionRevoked = (user) => {
 };
 
 const saveUser = async (user) => {
-  const response = await fetchOrThrow(`/api/users/${user.id}`, {
+  const response = await fetchOrThrow(`api/users/${user.id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(user),

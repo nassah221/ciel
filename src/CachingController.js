@@ -16,7 +16,7 @@ const CachingController = () => {
   useAsyncTask(
     async ({ signal }) => {
       if (authenticated) {
-        const response = await fetchOrThrow('/api/geofences', { signal });
+        const response = await fetchOrThrow('api/geofences', { signal });
         dispatch(geofencesActions.refresh(await response.json()));
       }
     },
@@ -32,10 +32,10 @@ const CachingController = () => {
       });
       if (signal?.aborted) return;
       const [groupsRes, driversRes, maintRes, calRes] = await Promise.all([
-        fetch('/api/groups', { signal }).catch(() => null),
-        fetch('/api/drivers', { signal }).catch(() => null),
-        fetch('/api/maintenance', { signal }).catch(() => null),
-        fetch('/api/calendars', { signal }).catch(() => null),
+        fetch('api/groups', { signal }).catch(() => null),
+        fetch('api/drivers', { signal }).catch(() => null),
+        fetch('api/maintenance', { signal }).catch(() => null),
+        fetch('api/calendars', { signal }).catch(() => null),
       ]);
       if (groupsRes?.ok) dispatch(groupsActions.refresh(await groupsRes.json()));
       if (driversRes?.ok) dispatch(driversActions.refresh(await driversRes.json()));

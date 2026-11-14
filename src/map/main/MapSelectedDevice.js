@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
+import useFeatures from '../../common/util/useFeatures';
 import dimensions from '../../common/theme/dimensions';
 import { map } from '../core/MapView';
 import { usePrevious } from '../../reactHelper';
@@ -8,6 +9,7 @@ import { toMapCoordinates } from '../core/mapUtil';
 import { followZoom, MAP_ZOOM_CONTEXT } from '../core/mapZoom';
 
 const MapSelectedDevice = () => {
+  const features = useFeatures();
   const currentTime = useSelector((state) => state.devices.selectTime);
   const currentId = useSelector((state) => state.devices.selectedId);
   const previousTime = usePrevious(currentTime);
@@ -39,7 +41,7 @@ const MapSelectedDevice = () => {
       map.easeTo({
         center: toMapCoordinates(position.longitude, position.latitude),
         zoom: Math.max(followZoom(map.getZoom()), followFloor),
-        offset: [0, -dimensions.popupMapOffset / 2],
+        offset: [0, features.disableStatusCard ? 0 : -dimensions.popupMapOffset / 2],
       });
     }
   }, [
@@ -52,6 +54,7 @@ const MapSelectedDevice = () => {
     previousPosition,
     selectZoom,
     followFloor,
+    features.disableStatusCard,
   ]);
 
   return null;

@@ -69,7 +69,7 @@ const ServerPage = () => {
 
   const handleFileChange = useCatch(async (newFile) => {
     if (newFile) {
-      await fetchOrThrow(`/api/server/file/${newFile.name}`, {
+      await fetchOrThrow(`api/server/file/${newFile.name}`, {
         method: 'POST',
         body: newFile,
       });
@@ -77,7 +77,7 @@ const ServerPage = () => {
   });
 
   const handleSave = useCatch(async () => {
-    const response = await fetchOrThrow('/api/server', {
+    const response = await fetchOrThrow('api/server', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(item),
@@ -110,7 +110,7 @@ const ServerPage = () => {
                   <InputLabel>{t('mapDefault')}</InputLabel>
                   <Select
                     label={t('mapDefault')}
-                    value={item.map || 'locationIqStreets'}
+                    value={item.map || 'openFreeMap'}
                     onChange={(e) => setItem({ ...item, map: e.target.value })}
                   >
                     {mapStyles
@@ -209,7 +209,7 @@ const ServerPage = () => {
                       attributes: { ...item.attributes, timezone: e.target.value },
                     })
                   }
-                  endpoint="/api/server/timezones"
+                  endpoint="api/server/timezones"
                   keyGetter={(it) => it}
                   titleGetter={(it) => it}
                   label={t('sharedTimezone')}

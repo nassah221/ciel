@@ -515,7 +515,7 @@ const SinotrackCommandPanel = ({
       const data = String(raw || '').trim();
       if (!data || activeDeviceId == null) return false;
       try {
-        const response = await fetchOrThrow('/api/commands/send', {
+        const response = await fetchOrThrow('api/commands/send', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -548,9 +548,9 @@ const SinotrackCommandPanel = ({
   const loadNotifications = useCallback(async () => {
     try {
       const [allRes, devRes] = await Promise.all([
-        fetchOrThrow('/api/notifications'),
+        fetchOrThrow('api/notifications'),
         activeDeviceId != null
-          ? fetch(`/api/notifications?deviceId=${activeDeviceId}`, {
+          ? fetch(`api/notifications?deviceId=${activeDeviceId}`, {
               headers: { Accept: 'application/json' },
             }).catch(() => null)
           : Promise.resolve(null),
@@ -619,7 +619,7 @@ const SinotrackCommandPanel = ({
       let rule = findRule(item);
       if (nextOn) {
         if (!rule) {
-          const res = await fetchOrThrow('/api/notifications', {
+          const res = await fetchOrThrow('api/notifications', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -632,7 +632,7 @@ const SinotrackCommandPanel = ({
           rule = await res.json();
         }
         if (rule?.id) {
-          await fetch('/api/permissions', {
+          await fetch('api/permissions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -647,13 +647,13 @@ const SinotrackCommandPanel = ({
         }
       } else if (rule) {
         if (rule.always) {
-          await fetchOrThrow(`/api/notifications/${rule.id}`, {
+          await fetchOrThrow(`api/notifications/${rule.id}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ ...rule, always: false }),
           }).catch(() => {});
         }
-        await fetchOrThrow('/api/permissions', {
+        await fetchOrThrow('api/permissions', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -693,7 +693,7 @@ const SinotrackCommandPanel = ({
       Promise.all(
         ['traccar', 'web'].map(async (notificator) => {
           try {
-            await fetchOrThrow(`/api/notifications/test/${notificator}`, { method: 'POST' });
+            await fetchOrThrow(`api/notifications/test/${notificator}`, { method: 'POST' });
             return true;
           } catch {
             return false;
@@ -702,7 +702,7 @@ const SinotrackCommandPanel = ({
       ),
     ]);
     window.setTimeout(() => {
-      fetch('/api/notifications/test/traccar', { method: 'POST' }).catch(() => {});
+      fetch('api/notifications/test/traccar', { method: 'POST' }).catch(() => {});
       triggerOsNotification(title, `${body} (background check)`, `test-push-bg-${Date.now()}`);
     }, 3500);
     const okCount = results.filter(Boolean).length;
@@ -740,7 +740,7 @@ const SinotrackCommandPanel = ({
     };
     dispatch(devicesActions.update([updatedDevice]));
     try {
-      const response = await fetchOrThrow(`/api/devices/${activeDeviceId}`, {
+      const response = await fetchOrThrow(`api/devices/${activeDeviceId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updatedDevice),
@@ -766,7 +766,7 @@ const SinotrackCommandPanel = ({
     try {
       let rule = findRule({ type: 'deviceOverspeed' });
       if (!rule) {
-        const res = await fetchOrThrow('/api/notifications', {
+        const res = await fetchOrThrow('api/notifications', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -779,7 +779,7 @@ const SinotrackCommandPanel = ({
         rule = await res.json();
       }
       if (rule?.id && activeDeviceId != null) {
-        await fetch('/api/permissions', {
+        await fetch('api/permissions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -810,7 +810,7 @@ const SinotrackCommandPanel = ({
           speedLimit: value > 0 ? value / KNOTS_PER_KMH : null,
         },
       };
-      const response = await fetchOrThrow(`/api/devices/${activeDeviceId}`, {
+      const response = await fetchOrThrow(`api/devices/${activeDeviceId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updated),
@@ -841,7 +841,7 @@ const SinotrackCommandPanel = ({
       const fromIso = new Date(Date.now() - 14 * 86400000).toISOString();
       const toIso = new Date().toISOString();
       const res = await fetch(
-        `/api/reports/events?deviceId=${activeDeviceId}&from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`,
+        `api/reports/events?deviceId=${activeDeviceId}&from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`,
         { headers: { Accept: 'application/json' } },
       );
       if (!res.ok) return false;

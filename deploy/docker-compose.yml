@@ -1,6 +1,7 @@
 services:
   traccar:
-    image: traccar/traccar:latest
+    # Pinned for release parity with traccar-web 6.17.0; never :latest.
+    image: traccar/traccar:6.17.0
     container_name: traccar
     restart: unless-stopped
     ports:

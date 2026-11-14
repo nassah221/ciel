@@ -60,7 +60,7 @@ const MainMap = ({ filteredPositions, selectedPosition, onEventsClick }) => {
         )}
       </MapView>
       <MapScale />
-      {desktop && (
+      {desktop && !features.disableDeviceList && (
         <MapPadding
           start={
             parseInt(theme.dimensions.drawerWidthDesktop, 10) + parseInt(theme.spacing(1.5), 10)

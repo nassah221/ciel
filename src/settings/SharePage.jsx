@@ -48,12 +48,12 @@ const SharePage = () => {
 
   const handleShare = useCatchCallback(async () => {
     const expirationTime = dayjs(expiration).toISOString();
-    const response = await fetchOrThrow(`/api/share/${type}`, {
+    const response = await fetchOrThrow(`api/share/${type}`, {
       method: 'POST',
       body: new URLSearchParams(`${type}Id=${id}&expiration=${expirationTime}`),
     });
     const token = await response.text();
-    setLink(`${window.location.origin}?token=${token}`);
+    setLink(`${document.baseURI}?token=${token}`);
   }, [id, expiration, type, setLink]);
 
   return (
