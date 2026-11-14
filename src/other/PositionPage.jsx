@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import {
   Typography,
@@ -26,6 +26,8 @@ import ExploreRoundedIcon from '@mui/icons-material/ExploreRounded';
 import CellTowerRoundedIcon from '@mui/icons-material/CellTowerRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
+import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAsyncTask } from '../reactHelper';
 import { useTranslation } from '../common/components/LocalizationProvider';
@@ -56,15 +58,16 @@ const useStyles = makeStyles()((theme) => {
       gap: theme.spacing(1),
       fontSize: '0.68rem',
       fontWeight: 600,
-      color: theme.palette.text.secondary,
+      color: theme.tokens.text.secondary,
       marginTop: theme.spacing(2),
       marginBottom: theme.spacing(1),
       paddingLeft: theme.spacing(0.5),
     },
     card: {
-      borderRadius: 16,
+      borderRadius: '16px',
       backgroundColor: theme.tokens.surface.deck,
-      border: `1px solid ${theme.tokens.hairline}`,
+      border: 'none',
+      boxShadow: theme.tokens.shadow.card,
       overflow: 'hidden',
     },
     row: {
@@ -72,7 +75,7 @@ const useStyles = makeStyles()((theme) => {
       justifyContent: 'space-between',
       alignItems: 'center',
       padding: theme.spacing(1.5, 2),
-      borderBottom: `1px solid ${theme.tokens.hairline}`,
+      borderBottom: `${theme.tokens.lineWidth} solid ${theme.tokens.hairline}`,
       gap: theme.spacing(1.5),
       '&:last-child': {
         borderBottom: 'none',
@@ -80,7 +83,7 @@ const useStyles = makeStyles()((theme) => {
     },
     label: {
       fontSize: '0.82rem',
-      color: theme.palette.text.secondary,
+      color: theme.tokens.text.secondary,
       minWidth: 0,
     },
     value: {
@@ -123,10 +126,15 @@ const getCompassCardinal = (course) => {
 
 const InfoRow = ({ label, value, color }) => {
   const { classes } = useStyles();
+  const tok = useTheme().tokens;
   return (
     <div className={classes.row}>
       <span className={classes.label}>{label}</span>
-      <Typography component="span" className={classes.value} color={color || 'text.primary'}>
+      <Typography
+        component="span"
+        className={classes.value}
+        sx={{ color: color || tok.text.primary }}
+      >
         {value}
       </Typography>
     </div>
@@ -145,6 +153,10 @@ const PositionPage = () => {
   const { id } = useParams();
   const [item, setItem] = useState();
   const [showRaw, setShowRaw] = useState(false);
+  const [copiedCoordinates, setCopiedCoordinates] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(copyTimerRef.current), []);
 
   useAsyncTask(
     async ({ signal }) => {
@@ -191,6 +203,21 @@ const PositionPage = () => {
     attrs.io1 && attrs.io2 ? `${attrs.io1}-${String(attrs.io2).padStart(2, '0')}` : null;
   const carrierName = mccMnc ? CARRIERS[mccMnc] || mccMnc : null;
 
+  // Shneiderman Rule 3: the glyph flips on the press, before the write resolves.
+  // A rejected clipboard reverts immediately — no toast, no busy spinner.
+  const copyCoordinates = async () => {
+    if (!item) return;
+    const text = `${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}`;
+    setCopiedCoordinates(true);
+    clearTimeout(copyTimerRef.current);
+    try {
+      await navigator.clipboard.writeText(text);
+      copyTimerRef.current = setTimeout(() => setCopiedCoordinates(false), 1200);
+    } catch {
+      setCopiedCoordinates(false);
+    }
+  };
+
   const stateBadge = isFuelCut
     ? { label: 'Immobilized', fg: theme.tokens.crimson.text, bg: theme.tokens.crimson.soft }
     : isMoving
@@ -203,7 +230,7 @@ const PositionPage = () => {
         position="sticky"
         color="inherit"
         elevation={0}
-        sx={{ borderBottom: 1, borderColor: 'divider' }}
+        sx={{ borderBottom: `${theme.tokens.lineWidth} solid ${theme.tokens.hairline}` }}
       >
         <Toolbar sx={{ justifyContent: 'space-between' }}>
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
@@ -222,9 +249,10 @@ const PositionPage = () => {
                 gap: theme.spacing(1),
                 px: 1.5,
                 py: 0.5,
-                borderRadius: 999,
+                borderRadius: '999px',
                 backgroundColor: stateBadge.bg,
                 color: stateBadge.fg,
+                boxShadow: theme.tokens.shadow.badge,
                 fontSize: '0.74rem',
                 fontWeight: 700,
                 fontVariantNumeric: 'tabular-nums',
@@ -241,7 +269,9 @@ const PositionPage = () => {
           <Container maxWidth="sm">
             <Paper elevation={0} className={classes.card} sx={{ p: 1.75 }}>
               <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, mb: 1 }}>
-                <PlaceRoundedIcon sx={{ fontSize: 20, color: 'primary.main', mt: 0.25 }} />
+                <PlaceRoundedIcon
+                  sx={{ fontSize: 20, color: theme.tokens.accent.text, mt: 0.25 }}
+                />
                 <Box>
                   <Typography
                     variant="subtitle2"
@@ -249,15 +279,64 @@ const PositionPage = () => {
                   >
                     {item.address || 'Location fix'}
                   </Typography>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    display="block"
-                    sx={{ fontVariantNumeric: 'tabular-nums' }}
-                  >
-                    {item.latitude.toFixed(5)}° N, {item.longitude.toFixed(5)}° E ·{' '}
-                    {formatTime(item.fixTime, 'time')} · {formatAgeShort(item.fixTime)}
-                  </Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: theme.tokens.text.secondary,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {item.latitude.toFixed(5)}° N, {item.longitude.toFixed(5)}° E ·{' '}
+                      {formatTime(item.fixTime, 'time')} · {formatAgeShort(item.fixTime)}
+                    </Typography>
+                    <Box
+                      component="button"
+                      type="button"
+                      aria-label={copiedCoordinates ? 'Coordinates copied' : 'Copy coordinates'}
+                      title={copiedCoordinates ? 'Coordinates copied' : 'Copy coordinates'}
+                      onClick={copyCoordinates}
+                      sx={{
+                        position: 'relative',
+                        appearance: 'none',
+                        flexShrink: 0,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: 28,
+                        height: 28,
+                        p: 0,
+                        cursor: 'pointer',
+                        border: 'none',
+                        borderRadius: '8px',
+                        backgroundColor: theme.tokens.control.fill,
+                        boxShadow: theme.tokens.shadow.button,
+                        color: copiedCoordinates
+                          ? theme.tokens.emerald.text
+                          : theme.tokens.text.secondary,
+                        transition: `color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+                        '@media (hover: hover)': {
+                          '&:hover': { backgroundColor: theme.tokens.control.fillHover },
+                        },
+                        '&:active': { transform: theme.tokens.press.icon },
+                        '&::after': {
+                          content: '""',
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          height: 44,
+                        },
+                      }}
+                    >
+                      {copiedCoordinates ? (
+                        <CheckRoundedIcon sx={{ fontSize: 16 }} />
+                      ) : (
+                        <ContentCopyRoundedIcon sx={{ fontSize: 16 }} />
+                      )}
+                    </Box>
+                  </Box>
                 </Box>
               </Box>
               <Box sx={{ pl: 4 }}>
@@ -280,7 +359,7 @@ const PositionPage = () => {
             </Paper>
 
             <Box className={classes.sectionHeader}>
-              <BoltRoundedIcon sx={{ fontSize: 17, color: 'text.secondary' }} />
+              <BoltRoundedIcon sx={{ fontSize: 17, color: theme.tokens.text.secondary }} />
               <span>Power</span>
             </Box>
             <Paper elevation={0} className={classes.card}>
@@ -294,7 +373,11 @@ const PositionPage = () => {
                     : '—'
                 }
                 color={
-                  voltage == null ? undefined : voltage < 12.0 ? 'warning.main' : 'success.main'
+                  voltage == null
+                    ? undefined
+                    : voltage < 12.0
+                      ? theme.tokens.amber.text
+                      : theme.tokens.emerald.text
                 }
               />
               <InfoRow
@@ -306,12 +389,12 @@ const PositionPage = () => {
               <InfoRow
                 label="Fuel Relay"
                 value={`${isFuelCut ? 'Fuel Cut' : 'Normal'}${batt != null ? ` · ${batt} %` : ''}`}
-                color={isFuelCut ? 'error.main' : 'success.main'}
+                color={isFuelCut ? theme.tokens.crimson.text : theme.tokens.emerald.text}
               />
             </Paper>
 
             <Box className={classes.sectionHeader}>
-              <ExploreRoundedIcon sx={{ fontSize: 17, color: 'text.secondary' }} />
+              <ExploreRoundedIcon sx={{ fontSize: 17, color: theme.tokens.text.secondary }} />
               <span>Location</span>
             </Box>
             <Paper elevation={0} className={classes.card}>
@@ -333,7 +416,11 @@ const PositionPage = () => {
                 value={`${item.valid ? 'Valid Fix' : 'Last Known'}${
                   sat != null ? ` · ${sat} sat` : ''
                 }`}
-                color={item.valid && (sat == null || sat > 3) ? 'success.main' : 'warning.main'}
+                color={
+                  item.valid && (sat == null || sat > 3)
+                    ? theme.tokens.emerald.text
+                    : theme.tokens.amber.text
+                }
               />
               <InfoRow
                 label="Odometer"
@@ -342,7 +429,7 @@ const PositionPage = () => {
             </Paper>
 
             <Box className={classes.sectionHeader}>
-              <CellTowerRoundedIcon sx={{ fontSize: 17, color: 'text.secondary' }} />
+              <CellTowerRoundedIcon sx={{ fontSize: 17, color: theme.tokens.text.secondary }} />
               <span>Cellular</span>
             </Box>
             <Paper elevation={0} className={classes.card}>
@@ -363,7 +450,7 @@ const PositionPage = () => {
                 size="small"
                 onClick={() => setShowRaw((prev) => !prev)}
                 endIcon={showRaw ? <ExpandLessRoundedIcon /> : <ExpandMoreRoundedIcon />}
-                sx={{ textTransform: 'none', fontWeight: 600, color: 'text.secondary' }}
+                sx={{ textTransform: 'none', fontWeight: 600, color: theme.tokens.text.secondary }}
               >
                 {showRaw ? 'Hide Raw Attributes' : 'Raw Attributes'}
               </Button>

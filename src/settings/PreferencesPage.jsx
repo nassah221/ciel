@@ -97,7 +97,7 @@ const DIRECTION_OPTIONS = [
   { id: 'all', label: 'Always' },
 ];
 const Subtitle = ({ children }) => (
-  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.3 }}>
+  <Typography variant="caption" sx={{ display: 'block', lineHeight: 1.3, color: 'text.secondary' }}>
     {children}
   </Typography>
 );
@@ -142,12 +142,15 @@ const Pill = ({ selected, onClick, children, sx }) => {
         px: 1.5,
         py: 0.5,
         borderRadius: '999px',
-        border: `1px solid ${selected ? tokens.accent.border : 'transparent'}`,
-        backgroundColor: selected ? tokens.accent.soft : tokens.surface.well,
+        border: 'none',
+        backgroundColor: selected ? tokens.accent.soft : tokens.control.fill,
         color: selected ? tokens.accent.text : tokens.text.secondary,
-        transition:
-          'background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1)',
-        '&:active': { transform: 'scale(0.97)' },
+        boxShadow: selected ? tokens.shadow.badge : tokens.shadow.button,
+        transition: `background-color ${tokens.motion.duration.fast}ms ${tokens.motion.easing}, color ${tokens.motion.duration.fast}ms ${tokens.motion.easing}, box-shadow ${tokens.motion.duration.fast}ms ${tokens.motion.easing}, transform ${tokens.motion.duration.fast}ms ${tokens.motion.easing}`,
+        '@media (hover: hover)': {
+          backgroundColor: selected ? tokens.accent.softHover : tokens.control.fillHover,
+        },
+        '&:active': { transform: tokens.press.button },
         ...sx,
       }}
     >
@@ -312,8 +315,9 @@ const PreferencesPage = () => {
             gap: 12,
             padding: '14px',
             borderRadius: '16px',
-            border: `1px solid ${tok.hairline}`,
+            border: 'none',
             backgroundColor: tok.surface.deck,
+            boxShadow: tok.shadow.card,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
@@ -333,9 +337,10 @@ const PreferencesPage = () => {
                 whiteSpace: 'nowrap',
                 backgroundColor: tok.emerald.soft,
                 color: tok.emerald.text,
-                border: `1px solid ${tok.emerald.border}`,
+                border: 'none',
+                boxShadow: tok.shadow.badge,
                 opacity: saved ? 1 : 0,
-                transition: 'opacity 200ms ease',
+                transition: `opacity ${tok.motion.duration.swap}ms ${tok.motion.easing}`,
               }}
             >
               {t('sharedSaved')}
@@ -354,12 +359,15 @@ const PreferencesPage = () => {
                 fontSize: '0.8rem',
                 fontWeight: 700,
                 borderRadius: '999px',
-                backgroundColor: tok.surface.well,
-                color: 'text.primary',
-                border: `1px solid ${tok.hairlineStrong}`,
+                backgroundColor: tok.control.fill,
+                color: tok.text.primary,
+                border: 'none',
+                boxShadow: tok.shadow.button,
+                transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                 '@media (hover: hover)': {
-                  '&:hover': { backgroundColor: tok.surface.hover },
+                  '&:hover': { backgroundColor: tok.control.fillHover },
                 },
+                '&:active': { transform: tok.press.button },
                 '&::after': { content: '""', position: 'absolute', inset: '-4px 0' },
               }}
               onClick={async () => {
@@ -489,12 +497,16 @@ const PreferencesPage = () => {
                           px: 1,
                           minHeight: 80,
                           borderRadius: '12px',
-                          border: selected
-                            ? `1.5px solid ${tok.accent.border}`
-                            : `1px solid ${tok.hairline}`,
-                          backgroundColor: selected ? tok.accent.soft : tok.surface.subtle,
-                          transition:
-                            'background-color 150ms ease, border-color 150ms ease, color 150ms ease',
+                          border: 'none',
+                          backgroundColor: selected ? tok.accent.soft : tok.control.fill,
+                          boxShadow: selected ? tok.shadow.badge : tok.shadow.button,
+                          transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                          '@media (hover: hover)': {
+                            backgroundColor: selected
+                              ? tok.accent.softHover
+                              : tok.control.fillHover,
+                          },
+                          '&:active': { transform: tok.press.button },
                         }}
                       >
                         <MedallionPreview iconKey={option.id} fill={activeFill} />
@@ -556,7 +568,8 @@ const PreferencesPage = () => {
                           boxShadow: selected
                             ? `0 0 0 2.5px ${tok.accent.solid}, ${tok.shadow.deck}`
                             : `0 0 0 1px ${tok.hairlineStrong}`,
-                          transition: 'box-shadow 150ms ease',
+                          transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                          '&:active': { transform: tok.press.icon },
                           '&::after': {
                             content: '""',
                             position: 'absolute',

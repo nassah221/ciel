@@ -33,9 +33,6 @@ import { messagesActions } from '../../store';
 import { useTranslation } from './LocalizationProvider';
 import { snackBarDurationShortMs } from '../util/duration';
 
-// One easing curve app-wide (docs/ui-design-system.md §2).
-const MOTION_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
-
 const toneFor = (tok, severity) => {
   switch (severity) {
     case 'error':
@@ -91,16 +88,26 @@ const renderToastIcon = (severity, message) => {
   return <InfoRounded sx={sx} />;
 };
 
-const CloseAction = ({ onClose }) => (
-  <IconButton
-    size="small"
-    aria-label="Dismiss"
-    onClick={onClose}
-    sx={{ width: 28, height: 28, borderRadius: '8px', color: 'text.secondary', flexShrink: 0 }}
-  >
-    <CloseRounded sx={{ fontSize: 16 }} />
-  </IconButton>
-);
+const CloseAction = ({ onClose }) => {
+  const tok = useTheme().tokens;
+  return (
+    <IconButton
+      size="small"
+      aria-label="Dismiss"
+      onClick={onClose}
+      sx={{
+        width: 28,
+        height: 28,
+        borderRadius: '8px',
+        color: tok.text.secondary,
+        flexShrink: 0,
+        '&:active': { transform: tok.press.icon },
+      }}
+    >
+      <CloseRounded sx={{ fontSize: 16 }} />
+    </IconButton>
+  );
+};
 
 const MessageHandler = () => {
   const theme = useTheme();
@@ -160,8 +167,8 @@ const MessageHandler = () => {
           anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
           slotProps={{
             transition: {
-              timeout: 220,
-              easing: MOTION_EASING,
+              timeout: tok.motion.duration.modal,
+              easing: tok.motion.easing,
             },
           }}
           sx={{
@@ -177,8 +184,8 @@ const MessageHandler = () => {
             sx={{
               borderRadius: '16px',
               backgroundColor: tok.surface.deck,
-              border: `1px solid ${tok.hairline}`,
-              boxShadow: tok.elevation.card,
+              border: 'none',
+              boxShadow: tok.shadow.modal,
               p: '12px 14px',
               display: 'flex',
               alignItems: 'center',
@@ -223,6 +230,8 @@ const MessageHandler = () => {
                       borderRadius: '6px',
                       backgroundColor: tone.soft,
                       color: tone.text,
+                      border: 'none',
+                      boxShadow: tok.shadow.badge,
                       fontSize: '0.66rem',
                       fontWeight: 800,
                       lineHeight: 1.3,
@@ -271,8 +280,8 @@ const MessageHandler = () => {
           anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
           slotProps={{
             transition: {
-              timeout: 200,
-              easing: MOTION_EASING,
+              timeout: tok.motion.duration.swap,
+              easing: tok.motion.easing,
             },
           }}
         >
@@ -281,8 +290,8 @@ const MessageHandler = () => {
             sx={{
               borderRadius: '12px',
               backgroundColor: tok.surface.deck,
-              border: `1px solid ${tok.hairline}`,
-              boxShadow: tok.elevation.card,
+              border: 'none',
+              boxShadow: tok.shadow.card,
               p: '6px 10px 6px 6px',
               display: 'flex',
               alignItems: 'center',

@@ -19,11 +19,9 @@ import { prefetchReportFast } from '../common/util/reportCache';
 
 const MainMap = lazy(() => import('./MainMap'));
 
-// One easing curve app-wide (see docs/ui-design-system.md §2).
-const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
-
 const useStyles = makeStyles()((theme, { devicesOpen }) => {
   const tok = theme.tokens;
+  const EASE = tok.motion.easing;
   return {
     root: {
       height: '100%',
@@ -43,10 +41,12 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
             zIndex: 3,
             borderRadius: 16,
             overflow: 'hidden',
-            border: `1px solid ${tok.hairline}`,
+            border: 'none',
+            // `shadow.deck` already carries the crisp ring — a CSS border here
+            // would stack a second edge on top of it.
             boxShadow: tok.shadow.deck,
             backgroundColor: tok.surface.deck,
-            transition: `background-color 260ms ${EASE}, border-color 260ms ${EASE}`,
+            transition: `background-color ${tok.motion.duration.slow}ms ${EASE}`,
           }
         : {
             position: 'fixed',
@@ -71,10 +71,10 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       isolation: 'isolate',
       backgroundColor: 'transparent',
       [theme.breakpoints.up('md')]: devicesOpen
-        ? { borderBottom: `1px solid ${theme.palette.divider}` }
+        ? { borderBottom: `${tok.lineWidth} solid ${tok.hairline}` }
         : { border: 'none', boxShadow: 'none' },
       [theme.breakpoints.down('md')]: devicesOpen
-        ? { borderBottom: `1px solid ${theme.palette.divider}` }
+        ? { borderBottom: `${tok.lineWidth} solid ${tok.hairline}` }
         : {
             position: 'fixed',
             top: theme.spacing(0.5),
@@ -92,7 +92,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       inset: 0,
       zIndex: -1,
       pointerEvents: 'none',
-      backgroundColor: theme.palette.background.paper,
+      backgroundColor: tok.surface.deck,
       opacity: devicesOpen ? 1 : 0,
       transition: `opacity 240ms ${EASE}`,
     },
@@ -288,10 +288,13 @@ const MainPage = () => {
                 width: 46,
                 height: 46,
                 borderRadius: '12px',
-                bgcolor: theme.tokens.surface.deck,
-                border: `1px solid ${theme.tokens.hairline}`,
-                boxShadow: theme.tokens.shadow.deck,
-                color: 'text.primary',
+                backgroundColor: theme.tokens.surface.deck,
+                '--omp-btn-rest-bg': theme.tokens.surface.deck,
+                border: 'none',
+                boxShadow: theme.tokens.shadow.card,
+                color: theme.tokens.text.primary,
+                transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+                '&:active': { transform: theme.tokens.press.icon },
               }}
             >
               <PlaceRoundedIcon sx={{ fontSize: 20 }} />

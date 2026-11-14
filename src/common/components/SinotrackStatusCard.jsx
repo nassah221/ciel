@@ -185,10 +185,10 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
   const hairline = t.hairline;
   // One easing curve + one duration set for the whole card (docs §2).
   const motion = {
-    easing: t.motion?.easing || 'cubic-bezier(0.22, 1, 0.36, 1)',
-    fast: t.motion?.duration?.fast || 150,
-    base: t.motion?.duration?.base || 220,
-    slow: t.motion?.duration?.slow || 280,
+    easing: t.motion.easing,
+    fast: t.motion.duration.fast,
+    base: t.motion.duration.base,
+    slow: t.motion.duration.slow,
   };
   return {
     root: {
@@ -223,8 +223,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
         width: 'clamp(368px, 32vw, 424px)',
         maxWidth: '94vw',
         borderRadius: 16,
-        border: `1px solid ${t.hairlineStrong}`,
-        boxShadow: t.shadow.sheet,
+        border: 'none',
+        boxShadow: t.shadow.modal,
       },
       [theme.breakpoints.down('md')]: {
         width: '100%',
@@ -232,8 +232,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
         borderTopRightRadius: 16,
         borderBottomLeftRadius: 0,
         borderBottomRightRadius: 0,
-        borderTop: `1px solid ${t.hairlineStrong}`,
-        boxShadow: t.shadow.sheet,
+        border: 'none',
+        boxShadow: t.shadow.upwardSheet,
       },
     },
     sheetHandleWrap: {
@@ -244,9 +244,15 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     },
     sheetHandle: {
       width: 36,
-      height: 4,
+      height: 5,
       borderRadius: 999,
       backgroundColor: t.surface.handle,
+      boxShadow: t.shadow.control,
+      cursor: 'grab',
+      '&:active': {
+        cursor: 'grabbing',
+        transform: t.press.icon,
+      },
     },
     floatingCenterFab: {
       pointerEvents: 'auto',
@@ -268,17 +274,17 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       },
       backgroundColor: t.surface.glass,
       '--omp-btn-rest-bg': t.surface.glass,
-      border: `1px solid ${t.hairlineStrong}`,
-      boxShadow: t.shadow.deck,
+      border: 'none',
+      boxShadow: t.shadow.card,
       backdropFilter: 'blur(10px)',
-      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, border-color ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
           backgroundColor: t.surface.hover,
         },
       },
       '&:active': {
-        transform: 'scale(0.95)',
+        transform: t.press.icon,
       },
     },
     media: {
@@ -308,18 +314,19 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
         width: 'max(100%, 44px)',
         height: 'max(100%, 44px)',
       },
-      border: `1px solid ${t.hairline}`,
+      border: 'none',
       backgroundColor: t.surface.glass,
       // keep resting fill on touch hover so the chip never goes see-through
       '--omp-btn-rest-bg': t.surface.glass,
-      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, border-color ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
+      boxShadow: t.shadow.button,
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
           backgroundColor: t.surface.hover,
         },
       },
       '&:active': {
-        transform: 'scale(0.95)',
+        transform: t.press.icon,
       },
     },
     addressRow: {
@@ -340,7 +347,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       fontSize: 'clamp(0.68rem, 3.4cqi, 0.88rem)',
       lineHeight: 1.3,
       fontWeight: 600,
-      color: theme.palette.text.primary,
+      color: t.text.primary,
       overflow: 'hidden',
       textOverflow: 'ellipsis',
       whiteSpace: 'nowrap',
@@ -379,7 +386,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       lineHeight: 1.3,
     },
     stateDetailLabel: {
-      color: theme.palette.text.secondary,
+      color: t.text.secondary,
       fontWeight: 600,
       display: 'inline-flex',
       alignItems: 'center',
@@ -387,7 +394,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       flexShrink: 0,
     },
     stateDetailValue: {
-      color: theme.palette.text.primary,
+      color: t.text.primary,
       fontWeight: 700,
       fontVariantNumeric: 'tabular-nums',
       textAlign: 'right',
@@ -398,6 +405,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     instrumentWell: {
       borderRadius: 8,
       backgroundColor: t.surface.well,
+      border: 'none',
+      boxShadow: 'none',
       overflow: 'hidden',
     },
     instrumentGrid: {
@@ -411,7 +420,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       willChange: 'height, opacity',
     },
     extraGridWrap: {
-      borderTop: `1px solid ${t.hairline}`,
+      borderTop: `${t.lineWidth} solid ${t.hairline}`,
       maxHeight: '34vh',
       overflowY: 'auto',
     },
@@ -425,15 +434,15 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       position: 'relative',
     },
     cellBorderRight: {
-      borderRight: `1px solid ${hairline}`,
+      borderRight: `${t.lineWidth} solid ${hairline}`,
     },
     cellBorderTop: {
-      borderTop: `1px solid ${hairline}`,
+      borderTop: `${t.lineWidth} solid ${hairline}`,
     },
     metricLabel: {
       fontSize: 'clamp(0.66rem, 2.8cqi, 0.74rem)',
       fontWeight: 600,
-      color: theme.palette.text.secondary,
+      color: t.text.secondary,
       letterSpacing: '0.01em',
       lineHeight: 1.15,
       marginBottom: 'clamp(1px, 0.4cqi, 3px)',
@@ -455,7 +464,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       fontVariantNumeric: 'tabular-nums',
       letterSpacing: '-0.025em',
       lineHeight: 1.1,
-      color: theme.palette.text.primary,
+      color: t.text.primary,
       whiteSpace: 'nowrap',
       overflow: 'hidden',
       textOverflow: 'ellipsis',
@@ -465,7 +474,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       fontFamily: theme.typography.fontFamily,
       fontSize: 'clamp(0.69rem, 2.9cqi, 0.8rem)',
       fontWeight: 600,
-      color: theme.palette.text.secondary,
+      color: t.text.secondary,
       // The literal space before the unit span is the whole gap (Law 8).
       marginLeft: 0,
       letterSpacing: 0,
@@ -484,15 +493,16 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       lineHeight: 1,
       whiteSpace: 'nowrap',
       flexShrink: 0,
-      border: `1px solid ${hairline}`,
+      border: 'none',
+      boxShadow: t.shadow.badge,
       backgroundColor: t.surface.subtle,
-      color: theme.palette.text.primary,
+      color: t.text.primary,
     },
     cellSubLabel: {
       marginTop: 'clamp(4px, 1.5cqi, 7px)',
       fontSize: 'clamp(0.69rem, 2.65cqi, 0.72rem)',
       fontWeight: 500,
-      color: theme.palette.text.secondary,
+      color: t.text.secondary,
       opacity: 0.86,
       fontVariantNumeric: 'tabular-nums',
       lineHeight: 1.35,
@@ -508,7 +518,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     },
     tonalActionBtn: {
       appearance: 'none',
-      border: `1px solid ${t.hairlineStrong}`,
+      border: 'none',
       outline: 'none',
       margin: 0,
       display: 'inline-flex',
@@ -519,8 +529,9 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       width: '100%',
       padding: '0 clamp(4px, 1.8cqi, 8px)',
       borderRadius: 999,
-      backgroundColor: t.surface.subtle,
-      color: theme.palette.text.primary,
+      backgroundColor: t.control.fill,
+      boxShadow: t.shadow.button,
+      color: t.text.primary,
       fontFamily: theme.typography.fontFamily,
       fontWeight: 600,
       fontSize: 'clamp(0.69rem, 3cqi, 0.8rem)',
@@ -529,14 +540,14 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       cursor: 'pointer',
       textDecoration: 'none',
       boxSizing: 'border-box',
-      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, border-color ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
-          backgroundColor: t.surface.hoverSoft,
+          backgroundColor: t.control.fillHover,
         },
       },
       '&:active': {
-        transform: 'scale(0.95)',
+        transform: t.press.button,
       },
       '&:disabled': {
         opacity: 0.45,
@@ -545,7 +556,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     },
     dangerActionBtn: {
       appearance: 'none',
-      border: `1px solid ${t.crimson.border}`,
+      border: 'none',
       outline: 'none',
       margin: 0,
       display: 'inline-flex',
@@ -557,6 +568,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       padding: '0 clamp(4px, 1.8cqi, 8px)',
       borderRadius: 999,
       backgroundColor: t.crimson.soft,
+      boxShadow: t.shadow.badge,
       color: t.crimson.text,
       fontFamily: theme.typography.fontFamily,
       fontWeight: 700,
@@ -572,7 +584,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
         },
       },
       '&:active': {
-        transform: 'scale(0.95)',
+        transform: t.press.button,
       },
       '&:disabled': {
         opacity: 0.45,
@@ -595,6 +607,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       // Restore is a semantic recovery action, not a brand CTA — Law 6 keeps
       // solid cyan exclusively for Navigate.
       backgroundColor: t.emerald.solid,
+      boxShadow: t.shadow.button,
       color: t.emerald.onSolid,
       fontFamily: theme.typography.fontFamily,
       fontWeight: 700,
@@ -611,7 +624,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
         },
       },
       '&:active': {
-        transform: 'scale(0.95)',
+        transform: t.press.button,
       },
       '&:disabled': {
         opacity: 0.45,
@@ -632,6 +645,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       padding: '0 clamp(4px, 1.8cqi, 8px)',
       borderRadius: 999,
       backgroundColor: t.accent.solid,
+      boxShadow: t.shadow.primary,
       color: t.accent.onSolid,
       fontFamily: theme.typography.fontFamily,
       fontWeight: 700,
@@ -648,7 +662,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
         },
       },
       '&:active': {
-        transform: 'scale(0.95)',
+        transform: t.press.button,
       },
       '&:disabled': {
         opacity: 0.45,
@@ -669,10 +683,10 @@ const SinotrackStatusCard = ({
   const theme = useTheme();
   const tok = theme.tokens;
   // One easing curve + one duration set for every transition in the card.
-  const ease = tok.motion?.easing || 'cubic-bezier(0.22, 1, 0.36, 1)';
-  const fast = tok.motion?.duration?.fast || 150;
-  const base = tok.motion?.duration?.base || 220;
-  const slow = tok.motion?.duration?.slow || 280;
+  const ease = tok.motion.easing;
+  const fast = tok.motion.duration.fast;
+  const base = tok.motion.duration.base;
+  const slow = tok.motion.duration.slow;
   const navigate = useNavigate();
   const t = useTranslation();
 
@@ -1320,7 +1334,6 @@ const SinotrackStatusCard = ({
           duration: '',
           fg: tok.neutral.text,
           bg: tok.neutral.soft,
-          border: tok.neutral.border,
         }
       : isFuelCut
         ? {
@@ -1328,7 +1341,6 @@ const SinotrackStatusCard = ({
             duration: durationText,
             fg: tok.crimson.text,
             bg: tok.crimson.soft,
-            border: tok.crimson.border,
           }
         : isMoving
           ? {
@@ -1336,14 +1348,12 @@ const SinotrackStatusCard = ({
               duration: durationText,
               fg: tok.emerald.text,
               bg: tok.emerald.soft,
-              border: tok.emerald.border,
             }
           : {
               label: 'Parked',
               duration: durationText,
               fg: tok.accent.text,
               bg: tok.accent.soft,
-              border: tok.accent.border,
             };
 
   // Smart Car Battery / Alternator Diagnosis (cross-checks voltage with ignition state)
@@ -1352,7 +1362,6 @@ const SinotrackStatusCard = ({
     if (voltage == null) {
       return {
         fg: tok.neutral.text,
-        border: tok.neutral.border,
         tag: '—',
         sub: null,
       };
@@ -1360,7 +1369,6 @@ const SinotrackStatusCard = ({
     if (voltage < 5.0) {
       return {
         fg: tok.crimson.text,
-        border: tok.crimson.border,
         tag: 'Power Cut',
         sub: 'External power disconnected',
       };
@@ -1369,7 +1377,6 @@ const SinotrackStatusCard = ({
       if (voltage >= 13.4) {
         return {
           fg: tok.emerald.text,
-          border: tok.emerald.border,
           tag: 'Charging',
           sub: 'Alternator normal',
         };
@@ -1377,14 +1384,12 @@ const SinotrackStatusCard = ({
       if (voltage < 13.2) {
         return {
           fg: tok.amber.text,
-          border: tok.amber.border,
           tag: 'Alt Low',
           sub: 'Alternator low',
         };
       }
       return {
         fg: tok.emerald.text,
-        border: tok.emerald.border,
         tag: 'Active',
         sub: 'Engine running',
       };
@@ -1392,7 +1397,6 @@ const SinotrackStatusCard = ({
     if (voltage < 12.0) {
       return {
         fg: tok.amber.text,
-        border: tok.amber.border,
         tag: 'Weak',
         sub: `~${estSoc} % charge`,
       };
@@ -1400,14 +1404,12 @@ const SinotrackStatusCard = ({
     if (voltage >= 12.4) {
       return {
         fg: tok.accent.text,
-        border: tok.accent.border,
         tag: 'Healthy',
         sub: `~${estSoc} % charge`,
       };
     }
     return {
       fg: tok.accent.text,
-      border: tok.accent.border,
       tag: 'Fair',
       sub: `~${estSoc} % charge`,
     };
@@ -1475,13 +1477,7 @@ const SinotrackStatusCard = ({
                 {voltage != null ? voltage.toFixed(1) : '—'}{' '}
                 <span className={classes.metricUnit}>V</span>
               </div>
-              <span
-                className={classes.cellBadge}
-                style={{
-                  color: voltageTone.fg,
-                  borderColor: voltageTone.border,
-                }}
-              >
+              <span className={classes.cellBadge} style={{ color: voltageTone.fg }}>
                 {voltageTone.tag}
               </span>
             </div>
@@ -1493,7 +1489,6 @@ const SinotrackStatusCard = ({
       case 'status':
       case 'Status': {
         const relayColor = isFuelCut ? tok.crimson.text : tok.emerald.text;
-        const relayBorder = isFuelCut ? tok.crimson.border : tok.emerald.border;
         const fuelSchedule = device?.attributes?.fuelSchedule;
         const scheduleNote =
           fuelSchedule?.enabled && fuelSchedule.cutTime && fuelSchedule.restoreTime
@@ -1509,13 +1504,7 @@ const SinotrackStatusCard = ({
               >
                 {ignition ? 'ACC On' : 'ACC Off'}
               </div>
-              <span
-                className={classes.cellBadge}
-                style={{
-                  color: relayColor,
-                  borderColor: relayBorder,
-                }}
-              >
+              <span className={classes.cellBadge} style={{ color: relayColor }}>
                 {isFuelCut ? 'Fuel Cut' : 'Relay OK'}
               </span>
             </div>
@@ -1576,10 +1565,7 @@ const SinotrackStatusCard = ({
               </div>
               <span
                 className={classes.cellBadge}
-                style={{
-                  color: satGood ? tok.accent.text : tok.amber.text,
-                  borderColor: satGood ? tok.accent.border : tok.amber.border,
-                }}
+                style={{ color: satGood ? tok.accent.text : tok.amber.text }}
               >
                 {satGood ? 'Locked' : 'Weak'}
               </span>
@@ -1600,10 +1586,7 @@ const SinotrackStatusCard = ({
               </div>
               <span
                 className={classes.cellBadge}
-                style={{
-                  color: gsmStrong ? tok.emerald.text : tok.amber.text,
-                  borderColor: gsmStrong ? tok.emerald.border : tok.amber.border,
-                }}
+                style={{ color: gsmStrong ? tok.emerald.text : tok.amber.text }}
               >
                 {gsmStrong ? 'Strong' : 'Fair'}
               </span>
@@ -1621,13 +1604,7 @@ const SinotrackStatusCard = ({
               <div className={classes.metricPrimary}>
                 {batt != null ? `${batt}` : '—'} <span className={classes.metricUnit}>%</span>
               </div>
-              <span
-                className={classes.cellBadge}
-                style={{
-                  color: tok.emerald.text,
-                  borderColor: tok.emerald.border,
-                }}
-              >
+              <span className={classes.cellBadge} style={{ color: tok.emerald.text }}>
                 {batt != null && batt < 90 ? 'Backup' : 'Full'}
               </span>
             </div>
@@ -1735,8 +1712,10 @@ const SinotrackStatusCard = ({
                   aria-label="Center map on selected vehicle"
                   onClick={handleCenterOnCar}
                   sx={{
-                    color: followMode ? tok.accent.text : 'text.secondary',
-                    borderColor: followMode ? tok.accent.border : undefined,
+                    color: followMode ? tok.accent.text : tok.text.secondary,
+                    boxShadow: followMode
+                      ? `0 0 0 2px ${tok.accent.soft}, ${tok.shadow.card}`
+                      : undefined,
                   }}
                 >
                   <PlaceRoundedIcon sx={{ fontSize: 20 }} />
@@ -1829,7 +1808,8 @@ const SinotrackStatusCard = ({
                         }}
                         sx={{
                           appearance: 'none',
-                          border: `1px solid ${stateBadge.border}`,
+                          border: 'none',
+                          boxShadow: tok.shadow.badge,
                           outline: 'none',
                           cursor: 'pointer',
                           position: 'relative',
@@ -1858,9 +1838,9 @@ const SinotrackStatusCard = ({
                             width: 'max(100%, 44px)',
                             height: 'max(100%, 44px)',
                           },
-                          transition: `background-color ${fast}ms ${ease}, border-color ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                          transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
                           '&:active': {
-                            transform: 'scale(0.95)',
+                            transform: tok.press.button,
                           },
                         }}
                       >
@@ -2321,7 +2301,15 @@ const SinotrackStatusCard = ({
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button color="inherit" disabled={sendingFuel} onClick={() => setConfirmFuelModal(false)}>
+          <Button
+            variant="outlined"
+            disabled={sendingFuel}
+            onClick={() => setConfirmFuelModal(false)}
+            sx={{
+              boxShadow: tok.shadow.button,
+              '&:active:not(:disabled)': { transform: tok.press.button },
+            }}
+          >
             {t('sharedCancel')}
           </Button>
           <Button
@@ -2337,6 +2325,7 @@ const SinotrackStatusCard = ({
                 ? {
                     backgroundColor: tok.emerald.solid,
                     color: tok.emerald.onSolid,
+                    boxShadow: tok.shadow.button,
                     '@media (hover: hover)': {
                       '&:hover': {
                         backgroundColor: tok.emerald.fill,
@@ -2346,9 +2335,12 @@ const SinotrackStatusCard = ({
                     '&:active': {
                       backgroundColor: tok.emerald.fill,
                       filter: 'none',
+                      transform: tok.press.button,
                     },
                   }
-                : undefined
+                : {
+                    '&:active:not(:disabled)': { transform: tok.press.button },
+                  }
             }
           >
             {sendingFuel ? 'Sending...' : isFuelCut ? 'Restore Fuel' : 'Cut Fuel'}

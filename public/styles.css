@@ -19,7 +19,7 @@
   max-width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  overscroll-behavior-x: none;
+  overscroll-behavior: none;
   box-sizing: border-box;
   padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);
 }
@@ -49,6 +49,7 @@
 html,
 body {
   height: 100%;
+  overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent !important;
@@ -65,6 +66,9 @@ a,
 .MuiMenuItem-root {
   -webkit-tap-highlight-color: transparent !important;
   -webkit-touch-callout: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 button:focus:not(:focus-visible),
@@ -94,15 +98,15 @@ body {
 
 /* Unified Material 3 MapLibre Control Pills (matching search bar elevation & dark mode) */
 .maplibregl-ctrl-group {
-  /* Law 1 — the control shell is the 12px tier (same arc as every other
-     12px shell in the app), not a one-off 14px. */
+  /* Law 1 — the control shell is the 12px tier; tactile shadow draws 1px light ring / 0.5px dark rim. */
   border-radius: 12px !important;
   overflow: hidden;
-  border: 1px solid rgba(15, 23, 42, 0.09) !important;
+  border: none !important;
   box-shadow:
-    0 4px 14px -2px rgba(15, 23, 42, 0.14),
-    0 2px 5px -1px rgba(15, 23, 42, 0.08) !important;
-  background: rgba(255, 255, 255, 0.95) !important;
+    0 0 0 1px rgba(11, 17, 30, 0.08),
+    0 1px 2px 0 rgba(11, 17, 30, 0.12),
+    0 3px 4px -2px rgba(11, 17, 30, 0.08) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
   backdrop-filter: blur(10px);
 }
 
@@ -110,6 +114,7 @@ body {
   width: 44px !important;
   height: 44px !important;
   background-color: transparent !important;
+  touch-action: manipulation;
   /* Named properties only — never `transition: all`. */
   transition:
     background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -118,25 +123,26 @@ body {
 
 @media (hover: hover) and (pointer: fine) {
   .maplibregl-ctrl-group button:hover {
-    background-color: rgba(15, 23, 42, 0.06) !important;
+    background-color: rgba(11, 17, 30, 0.05) !important;
   }
 }
 
-.maplibregl-ctrl-group button:active {
-  transform: scale(0.95) !important;
+.maplibregl-ctrl-group button:active:not(:disabled) {
+  transform: scale(0.94) !important;
 }
 
 .maplibregl-ctrl-group button + button {
-  border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-top: 1px solid rgba(11, 17, 30, 0.08) !important;
 }
 
 @media (prefers-color-scheme: dark) {
   body:not([data-theme='light']) .maplibregl-ctrl-group {
-    background: rgba(19, 25, 36, 0.95) !important;
-    border: 1px solid rgba(148, 163, 184, 0.22) !important;
+    background: rgba(17, 23, 34, 0.95) !important;
+    border: none !important;
     box-shadow:
-      0 4px 14px -2px rgba(0, 0, 0, 0.48),
-      0 2px 5px -1px rgba(0, 0, 0, 0.3) !important;
+      0 0 0 0.5px #384963,
+      0 1px 2px 0 rgba(0, 0, 0, 0.52),
+      0 3px 4px -2px rgba(0, 0, 0, 0.42) !important;
   }
   body:not([data-theme='light']) .maplibregl-ctrl-group button {
     color: #e2e8f0 !important;
@@ -147,7 +153,7 @@ body {
     }
   }
   body:not([data-theme='light']) .maplibregl-ctrl-group button + button {
-    border-top: 1px solid rgba(148, 163, 184, 0.14) !important;
+    border-top: 0.5px solid #243042 !important;
   }
   body:not([data-theme='light']) .maplibregl-ctrl-group button > span.maplibregl-ctrl-icon {
     filter: invert(0.92) hue-rotate(180deg);
@@ -161,11 +167,12 @@ body {
 }
 
 body[data-theme='dark'] .maplibregl-ctrl-group {
-  background: rgba(19, 25, 36, 0.95) !important;
-  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  background: rgba(17, 23, 34, 0.95) !important;
+  border: none !important;
   box-shadow:
-    0 4px 14px -2px rgba(0, 0, 0, 0.48),
-    0 2px 5px -1px rgba(0, 0, 0, 0.3) !important;
+    0 0 0 0.5px #384963,
+    0 1px 2px 0 rgba(0, 0, 0, 0.52),
+    0 3px 4px -2px rgba(0, 0, 0, 0.42) !important;
 }
 
 body[data-theme='dark'] .maplibregl-ctrl-group button {
@@ -179,7 +186,7 @@ body[data-theme='dark'] .maplibregl-ctrl-group button {
 }
 
 body[data-theme='dark'] .maplibregl-ctrl-group button + button {
-  border-top: 1px solid rgba(148, 163, 184, 0.14) !important;
+  border-top: 0.5px solid #243042 !important;
 }
 
 body[data-theme='dark'] .maplibregl-ctrl-group button > span.maplibregl-ctrl-icon {
@@ -381,6 +388,23 @@ a:focus-visible,
   outline: none !important;
 }
 
+@media (pointer: coarse) {
+  .page-scroll-shell {
+    scrollbar-width: none;
+  }
+  .page-scroll-shell::-webkit-scrollbar {
+    display: none;
+  }
+  /* 16px floor on any touch screen so iOS Safari never zooms into a field.
+     `!important` is required: several fields carry an inline `font-size`
+     (e.g. the 68px cadence inputs), which no author rule can otherwise beat. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 @media (hover: none), (pointer: coarse) {
   button:hover,
   a:hover,
@@ -392,9 +416,7 @@ a:focus-visible,
 
   /* Law 7 — a latched touch :hover falls back to the element's own resting
      fill. `--omp-btn-rest-bg` is declared by any icon button that sits on a
-     well / glass fill; without it the button would go see-through.
-     No `!important` here: an inline `sx` background on the button must still
-     win, so this only covers the case where no rest fill was declared. */
+     well / glass fill; without it the button would go see-through. */
   .MuiIconButton-root:hover {
     background-color: var(--omp-btn-rest-bg, transparent);
   }
@@ -448,18 +470,24 @@ a:focus-visible,
   .MuiButton-root,
   .MuiMenuItem-root {
     /* Named properties only — never `transition: all`.
-       One easing curve app-wide (docs/ui-design-system.md §2) and the 150ms
-       press timing (M3 DurationShort3). */
+       One easing curve app-wide and the 150ms tactile press timing. */
     transition:
       transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
       background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
       border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
       color 150ms cubic-bezier(0.22, 1, 0.36, 1) !important;
   }
-  .MuiIconButton-root:active,
-  .MuiBottomNavigationAction-root:active,
-  .MuiButton-root:active {
-    transform: scale(0.95);
+  .MuiIconButton-root:active:not(:disabled):not(.Mui-disabled) {
+    transform: scale(0.94);
+  }
+  .MuiBottomNavigationAction-root:active:not(:disabled):not(.Mui-disabled),
+  .MuiButton-root:active:not(:disabled):not(.Mui-disabled) {
+    transform: scale(0.97);
+  }
+  button:disabled:active,
+  .Mui-disabled:active {
+    transform: none !important;
   }
 }
 

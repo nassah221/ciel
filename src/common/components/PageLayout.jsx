@@ -39,8 +39,8 @@ const useStyles = makeStyles()((theme, { miniVariant }) => ({
     width: miniVariant ? theme.spacing(7) : theme.dimensions.drawerWidthDesktop,
     overflowX: 'hidden',
     transition: theme.transitions.create('width', {
-      easing: theme.transitions.easing.sharp,
-      duration: theme.transitions.duration.enteringScreen,
+      easing: theme.tokens.motion.easing,
+      duration: theme.tokens.motion.duration.modal,
     }),
     ...(miniVariant && {
       '& .MuiListItemButton-root': {
@@ -212,7 +212,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
               )}
             </IconButton>
           </Toolbar>
-          <Divider />
+          <Divider sx={{ borderColor: tok.hairline, borderBottomWidth: tok.lineWidth }} />
           {menu}
         </Drawer>
       ) : (
@@ -250,7 +250,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                 gap: 0.75,
                 px: 2,
                 py: 1,
-                borderBottom: `1px solid ${tok.hairline}`,
+                borderBottom: `${tok.lineWidth} solid ${tok.hairline}`,
               }}
             >
               {settingsSubtabs.map((tab) => {
@@ -276,9 +276,10 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                       px: 1,
                       minWidth: 0,
                       borderRadius: '999px',
-                      border: active ? `1px solid ${tok.accent.border}` : '1px solid transparent',
-                      backgroundColor: active ? tok.accent.soft : tok.surface.well,
-                      color: active ? tok.accent.text : 'text.secondary',
+                      border: 'none',
+                      backgroundColor: active ? tok.accent.soft : tok.control.fill,
+                      color: active ? tok.accent.text : tok.text.secondary,
+                      boxShadow: active ? tok.shadow.badge : tok.shadow.button,
                       fontFamily: 'inherit',
                       fontSize: '0.72rem',
                       fontWeight: active ? 800 : 600,
@@ -286,8 +287,13 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
-                      transition:
-                        'background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                      '@media (hover: hover)': {
+                        '&:hover': {
+                          backgroundColor: active ? tok.accent.softHover : tok.control.fillHover,
+                          color: active ? tok.accent.text : tok.text.primary,
+                        },
+                      },
                       '&::after': {
                         content: '""',
                         position: 'absolute',
@@ -297,7 +303,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                         transform: 'translateY(-50%)',
                         height: MIN_TAP_SIZE,
                       },
-                      '&:active': { transform: 'scale(0.95)' },
+                      '&:active': { transform: tok.press.button },
                     }}
                   >
                     {tab.shortLabel}

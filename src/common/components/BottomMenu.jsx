@@ -39,7 +39,7 @@ const navActionSx = (tok) => ({
     borderRadius: '999px',
     padding: '3px 16px',
     boxSizing: 'content-box',
-    transition: 'background-color 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+    transition: `background-color ${tok.motion.duration.swap}ms ${tok.motion.easing}`,
   },
   '&.Mui-selected .MuiBottomNavigationAction-label': {
     fontWeight: 700,
@@ -128,7 +128,7 @@ const BottomMenu = () => {
       elevation={0}
       sx={{
         backgroundColor: theme.tokens.surface.deck,
-        borderTop: `1px solid ${theme.tokens.hairline}`,
+        borderTop: `${theme.tokens.lineWidth} solid ${theme.tokens.hairline}`,
       }}
     >
       <BottomNavigation

@@ -78,18 +78,12 @@ const INPUT_44 = {
 
 /* Nested well inside the 36px cadence control group: 3px padding + 1px group
    border = 4px inset, so radius 12 − 4 = 8 keeps the inner corners concentric
-   with the outer group. The group already draws the hairline, so the inner
-   outline is dropped and only the tonal fill differentiates the field. */
+   with the outer group. The theme's MuiOutlinedInput already owns the sunk fill
+   and the 2px focus ring, so this only pins the compact height + arc. */
 const CONCENTRIC_INPUT = {
   ...NO_NATIVE_SPINNER,
   '& .MuiInputBase-root': { minHeight: 28, height: 28, borderRadius: '8px' },
   '& .MuiInputBase-input': { height: 28, boxSizing: 'border-box' },
-  '& .MuiInputBase-root .MuiOutlinedInput-notchedOutline': { border: '1px solid transparent' },
-  '& .MuiInputBase-root:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
-  '& .MuiInputBase-root.Mui-focused .MuiOutlinedInput-notchedOutline': {
-    borderColor: 'primary.main',
-    borderWidth: 2,
-  },
 };
 
 /** WCAG 2.5.5 — the switch track is 24px tall, so grow the hit area only. */
@@ -345,14 +339,75 @@ const SinotrackCommandPanel = ({
   const [time1, setTime1] = useState('20');
   const [time2, setTime2] = useState('180');
 
-  const hairline = tok.hairline;
-  const surfaceBg = tok.surface.deck;
   const wellBg = tok.surface.well;
+  const rule = `${tok.lineWidth} solid ${tok.hairline}`;
+  // Tactile recipes (docs/ui-design-system.md §Tactile): cards and controls rise
+  // off the page with a crisp ring + drop; fields sink into a borderless well.
+  const cardShell = {
+    borderRadius: '16px',
+    backgroundColor: tok.surface.deck,
+    border: 'none',
+    boxShadow: tok.shadow.card,
+  };
+  const raisedShell = {
+    border: 'none',
+    backgroundColor: tok.control.fill,
+    boxShadow: tok.shadow.button,
+    '@media (hover: hover)': {
+      '&:hover:not(:disabled)': { backgroundColor: tok.control.fillHover },
+    },
+  };
+  const tonalShell = {
+    border: 'none',
+    backgroundColor: tok.accent.soft,
+    color: tok.accent.text,
+    boxShadow: tok.shadow.badge,
+    '@media (hover: hover)': {
+      '&:hover:not(:disabled)': { backgroundColor: tok.accent.softHover },
+    },
+  };
+  // Solid primary CTA (one per surface). Disabled never glows: dark mode swaps to
+  // a flat disabled fill instead of translucent cyan.
+  const primaryShell = {
+    border: 'none',
+    backgroundColor: tok.accent.solid,
+    color: tok.accent.onSolid,
+    boxShadow: tok.shadow.primary,
+    '&:active:not(:disabled)': { transform: tok.press.button },
+    '&:disabled': {
+      cursor: 'default',
+      boxShadow: 'none',
+      ...(theme.palette.mode === 'dark'
+        ? {
+            backgroundColor: tok.control.disabledBg,
+            color: tok.control.disabledText,
+            opacity: 1,
+          }
+        : { opacity: 0.55 }),
+    },
+  };
   // One easing curve + one duration set for every transition in this panel.
   const ease = tok.motion?.easing || 'cubic-bezier(0.22, 1, 0.36, 1)';
   const fast = tok.motion?.duration?.fast || 150;
   // Named transitions only — never `all`. Paint + press, nothing else.
   const pressTransition = `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, border-color ${fast}ms ${ease}, color ${fast}ms ${ease}, opacity ${fast}ms ${ease}`;
+  // 36px concentric well: the focused ring is drawn on the shell so the nested
+  // field never doubles it; the field itself still deepens one step on focus.
+  const shell36 = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '4px',
+    p: '3px',
+    boxSizing: 'border-box',
+    height: 36,
+    borderRadius: '12px',
+    border: 'none',
+    backgroundColor: tok.surface.well,
+    boxShadow: 'none',
+    transition: `box-shadow ${fast}ms ${ease}`,
+    '&:focus-within': { boxShadow: `0 0 0 2px ${tok.focusRing}` },
+    '& .MuiInputBase-root.Mui-focused': { boxShadow: 'none' },
+  };
 
   const deviceList = useMemo(
     () => Object.values(devices).sort((a, b) => String(a.name).localeCompare(String(b.name))),
@@ -954,9 +1009,11 @@ const SinotrackCommandPanel = ({
                 width: 36,
                 height: 36,
                 borderRadius: '12px',
-                border: `1px solid ${hairline}`,
-                backgroundColor: surfaceBg,
+                '--omp-btn-rest-bg': tok.control.fill,
                 color: 'text.secondary',
+                ...raisedShell,
+                transition: pressTransition,
+                '&:active': { transform: tok.press.icon },
               }}
             >
               <CloseRoundedIcon sx={{ fontSize: 20 }} />
@@ -1011,16 +1068,15 @@ const SinotrackCommandPanel = ({
                 gap: 0.5,
                 height: 36,
                 px: 1.5,
-                borderRadius: 999,
-                border: `1px solid ${hairline}`,
-                backgroundColor: surfaceBg,
+                borderRadius: '999px',
                 color: 'text.primary',
                 fontFamily: 'inherit',
                 fontSize: '0.75rem',
                 fontWeight: 700,
                 transition: pressTransition,
-                '&:active': { transform: 'scale(0.95)' },
+                '&:active': { transform: tok.press.button },
                 ...HIT_44,
+                ...raisedShell,
               }}
             >
               <NotificationsActiveRoundedIcon sx={{ fontSize: 16 }} />
@@ -1031,9 +1087,7 @@ const SinotrackCommandPanel = ({
           {/* 6 Push Notification Toggles in Unified Tonal Container */}
           <Box
             sx={{
-              borderRadius: '16px',
-              backgroundColor: surfaceBg,
-              border: `1px solid ${hairline}`,
+              ...cardShell,
               overflow: 'hidden',
             }}
           >
@@ -1054,7 +1108,7 @@ const SinotrackCommandPanel = ({
                     gap: 1.5,
                     px: 1.75,
                     py: 1,
-                    borderTop: index > 0 ? `1px solid ${hairline}` : 'none',
+                    borderTop: index > 0 ? rule : 'none',
                   }}
                 >
                   <Box sx={{ minWidth: 0 }}>
@@ -1077,8 +1131,9 @@ const SinotrackCommandPanel = ({
                             px: '6px',
                             py: '1px',
                             borderRadius: '999px',
-                            border: `1px solid ${tok.amber.border}`,
+                            border: 'none',
                             backgroundColor: tok.amber.soft,
+                            boxShadow: tok.shadow.badge,
                             color: tok.amber.text,
                             fontSize: '0.66rem',
                             fontWeight: 700,
@@ -1122,9 +1177,7 @@ const SinotrackCommandPanel = ({
           <Box
             sx={{
               p: 1.75,
-              borderRadius: '16px',
-              backgroundColor: surfaceBg,
-              border: `1px solid ${hairline}`,
+              ...cardShell,
               display: 'flex',
               flexDirection: 'column',
               gap: 1,
@@ -1153,11 +1206,12 @@ const SinotrackCommandPanel = ({
                     px: 1,
                     py: '1px',
                     borderRadius: 999,
-                    border: `1px solid ${tok.accent.border}`,
                     fontSize: '0.66rem',
                     fontWeight: 700,
                     fontVariantNumeric: 'tabular-nums',
+                    border: 'none',
                     backgroundColor: tok.accent.soft,
+                    boxShadow: tok.shadow.badge,
                     color: tok.accent.text,
                   }}
                 >
@@ -1191,16 +1245,15 @@ const SinotrackCommandPanel = ({
                       borderRadius: '999px',
                       whiteSpace: 'nowrap',
                       minWidth: 0,
-                      border: active ? `1.5px solid ${tok.accent.border}` : `1px solid ${hairline}`,
-                      backgroundColor: active ? tok.accent.soft : wellBg,
-                      color: active ? tok.accent.text : 'text.primary',
+                      color: active ? tok.accent.text : tok.text.primary,
                       fontFamily: 'inherit',
                       fontSize: '0.75rem',
                       fontWeight: active ? 800 : 600,
                       fontVariantNumeric: 'tabular-nums',
                       transition: pressTransition,
-                      '&:active': { transform: 'scale(0.95)' },
+                      '&:active:not(:disabled)': { transform: tok.press.button },
                       ...HIT_44,
+                      ...(active ? tonalShell : raisedShell),
                     }}
                   >
                     {preset.label}
@@ -1209,19 +1262,7 @@ const SinotrackCommandPanel = ({
               })}
             </Box>
 
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                p: '3px',
-                boxSizing: 'border-box',
-                height: 36,
-                borderRadius: '12px',
-                border: `1px solid ${hairline}`,
-                backgroundColor: wellBg,
-              }}
-            >
+            <Box sx={shell36}>
               <TextField
                 size="small"
                 type="number"
@@ -1242,16 +1283,13 @@ const SinotrackCommandPanel = ({
                   height: 28,
                   px: 1.5,
                   borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: tok.accent.solid,
-                  color: tok.accent.onSolid,
                   fontFamily: 'inherit',
                   fontSize: '0.75rem',
                   fontWeight: 800,
                   flexShrink: 0,
                   transition: `transform ${fast}ms ${ease}`,
-                  '&:active': { transform: 'scale(0.95)' },
                   ...HIT_44,
+                  ...primaryShell,
                 }}
               >
                 {savingSpeed ? 'Saving…' : 'Apply'}
@@ -1269,9 +1307,7 @@ const SinotrackCommandPanel = ({
             sx={{
               px: 1.75,
               py: 1.5,
-              borderRadius: '16px',
-              backgroundColor: surfaceBg,
-              border: `1px solid ${hairline}`,
+              ...cardShell,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -1299,7 +1335,8 @@ const SinotrackCommandPanel = ({
                     borderRadius: 999,
                     px: 1,
                     py: '1px',
-                    border: `1px solid ${lastSyncedAt ? tok.accent.border : tok.neutral.border}`,
+                    border: 'none',
+                    boxShadow: tok.shadow.badge,
                     fontSize: '0.66rem',
                     fontWeight: 700,
                     fontVariantNumeric: 'tabular-nums',
@@ -1326,20 +1363,16 @@ const SinotrackCommandPanel = ({
                 height: 36,
                 px: 1.5,
                 borderRadius: 999,
-                border: `1px solid ${tok.accent.border}`,
-                backgroundColor: tok.accent.soft,
                 color: tok.accent.text,
                 fontFamily: 'inherit',
                 fontSize: '0.75rem',
                 fontWeight: 800,
                 flexShrink: 0,
                 transition: pressTransition,
-                '@media (hover: hover)': {
-                  '&:hover': { backgroundColor: tok.accent.softHover },
-                },
-                '&:active': { transform: 'scale(0.95)' },
+                '&:active:not(:disabled)': { transform: tok.press.button },
                 '&:disabled': { opacity: 0.6 },
                 ...HIT_44,
+                ...tonalShell,
               }}
             >
               {reading ? (
@@ -1356,9 +1389,7 @@ const SinotrackCommandPanel = ({
             data-testid="fuel-schedule-card"
             sx={{
               p: 1.75,
-              borderRadius: '16px',
-              backgroundColor: surfaceBg,
-              border: `1px solid ${hairline}`,
+              ...cardShell,
               display: 'flex',
               flexDirection: 'column',
               gap: 1.5,
@@ -1399,7 +1430,8 @@ const SinotrackCommandPanel = ({
                     py: 0.75,
                     borderRadius: '8px',
                     backgroundColor: fuelTone.soft,
-                    border: `1px solid ${fuelTone.border}`,
+                    border: 'none',
+                    boxShadow: tok.shadow.badge,
                   }}
                 >
                   <Typography
@@ -1503,15 +1535,14 @@ const SinotrackCommandPanel = ({
                               cursor: 'pointer',
                               height: 36,
                               borderRadius: '8px',
-                              border: `1px solid ${active ? tok.accent.border : hairline}`,
-                              backgroundColor: active ? tok.accent.soft : wellBg,
-                              color: active ? tok.accent.text : 'text.secondary',
+                              color: active ? tok.accent.text : tok.text.secondary,
                               fontFamily: 'inherit',
                               fontSize: '0.72rem',
                               fontWeight: active ? 800 : 600,
                               transition: pressTransition,
-                              '&:active': { transform: 'scale(0.95)' },
+                              '&:active:not(:disabled)': { transform: tok.press.button },
                               ...HIT_44,
+                              ...(active ? tonalShell : raisedShell),
                             }}
                           >
                             {label}
@@ -1559,7 +1590,7 @@ const SinotrackCommandPanel = ({
                         fontSize: '0.66rem',
                         color: 'text.secondary',
                         pt: 1,
-                        borderTop: `1px solid ${hairline}`,
+                        borderTop: rule,
                         lineHeight: 1.35,
                       }}
                     >
@@ -1576,9 +1607,7 @@ const SinotrackCommandPanel = ({
           <Box
             sx={{
               p: 1.75,
-              borderRadius: '16px',
-              backgroundColor: surfaceBg,
-              border: `1px solid ${hairline}`,
+              ...cardShell,
               display: 'flex',
               flexDirection: 'column',
               gap: 1,
@@ -1602,7 +1631,8 @@ const SinotrackCommandPanel = ({
                       fontSize: '0.66rem',
                       fontWeight: 700,
                       backgroundColor: tok.amber.soft,
-                      border: `1px solid ${tok.amber.border}`,
+                      border: 'none',
+                      boxShadow: tok.shadow.badge,
                       color: tok.amber.text,
                     }}
                   >
@@ -1624,7 +1654,7 @@ const SinotrackCommandPanel = ({
                     alignItems: 'center',
                     gap: 1.5,
                     pt: idx > 0 ? 1 : 0,
-                    borderTop: idx > 0 ? `1px solid ${hairline}` : 'none',
+                    borderTop: idx > 0 ? rule : 'none',
                   }}
                 >
                   <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -1671,7 +1701,7 @@ const SinotrackCommandPanel = ({
                 fontSize: '0.66rem',
                 color: 'text.secondary',
                 pt: 1,
-                borderTop: `1px solid ${hairline}`,
+                borderTop: rule,
                 lineHeight: 1.35,
               }}
             >
@@ -1683,9 +1713,7 @@ const SinotrackCommandPanel = ({
           <Box
             sx={{
               p: 1.75,
-              borderRadius: '16px',
-              backgroundColor: surfaceBg,
-              border: `1px solid ${hairline}`,
+              ...cardShell,
               display: 'flex',
               flexDirection: 'column',
               gap: 1.5,
@@ -1748,18 +1776,15 @@ const SinotrackCommandPanel = ({
                           height: 36,
                           px: 1.5,
                           borderRadius: 999,
-                          border: active
-                            ? `1.5px solid ${tok.accent.border}`
-                            : `1px solid ${hairline}`,
-                          backgroundColor: active ? tok.accent.soft : wellBg,
-                          color: active ? tok.accent.text : 'text.primary',
+                          color: active ? tok.accent.text : tok.text.primary,
                           fontFamily: 'inherit',
                           fontSize: '0.75rem',
                           fontWeight: active ? 800 : 600,
                           fontVariantNumeric: 'tabular-nums',
                           transition: pressTransition,
-                          '&:active': { transform: 'scale(0.95)' },
+                          '&:active:not(:disabled)': { transform: tok.press.button },
                           ...HIT_44,
+                          ...(active ? tonalShell : raisedShell),
                         }}
                       >
                         {sec} s
@@ -1769,15 +1794,7 @@ const SinotrackCommandPanel = ({
                 </Box>
                 <Box
                   sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    p: '3px',
-                    boxSizing: 'border-box',
-                    height: 36,
-                    borderRadius: '12px',
-                    border: `1px solid ${hairline}`,
-                    backgroundColor: wellBg,
+                    ...shell36,
                     flexShrink: 0,
                   }}
                 >
@@ -1791,37 +1808,39 @@ const SinotrackCommandPanel = ({
                         min: 5,
                         'aria-label': 'Custom driving interval in seconds',
                         style: {
-                          width: 58,
+                          width: 68,
                           padding: '0 8px',
                           fontSize: '0.75rem',
                           fontVariantNumeric: 'tabular-nums',
                         },
                       },
                     }}
-                    sx={CONCENTRIC_INPUT}
+                    sx={{ ...CONCENTRIC_INPUT, minWidth: 68 }}
                   />
                   <Box
                     component="button"
                     type="button"
-                    disabled={!Number(time1) || Number(time1) < 5}
+                    disabled={
+                      !Number(time1) || Number(time1) < 5 || Number(time1) === activeTime1Num
+                    }
                     onClick={() => handleSetTimer(1, time1)}
                     sx={{
                       appearance: 'none',
                       cursor: 'pointer',
                       height: 28,
                       px: 1.5,
-                      // Concentric with the 12px group shell (3px pad + 1px border = 4px
-                      // inset): 12 - 4 = 8, the same arc as the input well.
+                      // Nested inside the 12px well: 12 - 3px pad keeps the 8px arc.
                       borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: 'transparent',
                       color: 'text.primary',
                       fontFamily: 'inherit',
                       fontSize: '0.75rem',
                       fontWeight: 700,
                       flexShrink: 0,
-                      '&:active': { transform: 'scale(0.95)' },
+                      transition: pressTransition,
+                      '&:active:not(:disabled)': { transform: tok.press.button },
+                      '&:disabled': { opacity: 0.45, cursor: 'default', boxShadow: 'none' },
                       ...HIT_44,
+                      ...raisedShell,
                     }}
                   >
                     Set
@@ -1837,7 +1856,7 @@ const SinotrackCommandPanel = ({
                 flexDirection: 'column',
                 gap: 0.5,
                 pt: 1,
-                borderTop: `1px solid ${hairline}`,
+                borderTop: rule,
               }}
             >
               <Box
@@ -1892,18 +1911,15 @@ const SinotrackCommandPanel = ({
                           height: 36,
                           px: 1.5,
                           borderRadius: 999,
-                          border: active
-                            ? `1.5px solid ${tok.accent.border}`
-                            : `1px solid ${hairline}`,
-                          backgroundColor: active ? tok.accent.soft : wellBg,
-                          color: active ? tok.accent.text : 'text.primary',
+                          color: active ? tok.accent.text : tok.text.primary,
                           fontFamily: 'inherit',
                           fontSize: '0.75rem',
                           fontWeight: active ? 800 : 600,
                           fontVariantNumeric: 'tabular-nums',
                           transition: pressTransition,
-                          '&:active': { transform: 'scale(0.95)' },
+                          '&:active:not(:disabled)': { transform: tok.press.button },
                           ...HIT_44,
+                          ...(active ? tonalShell : raisedShell),
                         }}
                       >
                         {preset.label}
@@ -1913,15 +1929,7 @@ const SinotrackCommandPanel = ({
                 </Box>
                 <Box
                   sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    p: '3px',
-                    boxSizing: 'border-box',
-                    height: 36,
-                    borderRadius: '12px',
-                    border: `1px solid ${hairline}`,
-                    backgroundColor: wellBg,
+                    ...shell36,
                     flexShrink: 0,
                   }}
                 >
@@ -1935,37 +1943,39 @@ const SinotrackCommandPanel = ({
                         min: 10,
                         'aria-label': 'Custom parked interval in seconds',
                         style: {
-                          width: 58,
+                          width: 68,
                           padding: '0 8px',
                           fontSize: '0.75rem',
                           fontVariantNumeric: 'tabular-nums',
                         },
                       },
                     }}
-                    sx={CONCENTRIC_INPUT}
+                    sx={{ ...CONCENTRIC_INPUT, minWidth: 68 }}
                   />
                   <Box
                     component="button"
                     type="button"
-                    disabled={!Number(time2) || Number(time2) < 10}
+                    disabled={
+                      !Number(time2) || Number(time2) < 10 || Number(time2) === activeTime2Num
+                    }
                     onClick={() => handleSetTimer(2, time2)}
                     sx={{
                       appearance: 'none',
                       cursor: 'pointer',
                       height: 28,
                       px: 1.5,
-                      // Concentric with the 12px group shell (3px pad + 1px border = 4px
-                      // inset): 12 - 4 = 8, the same arc as the input well.
+                      // Nested inside the 12px well: 12 - 3px pad keeps the 8px arc.
                       borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: 'transparent',
                       color: 'text.primary',
                       fontFamily: 'inherit',
                       fontSize: '0.75rem',
                       fontWeight: 700,
                       flexShrink: 0,
-                      '&:active': { transform: 'scale(0.95)' },
+                      transition: pressTransition,
+                      '&:active:not(:disabled)': { transform: tok.press.button },
+                      '&:disabled': { opacity: 0.45, cursor: 'default', boxShadow: 'none' },
                       ...HIT_44,
+                      ...raisedShell,
                     }}
                   >
                     Set
@@ -1979,9 +1989,7 @@ const SinotrackCommandPanel = ({
           <Box
             sx={{
               p: 1.75,
-              borderRadius: '16px',
-              backgroundColor: surfaceBg,
-              border: `1px solid ${hairline}`,
+              ...cardShell,
               display: 'flex',
               flexDirection: 'column',
               gap: 1,
@@ -2001,6 +2009,16 @@ const SinotrackCommandPanel = ({
               { slot: 2, title: 'Secondary Admin' },
               { slot: 3, title: 'SOS Alert Number' },
             ].map(({ slot, title }, idx) => {
+              // Shneiderman Rule 5 — never send a no-op command: Save needs a
+              // changed number, Clear needs something bound or typed to erase.
+              const slotInput = String(phones[slot] || '')
+                .trim()
+                .replace(/[\s-]/g, '');
+              const boundNum = String(config?.[`U${slot}`] || '')
+                .trim()
+                .replace(/[\s-]/g, '');
+              const saveDisabled = !slotInput || slotInput === boundNum;
+              const clearDisabled = !boundNum && !slotInput;
               return (
                 <Box
                   key={slot}
@@ -2009,7 +2027,7 @@ const SinotrackCommandPanel = ({
                     flexDirection: 'column',
                     gap: 0.5,
                     pt: idx > 0 ? 1 : 0,
-                    borderTop: idx > 0 ? `1px solid ${hairline}` : 'none',
+                    borderTop: idx > 0 ? rule : 'none',
                   }}
                 >
                   <Box
@@ -2026,15 +2044,7 @@ const SinotrackCommandPanel = ({
 
                   <Box
                     sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      p: '3px',
-                      boxSizing: 'border-box',
-                      height: 36,
-                      borderRadius: '12px',
-                      border: `1px solid ${hairline}`,
-                      backgroundColor: wellBg,
+                      ...shell36,
                     }}
                   >
                     <TextField
@@ -2057,6 +2067,7 @@ const SinotrackCommandPanel = ({
                     <Box
                       component="button"
                       type="button"
+                      disabled={saveDisabled}
                       onClick={() => bindPhone(slot)}
                       sx={{
                         appearance: 'none',
@@ -2064,16 +2075,13 @@ const SinotrackCommandPanel = ({
                         height: 28,
                         px: 1.5,
                         borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor: tok.accent.solid,
-                        color: tok.accent.onSolid,
                         fontFamily: 'inherit',
                         fontSize: '0.75rem',
                         fontWeight: 800,
                         flexShrink: 0,
                         transition: `transform ${fast}ms ${ease}`,
-                        '&:active': { transform: 'scale(0.95)' },
                         ...HIT_44,
+                        ...primaryShell,
                       }}
                     >
                       Save
@@ -2081,6 +2089,7 @@ const SinotrackCommandPanel = ({
                     <Box
                       component="button"
                       type="button"
+                      disabled={clearDisabled}
                       onClick={() => clearPhone(slot)}
                       sx={{
                         appearance: 'none',
@@ -2088,15 +2097,20 @@ const SinotrackCommandPanel = ({
                         height: 28,
                         px: 1.5,
                         borderRadius: '8px',
-                        border: `1px solid ${tok.crimson.border}`,
+                        border: 'none',
                         backgroundColor: tok.crimson.soft,
                         color: tok.crimson.text,
+                        boxShadow: tok.shadow.badge,
                         fontFamily: 'inherit',
                         fontSize: '0.75rem',
                         fontWeight: 700,
                         flexShrink: 0,
-                        transition: `transform ${fast}ms ${ease}`,
-                        '&:active': { transform: 'scale(0.95)' },
+                        transition: pressTransition,
+                        '@media (hover: hover)': {
+                          '&:hover:not(:disabled)': { backgroundColor: tok.crimson.softHover },
+                        },
+                        '&:active:not(:disabled)': { transform: tok.press.button },
+                        '&:disabled': { opacity: 0.45, cursor: 'default', boxShadow: 'none' },
                         ...HIT_44,
                       }}
                     >
@@ -2112,9 +2126,7 @@ const SinotrackCommandPanel = ({
           <Box
             sx={{
               p: 1.75,
-              borderRadius: '16px',
-              backgroundColor: surfaceBg,
-              border: `1px solid ${hairline}`,
+              ...cardShell,
               display: 'flex',
               flexDirection: 'column',
               gap: 1,
@@ -2140,7 +2152,8 @@ const SinotrackCommandPanel = ({
                       px: 1,
                       py: '1px',
                       borderRadius: 999,
-                      border: `1px solid ${activeTz ? tok.accent.border : tok.neutral.border}`,
+                      border: 'none',
+                      boxShadow: tok.shadow.badge,
                       fontSize: '0.66rem',
                       fontWeight: 700,
                       fontVariantNumeric: 'tabular-nums',
@@ -2174,10 +2187,10 @@ const SinotrackCommandPanel = ({
               }}
               sx={{
                 // No radius override: the theme's 12px control shell applies, so
-                // the field shares an arc with the cadence shells above it.
+                // the field shares an arc with the cadence shells above it. The
+                // theme also owns the sunken fill and the 2px focus ring.
                 fontSize: '0.78rem',
                 fontWeight: 600,
-                backgroundColor: wellBg,
                 '& .MuiSelect-select.MuiInputBase-input': {
                   boxSizing: 'border-box',
                   height: 44,
@@ -2205,9 +2218,7 @@ const SinotrackCommandPanel = ({
           <Box
             sx={{
               p: 1.75,
-              borderRadius: '16px',
-              backgroundColor: surfaceBg,
-              border: `1px solid ${hairline}`,
+              ...cardShell,
               display: 'flex',
               flexDirection: 'column',
               gap: 1,
@@ -2282,14 +2293,13 @@ const SinotrackCommandPanel = ({
                   height: 44,
                   px: 1.5,
                   borderRadius: 999,
-                  border: `1px solid ${hairline}`,
-                  backgroundColor: wellBg,
                   color: 'text.primary',
                   fontFamily: 'inherit',
                   fontSize: '0.75rem',
                   fontWeight: 700,
                   transition: pressTransition,
-                  '&:active': { transform: 'scale(0.95)' },
+                  '&:active:not(:disabled)': { transform: tok.press.button },
+                  ...raisedShell,
                 }}
               >
                 <CellTowerRoundedIcon sx={{ fontSize: 16 }} />
@@ -2310,14 +2320,18 @@ const SinotrackCommandPanel = ({
                   height: 44,
                   px: 1.5,
                   borderRadius: 999,
-                  border: `1px solid ${tok.amber.border}`,
+                  border: 'none',
                   backgroundColor: tok.amber.soft,
+                  boxShadow: tok.shadow.badge,
                   color: tok.amber.text,
                   fontFamily: 'inherit',
                   fontSize: '0.75rem',
                   fontWeight: 700,
                   transition: pressTransition,
-                  '&:active': { transform: 'scale(0.95)' },
+                  '@media (hover: hover)': {
+                    '&:hover': { backgroundColor: tok.amber.softHover },
+                  },
+                  '&:active:not(:disabled)': { transform: tok.press.button },
                 }}
               >
                 <RestartAltRoundedIcon sx={{ fontSize: 16 }} />
@@ -2330,9 +2344,7 @@ const SinotrackCommandPanel = ({
           <Box
             sx={{
               p: 1.75,
-              borderRadius: '16px',
-              backgroundColor: surfaceBg,
-              border: `1px solid ${hairline}`,
+              ...cardShell,
               display: 'flex',
               flexDirection: 'column',
               gap: 1,
@@ -2347,19 +2359,7 @@ const SinotrackCommandPanel = ({
               </Box>
             </Box>
 
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                p: '3px',
-                boxSizing: 'border-box',
-                height: 36,
-                borderRadius: '12px',
-                border: `1px solid ${hairline}`,
-                backgroundColor: wellBg,
-              }}
-            >
+            <Box sx={shell36}>
               <TextField
                 size="small"
                 placeholder="e.g. CXZT# or 6690000"
@@ -2385,17 +2385,13 @@ const SinotrackCommandPanel = ({
                   height: 28,
                   px: 1.5,
                   borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: tok.accent.solid,
-                  color: tok.accent.onSolid,
                   fontFamily: 'inherit',
                   fontSize: '0.75rem',
                   fontWeight: 800,
                   flexShrink: 0,
                   transition: `transform ${fast}ms ${ease}`,
-                  '&:active': { transform: 'scale(0.95)' },
-                  '&:disabled': { opacity: 0.45, cursor: 'default' },
                   ...HIT_44,
+                  ...primaryShell,
                 }}
               >
                 <SendRoundedIcon sx={{ fontSize: 16 }} />

@@ -46,9 +46,12 @@ const VehicleSelect = ({ devices = [], value, onChange, label = 'Select vehicle'
           height: 36,
           px: '10px',
           borderRadius: '999px',
-          border: `1px solid ${tok.accent.border}`,
+          border: 'none',
           backgroundColor: tok.accent.soft,
           color: tok.accent.text,
+          boxShadow: tok.shadow.badge,
+          '--omp-btn-rest-bg': tok.accent.soft,
+          outline: 'none',
           fontFamily: 'inherit',
           fontSize: '0.72rem',
           fontWeight: 800,
@@ -56,7 +59,11 @@ const VehicleSelect = ({ devices = [], value, onChange, label = 'Select vehicle'
           minWidth: 0,
           whiteSpace: 'nowrap',
           flexShrink: 0,
-          transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+          transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+          '@media (hover: hover)': {
+            '&:hover': { backgroundColor: tok.accent.softHover },
+          },
+          '&:active': { transform: tok.press.button },
         }}
       >
         <img
@@ -75,7 +82,15 @@ const VehicleSelect = ({ devices = [], value, onChange, label = 'Select vehicle'
         >
           {active?.name}
         </Box>
-        <ExpandMoreRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+        <ExpandMoreRoundedIcon
+          sx={{
+            fontSize: 14,
+            flexShrink: 0,
+            /* Tactile menu-trigger rule: the chevron flips with the menu. */
+            transform: anchorEl ? 'rotate(180deg)' : 'rotate(0deg)',
+            transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+          }}
+        />
       </Box>
 
       <Menu
@@ -88,7 +103,8 @@ const VehicleSelect = ({ devices = [], value, onChange, label = 'Select vehicle'
               mt: 1,
               minWidth: 200,
               borderRadius: '16px',
-              border: `1px solid ${tok.hairline}`,
+              border: 'none',
+              boxShadow: tok.shadow.menu,
               backgroundColor: tok.surface.deck,
               backgroundImage: 'none',
             },

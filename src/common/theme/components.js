@@ -2,19 +2,16 @@ import { switchClasses } from '@mui/material/Switch';
 import { snackbarClasses } from '@mui/material/Snackbar';
 
 /**
- * Hero-surface motion.
+ * Hero-surface & tactile motion helpers.
  *
  * The legacy curve (`tokens.motion.easing`) is always declared FIRST and the
  * M3 Expressive spring SECOND on the same property, so a browser without CSS
  * `linear()` support simply drops the second declaration and keeps the legacy
  * curve. Never hand-roll another spring in a component — extend
  * `tokens.motion.spring`.
- *
- * expressive = hero interactions (dialog / menu / snackbar / drawer enter).
- * standard   = utilitarian / recurring (hover, focus, selection).
  */
 const heroSpring = (theme, property = 'transform') => [
-  `${property} ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}`,
+  `${property} ${theme.tokens.motion.duration.modal}ms ${theme.tokens.motion.easing}`,
   `${property} ${theme.tokens.motion.spring.expressiveDuration}ms ${theme.tokens.motion.spring.expressive}`,
 ];
 
@@ -40,7 +37,13 @@ export default {
       disableRipple: true,
     },
     styleOverrides: {
-      root: {
+      root: ({ theme }) => ({
+        '&:active:not(:disabled)': {
+          transform: theme.tokens.press.icon,
+        },
+        '&.Mui-disabled': {
+          opacity: 0.4,
+        },
         // Law 7 — on touch, a latched `:hover` must fall back to the element's
         // own resting fill. `--omp-btn-rest-bg` lets an icon button that sits
         // on a well / glass fill keep that fill instead of going see-through.
@@ -49,7 +52,7 @@ export default {
             backgroundColor: 'var(--omp-btn-rest-bg, transparent)',
           },
         },
-      },
+      }),
     },
   },
   MuiTab: {
@@ -70,15 +73,21 @@ export default {
         gap: 10,
         fontSize: '0.82rem',
         fontWeight: 600,
+        '@media (hover: hover)': {
+          '&:hover': {
+            backgroundColor: theme.tokens.surface.hover,
+          },
+        },
+        '&:active': {
+          transform: theme.tokens.press.card,
+        },
         '&.Mui-selected': {
           backgroundColor: theme.tokens.accent.soft,
           color: theme.tokens.accent.text,
           fontWeight: 700,
-          // Law 7 — hover paint only where a pointer can actually hover, so a
-          // tap never latches a sticky selection fill.
           '@media (hover: hover)': {
             '&:hover': {
-              backgroundColor: theme.tokens.accent.soft,
+              backgroundColor: theme.tokens.accent.softHover,
             },
           },
         },
@@ -95,17 +104,57 @@ export default {
   MuiOutlinedInput: {
     styleOverrides: {
       root: ({ theme }) => ({
-        // Ladder tier "control shell" (see docs/ui-design-system.md §1.1 Law 1):
-        // 12px, so a 3px-padded + 1px-bordered nested well lands on 8px, and a
-        // field sits on the same arc as the 12px shells around it. Do not raise
-        // this back to 16: a 16px field inside a 16px card (14px padding) makes
-        // the two corner arcs cross.
+        // Tactile field well (Law 1 12px control shell): fields sink into the
+        // surface with no wireframe border at rest, deepening one step on focus
+        // with a crisp 2px focus ring.
         borderRadius: 12,
         backgroundColor: theme.tokens.surface.input,
+        transition: `background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, box-shadow ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
         '& .MuiOutlinedInput-notchedOutline': {
-          borderColor: theme.tokens.hairline,
+          borderColor: 'transparent',
+          borderWidth: '1px',
+          transition: `border-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+        },
+        '@media (hover: hover)': {
+          '&:hover:not(.Mui-disabled):not(.Mui-focused) .MuiOutlinedInput-notchedOutline': {
+            borderColor: theme.tokens.hairline,
+          },
+        },
+        '&.Mui-focused': {
+          backgroundColor: theme.tokens.surface.inputFocus,
+          boxShadow: `0 0 0 2px ${theme.tokens.focusRing}`,
+          '& .MuiOutlinedInput-notchedOutline': {
+            borderColor: 'transparent',
+          },
+        },
+        '&.Mui-error': {
+          boxShadow: `0 0 0 1px ${theme.tokens.crimson.text}`,
+          '& .MuiOutlinedInput-notchedOutline': {
+            borderColor: 'transparent',
+          },
+        },
+        '&.Mui-disabled': {
+          opacity: 0.6,
+        },
+        // Native mobile rule: 16px floor on coarse pointers stops iOS Safari auto-zoom.
+        '@media (pointer: coarse)': {
+          '& .MuiOutlinedInput-input': {
+            fontSize: '16px',
+          },
         },
       }),
+    },
+  },
+  MuiSelect: {
+    styleOverrides: {
+      // Tactile dropdown trigger: raised surface + crisp ring/drop, chevron flips 180deg while open.
+      icon: ({ theme }) => ({
+        color: theme.tokens.text.secondary,
+        transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+      }),
+      iconOpen: {
+        transform: 'rotate(180deg)',
+      },
     },
   },
   MuiButton: {
@@ -113,49 +162,80 @@ export default {
       disableRipple: true,
     },
     styleOverrides: {
-      root: {
+      root: ({ theme }) => ({
         borderRadius: 999,
         textTransform: 'none',
         fontWeight: 600,
         letterSpacing: '-0.01em',
-      },
+        '&:active:not(:disabled)': {
+          transform: theme.tokens.press.button,
+        },
+        '&.Mui-disabled': {
+          opacity: 0.6,
+        },
+      }),
       sizeMedium: {
         // 44px = 44px minimum touch target (WCAG 2.5.5 / Material a11y).
         height: '44px',
       },
-      // Every filled button in the app uses the brand fill + near-black label
-      // (8.99:1) so custom buttons and stock MUI buttons are visually identical.
+      // Tactile secondary buttons: white + ring/drop in light, raised + 0.5px rim + black drop in dark.
+      outlined: ({ theme, ownerState }) => {
+        const isError = ownerState.color === 'error';
+        return {
+          backgroundColor: theme.tokens.control.fill,
+          color: isError ? theme.tokens.crimson.text : theme.tokens.text.primary,
+          border: 'none',
+          boxShadow: theme.tokens.shadow.button,
+          '@media (hover: hover)': {
+            '&:hover': {
+              border: 'none',
+              backgroundColor: isError ? theme.tokens.crimson.soft : theme.tokens.control.fillHover,
+              boxShadow: theme.tokens.shadow.button,
+            },
+          },
+        };
+      },
+      // Every filled button in the app uses the brand fill + near-black label (8.99:1)
+      // with a crisp ring + tight 1px drop; disabled dark primaries go solid (never glowing).
       contained: ({ theme, ownerState }) => {
-        const tone = ownerState.color === 'error' ? theme.tokens.crimson : theme.tokens.accent;
+        const isError = ownerState.color === 'error';
+        const tone = isError ? theme.tokens.crimson : theme.tokens.accent;
+        const isDark = theme.palette?.mode === 'dark';
         return {
           backgroundColor: tone.solid,
           color: tone.onSolid,
+          boxShadow: isError ? theme.tokens.shadow.button : theme.tokens.shadow.primary,
           '@media (hover: hover)': {
             '&:hover': {
               backgroundColor: tone.solid,
-              filter: 'brightness(1.08)',
+              boxShadow: isError ? theme.tokens.shadow.button : theme.tokens.shadow.primary,
+              filter: 'brightness(1.06)',
             },
           },
           '&:active': {
             backgroundColor: tone.solid,
-            filter: 'brightness(0.94)',
+            boxShadow: isError ? theme.tokens.shadow.button : theme.tokens.shadow.primary,
+            filter: 'brightness(0.95)',
           },
+          ...(isDark
+            ? {
+                '&.Mui-disabled': {
+                  opacity: 1,
+                  backgroundColor: theme.tokens.control.disabledBg,
+                  color: theme.tokens.control.disabledText,
+                  boxShadow: 'none',
+                },
+              }
+            : {}),
         };
       },
     },
   },
   MuiSwitch: {
     styleOverrides: {
-      // Stateful control tone: a deeper step of the brand hue so the white thumb
-      // stays legible in both modes (4.10:1 dark / 5.93:1 light).
-      //
-      // MUI v9 DOM shape:
-      //   span.MuiSwitch-root
-      //     span.MuiSwitch-switchBase.Mui-checked   <- the thumb wrapper
-      //       span.MuiSwitch-thumb                  <- the visible circle
-      //     span.MuiSwitch-track                    <- sibling of the switchBase
-      // The `checked` class lives on the switchBase, NOT on the root, and the
-      // track is a sibling of it — so both rules have to be anchored there.
+      // Tactile switch: knob stays pure white in BOTH light and dark with a crisp
+      // ring + 1px drop (a grey knob in dark reads as a hole in the track), and
+      // travels with the fast expressive spring so overshoot stays inside the 3px inset.
       root: ({ theme }) => ({
         width: 46,
         height: 26,
@@ -166,29 +246,40 @@ export default {
           borderColor: theme.tokens.accent.control,
           opacity: 1,
         },
+        [`& .${switchClasses.switchBase}.Mui-disabled`]: {
+          opacity: 0.6,
+        },
+        [`& .${switchClasses.switchBase}.Mui-disabled + .${switchClasses.track}`]: {
+          opacity: 0.5,
+        },
       }),
       switchBase: ({ theme }) => ({
         padding: 3,
+        color: theme.tokens.control.thumb,
+        transition: [
+          `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+          `transform ${theme.tokens.motion.spring.expressiveFastDuration}ms ${theme.tokens.motion.spring.expressiveFast}`,
+        ],
         [`&.${switchClasses.checked}`]: {
           transform: 'translateX(20px)',
-          color: theme.tokens.accent.onControl,
+          color: theme.tokens.control.thumb,
         },
         [`&.${switchClasses.checked} .${switchClasses.thumb}`]: {
-          backgroundColor: theme.tokens.accent.onControl,
-          color: theme.tokens.accent.onControl,
+          backgroundColor: theme.tokens.control.thumb,
+          color: theme.tokens.control.thumb,
         },
       }),
       thumb: ({ theme }) => ({
         width: 20,
         height: 20,
-        // The thumb inherits `currentColor` from the switchBase (neutral when
-        // off, `accent.onControl` when on) — no raw colour here.
+        backgroundColor: theme.tokens.control.thumb,
         boxShadow: theme.tokens.shadow.control,
       }),
       track: ({ theme }) => ({
         borderRadius: 999,
         backgroundColor: theme.tokens.control.track,
         opacity: 1,
+        transition: `background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
       }),
       sizeSmall: {
         width: 38,
@@ -209,13 +300,28 @@ export default {
   },
   MuiCheckbox: {
     styleOverrides: {
-      // Stateful control tone — the same deeper brand step the Switch uses, so
-      // a checkbox and a switch read as one control family. The unchecked box
-      // stays neutral; only the checked state carries the brand.
       root: ({ theme }) => ({
         color: theme.tokens.neutral.text,
+        '&:active:not(.Mui-disabled)': {
+          transform: theme.tokens.press.icon,
+        },
         '&.Mui-checked, &.MuiCheckbox-indeterminate': {
           color: theme.tokens.accent.control,
+        },
+        '&.Mui-disabled': {
+          opacity: 0.6,
+        },
+      }),
+    },
+  },
+  MuiBackdrop: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        backgroundColor: theme.tokens.surface.scrim,
+        backdropFilter: 'blur(2px)',
+        '&.MuiBackdrop-invisible': {
+          backgroundColor: 'transparent',
+          backdropFilter: 'none',
         },
       }),
     },
@@ -223,12 +329,11 @@ export default {
   MuiDialog: {
     styleOverrides: {
       paper: ({ theme }) => ({
-        // Law 1 — dialog tier of the radius ladder (card / sheet / dialog 16px).
+        // Law 1 — dialog tier 16px; shadow.modal draws the 1px/0.5px ring + tight drop (no double border).
         borderRadius: 16,
-        border: `1px solid ${theme.tokens.hairlineStrong}`,
-        boxShadow: theme.tokens.elevation.sheet,
-        // Hero surface: the legacy curve first, the M3 Expressive spring second.
-        // A browser without `linear()` support drops the second declaration.
+        backgroundColor: theme.tokens.surface.raised,
+        border: 'none',
+        boxShadow: theme.tokens.shadow.modal,
         transition: heroSpring(theme, 'transform'),
       }),
     },
@@ -237,9 +342,10 @@ export default {
     styleOverrides: {
       paper: ({ theme }) => ({
         borderRadius: 16,
-        border: `1px solid ${theme.tokens.hairlineStrong}`,
-        boxShadow: theme.tokens.elevation.card,
-        transition: heroSpring(theme, 'transform'),
+        backgroundColor: theme.tokens.surface.raised,
+        border: 'none',
+        boxShadow: theme.tokens.shadow.menu,
+        transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
       }),
       list: {
         padding: '6px',
@@ -250,8 +356,7 @@ export default {
     styleOverrides: {
       paper: ({ theme }) => ({
         backgroundColor: theme.tokens.surface.deck,
-        boxShadow: theme.tokens.elevation.card,
-        // Hero surface — a drawer unfolds, so it earns the expressive spring.
+        boxShadow: theme.tokens.shadow.modal,
         transition: heroSpring(theme, 'transform'),
       }),
     },
@@ -264,7 +369,8 @@ export default {
     styleOverrides: {
       root: ({ theme }) => ({
         borderRadius: '16px !important',
-        border: `1px solid ${theme.tokens.hairline}`,
+        border: 'none',
+        boxShadow: theme.tokens.shadow.card,
         backgroundColor: theme.tokens.surface.deck,
         margin: '0 !important',
         '&.Mui-expanded': {
@@ -295,7 +401,7 @@ export default {
     styleOverrides: {
       root: ({ theme }) => ({
         backgroundColor: theme.tokens.surface.deck,
-        borderTop: `1px solid ${theme.tokens.hairline}`,
+        borderTop: `${theme.tokens.lineWidth} solid ${theme.tokens.hairline}`,
       }),
     },
   },
@@ -311,7 +417,6 @@ export default {
           borderRadius: 999,
           padding: '3px 16px',
           boxSizing: 'content-box',
-          // Named properties only — never `transition: all`.
           transition: `background-color ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}, padding ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}`,
         },
       }),
@@ -330,34 +435,39 @@ export default {
       },
     },
     styleOverrides: {
-      // On mobile the bottom navigation is `dimensions.bottomBarHeight` tall and
-      // sits flush with the viewport bottom, so a bottom-anchored snackbar ends
-      // up *behind* the nav bar. Lift the whole snackbar root by the nav height
-      // on small screens; from `md` up there is no bottom nav, so MUI's default
-      // offset (24px from `sm`) is kept.
-      // Scoped to the bottom anchor class so a future top-anchored snackbar
-      // does not get both `top` and `bottom` set (which would stretch it).
       root: ({ theme }) => ({
         [`&.${snackbarClasses.anchorOriginBottomCenter}`]: {
           [theme.breakpoints.down('md')]: {
             bottom: `${theme.dimensions.bottomBarHeight + 12}px`,
           },
         },
-        // A toast is a utilitarian, recurring surface — the M3 Standard spring,
-        // with the legacy curve declared first as the fallback.
         transition: standardSpring(theme, 'transform'),
       }),
     },
   },
   MuiTooltip: {
     defaultProps: {
-      enterDelay: 500,
-      enterNextDelay: 500,
+      // Tactile & Shneiderman Rule 2/3: zero-delay tooltips name icon-only actions immediately.
+      enterDelay: 0,
+      enterNextDelay: 0,
+    },
+    styleOverrides: {
+      tooltip: ({ theme }) => ({
+        backgroundColor: theme.tokens.surface.raised,
+        color: theme.tokens.text.primary,
+        boxShadow: theme.tokens.shadow.menu,
+        borderRadius: 8,
+        padding: '5px 10px',
+        fontSize: '0.75rem',
+        lineHeight: '16px',
+        fontWeight: 600,
+      }),
     },
   },
   MuiTableCell: {
     styleOverrides: {
       root: ({ theme }) => ({
+        borderBottom: `${theme.tokens.lineWidth} solid ${theme.tokens.hairline}`,
         '@media print': {
           color: theme.palette.alwaysDark.main,
         },

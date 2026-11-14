@@ -1,25 +1,26 @@
 /**
- * Sinotrack Material 3 Expressive — semantic token layer.
+ * Sinotrack Material 3 Expressive × Tactile Design — semantic token layer.
  *
- * This is the ONLY place raw colour values live. Components read from
- * `theme.tokens` (never `theme.palette.*`, never a literal hex).
+ * This is the ONLY place raw colour and shadow values live. Components read
+ * from `theme.tokens` (never `theme.palette.*`, never a literal hex).
  *
  * ---------------------------------------------------------------------------
- * Colour contract (measured, WCAG 2.1 AA)
+ * Colour & Tactile Contract (measured, WCAG 2.1 AA)
  * ---------------------------------------------------------------------------
  *   accent.solid + accent.onSolid ......... 8.99:1  (both modes)
  *   accent.text  on surface.page .......... 8.36:1 dark / 5.93:1 light
  *   accent.text  on accent.soft ........... 6.32:1 dark / 4.98:1 light
  *   semantic.text on semantic.soft ........ >= 4.6:1 in both modes
- *   neutral.text on surface.well ......... 6.45:1 dark / 5.89:1 light
+ *   neutral.text on surface.well .......... 6.45:1 dark / 5.82:1 light
+ *   text.secondary on control.fill ........ 5.56:1 dark / 6.45:1 light
  *
- * The brand hue is the Tailwind "sky" family so every surface reads as one
- * colour system:
- *   sky-400 #38BDF8  -> filled surfaces (buttons, active pills, play glyph)
- *   sky-700 #0369A1  -> accent text / icons on light surfaces
- *
- * Light mode needs the darker tone for *text* because #38BDF8 on white is only
- * 4.10:1 — it is kept for *fills* where it reads at 8.99:1 against near-black.
+ * Tactile surface hierarchy (kosta4a/tactile-design × M3 Expressive):
+ *   - Controls rise: white + 1px shadow-ink ring + 1px drop in light;
+ *     parent + 2 steps (#1E293B) + solid 0.5px outline + tight black drop in dark.
+ *   - Fields & instrument wells sink: borderless recessed fill (`surface.well` /
+ *     `surface.input`), deepening one step on focus (`surface.inputFocus`).
+ *   - Crisp negative-spread shadows only: never hazy blurs, never lit top edges,
+ *     never coloured glows in dark mode.
  */
 
 const sky = {
@@ -28,7 +29,8 @@ const sky = {
   700: '#0369A1',
 };
 
-const ink = '#0B111E'; // text on a solid brand fill
+const ink = '#0B111E'; // text on a solid brand fill & light shadow-ink
+const shadowInk = '11, 17, 30'; // RGB of `ink` — every light shadow uses this
 const paper = '#FFFFFF';
 
 export const buildTokens = (darkMode) => {
@@ -70,7 +72,7 @@ export const buildTokens = (darkMode) => {
         solid: '#059669',
         onSolid: paper,
         fill: '#059669',
-        text: '#047857',
+        text: '#046B4F',
         soft: 'rgba(5, 150, 105, 0.10)',
         softHover: 'rgba(5, 150, 105, 0.18)',
         border: 'rgba(5, 150, 105, 0.32)',
@@ -134,6 +136,34 @@ export const buildTokens = (darkMode) => {
         border: 'rgba(100, 116, 139, 0.28)',
       };
 
+  const shadowButton = darkMode
+    ? '0 0 0 0.5px #384963, 0 1px 2px 0 rgba(0, 0, 0, 0.52)'
+    : `0 0 0 1px rgba(${shadowInk}, 0.08), 0 1px 2px 0 rgba(${shadowInk}, 0.12)`;
+
+  const shadowPrimary = darkMode
+    ? '0 0 0 0.5px rgba(56, 189, 248, 0.55), 0 1px 2px 0 rgba(0, 0, 0, 0.52)'
+    : `0 0 0 1px rgba(${shadowInk}, 0.06), 0 1px 2px 0 rgba(${shadowInk}, 0.14)`;
+
+  const shadowCard = darkMode
+    ? '0 0 0 0.5px #283548, 0 1px 2px 0 rgba(0, 0, 0, 0.52), 0 3px 4px -2px rgba(0, 0, 0, 0.42)'
+    : `0 0 0 1px rgba(${shadowInk}, 0.07), 0 1px 2px 0 rgba(${shadowInk}, 0.11), 0 3px 4px -2px rgba(${shadowInk}, 0.08)`;
+
+  const shadowMenu = darkMode
+    ? '0 0 0 0.5px #384963, 0 1px 2px 0 rgba(0, 0, 0, 0.55), 0 4px 8px -4px rgba(0, 0, 0, 0.50)'
+    : `0 0 0 1px rgba(${shadowInk}, 0.08), 0 1px 2px 0 rgba(${shadowInk}, 0.12), 0 4px 8px -4px rgba(${shadowInk}, 0.16)`;
+
+  const shadowModal = darkMode
+    ? '0 0 0 0.5px #384963, 0 1px 2px 0 rgba(0, 0, 0, 0.55), 0 6px 8px -4px rgba(0, 0, 0, 0.50)'
+    : `0 0 0 1px rgba(${shadowInk}, 0.07), 0 1px 2px 0 rgba(${shadowInk}, 0.14), 0 6px 8px -4px rgba(${shadowInk}, 0.14)`;
+
+  const shadowBadge = darkMode
+    ? '0 0 0 0.5px color-mix(in srgb, currentColor 36%, #000000), 0 1px 2px 0 rgba(0, 0, 0, 0.48)'
+    : '0 0 0 1px color-mix(in srgb, currentColor 16%, transparent), 0 1px 2px 0 color-mix(in srgb, currentColor 14%, transparent)';
+
+  const shadowUpwardSheet = darkMode
+    ? '0 -0.5px 0 0 #283548, 0 -4px 10px -4px rgba(0, 0, 0, 0.52)'
+    : `0 -1px 0 0 rgba(${shadowInk}, 0.08), 0 -4px 10px -4px rgba(${shadowInk}, 0.12)`;
+
   return {
     accent,
     emerald,
@@ -143,36 +173,50 @@ export const buildTokens = (darkMode) => {
     neutral,
 
     /**
-     * Stateful-control surfaces (Switch / Checkbox rail). The checked state
-     * uses the deeper brand step `accent.control`; this is the OFF track.
+     * Tactile control surfaces:
+     * - `fill` / `fillHover`: raised secondary buttons, resting pills, triggers
+     *   (white in light so secondary buttons never look disabled; deck + 2 steps in dark).
+     * - `thumb`: switch knob stays pure white in both themes so it never reads as a hole.
+     * - `disabledBg` / `disabledText`: solid non-glowing disabled primary in dark.
      */
     control: {
-      track: darkMode ? 'rgba(148, 163, 184, 0.28)' : 'rgba(15, 23, 42, 0.22)',
+      track: darkMode ? '#273449' : 'rgba(15, 23, 42, 0.20)',
+      thumb: paper,
+      fill: darkMode ? '#1E293B' : paper,
+      fillHover: darkMode ? '#263449' : '#F4F6FA',
+      disabledBg: darkMode ? '#182130' : '#E2E8F0',
+      disabledText: darkMode ? '#94A3B8' : '#526075',
     },
 
     surface: {
       page: darkMode ? '#0B0F17' : '#F4F6FB',
       deck: darkMode ? '#111722' : paper,
-      well: darkMode ? '#161F2E' : '#F3F6FA',
-      raised: darkMode ? '#1A2438' : paper,
-      hover: darkMode ? '#1A2333' : '#EEF2F6',
-      hoverSoft: darkMode ? 'rgba(255, 255, 255, 0.08)' : '#EEF2F6',
+      well: darkMode ? '#161F2E' : '#EFF3F8',
+      raised: darkMode ? '#182234' : paper,
+      control: darkMode ? '#1E293B' : paper,
+      hover: darkMode ? '#1A2436' : '#EEF2F7',
+      hoverSoft: darkMode ? 'rgba(255, 255, 255, 0.06)' : '#EEF2F7',
+      selected: darkMode ? '#223047' : '#E5EBF3',
       subtle: darkMode ? 'rgba(255, 255, 255, 0.03)' : '#F8FAFC',
-      input: darkMode ? '#141C2A' : '#F3F6FA',
+      input: darkMode ? '#151E2D' : '#EFF3F8',
+      inputFocus: darkMode ? '#1B2638' : '#E6ECF4',
       glass: darkMode ? 'rgba(17, 23, 34, 0.95)' : 'rgba(255, 255, 255, 0.96)',
       overlay: 'rgba(17, 23, 34, 0.85)',
       onOverlay: paper,
-      // Modal scrim behind a dialog — the dark tint that keeps a centred sheet
-      // readable against the map without tinting it cyan.
-      scrim: darkMode ? 'rgba(2, 6, 23, 0.68)' : 'rgba(15, 23, 42, 0.4)',
-      handle: darkMode ? 'rgba(148, 163, 184, 0.36)' : 'rgba(15, 23, 42, 0.20)',
+      scrim: darkMode ? 'rgba(2, 6, 23, 0.76)' : `rgba(${shadowInk}, 0.32)`,
+      handle: darkMode ? 'rgba(226, 232, 240, 0.48)' : `rgba(${shadowInk}, 0.22)`,
     },
 
-    hairline: darkMode ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.09)',
-    hairlineStrong: darkMode ? 'rgba(148, 163, 184, 0.22)' : 'rgba(15, 23, 42, 0.16)',
+    // Tactile hairline rule: 0.5px in dark (one shade darker so structural lines
+    // never glow), 1px shadow-ink alpha in light. Ring outlines live in `shadow.*`
+    // as box-shadows so layout dimensions never shift a subpixel between themes.
+    lineWidth: darkMode ? '0.5px' : '1px',
+    hairline: darkMode ? '#243042' : `rgba(${shadowInk}, 0.09)`,
+    hairlineStrong: darkMode ? '#33435C' : `rgba(${shadowInk}, 0.14)`,
+    focusRing: darkMode ? sky[400] : sky[600],
 
     text: {
-      primary: darkMode ? '#F8FAFC' : '#0B111E',
+      primary: darkMode ? '#F8FAFC' : ink,
       secondary: darkMode ? '#94A3B8' : '#526075',
       onBrand: ink,
     },
@@ -183,27 +227,39 @@ export const buildTokens = (darkMode) => {
       ink: '#212121',
     },
 
+    // Crisp tactile shadow ladder: ring + 1px drop + at most one tight negative-spread drop.
     shadow: {
-      deck: darkMode
-        ? '0 4px 14px -2px rgba(0, 0, 0, 0.48), 0 2px 5px -1px rgba(0, 0, 0, 0.3)'
-        : '0 4px 14px -2px rgba(15, 23, 42, 0.14), 0 2px 5px -1px rgba(15, 23, 42, 0.08)',
-      raised: darkMode
-        ? '0 8px 24px -6px rgba(0, 0, 0, 0.55)'
-        : '0 8px 24px -6px rgba(15, 23, 42, 0.16)',
-      // Small control elevation (switch thumb, dense chips) — a tight neutral
-      // shadow, never a coloured glow.
-      control: '0 1px 3px rgba(0, 0, 0, 0.3)',
+      button: shadowButton,
+      toggle: shadowButton,
+      primary: shadowPrimary,
+      badge: shadowBadge,
+      card: shadowCard,
+      deck: shadowCard,
+      menu: shadowMenu,
+      popover: shadowMenu,
+      modal: shadowModal,
+      raised: shadowModal,
+      upwardSheet: shadowUpwardSheet,
+      // Switch thumb & compact tactile marks — crisp ring + tight neutral drop.
+      control: darkMode
+        ? '0 0 0 0.5px rgba(15, 23, 42, 0.28), 0 1px 2px 0 rgba(0, 0, 0, 0.52)'
+        : `0 0 0 1px rgba(${shadowInk}, 0.08), 0 1px 2px 0 rgba(${shadowInk}, 0.16)`,
     },
 
-    // Floating-overlay elevation, aliased to `shadow` for readable call sites.
+    // Floating-overlay elevation aliases.
     elevation: {
-      card: darkMode
-        ? '0 4px 14px -2px rgba(0, 0, 0, 0.48), 0 2px 5px -1px rgba(0, 0, 0, 0.3)'
-        : '0 4px 14px -2px rgba(15, 23, 42, 0.14), 0 2px 5px -1px rgba(15, 23, 42, 0.08)',
-      sheet: darkMode
-        ? '0 8px 24px -6px rgba(0, 0, 0, 0.55)'
-        : '0 8px 24px -6px rgba(15, 23, 42, 0.16)',
+      card: shadowCard,
+      menu: shadowMenu,
+      sheet: shadowModal,
     },
+
+    // Target-proportional tactile press squeeze (smaller targets squeeze deeper).
+    press: {
+      card: 'scale(0.99)',
+      button: 'scale(0.97)',
+      icon: 'scale(0.94)',
+    },
+
     layout: {
       pageMaxWidth: 680,
       cardGap: '12px',
@@ -211,39 +267,32 @@ export const buildTokens = (darkMode) => {
     },
 
     /**
-     * Motion scheme.
+     * Motion scheme (M3 Expressive × Tactile Design).
      *
-     * `easing` is the app's ONE legacy curve (docs/ui-design-system.md §2) and
-     * stays the fallback everywhere. The `spring` block carries the M3
-     * Expressive motion scheme as CSS `linear()` spring approximations so a
-     * hero surface can opt into physical motion where the browser supports
-     * `linear()`; an unsupported browser silently keeps the legacy curve.
-     *
-     * expressive = hero interactions (sheet expand, dock, dialog enter).
-     * standard   = utilitarian / recurring (hover, focus, toast, selection).
-     *
-     * Never hand-roll a second spring in a component — extend this block.
+     * `easing` is the app's ONE legacy curve and fallback everywhere.
+     * Exits run faster than entrances (`exit: 120ms` vs `fast: 150ms` / `modal: 240ms`).
+     * Never hand-roll a second spring in a component — extend `spring`.
      */
     motion: {
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       duration: {
-        fast: 150, // M3 DurationShort3 — press feedback (scale(0.95))
+        exit: 120, // menu / popover / quick exit
+        fast: 150, // press squeeze, hover colour, menu open
+        swap: 200, // content swap, modal/sheet exit
         base: 220, // default surface transition
-        slow: 280, // drawer unfold, grid-template-rows 0fr <-> 1fr
+        modal: 240, // dialog / side-drawer entrance
+        slow: 280, // grid-template-rows 0fr <-> 1fr disclosure
       },
       spring: {
         // ponytail: M3 Expressive default spatial — damping 0.8, stiffness 380.
-        // 28-sample linear() approximation of the AOSP spring, settling at 0.2%.
         expressive:
           'linear(0.000, 0.035, 0.121, 0.232, 0.353, 0.472, 0.582, 0.678, 0.761, 0.828, 0.882, 0.924, 0.955, 0.978, 0.994, 1.004, 1.011, 1.014, 1.015, 1.015, 1.014, 1.012, 1.010, 1.008, 1.007, 1.005, 1.004, 1.003, 1.000)',
         expressiveDuration: 412,
-        // ponytail: M3 Expressive fast spatial — damping 0.6, stiffness 800.
-        // Intentionally bouncy; hero micro-elements only, never recurring UI.
+        // ponytail: M3 Expressive fast spatial — damping 0.6, stiffness 800 (switch knob, hero micro).
         expressiveFast:
           'linear(0.000, 0.053, 0.183, 0.349, 0.523, 0.685, 0.823, 0.931, 1.008, 1.058, 1.085, 1.095, 1.091, 1.080, 1.064, 1.048, 1.032, 1.019, 1.008, 1.000, 0.995, 0.992, 0.991, 0.991, 0.992, 0.994, 0.995, 0.997, 1.000)',
         expressiveFastDuration: 348,
-        // ponytail: M3 Standard default spatial — damping 0.9, stiffness 700.
-        // The utilitarian curve for hover / focus / toast / selection.
+        // ponytail: M3 Standard default spatial — damping 0.9, stiffness 700 (tabs, toasts, selection).
         standard:
           'linear(0.000, 0.019, 0.067, 0.134, 0.211, 0.293, 0.374, 0.452, 0.526, 0.594, 0.655, 0.709, 0.757, 0.799, 0.835, 0.865, 0.891, 0.913, 0.931, 0.946, 0.958, 0.968, 0.976, 0.982, 0.987, 0.991, 0.994, 0.996, 1.000)',
         standardDuration: 220,

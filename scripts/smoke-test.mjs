@@ -150,6 +150,30 @@ phase('theme tokens / MuiButton override');
           );
       }
     }
+    for (const shadowKey of [
+      'button',
+      'primary',
+      'badge',
+      'card',
+      'menu',
+      'modal',
+      'upwardSheet',
+      'control',
+    ]) {
+      if (isText(tokens.shadow?.[shadowKey])) ok(`tokens.shadow.${shadowKey} (${mode})`);
+      else bad(`tokens.shadow.${shadowKey} (${mode})`, 'missing tactile shadow token');
+    }
+    for (const pressKey of ['card', 'button', 'icon']) {
+      if (isText(tokens.press?.[pressKey])) ok(`tokens.press.${pressKey} (${mode})`);
+      else bad(`tokens.press.${pressKey} (${mode})`, 'missing tactile press squeeze token');
+    }
+    if (isText(tokens.control?.fill) && isText(tokens.control?.thumb) && isText(tokens.lineWidth))
+      ok(`tokens.control.fill/thumb & lineWidth (${mode})`);
+    else
+      bad(
+        `tokens.control.fill/thumb & lineWidth (${mode})`,
+        'missing tactile control/lineWidth tokens',
+      );
 
     const contained = components.MuiButton?.styleOverrides?.contained;
     if (typeof contained !== 'function') {

@@ -5,6 +5,11 @@ import { useCatch } from '../../reactHelper';
 import { snackBarDurationLongMs } from '../util/duration';
 import fetchOrThrow from '../util/fetchOrThrow';
 
+/**
+ * Two-part destructive confirmation (Shneiderman rules 4 & 5): the safe exit is
+ * a raised secondary on the left, the irreversible action a solid crimson
+ * primary on the right — never the other way around.
+ */
 const RemoveDialog = ({ open, endpoint, itemId, onResult }) => {
   const theme = useTheme();
   const tok = theme.tokens;
@@ -30,14 +35,14 @@ const RemoveDialog = ({ open, endpoint, itemId, onResult }) => {
     >
       <Box
         sx={{
-          borderRadius: '12px',
+          borderRadius: '16px',
           backgroundColor: tok.surface.deck,
-          border: `1px solid ${tok.hairline}`,
-          boxShadow: tok.elevation.card,
-          p: '6px 10px 6px 6px',
+          border: 'none',
+          boxShadow: tok.shadow.modal,
+          p: '6px 6px 6px 8px',
           display: 'flex',
           alignItems: 'center',
-          gap: 1.25,
+          gap: 1,
           minWidth: 260,
           maxWidth: 420,
         }}
@@ -57,22 +62,31 @@ const RemoveDialog = ({ open, endpoint, itemId, onResult }) => {
         >
           <DeleteOutlineRounded sx={{ fontSize: 18 }} />
         </Box>
-        <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, flex: 1, minWidth: 0 }}>
+        <Typography
+          sx={{
+            fontSize: '0.78rem',
+            fontWeight: 700,
+            flex: 1,
+            minWidth: 0,
+            color: tok.text.primary,
+          }}
+        >
           {t('sharedRemoveConfirm')}
         </Typography>
         <Button
           size="small"
+          variant="outlined"
+          onClick={() => onResult(false)}
+          sx={{ height: 28, borderRadius: '999px', textTransform: 'none', fontWeight: 700 }}
+        >
+          {t('sharedCancel')}
+        </Button>
+        <Button
+          size="small"
+          variant="contained"
+          color="error"
           onClick={handleRemove}
-          sx={{
-            height: 28,
-            borderRadius: '8px',
-            textTransform: 'none',
-            fontWeight: 800,
-            fontSize: '0.72rem',
-            backgroundColor: tok.amber.soft,
-            color: tok.amber.text,
-            '&:hover': { backgroundColor: tok.amber.softHover },
-          }}
+          sx={{ height: 28, borderRadius: '999px', textTransform: 'none', fontWeight: 800 }}
         >
           {t('sharedRemove')}
         </Button>

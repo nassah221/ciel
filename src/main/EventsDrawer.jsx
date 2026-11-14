@@ -80,7 +80,7 @@ const EventsDrawer = ({ open, onClose }) => {
           gap: 1,
           px: 2,
           py: 1.5,
-          borderBottom: `1px solid ${tok.hairline}`,
+          borderBottom: `${tok.lineWidth} solid ${tok.hairline}`,
           flexShrink: 0,
         }}
       >
@@ -99,7 +99,13 @@ const EventsDrawer = ({ open, onClose }) => {
             size="small"
             aria-label="Clear all events"
             onClick={() => dispatch(eventsActions.deleteAll())}
-            sx={{ width: 32, height: 32, borderRadius: '8px', color: tok.crimson.text }}
+            sx={{
+              width: 32,
+              height: 32,
+              borderRadius: '8px',
+              color: tok.crimson.text,
+              '&:active': { transform: tok.press.icon },
+            }}
           >
             <DeleteOutlineRounded sx={{ fontSize: 18 }} />
           </IconButton>
@@ -108,7 +114,13 @@ const EventsDrawer = ({ open, onClose }) => {
           size="small"
           aria-label="Close events"
           onClick={onClose}
-          sx={{ width: 32, height: 32, borderRadius: '8px', color: tok.text.secondary }}
+          sx={{
+            width: 32,
+            height: 32,
+            borderRadius: '8px',
+            color: tok.text.secondary,
+            '&:active': { transform: tok.press.icon },
+          }}
         >
           <CloseRounded sx={{ fontSize: 18 }} />
         </IconButton>
@@ -164,9 +176,13 @@ const EventsDrawer = ({ open, onClose }) => {
                 p: '12px',
                 mb: 1,
                 borderRadius: '12px',
-                backgroundColor: tok.surface.deck,
+                backgroundColor: tok.control.fill,
+                border: 'none',
+                boxShadow: tok.shadow.button,
                 alignItems: 'center',
-                '&.Mui-disabled': { opacity: 0.6 },
+                transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                '&:active': { transform: tok.press.card },
+                '&.Mui-disabled': { opacity: 0.6, boxShadow: 'none' },
                 '&:last-of-type': { mb: 0 },
               }}
             >
@@ -216,7 +232,13 @@ const EventsDrawer = ({ open, onClose }) => {
                   e.stopPropagation();
                   dispatch(eventsActions.delete(event));
                 }}
-                sx={{ width: 28, height: 28, borderRadius: '8px', color: 'text.secondary' }}
+                sx={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: '8px',
+                  color: 'text.secondary',
+                  '&:active': { transform: tok.press.icon },
+                }}
               >
                 <DeleteOutlineRounded sx={{ fontSize: 16 }} />
               </IconButton>
