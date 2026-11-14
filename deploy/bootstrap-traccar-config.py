@@ -6,7 +6,7 @@ Recreates 100% of database-backed configuration on any fresh or existing Traccar
   2. Server & User preferences (Google Road/Hybrid map styles, Popup Info tiles, Asia/Karachi timezone, km/h)
   3. All 9 JEXL Computed Attributes (io5->sat, io6->rssi, io7->power/charge, io8->batteryLevel, alarm, Status, Telemetry, color)
   4. Both Saved Commands (Cut Fuel -> engineStop, Restore Fuel -> engineResume)
-  5. All 7 Push Notification rules (ignitionOn, ignitionOff, commandResult, deviceOverspeed, alarm x3 -> web + traccar push)
+  5. All 9 Push Notification rules (ignitionOn, ignitionOff, geofenceEnter, geofenceExit, commandResult, deviceOverspeed, alarm x3 -> web + traccar push)
   6. Links every device & user to all Computed Attributes and Notification rules, both Saved Commands, and the admin user
 
 Usage:
@@ -167,6 +167,8 @@ SAVED_COMMANDS = [
 NOTIFICATIONS = [
     {"type": "ignitionOn", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "ignitionOn"}},
     {"type": "ignitionOff", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "ignitionOff"}},
+    {"type": "geofenceEnter", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "geofenceEnter"}},
+    {"type": "geofenceExit", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "geofenceExit"}},
     {"type": "commandResult", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "commandResult"}},
     {"type": "deviceOverspeed", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "deviceOverspeed"}},
     {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "powerCut", "uiKey": "powerCut"}},

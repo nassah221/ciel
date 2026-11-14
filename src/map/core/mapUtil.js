@@ -2,6 +2,7 @@ import { parse, stringify } from 'wellknown';
 import turfCircle from '@turf/circle';
 import gcoord from 'gcoord';
 import { map } from './MapView';
+import { formatRadiusLabel, isParkWatch, parseCircleArea } from '../../common/util/geofenceTypes';
 
 const coordinateSystem = (id) => {
   switch (id) {
@@ -320,18 +321,15 @@ export const reverseCoordinates = (it) => {
 };
 
 export const geofenceToFeature = (theme, item) => {
+  const parkWatch = isParkWatch(item);
+  const circle = parseCircleArea(item.area);
+
   let geometry;
-  if (item.area.indexOf('CIRCLE') > -1) {
-    const coordinates = item.area
-      .replace(/CIRCLE|\(|\)|,/g, ' ')
-      .trim()
-      .split(/ +/);
-    const options = { steps: 32, units: 'meters' };
-    const polygon = turfCircle(
-      toMapCoordinates(Number(coordinates[1]), Number(coordinates[0])),
-      Number(coordinates[2]),
-      options,
-    );
+  if (circle) {
+    const polygon = turfCircle(toMapCoordinates(circle.longitude, circle.latitude), circle.radius, {
+      steps: 64,
+      units: 'meters',
+    });
     geometry = polygon.geometry;
   } else {
     geometry = reverseCoordinates(parse(item.area));
@@ -339,15 +337,28 @@ export const geofenceToFeature = (theme, item) => {
       geometry = transformGeometry(geometry, gcoord.WGS84, coordinateSystem(map.coordinateSystem));
     }
   }
+
+  const color = parkWatch
+    ? theme.tokens.amber.solid
+    : item.attributes?.color || theme.tokens.accent.solid;
+  const label = parkWatch
+    ? `Park Watch · ${formatRadiusLabel(circle?.radius || 100)}`
+    : circle
+      ? `${item.name} · ${formatRadiusLabel(circle.radius)}`
+      : item.name;
+
   return {
     id: item.id,
     type: 'Feature',
     geometry,
     properties: {
       name: item.name,
-      color: item.attributes.color || theme.palette.geometry.main,
-      width: item.attributes.mapLineWidth || 2,
-      opacity: item.attributes.mapLineOpacity || 1,
+      label,
+      color,
+      dashed: parkWatch,
+      fillOpacity: parkWatch ? 0.11 : 0.12,
+      width: item.attributes?.mapLineWidth || 2,
+      opacity: item.attributes?.mapLineOpacity || 0.9,
     },
   };
 };

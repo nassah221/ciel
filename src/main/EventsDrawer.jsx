@@ -9,7 +9,10 @@ import SpeedRounded from '@mui/icons-material/SpeedRounded';
 import NotificationsActiveRounded from '@mui/icons-material/NotificationsActiveRounded';
 import SettingsRounded from '@mui/icons-material/SettingsRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
+import PlaceRounded from '@mui/icons-material/PlaceRounded';
+import ShieldRounded from '@mui/icons-material/ShieldRounded';
 import { formatNotificationTitle, formatTime } from '../common/util/formatter';
+import { isParkWatch } from '../common/util/geofenceTypes';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { eventsActions } from '../store';
 
@@ -19,7 +22,7 @@ const isConfigReadback = (event) => {
   return event.type === 'commandResult' && (result.includes('ID:') || result.includes('MODE:'));
 };
 
-const renderEventIcon = (event) => {
+const renderEventIcon = (event, geofences) => {
   const sx = { fontSize: 18 };
   if (isConfigReadback(event)) return <SettingsRounded sx={sx} />;
   switch (event.type) {
@@ -29,6 +32,14 @@ const renderEventIcon = (event) => {
       return <LocalParkingRounded sx={sx} />;
     case 'deviceOverspeed':
       return <SpeedRounded sx={sx} />;
+    case 'geofenceEnter':
+      return <PlaceRounded sx={sx} />;
+    case 'geofenceExit':
+      return isParkWatch(geofences?.[event.geofenceId]) ? (
+        <ShieldRounded sx={sx} />
+      ) : (
+        <PlaceRounded sx={sx} />
+      );
     case 'alarm':
       return <NotificationsActiveRounded sx={sx} />;
     default:
@@ -45,10 +56,24 @@ const EventsDrawer = ({ open, onClose }) => {
 
   const devices = useSelector((state) => state.devices.items);
   const events = useSelector((state) => state.events.items);
+  const geofences = useSelector((state) => state.geofences.items);
+
+  const visibleEvents = events.filter(
+    (ev) => !(ev.type === 'geofenceEnter' && isParkWatch(geofences[ev.geofenceId])),
+  );
 
   const formatType = (event) => {
     if (isConfigReadback(event)) {
       return 'Settings Synced';
+    }
+    if (event.type === 'geofenceEnter') {
+      const gf = geofences[event.geofenceId];
+      return gf?.name ? `Entered ${gf.name}` : 'Zone Entered';
+    }
+    if (event.type === 'geofenceExit') {
+      const gf = geofences[event.geofenceId];
+      if (isParkWatch(gf)) return 'Park Watch Triggered';
+      return gf?.name ? `Left ${gf.name}` : 'Zone Exited';
     }
     return formatNotificationTitle(t, {
       type: event.type,
@@ -125,7 +150,7 @@ const EventsDrawer = ({ open, onClose }) => {
           <CloseRounded sx={{ fontSize: 18 }} />
         </IconButton>
       </Box>
-      {events.length === 0 ? (
+      {visibleEvents.length === 0 ? (
         <Box
           sx={{
             flexGrow: 1,
@@ -166,7 +191,7 @@ const EventsDrawer = ({ open, onClose }) => {
         </Box>
       ) : (
         <List sx={{ px: 2, py: 1.5 }} disablePadding>
-          {events.map((event) => (
+          {visibleEvents.map((event) => (
             <ListItemButton
               key={event.id}
               onClick={() => navigate(`/event/${event.id}`)}
@@ -199,7 +224,7 @@ const EventsDrawer = ({ open, onClose }) => {
                   flexShrink: 0,
                 }}
               >
-                {renderEventIcon(event)}
+                {renderEventIcon(event, geofences)}
               </Box>
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography

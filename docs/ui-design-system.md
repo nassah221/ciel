@@ -489,3 +489,14 @@ MapLibre GL layers are inserted deterministically via `layerGroup` ordering in `
 - **Service Worker Cache Eviction (`PreferencesPage.jsx`, `UpdateController.jsx`):**
   - `UpdateController.jsx` calls `swRegistration.update()` immediately on registration in addition to periodic checks.
   - `Reload UI` in `PreferencesPage.jsx` unregisters all active Service Workers (`navigator.serviceWorker.getRegistrations()`) and purges `window.caches` before calling `window.location.replace(...)` so stale Workbox precaches can never trap a mobile client.
+
+### 4.5 Saved Zones & 1-Tap Park Watch (`GeofencesPage.jsx`, `MapGeofence.js`, `SavedZonesCard.jsx`, `SinotrackStatusCard.jsx`)
+
+- **Pin-and-Radius Zone Studio (`/geofences`):** Replaces upstream MapboxDraw vertex editing with a tactile center-pin + live 64-step `@turf/circle` preview (`mapBox` sits strictly above `sheetDeck` on mobile so `50%, 50%` always matches `map.getCenter()`), preset names (`Home`, `Work`, `School`, `Gym`), preset/custom radii (`100 m`–`1 km`+), `Snap to {Vehicle}` camera button, and per-vehicle permission linking (`/api/permissions`).
+- **Map Layer Distinction (`MapGeofence.js`, `layerGroup: 'route-line'`):**
+  - **Saved Zones** (`!isParkWatch`): `tokens.accent.solid` fill (`0.12`) + solid `2px` perimeter + `{name} · {radius}` haloed label.
+  - **1-Tap Park Watch** (`attributes.kind === 'parkWatch'`): `tokens.amber.solid` fill (`0.11`) + dashed `2.2px` (`[3, 2.5]`) perimeter + `Park Watch · 100 m` label.
+- **StatusCard Integration (`SinotrackStatusCard.jsx`):**
+  - Shows active Saved Zone pill (`Home`) inline with the address when the vehicle is inside a zone (smallest-radius zone wins).
+  - When parked without an active guard, surfaces a 2-pill bar (`Park Watch` + `Save Zone` / `{Zone} · {Radius}`).
+  - When armed, renders the `Park Watch Active` (`tokens.amber.soft`) or `Park Watch Triggered` (`tokens.crimson.soft`) banner with a 1-tap raised `Disarm` pill.

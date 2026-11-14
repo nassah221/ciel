@@ -3,6 +3,7 @@ import TuneIcon from '@mui/icons-material/Tune';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import DnsIcon from '@mui/icons-material/Dns';
 import PersonIcon from '@mui/icons-material/Person';
+import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import SettingsIcon from '@mui/icons-material/Settings';
 import SettingsRemoteRoundedIcon from '@mui/icons-material/SettingsRemoteRounded';
 import { useLocation } from 'react-router-dom';
@@ -46,6 +47,17 @@ const SettingsMenu = () => {
             link="/settings/notifications"
             icon={<NotificationsIcon />}
             selected={location.pathname.startsWith('/settings/notification')}
+          />
+        )}
+        {!readonly && (
+          <MenuItem
+            title="Saved Zones"
+            link="/geofences"
+            icon={<PlaceRoundedIcon />}
+            selected={
+              location.pathname === '/geofences' ||
+              location.pathname.startsWith('/settings/geofence')
+            }
           />
         )}
         {!readonly && (
