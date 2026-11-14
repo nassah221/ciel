@@ -398,10 +398,10 @@ const CombinedReportPage = () => {
       try {
         // Stage 1: Fast lightweight endpoints only
         const [tripsRes, dailyRes, stopsRes, eventsRes] = await Promise.all([
-          fetch(`/api/reports/trips?${qBase.toString()}`, { headers }).catch(() => null),
-          fetch(`/api/reports/summary?${qDaily.toString()}`, { headers }).catch(() => null),
-          fetch(`/api/reports/stops?${qBase.toString()}`, { headers }).catch(() => null),
-          fetch(`/api/reports/events?${qBase.toString()}`, { headers }).catch(() => null),
+          fetch(`api/reports/trips?${qBase.toString()}`, { headers }).catch(() => null),
+          fetch(`api/reports/summary?${qDaily.toString()}`, { headers }).catch(() => null),
+          fetch(`api/reports/stops?${qBase.toString()}`, { headers }).catch(() => null),
+          fetch(`api/reports/events?${qBase.toString()}`, { headers }).catch(() => null),
         ]);
 
         if (cancelled) return;
@@ -448,14 +448,14 @@ const CombinedReportPage = () => {
             ? (() => {
                 const pQuery = new URLSearchParams();
                 missingIds.forEach((id) => pQuery.append('id', id));
-                return fetch(`/api/positions?${pQuery.toString()}`, { headers })
+                return fetch(`api/positions?${pQuery.toString()}`, { headers })
                   .then((r) => (r.ok ? r.json() : []))
                   .catch(() => []);
               })()
             : Promise.resolve([]);
 
         const auditPromise = fetch(
-          `/api/audit?from=${encodeURIComponent(bounds.from)}&to=${encodeURIComponent(bounds.to)}`,
+          `api/audit?from=${encodeURIComponent(bounds.from)}&to=${encodeURIComponent(bounds.to)}`,
           { headers },
         )
           .then((r) => (r.ok ? r.json() : []))
@@ -501,7 +501,7 @@ const CombinedReportPage = () => {
       from: bounds.from,
       to: bounds.to,
     });
-    fetch(`/api/reports/route?${qBase.toString()}`, {
+    fetch(`api/reports/route?${qBase.toString()}`, {
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     })
@@ -557,7 +557,7 @@ const CombinedReportPage = () => {
         from: selectedTrip.startTime,
         to: selectedTrip.endTime,
       });
-      const res = await fetch(`/api/reports/route?${q.toString()}`, {
+      const res = await fetch(`api/reports/route?${q.toString()}`, {
         headers: { Accept: 'application/json' },
       }).catch(() => null);
       if (res?.ok && !cancelled) {

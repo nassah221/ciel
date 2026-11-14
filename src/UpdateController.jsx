@@ -2,58 +2,66 @@ import { Box, Snackbar, IconButton, Typography, useTheme } from '@mui/material';
 import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import SystemUpdateAltRounded from '@mui/icons-material/SystemUpdateAltRounded';
 import { useSelector } from 'react-redux';
-import { useRegisterSW } from 'virtual:pwa-register/react';
+import { useEffect, useState } from 'react';
+import { Workbox } from 'workbox-window';
 import { useTranslation } from './common/components/LocalizationProvider';
 
-// Based on https://vite-pwa-org.netlify.app/frameworks/react.html
 const UpdateController = () => {
   const theme = useTheme();
   const tok = theme.tokens;
   const t = useTranslation();
 
-  const swUpdateInterval = useSelector(
+  const updateInterval = useSelector(
     (state) => state.session.server.attributes.serviceWorkerUpdateInterval || 3600000,
   );
 
-  const {
-    needRefresh: [needRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({
-    onRegisteredSW(swUrl, swRegistration) {
-      if (!swRegistration) {
-        return;
-      }
+  const [waitingWorker, setWaitingWorker] = useState(null);
 
-      swRegistration.update();
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) {
+      return undefined;
+    }
 
-      if (swUpdateInterval > 0) {
-        setInterval(async () => {
-          if (!(!swRegistration.installing && navigator)) {
-            return;
-          }
+    const url = new URL('sw.js', document.baseURI).href;
+    const workbox = new Workbox(url, { scope: document.baseURI });
+    const onWaiting = () => setWaitingWorker(workbox);
+    const onControlling = (event) => {
+      if (event.isUpdate) window.location.reload();
+    };
+    workbox.addEventListener('waiting', onWaiting);
+    workbox.addEventListener('controlling', onControlling);
 
-          if ('connection' in navigator && !navigator.onLine) {
-            return;
-          }
+    let interval;
+    let disposed = false;
+    workbox
+      .register({ immediate: true })
+      .then((registration) => {
+        if (!disposed && registration) {
+          interval = setInterval(async () => {
+            if (!registration.installing && navigator.onLine) {
+              const response = await fetch(url, { cache: 'no-store' });
+              if (response.ok) {
+                await registration.update();
+              }
+            }
+          }, updateInterval);
+        }
+      })
+      .catch(console.error);
 
-          const newSW = await fetch(swUrl, {
-            cache: 'no-store',
-            headers: {
-              cache: 'no-store',
-              'cache-control': 'no-cache',
-            },
-          });
-
-          if (newSW?.status === 200) {
-            await swRegistration.update();
-          }
-        }, swUpdateInterval);
-      }
-    },
-  });
+    return () => {
+      disposed = true;
+      clearInterval(interval);
+      workbox.removeEventListener('waiting', onWaiting);
+      workbox.removeEventListener('controlling', onControlling);
+    };
+  }, [updateInterval]);
 
   return (
-    <Snackbar open={needRefresh} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+    <Snackbar
+      open={Boolean(waitingWorker)}
+      anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+    >
       <Box
         sx={{
           borderRadius: '12px',
@@ -89,7 +97,7 @@ const UpdateController = () => {
         <IconButton
           size="small"
           aria-label={t('settingsUpdateAvailable')}
-          onClick={() => updateServiceWorker(true)}
+          onClick={() => waitingWorker?.messageSkipWaiting()}
           sx={{
             width: 28,
             height: 28,

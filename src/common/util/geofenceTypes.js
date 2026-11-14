@@ -12,8 +12,8 @@ export * from './geofenceMath';
 export const ensureGeofenceExitRuleLinked = async (deviceId) => {
   if (deviceId == null) return;
   const [allRes, devRes] = await Promise.all([
-    fetchOrThrow('/api/notifications'),
-    fetch(`/api/notifications?deviceId=${deviceId}`, {
+    fetchOrThrow('api/notifications'),
+    fetch(`api/notifications?deviceId=${deviceId}`, {
       headers: { Accept: 'application/json' },
     }).catch(() => null),
   ]);
@@ -21,7 +21,7 @@ export const ensureGeofenceExitRuleLinked = async (deviceId) => {
   const list = Array.isArray(allList) ? allList : [];
   let rule = list.find((n) => n.type === 'geofenceExit');
   if (!rule) {
-    const createRes = await fetchOrThrow('/api/notifications', {
+    const createRes = await fetchOrThrow('api/notifications', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -38,7 +38,7 @@ export const ensureGeofenceExitRuleLinked = async (deviceId) => {
     rule.always ||
     (Array.isArray(devList) && devList.some((n) => Number(n.id) === Number(rule.id)));
   if (!linked && rule?.id != null) {
-    await fetch('/api/permissions', {
+    await fetch('api/permissions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -64,12 +64,12 @@ export const armParkWatch = async ({
   );
   await Promise.all(
     stale.map(async (old) => {
-      await fetch(`/api/geofences/${old.id}`, { method: 'DELETE' }).catch(() => {});
+      await fetch(`api/geofences/${old.id}`, { method: 'DELETE' }).catch(() => {});
       dispatch?.(geofencesActions.remove(old.id));
     }),
   );
 
-  const response = await fetchOrThrow('/api/geofences', {
+  const response = await fetchOrThrow('api/geofences', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -83,7 +83,7 @@ export const armParkWatch = async ({
     }),
   });
   const created = await response.json();
-  await fetchOrThrow('/api/permissions', {
+  await fetchOrThrow('api/permissions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -98,6 +98,6 @@ export const armParkWatch = async ({
 
 export const disarmParkWatch = async ({ geofenceId, dispatch }) => {
   if (geofenceId == null) return;
-  await fetchOrThrow(`/api/geofences/${geofenceId}`, { method: 'DELETE' });
+  await fetchOrThrow(`api/geofences/${geofenceId}`, { method: 'DELETE' });
   dispatch?.(geofencesActions.remove(geofenceId));
 };

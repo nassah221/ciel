@@ -114,7 +114,7 @@ export const generateLoginToken = async () => {
     let token = '';
     try {
       const expiration = dayjs().add(6, 'months').toISOString();
-      const response = await fetch('/api/session/token', {
+      const response = await fetch('api/session/token', {
         method: 'POST',
         body: new URLSearchParams(`expiration=${expiration}`),
       });
@@ -217,7 +217,7 @@ export const ensureNativePushTokenSynced = async (user, dispatch) => {
         notificationTokens: [...existingTokens.slice(-2), token].join(','),
       },
     };
-    const response = await fetchOrThrow(`/api/users/${user.id}`, {
+    const response = await fetchOrThrow(`api/users/${user.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updatedUser),
@@ -278,22 +278,30 @@ const NativeInterface = () => {
           // ignore
         }
 
-        const tokens =
+        let tokens =
           user.attributes?.notificationTokens
             ?.split(',')
             .map((t) => t.trim())
             .filter(Boolean) || [];
-        if (!tokens.includes(notificationToken)) {
+        // Firebase registration IDs are exactly 22 characters; a new-style token
+        // must not be mixed with legacy ones on the same account.
+        if (notificationToken.length === 22) {
+          tokens = tokens.filter((token) => token.length === 22);
+        }
+        const notificationTokens = tokens.includes(notificationToken)
+          ? tokens.join(',')
+          : [...tokens.slice(-2), notificationToken].join(',');
+        if (notificationTokens !== user.attributes?.notificationTokens) {
           const sessionUser = withSessionPushToken(user, notificationToken);
           const updatedUser = {
             ...sessionUser,
             attributes: {
               ...sessionUser.attributes,
-              notificationTokens: [...tokens.slice(-2), notificationToken].join(','),
+              notificationTokens,
             },
           };
 
-          const response = await fetchOrThrow(`/api/users/${user.id}`, {
+          const response = await fetchOrThrow(`api/users/${user.id}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(updatedUser),

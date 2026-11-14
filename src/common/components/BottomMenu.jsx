@@ -88,7 +88,7 @@ const BottomMenu = () => {
 
     await cleanupCurrentSessionOnLogout(user).catch(() => {});
 
-    await fetch('/api/session', { method: 'DELETE' });
+    await fetch('api/session', { method: 'DELETE' });
     nativePostMessage('logout');
     navigate('/login');
     dispatch(sessionActions.updateUser(null));

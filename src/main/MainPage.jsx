@@ -16,6 +16,7 @@ import MainToolbar from './MainToolbar';
 import { useAttributePreference } from '../common/util/preferences';
 import dayjs from 'dayjs';
 import { prefetchReportFast } from '../common/util/reportCache';
+import useFeatures from '../common/util/useFeatures';
 
 const MainMap = lazy(() => import('./MainMap'));
 
@@ -132,6 +133,8 @@ const MainPage = () => {
   const dispatch = useDispatch();
   const theme = useTheme();
 
+  const features = useFeatures();
+
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
 
   const mapOnSelect = useAttributePreference('mapOnSelect', true);
@@ -200,7 +203,7 @@ const MainPage = () => {
     keyword,
     filter,
     filterSort,
-    filterMap,
+    filterMap && !features.disableDeviceList,
     positions,
     setFilteredDevices,
     setFilteredPositions,
@@ -218,27 +221,29 @@ const MainPage = () => {
         </Suspense>
       )}
       <div className={classes.sidebar}>
-        <Paper
-          square={devicesOpen || desktop}
-          elevation={0}
-          className={classes.header}
-          style={{ backgroundColor: 'transparent' }}
-        >
-          <div className={classes.headerBg} />
-          <MainToolbar
-            filteredDevices={filteredDevices}
-            devicesOpen={devicesOpen}
-            setDevicesOpen={setDevicesOpen}
-            keyword={keyword}
-            setKeyword={setKeyword}
-            filter={filter}
-            setFilter={setFilter}
-            filterSort={filterSort}
-            setFilterSort={setFilterSort}
-            filterMap={filterMap}
-            setFilterMap={setFilterMap}
-          />
-        </Paper>
+        {!features.disableDeviceList && (
+          <Paper
+            square={devicesOpen || desktop}
+            elevation={0}
+            className={classes.header}
+            style={{ backgroundColor: 'transparent' }}
+          >
+            <div className={classes.headerBg} />
+            <MainToolbar
+              filteredDevices={filteredDevices}
+              devicesOpen={devicesOpen}
+              setDevicesOpen={setDevicesOpen}
+              keyword={keyword}
+              setKeyword={setKeyword}
+              filter={filter}
+              setFilter={setFilter}
+              filterSort={filterSort}
+              setFilterSort={setFilterSort}
+              filterMap={filterMap}
+              setFilterMap={setFilterMap}
+            />
+          </Paper>
+        )}
         <div className={classes.middle}>
           {!desktop && (
             <div className={classes.contentMap}>
@@ -251,25 +256,28 @@ const MainPage = () => {
               </Suspense>
             </div>
           )}
-          <Paper square elevation={0} className={classes.contentList}>
-            <DeviceList devices={filteredDevices} />
-          </Paper>
+          {!features.disableDeviceList && (
+            <Paper square elevation={0} className={classes.contentList}>
+              <DeviceList devices={filteredDevices} />
+            </Paper>
+          )}
         </div>
-        {desktop && devicesOpen && (
+        {desktop && devicesOpen && !features.disableTabs && (
           <div className={classes.footer}>
             <BottomMenu />
           </div>
         )}
       </div>
       <EventsDrawer open={eventsOpen} onClose={() => setEventsOpen(false)} />
-      {selectedDeviceId ? (
+      {selectedDeviceId && !features.disableStatusCard ? (
         <StatusCard
           deviceId={selectedDeviceId}
           position={selectedPosition}
           onClose={() => dispatch(devicesActions.selectId(null))}
-          desktopPadding={theme.dimensions.drawerWidthDesktop}
+          desktopPadding={features.disableDeviceList ? 0 : theme.dimensions.drawerWidthDesktop}
         />
       ) : (
+        !features.disableStatusCard &&
         Object.keys(devices).length > 0 && (
           <Tooltip title="Center on vehicle">
             <IconButton

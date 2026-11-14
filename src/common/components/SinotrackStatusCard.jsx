@@ -827,19 +827,19 @@ const SinotrackStatusCard = ({
 
         const [summaryRes, eventsRes, tripsRes] = await Promise.all([
           fetch(
-            `/api/reports/summary?deviceId=${deviceId}&from=${encodeURIComponent(
+            `api/reports/summary?deviceId=${deviceId}&from=${encodeURIComponent(
               startOfDay,
             )}&to=${encodeURIComponent(endNow)}`,
             { headers },
           ),
           fetch(
-            `/api/reports/events?deviceId=${deviceId}&from=${encodeURIComponent(
+            `api/reports/events?deviceId=${deviceId}&from=${encodeURIComponent(
               start7d,
             )}&to=${encodeURIComponent(endNow)}`,
             { headers },
           ),
           fetch(
-            `/api/reports/trips?deviceId=${deviceId}&from=${encodeURIComponent(
+            `api/reports/trips?deviceId=${deviceId}&from=${encodeURIComponent(
               start7d,
             )}&to=${encodeURIComponent(endNow)}`,
             { headers },
@@ -898,7 +898,7 @@ const SinotrackStatusCard = ({
         }
         if (!parkedSince && !lastIgnitionOn && !lastMovingEvt) {
           const stopsRes = await fetch(
-            `/api/reports/stops?deviceId=${deviceId}&from=${encodeURIComponent(
+            `api/reports/stops?deviceId=${deviceId}&from=${encodeURIComponent(
               now.subtract(48, 'hour').toISOString(),
             )}&to=${encodeURIComponent(endNow)}`,
             { headers },
@@ -1309,7 +1309,7 @@ const SinotrackStatusCard = ({
     setSendingFuel(true);
     const cmdType = isFuelCut ? 'engineResume' : 'engineStop';
     try {
-      const response = await fetchOrThrow('/api/commands/send', {
+      const response = await fetchOrThrow('api/commands/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1764,7 +1764,7 @@ const SinotrackStatusCard = ({
 
               <CardMedia
                 className={cx(deviceImage && classes.media)}
-                image={deviceImage && `/api/media/${device.uniqueId}/${deviceImage}`}
+                image={deviceImage && `api/media/${device.uniqueId}/${deviceImage}`}
               >
                 <div className={classes.header}>
                   {/* Row 1: Vehicle Title + Status Pill + Utility Buttons */}

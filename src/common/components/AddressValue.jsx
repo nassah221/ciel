@@ -40,7 +40,7 @@ const AddressValue = ({ latitude, longitude, originalAddress }) => {
 
     const controller = new AbortController();
     const query = new URLSearchParams({ latitude, longitude });
-    fetch(`/api/server/geocode?${query.toString()}`, { signal: controller.signal })
+    fetch(`api/server/geocode?${query.toString()}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.text() : ''))
       .then((text) => {
         const trimmed = (text || '').trim();

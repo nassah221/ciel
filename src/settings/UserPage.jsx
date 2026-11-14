@@ -43,6 +43,7 @@ import EditItemView from './components/EditItemView';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { sessionActions } from '../store';
 import PasswordField from '../common/components/PasswordField';
+import TotpQrCodeButton from '../common/components/TotpQrCodeButton';
 import SettingsMenu from './components/SettingsMenu';
 import PageLayout from '../common/components/PageLayout';
 import { useAdministrator, useRestriction, useManager } from '../common/util/permissions';
@@ -369,13 +370,13 @@ const SharedDriversCard = ({ user }) => {
 
   useEffect(() => {
     let cancelled = false;
-    fetchOrThrow('/api/users')
+    fetchOrThrow('api/users')
       .then((response) => response.json())
       .then((users) => {
         if (!cancelled) setDrivers(users.filter((entry) => entry.id !== user.id));
       })
       .catch(() => {});
-    fetchOrThrow('/api/commands')
+    fetchOrThrow('api/commands')
       .then((response) => response.json())
       .then((list) => {
         if (cancelled) return;
@@ -395,7 +396,7 @@ const SharedDriversCard = ({ user }) => {
   }, [user.id]);
 
   const saveDriver = async (driver, patch) => {
-    const response = await fetchOrThrow(`/api/users/${driver.id}`, {
+    const response = await fetchOrThrow(`api/users/${driver.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...driver, ...patch }),
@@ -408,7 +409,7 @@ const SharedDriversCard = ({ user }) => {
   const grantCommands = (driverId, enable) =>
     Promise.all(
       commands.map((command) =>
-        fetchOrThrow('/api/permissions', {
+        fetchOrThrow('api/permissions', {
           method: enable ? 'POST' : 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ userId: driverId, commandId: command.id }),
@@ -467,7 +468,7 @@ const SharedDriversCard = ({ user }) => {
     if (!draft.name.trim() || !draft.email.trim() || !draft.password) return;
     setCreating(true);
     try {
-      const response = await fetchOrThrow('/api/users', {
+      const response = await fetchOrThrow('api/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -493,30 +494,30 @@ const SharedDriversCard = ({ user }) => {
       });
       const created = await response.json();
       if (primaryDevice?.id) {
-        await fetchOrThrow('/api/permissions', {
+        await fetchOrThrow('api/permissions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ userId: created.id, deviceId: primaryDevice.id }),
         });
       }
       const [notifs, computedAttrs] = await Promise.all([
-        fetchOrThrow('/api/notifications')
+        fetchOrThrow('api/notifications')
           .then((r) => r.json())
           .catch(() => []),
-        fetchOrThrow('/api/attributes/computed')
+        fetchOrThrow('api/attributes/computed')
           .then((r) => r.json())
           .catch(() => []),
       ]);
       await Promise.all([
         ...notifs.map((n) =>
-          fetchOrThrow('/api/permissions', {
+          fetchOrThrow('api/permissions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ userId: created.id, notificationId: n.id }),
           }).catch(() => {}),
         ),
         ...computedAttrs.map((a) =>
-          fetchOrThrow('/api/permissions', {
+          fetchOrThrow('api/permissions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ userId: created.id, attributeId: a.id }),
@@ -526,7 +527,7 @@ const SharedDriversCard = ({ user }) => {
       if (draft.allowCommands) {
         await grantCommands(created.id, true);
       }
-      const users = await (await fetchOrThrow('/api/users')).json();
+      const users = await (await fetchOrThrow('api/users')).json();
       setDrivers(users.filter((entry) => entry.id !== user.id));
       setStatus(`${created.name} can now access ${primaryDevice?.name || 'your vehicle'}`);
       closeAdd();
@@ -854,7 +855,7 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
   const save = async (patch) => {
     setBusy(true);
     try {
-      const response = await fetchOrThrow(`/api/users/${item.id}`, {
+      const response = await fetchOrThrow(`api/users/${item.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...item, ...patch }),
@@ -1123,7 +1124,7 @@ const UserPage = () => {
   const handleDelete = useCatch(async () => {
     if (deleteEmail === currentUser.email) {
       setDeleteFailed(false);
-      await fetchOrThrow(`/api/users/${currentUser.id}`, { method: 'DELETE' });
+      await fetchOrThrow(`api/users/${currentUser.id}`, { method: 'DELETE' });
       navigate('/login');
       dispatch(sessionActions.updateUser(null));
     } else {
@@ -1132,7 +1133,7 @@ const UserPage = () => {
   });
 
   const handleGenerateTotp = useCatch(async () => {
-    const response = await fetchOrThrow('/api/users/totp', { method: 'POST' });
+    const response = await fetchOrThrow('api/users/totp', { method: 'POST' });
     setItem({ ...item, totpKey: await response.text() });
   });
 
@@ -1147,7 +1148,7 @@ const UserPage = () => {
     } catch {
       // never block a sign-out on bookkeeping
     }
-    await fetch('/api/session', { method: 'DELETE' });
+    await fetch('api/session', { method: 'DELETE' });
     nativePostMessage('logout');
     navigate('/login');
     dispatch(sessionActions.updateUser(null));
@@ -1267,6 +1268,7 @@ const UserPage = () => {
                   value={item.totpKey || ''}
                   endAdornment={
                     <InputAdornment position="end">
+                      <TotpQrCodeButton email={item.email} totpKey={item.totpKey} />
                       <IconButton size="small" edge="end" onClick={handleGenerateTotp}>
                         <CachedRoundedIcon fontSize="small" />
                       </IconButton>

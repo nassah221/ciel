@@ -78,7 +78,7 @@ const ChartReportPage = () => {
     async ({ deviceIds, from, to }) => {
       const query = new URLSearchParams({ from, to });
       deviceIds.forEach((deviceId) => query.append('deviceId', deviceId));
-      const response = await fetchOrThrow(`/api/reports/route?${query.toString()}`, {
+      const response = await fetchOrThrow(`api/reports/route?${query.toString()}`, {
         headers: { Accept: 'application/json' },
       });
       const positions = await response.json();
@@ -207,6 +207,7 @@ const ChartReportPage = () => {
                     scale="time"
                   />
                   <YAxis
+                    width="auto"
                     stroke={tok.text.secondary}
                     type="number"
                     tick={{ fill: tok.text.secondary, fontSize: 11 }}

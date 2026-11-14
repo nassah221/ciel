@@ -1,6 +1,7 @@
 import { Divider, List } from '@mui/material';
 import TuneIcon from '@mui/icons-material/Tune';
 import NotificationsIcon from '@mui/icons-material/Notifications';
+import RouterRoundedIcon from '@mui/icons-material/RouterRounded';
 import DnsIcon from '@mui/icons-material/Dns';
 import PersonIcon from '@mui/icons-material/Person';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
@@ -81,6 +82,12 @@ const SettingsMenu = () => {
         <>
           <Divider />
           <List>
+            <MenuItem
+              title={t('settingsProtocols')}
+              link="/settings/protocols"
+              icon={<RouterRoundedIcon />}
+              selected={location.pathname === '/settings/protocols'}
+            />
             <MenuItem
               title={t('settingsServer')}
               link="/settings/server"

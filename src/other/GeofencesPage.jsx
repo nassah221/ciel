@@ -207,7 +207,7 @@ const GeofencesPage = () => {
     let cancelled = false;
     Promise.all(
       deviceList.map((device) =>
-        fetch(`/api/geofences?deviceId=${device.id}`, {
+        fetch(`api/geofences?deviceId=${device.id}`, {
           headers: { Accept: 'application/json' },
         })
           .then((response) => (response.ok ? response.json() : []))
@@ -374,7 +374,7 @@ const GeofencesPage = () => {
         ? formatCircleArea(center.latitude, center.longitude, radius)
         : activeZone.area;
       const response = activeZone
-        ? await fetchOrThrow(`/api/geofences/${activeZone.id}`, {
+        ? await fetchOrThrow(`api/geofences/${activeZone.id}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -384,7 +384,7 @@ const GeofencesPage = () => {
               attributes: activeZone.attributes || {},
             }),
           })
-        : await fetchOrThrow('/api/geofences', {
+        : await fetchOrThrow('api/geofences', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name: name.trim(), area, attributes: {} }),
@@ -398,7 +398,7 @@ const GeofencesPage = () => {
         const isLinked = selectedDevices.has(device.id);
         if (isLinked && !wasLinked) {
           permissionCalls.push(
-            fetchOrThrow('/api/permissions', {
+            fetchOrThrow('api/permissions', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ deviceId: device.id, geofenceId: saved.id }),
@@ -406,7 +406,7 @@ const GeofencesPage = () => {
           );
         } else if (!isLinked && wasLinked) {
           permissionCalls.push(
-            fetchOrThrow('/api/permissions', {
+            fetchOrThrow('api/permissions', {
               method: 'DELETE',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ deviceId: device.id, geofenceId: saved.id }),
@@ -441,7 +441,7 @@ const GeofencesPage = () => {
     }
     setDeleteOpen(false);
     try {
-      await fetchOrThrow(`/api/geofences/${activeZone.id}`, { method: 'DELETE' });
+      await fetchOrThrow(`api/geofences/${activeZone.id}`, { method: 'DELETE' });
       dispatch(geofencesActions.remove(activeZone.id));
       dispatch(messagesActions.push({ message: 'Zone deleted', severity: 'success' }));
       leaveEditor();

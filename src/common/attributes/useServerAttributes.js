@@ -33,12 +33,12 @@ export default (t) =>
         type: 'string',
         dataType: 'color',
       },
-      disableChange: {
-        name: t('serverChangeDisable'),
-        type: 'boolean',
-      },
       darkMode: {
         name: t('settingsDarkMode'),
+        type: 'boolean',
+      },
+      disableChange: {
+        name: t('serverChangeDisable'),
         type: 'boolean',
       },
       termsUrl: {
