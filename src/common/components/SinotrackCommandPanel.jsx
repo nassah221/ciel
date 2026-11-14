@@ -121,6 +121,20 @@ const NOTIFICATION_ITEMS = [
     attributes: { uiKey: 'ignitionOff' },
   },
   {
+    key: 'geofenceEnter',
+    type: 'geofenceEnter',
+    label: 'Zone Entered',
+    desc: 'Alert when arriving at a saved zone',
+    attributes: { uiKey: 'geofenceEnter' },
+  },
+  {
+    key: 'geofenceExit',
+    type: 'geofenceExit',
+    label: 'Zone Exited',
+    desc: 'Alert when leaving a zone or park watch',
+    attributes: { uiKey: 'geofenceExit' },
+  },
+  {
     key: 'powerCut',
     type: 'alarm',
     alarmMatch: 'powerCut',
@@ -1084,7 +1098,7 @@ const SinotrackCommandPanel = ({
             </Box>
           </Box>
 
-          {/* 6 Push Notification Toggles in Unified Tonal Container */}
+          {/* Push Notification Toggles in Unified Tonal Container */}
           <Box
             sx={{
               ...cardShell,

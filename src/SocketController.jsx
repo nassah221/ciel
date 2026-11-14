@@ -17,6 +17,7 @@ import {
   attachCommandPositionConfirmation,
   attachCommandReply,
 } from './common/util/commandAuditLog';
+import { isParkWatch } from './common/util/geofenceTypes';
 
 const logoutCode = 4000;
 
@@ -70,6 +71,7 @@ const SocketController = () => {
   const includeLogs = useSelector((state) => state.session.includeLogs);
   const devices = useSelector((state) => state.devices.items);
   const positions = useSelector((state) => state.session.positions);
+  const geofences = useSelector((state) => state.geofences.items);
 
   const socketRef = useRef();
   const reconnectTimeoutRef = useRef();
@@ -127,7 +129,14 @@ const SocketController = () => {
         }
 
         const isVehicleEvent =
-          ['ignitionOn', 'ignitionOff', 'deviceOverspeed', 'alarm'].includes(event.type) ||
+          [
+            'ignitionOn',
+            'ignitionOff',
+            'deviceOverspeed',
+            'alarm',
+            'geofenceEnter',
+            'geofenceExit',
+          ].includes(event.type) ||
           (event.type === 'commandResult' && Boolean(event.attributes?.message));
         if (!isVehicleEvent) {
           return;
@@ -166,6 +175,34 @@ const SocketController = () => {
             eventType = 'deviceOverspeed';
             baseSubtitle = 'Speed limit exceeded';
             break;
+          case 'geofenceEnter': {
+            const geofence = event.geofenceId ? geofences[event.geofenceId] : null;
+            // A fresh Park Watch is created around the parked vehicle, so the
+            // initial "entered" event would fire on every arm — pure noise.
+            if (isParkWatch(geofence)) {
+              return;
+            }
+            badge = 'Zone Entered';
+            severity = 'success';
+            eventType = 'geofenceEnter';
+            baseSubtitle = geofence?.name ? `Arrived at ${geofence.name}` : 'Arrived at saved zone';
+            break;
+          }
+          case 'geofenceExit': {
+            const geofence = event.geofenceId ? geofences[event.geofenceId] : null;
+            if (isParkWatch(geofence)) {
+              badge = 'Park Watch Alert';
+              severity = 'warning';
+              eventType = 'parkWatchExit';
+              baseSubtitle = 'Moved outside park watch ring';
+            } else {
+              badge = 'Zone Exited';
+              severity = 'warning';
+              eventType = 'geofenceExit';
+              baseSubtitle = geofence?.name ? `Left ${geofence.name}` : 'Left saved zone';
+            }
+            break;
+          }
           case 'alarm': {
             const alarmKey = event.attributes?.alarm;
             badge = ALARM_BADGES[alarmKey] || 'Security Alert';
@@ -210,7 +247,7 @@ const SocketController = () => {
         );
       });
     },
-    [features, dispatch, devices, positions],
+    [features, dispatch, devices, positions, geofences],
   );
 
   const handleEventsRef = useRef(handleEvents);

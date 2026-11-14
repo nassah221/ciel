@@ -1,6 +1,7 @@
 # ST-906L Hardware Protocol, Notifications & Tenant Isolation
 
 ## 1. Live `RCONF` Hydration & Hardware Command Center (`src/common/components/SinotrackCommandPanel.jsx`)
+
 - **Settings Navigation Order (`PageLayout.jsx`, `SettingsMenu.jsx`):**
   - Top Settings Submenu Pill Bar & Settings Drawer order: `Preferences` → **`Tracker Control`** (`/settings/tracker-control`) → **`Notifications`** (`/settings/notifications`) → `Vehicles` → `Account`.
   - `Tracker Control` renders **only** hardware controls (`initialSection="commands"`); `Notifications` renders **only** App Push Notifications + Speed Limit Alert (`initialSection="notifications"`).
@@ -17,6 +18,7 @@
   - Verified empirically via raw TCP packet capture on `206.189.238.3:5013`: `ST-906L/4G` firmware parses incoming SMS messages locally on the modem and silently drops non-command texts (such as carrier OTPs) without forwarding them over TCP, and has no USSD (`*111#`) command.
 
 ## 2. Traccar 6.16 JEXL Computed Attributes & Velocity Templates (`deploy/bootstrap-traccar-config.py`)
+
 - **Strict JEXL Sandbox Rules:**
   - Traccar 6.16 disables `new(...)` constructors in JEXL (`new("java.lang.Double", ...)` throws `JexlException$Method`). Always use native arithmetic (`io7 ? io7 / 10.0 : null`).
   - JEXL runs with `strict(true)`: referencing an undefined attribute like `alarm` on normal `V8` frames throws `JexlException$Variable: undefined variable alarm`. Because `ComputedAttributesHandler.java` only overwrites an attribute when the JEXL expression returns non-`null`, the `alarm` computed attribute must only evaluate `status`, `io7`, `io8`, and `ignition` (`((status ? ((status & 524288) != 0) : false) || (io7 ? (io7 * 1) < 50 : false)) ? 'powerCut' : ...`), returning `null` otherwise so hardware-decoded alarms are preserved.
@@ -24,6 +26,7 @@
   - `ignitionOn.vm`, `ignitionOff.vm`, `commandResult.vm`, `deviceOverspeed.vm`, and `alarm.vm` put Street Address + Time + Voltage (`14.0V`) first and strip raw `0xFFFFDBFF` status hex bitmasks.
 
 ## 3. Strict Multi-Tenant Isolation & Per-Device Notification Permissions
+
 - **Tenant Separation (`deploy/bootstrap-traccar-config.py`):**
   - `admin@traccar.local` (`id=1`): server administrator.
   - `hassan@traccar.local` (`id=2`, `administrator: false`): linked **only** to `My Passo` (`id=1`).
@@ -34,6 +37,10 @@
 - **Non-Admin Notification Toggling:**
   - Notification rules are seeded with `always: false` and linked to users (`tc_user_notification`) and devices (`tc_device_notification`).
   - Non-admin users toggle notifications per vehicle via `POST /api/permissions` and `DELETE /api/permissions` (`{ deviceId: activeDeviceId, notificationId }`) without needing administrator privileges or affecting other tenants' vehicles.
+- **Server Geofences & 1-Tap Park Watch (`geofenceEnter` / `geofenceExit`):**
+  - `deploy/bootstrap-traccar-config.py` seeds `geofenceEnter` and `geofenceExit` (`always: false`, `notificators: "web,traccar"`) alongside the 7 core alert rules, with plain-text Velocity templates (`deploy/templates/notifications/en/geofenceEnter.vm` and `geofenceExit.vm`).
+  - Every Saved Zone and temporary `Park Watch` (`attributes.kind = "parkWatch"`, `CIRCLE (lat lon, 100)`) links explicitly to its target vehicle(s) in `tc_device_geofence` via `/api/permissions`, and `armParkWatch` ensures `geofenceExit` is linked so push alerts fire even when the app is closed.
+  - Initial parked-heartbeat `geofenceEnter` events on temporary `Park Watch` rings are suppressed in `SocketController.jsx` and `EventsDrawer.jsx` so arming a guard while parked never triggers false arrival noise; ST-906L firmware switch `211/210` (`GEO FENCE` in `RCONF`) remains an independent SIM-SMS hardware toggle in Tracker Control.
 
 ## 4. Scheduled Fuel Cutoff (Auto-Immobilizer)
 
@@ -55,11 +62,11 @@
   - `days` uses JS `Date.getDay()` numbering (`0` = Sunday … `6` = Saturday); default is every day.
   - `cutTime` / `restoreTime` are 24h `"HH:MM"` in `device.attributes.timezone` (fallback `Asia/Karachi`).
   - `state` ∈ `idle` | `armed_waiting_acc_off` | `cut_active` | `restored`. `lastCutWindow` / `lastRestoreWindow` are idempotency keys `"<window_date>_<cutTime>"` so each night is acted on exactly once.
-- **Window math (`evaluate_window`):** both **same-day** (`00:00`→`06:00`, `01:00`→`05:30`) and **cross-midnight** (`23:00`→`06:00`) windows resolve to `(in_cut_window, window_active, window_key)`. `window_date` is the *night the window belongs to* — for `23:00`→`06:00`, anything before `06:00` maps back to the previous calendar day, so the weekday is judged on the night that started it, not on the morning.
+- **Window math (`evaluate_window`):** both **same-day** (`00:00`→`06:00`, `01:00`→`05:30`) and **cross-midnight** (`23:00`→`06:00`) windows resolve to `(in_cut_window, window_active, window_key)`. `window_date` is the _night the window belongs to_ — for `23:00`→`06:00`, anything before `06:00` maps back to the previous calendar day, so the weekday is judged on the night that started it, not on the morning.
 - **Safety gates before any `engineStop`:**
   - `device.status == "online"` and a valid position are required — a device we cannot see is never immobilized.
   - Already-immobilized (`(status & 134217728) == 0`) → the window is adopted (`lastCutWindow` set, `state = cut_active`), no command is re-sent.
-  - `waitForAccOff` (default `true`): while `ignition` is true or `speed > 0.5` kn the device is held in `armed_waiting_acc_off`. Once ACC goes off, a **120s** settle cooldown must elapse *only if a drive was actually observed* in this run; a car already parked when `cutTime` arrives is cut immediately. Setting `waitForAccOff: false` cuts regardless of motion.
+  - `waitForAccOff` (default `true`): while `ignition` is true or `speed > 0.5` kn the device is held in `armed_waiting_acc_off`. Once ACC goes off, a **120s** settle cooldown must elapse _only if a drive was actually observed_ in this run; a car already parked when `cutTime` arrives is cut immediately. Setting `waitForAccOff: false` cuts regardless of motion.
 - **Manual override wins:** once `lastCutWindow == window_key`, the scheduler will not re-cut for the rest of that window — a user tapping **Restore Fuel** during the night stays restored.
 - **Morning restore:** when the window closes (`not in_cut_window`), a device whose `lastCutWindow == window_key` and `lastRestoreWindow != window_key` gets `engineResume` and `state = restored`; any other non-terminal state falls back to `idle`. A disabled schedule or a non-scheduled weekday also runs the restore path, so fuel is never left cut overnight.
 - **Self-test:** `python3 deploy/scripts/traccar-fuel-scheduler.py --self-test` runs 43 assertions over window math, weekday mapping, the ACC-off hold/cooldown, immediate cut while parked, manual-override protection, and the `06:00` restore — no network touched. (Main's acceptance gate.)

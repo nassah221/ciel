@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import {
@@ -37,13 +37,15 @@ import ShareRoundedIcon from '@mui/icons-material/ShareRounded';
 import MapRoundedIcon from '@mui/icons-material/MapRounded';
 import StreetviewRoundedIcon from '@mui/icons-material/StreetviewRounded';
 import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
+import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
+import AddLocationAltRoundedIcon from '@mui/icons-material/AddLocationAltRounded';
 
 import { useTranslation } from './LocalizationProvider';
 import AddressValue from './AddressValue';
 import PositionValue from './PositionValue';
 import usePositionAttributes from '../attributes/usePositionAttributes';
 import { useDeviceReadonly, useRestriction } from '../util/permissions';
-import { useCatch, useCatchCallback } from '../../reactHelper';
+import { useCatch } from '../../reactHelper';
 import { useAttributePreference } from '../util/preferences';
 import { formatAgeShort, formatCourse } from '../util/formatter';
 import {
@@ -58,6 +60,17 @@ import { followZoom } from '../../map/core/mapZoom';
 import fetchOrThrow from '../util/fetchOrThrow';
 import { recordDispatchedCommand } from '../util/commandAuditLog';
 import { coalesceTripsAndStops, computeContinuousIgnitionTiming } from '../util/reportCache';
+import {
+  DEFAULT_PARK_WATCH_RADIUS_M,
+  armParkWatch,
+  disarmParkWatch,
+  findContainingSavedZones,
+  findParkWatchForDevice,
+  formatRadiusLabel,
+  isPositionInsideGeofence,
+  parseCircleArea,
+} from '../util/geofenceTypes';
+import { messagesActions } from '../../store';
 
 /** Milliseconds elapsed since an ISO timestamp (Infinity when missing). */
 const msSince = (time) => (time ? Date.now() - new Date(time).getTime() : Infinity);
@@ -637,6 +650,7 @@ const SinotrackStatusCard = ({
   const base = tok.motion.duration.base;
   const slow = tok.motion.duration.slow;
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const t = useTranslation();
 
   const deviceReadonly = useDeviceReadonly();
@@ -647,6 +661,7 @@ const SinotrackStatusCard = ({
 
   const device = useSelector((state) => state.devices.items[deviceId]);
   const deviceImage = device?.attributes?.deviceImage;
+  const geofences = useSelector((state) => state.geofences.items);
 
   const positionAttributes = usePositionAttributes(t);
   const positionItems = useAttributePreference(
@@ -687,6 +702,7 @@ const SinotrackStatusCard = ({
   const suppressClickUntilRef = useRef(0);
   const [confirmFuelModal, setConfirmFuelModal] = useState(false);
   const [sendingFuel, setSendingFuel] = useState(false);
+  const [busyParkWatch, setBusyParkWatch] = useState(false);
 
   // Configurable Daily Distance, Top Speed, Drive Time & Parked/Moving Duration state
   const [dailySummary, setDailySummary] = useState(null);
@@ -1167,24 +1183,63 @@ const SinotrackStatusCard = ({
     }
   };
 
-  const handleGeofence = useCatchCallback(async () => {
-    const newItem = {
-      name: t('sharedGeofence'),
-      area: `CIRCLE (${position.latitude} ${position.longitude}, 50)`,
-    };
-    const response = await fetchOrThrow('/api/geofences', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newItem),
-    });
-    const item = await response.json();
-    await fetchOrThrow('/api/permissions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId: position.deviceId, geofenceId: item.id }),
-    });
-    navigate(`/settings/geofence/${item.id}`);
-  }, [navigate, position, t]);
+  // Saved Zones + 1-Tap Park Watch live from the Traccar geofence store.
+  const containingZones = position
+    ? findContainingSavedZones(geofences, position.latitude, position.longitude)
+    : [];
+  const currentZone = containingZones[0] || null;
+  const currentZoneRadius = currentZone
+    ? formatRadiusLabel(parseCircleArea(currentZone.area)?.radius || DEFAULT_PARK_WATCH_RADIUS_M)
+    : null;
+  const activeParkWatch = findParkWatchForDevice(geofences, deviceId);
+  const hasParkWatch = Boolean(activeParkWatch);
+  const hasCurrentZone = Boolean(currentZone);
+  const parkWatchCircle = activeParkWatch ? parseCircleArea(activeParkWatch.area) : null;
+  const parkWatchRadiusLabel = formatRadiusLabel(
+    parkWatchCircle?.radius || DEFAULT_PARK_WATCH_RADIUS_M,
+  );
+  const parkWatchBreached = Boolean(
+    activeParkWatch &&
+    position &&
+    !isPositionInsideGeofence(activeParkWatch, position.latitude, position.longitude),
+  );
+
+  const handleArmParkWatch = async () => {
+    if (!position || busyParkWatch) return;
+    setBusyParkWatch(true);
+    try {
+      await armParkWatch({
+        deviceId,
+        latitude: position.latitude,
+        longitude: position.longitude,
+        existingGeofences: geofences,
+        dispatch,
+      });
+      dispatch(
+        messagesActions.push({
+          message: `Park Watch active · ${formatRadiusLabel(DEFAULT_PARK_WATCH_RADIUS_M)}`,
+          severity: 'success',
+        }),
+      );
+    } catch (error) {
+      dispatch(messagesActions.push({ message: error.message, severity: 'error' }));
+    } finally {
+      setBusyParkWatch(false);
+    }
+  };
+
+  const handleDisarmParkWatch = async () => {
+    if (!activeParkWatch || busyParkWatch) return;
+    setBusyParkWatch(true);
+    try {
+      await disarmParkWatch({ geofenceId: activeParkWatch.id, dispatch });
+      dispatch(messagesActions.push({ message: 'Park Watch disarmed', severity: 'info' }));
+    } catch (error) {
+      dispatch(messagesActions.push({ message: error.message, severity: 'error' }));
+    } finally {
+      setBusyParkWatch(false);
+    }
+  };
 
   const attrs = position?.attributes || {};
   const rawStatus = attrs.status;
@@ -1201,6 +1256,14 @@ const SinotrackStatusCard = ({
     recentIgnitionOffMs < 5 * 60 * 1000 &&
     recentIgnitionOffMs < recentIgnitionOnMs;
   const isMoving = ignition || (position?.speed || 0) > 1 || withinShortAccOffGrace;
+
+  // Re-measure the sheet when a geofence surface appears/disappears so the
+  // resting detents stay exact (no phantom gap under the action row).
+  useEffect(() => {
+    if (dragRef.current.active) return;
+    applyDetentStyles(collapsed, expandedFull, true);
+  }, [hasParkWatch, hasCurrentZone, isMoving, collapsed, expandedFull, applyDetentStyles]);
+
   const voltage =
     attrs.power != null ? Number(attrs.power) : attrs.io7 != null ? Number(attrs.io7) / 10.0 : null;
   const sat = attrs.sat != null ? Number(attrs.sat) : attrs.io5 != null ? Number(attrs.io5) : null;
@@ -1935,6 +1998,41 @@ const SinotrackStatusCard = ({
                               originalAddress={position.address}
                             />
                           </div>
+                          {currentZone && (
+                            <Box
+                              component="button"
+                              type="button"
+                              data-testid="current-zone-badge"
+                              onClick={() => navigate(`/geofences?id=${currentZone.id}`)}
+                              sx={{
+                                position: 'relative',
+                                px: '7px',
+                                py: '1px',
+                                borderRadius: '999px',
+                                border: 'none',
+                                backgroundColor: tok.accent.soft,
+                                color: tok.accent.text,
+                                boxShadow: tok.shadow.badge,
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                whiteSpace: 'nowrap',
+                                flexShrink: 0,
+                                cursor: 'pointer',
+                                fontFamily: 'inherit',
+                                '&::after': {
+                                  content: '""',
+                                  position: 'absolute',
+                                  left: 0,
+                                  right: 0,
+                                  top: '50%',
+                                  transform: 'translateY(-50%)',
+                                  height: 'max(100%, 44px)',
+                                },
+                              }}
+                            >
+                              {currentZone.name}
+                            </Box>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1978,6 +2076,7 @@ const SinotrackStatusCard = ({
                             ? [
                                 Number(speedVal) > 0 ? `${speedVal} ${speedUnitStr}` : null,
                                 voltage != null ? `${voltage.toFixed(1)} V` : null,
+                                currentZone ? currentZone.name : null,
                                 position.address ||
                                   `${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}`,
                               ]
@@ -2041,6 +2140,252 @@ const SinotrackStatusCard = ({
                           <span>Immobilizer engaged — fuel supply cut</span>
                         </Box>
                       </Collapse>
+
+                      {activeParkWatch && (
+                        <Box
+                          data-testid="park-watch-banner"
+                          sx={{
+                            mb: 1,
+                            px: 1.25,
+                            py: 0.85,
+                            borderRadius: '10px',
+                            backgroundColor: parkWatchBreached ? tok.crimson.soft : tok.amber.soft,
+                            boxShadow: tok.shadow.badge,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 1,
+                          }}
+                        >
+                          <ShieldRoundedIcon
+                            sx={{
+                              fontSize: 17,
+                              color: parkWatchBreached ? tok.crimson.text : tok.amber.text,
+                              flexShrink: 0,
+                            }}
+                          />
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Box
+                              sx={{
+                                fontSize: '0.76rem',
+                                fontWeight: 800,
+                                lineHeight: 1.2,
+                                color: parkWatchBreached ? tok.crimson.text : tok.amber.text,
+                              }}
+                            >
+                              {parkWatchBreached ? 'Park Watch Triggered' : 'Park Watch Active'}
+                            </Box>
+                            <Box
+                              sx={{
+                                fontSize: '0.68rem',
+                                fontWeight: 600,
+                                lineHeight: 1.25,
+                                mt: '2px',
+                                color: 'text.secondary',
+                              }}
+                            >
+                              {parkWatchBreached
+                                ? `Moved outside ${parkWatchRadiusLabel} ring`
+                                : `Alert if moved >${parkWatchRadiusLabel}`}
+                            </Box>
+                          </Box>
+                          <Box
+                            component="button"
+                            type="button"
+                            data-testid="disarm-park-watch-btn"
+                            disabled={busyParkWatch}
+                            onClick={handleDisarmParkWatch}
+                            sx={{
+                              position: 'relative',
+                              height: 30,
+                              px: 1.5,
+                              borderRadius: '999px',
+                              border: 'none',
+                              backgroundColor: tok.control.fill,
+                              color: tok.text.primary,
+                              boxShadow: tok.shadow.button,
+                              fontFamily: 'inherit',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              flexShrink: 0,
+                              '&::after': {
+                                content: '""',
+                                position: 'absolute',
+                                left: 0,
+                                right: 0,
+                                top: '50%',
+                                transform: 'translateY(-50%)',
+                                height: 'max(100%, 44px)',
+                              },
+                              '&:active': { transform: tok.press.button },
+                              '&:disabled': { opacity: 0.45, cursor: 'default' },
+                            }}
+                          >
+                            Disarm
+                          </Box>
+                        </Box>
+                      )}
+
+                      {!activeParkWatch &&
+                        !isMoving &&
+                        position &&
+                        !readonly &&
+                        !deviceReadonly && (
+                          <Box
+                            sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: '8px' }}
+                            data-testid="park-watch-quick-bar"
+                          >
+                            <Box
+                              component="button"
+                              type="button"
+                              data-testid="arm-park-watch-btn"
+                              onClick={handleArmParkWatch}
+                              disabled={busyParkWatch}
+                              sx={{
+                                position: 'relative',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '5px',
+                                flex: '1 1 0',
+                                minWidth: 0,
+                                height: 32,
+                                px: 1.25,
+                                borderRadius: '999px',
+                                border: 'none',
+                                backgroundColor: tok.control.fill,
+                                color: tok.text.primary,
+                                boxShadow: tok.shadow.button,
+                                fontFamily: 'inherit',
+                                fontSize: '0.73rem',
+                                fontWeight: 700,
+                                whiteSpace: 'nowrap',
+                                cursor: 'pointer',
+                                transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                                '&::after': {
+                                  content: '""',
+                                  position: 'absolute',
+                                  left: 0,
+                                  right: 0,
+                                  top: '50%',
+                                  transform: 'translateY(-50%)',
+                                  height: 'max(100%, 44px)',
+                                },
+                                '@media (hover: hover)': {
+                                  '&:hover': { backgroundColor: tok.control.fillHover },
+                                },
+                                '&:active': { transform: tok.press.button },
+                                '&:disabled': { opacity: 0.45, cursor: 'default' },
+                              }}
+                            >
+                              <ShieldRoundedIcon
+                                sx={{ fontSize: 14, color: tok.amber.text, flexShrink: 0 }}
+                              />
+                              <span>Park Watch</span>
+                            </Box>
+                            {currentZone ? (
+                              <Box
+                                component="button"
+                                type="button"
+                                data-testid="quick-zone-btn"
+                                onClick={() => navigate(`/geofences?id=${currentZone.id}`)}
+                                sx={{
+                                  position: 'relative',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: '5px',
+                                  flex: '1 1 0',
+                                  minWidth: 0,
+                                  height: 32,
+                                  px: 1.25,
+                                  borderRadius: '999px',
+                                  border: 'none',
+                                  backgroundColor: tok.accent.soft,
+                                  color: tok.accent.text,
+                                  boxShadow: tok.shadow.badge,
+                                  fontFamily: 'inherit',
+                                  fontSize: '0.73rem',
+                                  fontWeight: 700,
+                                  whiteSpace: 'nowrap',
+                                  cursor: 'pointer',
+                                  transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                                  '&::after': {
+                                    content: '""',
+                                    position: 'absolute',
+                                    left: 0,
+                                    right: 0,
+                                    top: '50%',
+                                    transform: 'translateY(-50%)',
+                                    height: 'max(100%, 44px)',
+                                  },
+                                  '@media (hover: hover)': {
+                                    '&:hover': { backgroundColor: tok.accent.softHover },
+                                  },
+                                  '&:active': { transform: tok.press.button },
+                                }}
+                              >
+                                <PlaceRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                                <span
+                                  style={{
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                  }}
+                                >
+                                  {`${currentZone.name} · ${currentZoneRadius}`}
+                                </span>
+                              </Box>
+                            ) : (
+                              <Box
+                                component="button"
+                                type="button"
+                                data-testid="quick-zone-btn"
+                                onClick={() => navigate(`/geofences?new=1&deviceId=${deviceId}`)}
+                                sx={{
+                                  position: 'relative',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: '5px',
+                                  flex: '1 1 0',
+                                  minWidth: 0,
+                                  height: 32,
+                                  px: 1.25,
+                                  borderRadius: '999px',
+                                  border: 'none',
+                                  backgroundColor: tok.control.fill,
+                                  color: tok.text.primary,
+                                  boxShadow: tok.shadow.button,
+                                  fontFamily: 'inherit',
+                                  fontSize: '0.73rem',
+                                  fontWeight: 700,
+                                  whiteSpace: 'nowrap',
+                                  cursor: 'pointer',
+                                  transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                                  '&::after': {
+                                    content: '""',
+                                    position: 'absolute',
+                                    left: 0,
+                                    right: 0,
+                                    top: '50%',
+                                    transform: 'translateY(-50%)',
+                                    height: 'max(100%, 44px)',
+                                  },
+                                  '@media (hover: hover)': {
+                                    '&:hover': { backgroundColor: tok.control.fillHover },
+                                  },
+                                  '&:active': { transform: tok.press.button },
+                                }}
+                              >
+                                <AddLocationAltRoundedIcon
+                                  sx={{ fontSize: 14, color: tok.accent.text, flexShrink: 0 }}
+                                />
+                                <span>Save Zone</span>
+                              </Box>
+                            )}
+                          </Box>
+                        )}
 
                       {coreMetricKeys.length > 0 && (
                         <div className={classes.instrumentWell} data-testid="instrument-well">
@@ -2164,11 +2509,11 @@ const SinotrackStatusCard = ({
               onClick={() => {
                 if (Date.now() - menuOpenedAtRef.current < 320) return;
                 setAnchorEl(null);
-                handleGeofence();
+                navigate(`/geofences?deviceId=${deviceId}`);
               }}
             >
-              <PlaceRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-              {t('sharedCreateGeofence')}
+              <ShieldRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+              Saved Zones
             </MenuItem>
           )}
           <MenuItem

@@ -26,6 +26,8 @@ import LocalParkingRounded from '@mui/icons-material/LocalParkingRounded';
 import LockRounded from '@mui/icons-material/LockRounded';
 import LockOpenRounded from '@mui/icons-material/LockOpenRounded';
 import NotificationsActiveRounded from '@mui/icons-material/NotificationsActiveRounded';
+import PlaceRounded from '@mui/icons-material/PlaceRounded';
+import ShieldRounded from '@mui/icons-material/ShieldRounded';
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { usePrevious } from '../../reactHelper';
@@ -67,6 +69,11 @@ const renderEventIcon = (eventType, severity) => {
       return <LockRounded sx={sx} />;
     case 'fuelrestore':
       return <LockOpenRounded sx={sx} />;
+    case 'geofenceenter':
+    case 'geofenceexit':
+      return <PlaceRounded sx={sx} />;
+    case 'parkwatchexit':
+      return <ShieldRounded sx={sx} />;
     case 'sos':
     case 'alarm':
     case 'commandresult':

@@ -265,6 +265,8 @@ phase('visual language / eyebrow hygiene');
     'src/settings/PreferencesPage.jsx',
     'src/common/util/commandAuditLog.js',
     'src/common/components/MessageHandler.jsx',
+    'src/common/components/SavedZonesCard.jsx',
+    'src/other/GeofencesPage.jsx',
   ];
   for (const rel of uiFiles) {
     const source = fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -292,6 +294,100 @@ phase('visual language / eyebrow hygiene');
       );
     } else {
       ok(`commandResult.vm: no "${phrase}"`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 6 — geofence math, Park Watch classification & push templates
+// ---------------------------------------------------------------------------
+phase('geofencing / Saved Zones & Park Watch');
+{
+  const {
+    PARK_WATCH_KIND,
+    parseCircleArea,
+    formatCircleArea,
+    formatRadiusLabel,
+    isParkWatch,
+    isPositionInsideGeofence,
+    findContainingSavedZones,
+    findParkWatchForDevice,
+  } = await load('src/common/util/geofenceMath.js');
+
+  const wkt = formatCircleArea(24.952377, 67.051455, 250);
+  const parsed = parseCircleArea(wkt);
+  if (
+    parsed &&
+    Math.abs(parsed.latitude - 24.952377) < 1e-5 &&
+    Math.abs(parsed.longitude - 67.051455) < 1e-5 &&
+    parsed.radius === 250
+  ) {
+    ok('formatCircleArea <-> parseCircleArea round-trip');
+  } else {
+    bad('formatCircleArea <-> parseCircleArea round-trip', JSON.stringify({ wkt, parsed }));
+  }
+
+  if (parseCircleArea('POLYGON ((0 0, 1 1, 1 0, 0 0))') === null) {
+    ok('parseCircleArea rejects non-circle WKT');
+  } else {
+    bad('parseCircleArea rejects non-circle WKT');
+  }
+
+  if (formatRadiusLabel(250) === '250 m' && formatRadiusLabel(1000) === '1 km') {
+    ok('formatRadiusLabel formats meters & km');
+  } else {
+    bad('formatRadiusLabel formats meters & km');
+  }
+
+  const home = {
+    id: 10,
+    name: 'Home',
+    area: formatCircleArea(24.9523, 67.0514, 200),
+    attributes: {},
+  };
+  const city = {
+    id: 11,
+    name: 'Neighborhood',
+    area: formatCircleArea(24.9523, 67.0514, 1000),
+    attributes: {},
+  };
+  const watch = {
+    id: 12,
+    name: 'Park Watch',
+    area: formatCircleArea(24.9523, 67.0514, 100),
+    attributes: { kind: PARK_WATCH_KIND, deviceId: 1 },
+  };
+  const map = { 10: home, 11: city, 12: watch };
+
+  if (isParkWatch(watch) && !isParkWatch(home)) {
+    ok('isParkWatch distinguishes temporary guard from Saved Zone');
+  } else {
+    bad('isParkWatch distinguishes temporary guard from Saved Zone');
+  }
+
+  const containing = findContainingSavedZones(map, 24.9523, 67.0514);
+  if (containing.length === 2 && containing[0].id === 10 && containing[1].id === 11) {
+    ok('findContainingSavedZones excludes Park Watch & orders tightest zone first');
+  } else {
+    bad('findContainingSavedZones', JSON.stringify(containing));
+  }
+
+  if (
+    findParkWatchForDevice(map, 1)?.id === 12 &&
+    isPositionInsideGeofence(watch, 24.9523, 67.0514) &&
+    !isPositionInsideGeofence(watch, 24.96, 67.06)
+  ) {
+    ok('findParkWatchForDevice & Haversine breach detection');
+  } else {
+    bad('findParkWatchForDevice & Haversine breach detection');
+  }
+
+  for (const tpl of ['geofenceEnter.vm', 'geofenceExit.vm']) {
+    const tplPath = path.join(ROOT, 'deploy/templates/notifications/en', tpl);
+    if (fs.existsSync(tplPath) && fs.readFileSync(tplPath, 'utf8').includes('parkWatch')) {
+      ok(`notification template ${tpl} exists with Park Watch branch`);
+    } else {
+      bad(`notification template ${tpl}`, 'missing file or parkWatch branch');
     }
   }
 }

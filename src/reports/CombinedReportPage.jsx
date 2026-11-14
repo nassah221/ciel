@@ -38,6 +38,7 @@ import MapCamera from '../map/MapCamera';
 import MapScale from '../map/MapScale';
 import { deviceEquality } from '../common/util/deviceEquality';
 import SinotrackCommandPanel from '../common/components/SinotrackCommandPanel';
+import { isParkWatch } from '../common/util/geofenceTypes';
 import { COMMAND_AUDIT_EVENT, getRecordedCommands } from '../common/util/commandAuditLog';
 import {
   buildReportCacheKey,
@@ -812,15 +813,23 @@ const CombinedReportPage = () => {
           case 'geofenceEnter': {
             category = 'geofences';
             tone = 'success';
-            const gfName = geofences[ev.geofenceId]?.name || `Zone #${ev.geofenceId}`;
-            title = `Entered Geofence: ${gfName}`;
+            const gf = geofences[ev.geofenceId];
+            if (isParkWatch(gf)) {
+              title = 'Park Watch Armed';
+            } else {
+              title = `Entered ${gf?.name || `Zone #${ev.geofenceId}`}`;
+            }
             break;
           }
           case 'geofenceExit': {
             category = 'geofences';
             tone = 'warning';
-            const gfName = geofences[ev.geofenceId]?.name || `Zone #${ev.geofenceId}`;
-            title = `Exited Geofence: ${gfName}`;
+            const gf = geofences[ev.geofenceId];
+            if (isParkWatch(gf)) {
+              title = 'Park Watch Triggered';
+            } else {
+              title = `Left ${gf?.name || `Zone #${ev.geofenceId}`}`;
+            }
             break;
           }
           case 'deviceOnline':
