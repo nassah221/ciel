@@ -1059,7 +1059,7 @@ const CombinedReportPage = () => {
   // shove the map.
   const selectableCard = (isSel, interactive = true) => ({
     ...cardBase,
-    boxShadow: isSel ? `0 0 0 1.5px ${tok.accent.border}, ${tok.shadow.card}` : tok.shadow.card,
+    boxShadow: isSel ? tok.shadow.cardSelected : tok.shadow.card,
     cursor: interactive ? 'pointer' : 'default',
     transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
     ...(interactive &&
@@ -1220,7 +1220,6 @@ const CombinedReportPage = () => {
         <Box
           className="page-card-stack"
           sx={{
-            overflowX: 'hidden',
             containerType: 'inline-size',
           }}
         >
@@ -2607,13 +2606,13 @@ const CombinedReportPage = () => {
                     'grid-template-rows 250ms cubic-bezier(0.22, 1, 0.36, 1), opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
-                <div style={{ overflow: 'hidden', minHeight: 0 }}>
+                <div style={{ overflow: 'hidden', minHeight: 0, padding: '2px', margin: '-2px' }}>
                   <Box
                     sx={{
                       p: 1.5,
                       borderRadius: '16px',
                       ...cardBase,
-                      boxShadow: `0 0 0 1.5px ${tok.accent.border}, ${tok.shadow.card}`,
+                      boxShadow: tok.shadow.cardSelected,
                     }}
                   >
                     <SinotrackCommandPanel

@@ -499,7 +499,7 @@ const PreferencesPage = () => {
                           borderRadius: '12px',
                           border: 'none',
                           backgroundColor: selected ? tok.accent.soft : tok.control.fill,
-                          boxShadow: selected ? tok.shadow.badge : tok.shadow.button,
+                          boxShadow: selected ? tok.shadow.cardSelected : tok.shadow.button,
                           transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                           '@media (hover: hover)': {
                             backgroundColor: selected
