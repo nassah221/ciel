@@ -501,11 +501,14 @@ const SharedDriversCard = ({ user }) => {
           body: JSON.stringify({ userId: created.id, deviceId: primaryDevice.id }),
         });
       }
-      const [notifs, computedAttrs] = await Promise.all([
+      const [notifs, computedAttrs, geofences] = await Promise.all([
         fetchOrThrow('api/notifications')
           .then((r) => r.json())
           .catch(() => []),
         fetchOrThrow('api/attributes/computed')
+          .then((r) => r.json())
+          .catch(() => []),
+        fetchOrThrow('api/geofences')
           .then((r) => r.json())
           .catch(() => []),
       ]);
@@ -522,6 +525,13 @@ const SharedDriversCard = ({ user }) => {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ userId: created.id, attributeId: a.id }),
+          }).catch(() => {}),
+        ),
+        ...geofences.map((g) =>
+          fetchOrThrow('api/permissions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: created.id, geofenceId: g.id }),
           }).catch(() => {}),
         ),
       ]);
