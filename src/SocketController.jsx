@@ -270,7 +270,11 @@ const SocketController = () => {
 
     socket.onopen = () => {
       dispatch(sessionActions.updateSocket(true));
-      socket.send(JSON.stringify({ logs: includeLogsRef.current }));
+      try {
+        socket.send(JSON.stringify({ logs: includeLogsRef.current }));
+      } catch {
+        // ignore transient socket state errors on wake
+      }
     };
 
     socket.onclose = async (event) => {
@@ -322,8 +326,12 @@ const SocketController = () => {
   connectSocketRef.current = connectSocket;
 
   useEffect(() => {
-    if (socketRef.current?.readyState === WebSocket.OPEN) {
-      socketRef.current.send(JSON.stringify({ logs: includeLogs }));
+    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+      try {
+        socketRef.current.send(JSON.stringify({ logs: includeLogs }));
+      } catch {
+        // ignore
+      }
     }
   }, [includeLogs]);
 
@@ -346,14 +354,14 @@ const SocketController = () => {
 
   const handleNativeNotification = useCatchCallback(
     async (message) => {
-      const eventId = message.data.eventId;
+      const eventId = message?.data?.eventId;
       if (eventId) {
         const response = await fetch(`api/events/${eventId}`);
         if (response.ok) {
           const event = await response.json();
           const eventWithMessage = {
             ...event,
-            attributes: { ...event.attributes, message: message.notification.body },
+            attributes: { ...event.attributes, message: message?.notification?.body },
           };
           handleEvents([eventWithMessage]);
         }
