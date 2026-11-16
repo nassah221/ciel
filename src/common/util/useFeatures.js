@@ -7,9 +7,9 @@ const get = (server, user, key) => {
       return false;
     }
     if (server.forceSettings) {
-      return server.attributes[key] || user.attributes[key] || false;
+      return server.attributes?.[key] || user.attributes?.[key] || false;
     }
-    return user.attributes[key] || server.attributes[key] || false;
+    return user.attributes?.[key] || server.attributes?.[key] || false;
   }
   return false;
 };

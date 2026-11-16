@@ -111,28 +111,28 @@ const NOTIFICATION_ITEMS = [
     type: 'ignitionOn',
     label: 'Engine Started',
     desc: 'Alert when engine turns on',
-    attributes: { uiKey: 'ignitionOn' },
+    attributes: { uiKey: 'ignitionOn', priority: true },
   },
   {
     key: 'ignitionOff',
     type: 'ignitionOff',
     label: 'Vehicle Parked',
     desc: 'Alert when engine turns off',
-    attributes: { uiKey: 'ignitionOff' },
+    attributes: { uiKey: 'ignitionOff', priority: true },
   },
   {
     key: 'geofenceEnter',
     type: 'geofenceEnter',
     label: 'Zone Entered',
     desc: 'Alert when arriving at a saved zone',
-    attributes: { uiKey: 'geofenceEnter' },
+    attributes: { uiKey: 'geofenceEnter', priority: true },
   },
   {
     key: 'geofenceExit',
     type: 'geofenceExit',
     label: 'Zone Exited',
     desc: 'Alert when leaving a zone or park watch',
-    attributes: { uiKey: 'geofenceExit' },
+    attributes: { uiKey: 'geofenceExit', priority: true },
   },
   {
     key: 'powerCut',
@@ -141,7 +141,7 @@ const NOTIFICATION_ITEMS = [
     rconfRequirement: 'POWER ALARM',
     label: 'Battery Disconnected',
     desc: 'Alert if car battery is unplugged',
-    attributes: { alarms: 'powerCut', uiKey: 'powerCut' },
+    attributes: { alarms: 'powerCut', uiKey: 'powerCut', priority: true },
   },
   {
     key: 'lowBattery',
@@ -149,7 +149,7 @@ const NOTIFICATION_ITEMS = [
     alarmMatch: 'lowBattery',
     label: 'Low Battery',
     desc: 'Alert when battery voltage is low',
-    attributes: { alarms: 'lowBattery,lowPower', uiKey: 'lowBattery' },
+    attributes: { alarms: 'lowBattery,lowPower', uiKey: 'lowBattery', priority: true },
   },
   {
     key: 'vibration',
@@ -158,14 +158,14 @@ const NOTIFICATION_ITEMS = [
     rconfRequirement: 'SHAKE ALARM',
     label: 'Shock Alarm',
     desc: 'Alert if bumped while parked',
-    attributes: { alarms: 'vibration,sos', uiKey: 'vibration' },
+    attributes: { alarms: 'vibration,sos', uiKey: 'vibration', priority: true },
   },
   {
     key: 'commandResult',
     type: 'commandResult',
     label: 'Command Replies',
     desc: 'Alert when tracker confirms a command',
-    attributes: { uiKey: 'commandResult' },
+    attributes: { uiKey: 'commandResult', priority: true },
   },
 ];
 
@@ -626,10 +626,22 @@ const SinotrackCommandPanel = ({
               type: item.type,
               always: false,
               notificators: 'web,traccar',
-              attributes: item.attributes,
+              attributes: { ...item.attributes, priority: true },
             }),
           });
           rule = await res.json();
+        } else if (!rule.attributes?.priority) {
+          const res = await fetchOrThrow(`api/notifications/${rule.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...rule,
+              attributes: { ...rule.attributes, ...item.attributes, priority: true },
+            }),
+          }).catch(() => null);
+          if (res?.ok) {
+            rule = await res.json();
+          }
         }
         if (rule?.id) {
           await fetch('api/permissions', {
@@ -1404,6 +1416,8 @@ const SinotrackCommandPanel = ({
             sx={{
               p: 1.75,
               ...cardShell,
+              boxShadow: fuelSchedule.enabled ? tok.shadow.cardSelected : tok.shadow.card,
+              transition: `box-shadow ${fast}ms ${ease}`,
               display: 'flex',
               flexDirection: 'column',
               gap: 1.5,

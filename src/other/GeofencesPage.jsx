@@ -30,7 +30,7 @@ import fetchOrThrow from '../common/util/fetchOrThrow';
 import {
   ZONE_NAME_PRESETS,
   ZONE_RADIUS_PRESETS,
-  ensureGeofenceExitRuleLinked,
+  ensureGeofenceRulesLinked,
   formatCircleArea,
   formatRadiusLabel,
   isParkWatch,
@@ -418,7 +418,7 @@ const GeofencesPage = () => {
       await Promise.all(
         deviceList
           .filter((device) => selectedDevices.has(device.id))
-          .map((device) => ensureGeofenceExitRuleLinked(device.id)),
+          .map((device) => ensureGeofenceRulesLinked(device.id)),
       );
 
       dispatch(
@@ -940,6 +940,7 @@ const GeofencesPage = () => {
     </Box>
   );
 
+  const isEditingZone = mode !== 'list';
   const contentSx = desktop
     ? {
         width: 380,
@@ -947,7 +948,7 @@ const GeofencesPage = () => {
         display: 'flex',
         flexDirection: 'column',
         backgroundColor: tok.surface.deck,
-        boxShadow: tok.shadow.card,
+        boxShadow: isEditingZone ? tok.shadow.cardSelected : tok.shadow.card,
         zIndex: 2,
         overflowY: 'auto',
       }
@@ -958,7 +959,7 @@ const GeofencesPage = () => {
         backgroundColor: tok.surface.deck,
         borderTopLeftRadius: '16px',
         borderTopRightRadius: '16px',
-        boxShadow: tok.shadow.upwardSheet,
+        boxShadow: isEditingZone ? tok.shadow.upwardSheetSelected : tok.shadow.upwardSheet,
       };
 
   const content = <Box sx={contentSx}>{mode === 'list' ? renderList() : renderEditor()}</Box>;

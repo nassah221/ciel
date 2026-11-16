@@ -228,6 +228,14 @@ const useStyles = makeStyles()((theme) => {
         boxShadow: tok.shadow.upwardSheet,
       },
     },
+    dockCardExpanded: {
+      [theme.breakpoints.up('md')]: {
+        boxShadow: tok.shadow.cardSelected,
+      },
+      [theme.breakpoints.down('md')]: {
+        boxShadow: tok.shadow.upwardSheetSelected,
+      },
+    },
     sheetHandleWrap: {
       display: 'flex',
       justifyContent: 'center',
@@ -1276,7 +1284,7 @@ const ReplayPage = () => {
 
       <div className={classes.bottomDockWrap}>
         <div
-          className={classes.dockCard}
+          className={cx(classes.dockCard, showCard && classes.dockCardExpanded)}
           data-testid="replay-controls"
           onTouchStart={onPointerDown}
           onTouchEnd={onPointerUp}

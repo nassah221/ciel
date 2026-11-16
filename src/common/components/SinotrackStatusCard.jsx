@@ -301,6 +301,14 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
         boxShadow: t.shadow.upwardSheet,
       },
     },
+    cardExpanded: {
+      [theme.breakpoints.up('md')]: {
+        boxShadow: t.shadow.cardSelected,
+      },
+      [theme.breakpoints.down('md')]: {
+        boxShadow: t.shadow.upwardSheetSelected,
+      },
+    },
     sheetHandleWrap: {
       display: 'flex',
       justifyContent: 'center',
@@ -1738,7 +1746,10 @@ const SinotrackStatusCard = ({
             {/* Entire Card surface is draggable with 7px vertical drag-slop disambiguation */}
             <Card
               elevation={0}
-              className={classes.card}
+              className={cx(
+                classes.card,
+                !collapsed && (statusExpanded || expandedFull) && classes.cardExpanded,
+              )}
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}

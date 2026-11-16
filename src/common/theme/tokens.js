@@ -150,6 +150,8 @@ export const buildTokens = (darkMode) => {
     ? '0 0 0 0.5px #283548, 0 1px 2px 0 rgba(0, 0, 0, 0.52), 0 3px 4px -2px rgba(0, 0, 0, 0.42)'
     : `0 0 0 1px rgba(${shadowInk}, 0.07), 0 1px 2px 0 rgba(${shadowInk}, 0.11), 0 3px 4px -2px rgba(${shadowInk}, 0.08)`;
 
+  const shadowCardSelected = `0 0 0 1.5px ${accent.border}, ${shadowCard}`;
+
   const shadowMenu = darkMode
     ? '0 0 0 0.5px #384963, 0 1px 2px 0 rgba(0, 0, 0, 0.55), 0 4px 8px -4px rgba(0, 0, 0, 0.50)'
     : `0 0 0 1px rgba(${shadowInk}, 0.08), 0 1px 2px 0 rgba(${shadowInk}, 0.12), 0 4px 8px -4px rgba(${shadowInk}, 0.16)`;
@@ -165,6 +167,7 @@ export const buildTokens = (darkMode) => {
   const shadowUpwardSheet = darkMode
     ? '0 -0.5px 0 0 #283548, 0 -4px 10px -4px rgba(0, 0, 0, 0.52)'
     : `0 -1px 0 0 rgba(${shadowInk}, 0.08), 0 -4px 10px -4px rgba(${shadowInk}, 0.12)`;
+  const shadowUpwardSheetSelected = `inset 0 0 0 1.5px ${accent.border}, ${shadowUpwardSheet}`;
 
   return {
     accent,
@@ -236,12 +239,14 @@ export const buildTokens = (darkMode) => {
       primary: shadowPrimary,
       badge: shadowBadge,
       card: shadowCard,
+      cardSelected: shadowCardSelected,
       deck: shadowCard,
       menu: shadowMenu,
       popover: shadowMenu,
       modal: shadowModal,
       raised: shadowModal,
       upwardSheet: shadowUpwardSheet,
+      upwardSheetSelected: shadowUpwardSheetSelected,
       // Switch thumb & compact tactile marks — crisp ring + tight neutral drop.
       control: darkMode
         ? '0 0 0 0.5px rgba(15, 23, 42, 0.28), 0 1px 2px 0 rgba(0, 0, 0, 0.52)'

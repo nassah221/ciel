@@ -399,9 +399,11 @@ export default {
         border: 'none',
         boxShadow: theme.tokens.shadow.card,
         backgroundColor: theme.tokens.surface.deck,
+        transition: `box-shadow ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
         margin: '0 !important',
         '&.Mui-expanded': {
           margin: '0 !important',
+          boxShadow: theme.tokens.shadow.cardSelected,
         },
         overflow: 'hidden',
         '&::before': {

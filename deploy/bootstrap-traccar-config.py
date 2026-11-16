@@ -165,15 +165,15 @@ SAVED_COMMANDS = [
 ]
 
 NOTIFICATIONS = [
-    {"type": "ignitionOn", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "ignitionOn"}},
-    {"type": "ignitionOff", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "ignitionOff"}},
-    {"type": "geofenceEnter", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "geofenceEnter"}},
-    {"type": "geofenceExit", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "geofenceExit"}},
-    {"type": "commandResult", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "commandResult"}},
-    {"type": "deviceOverspeed", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "deviceOverspeed"}},
-    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "powerCut", "uiKey": "powerCut"}},
-    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "lowBattery,lowPower", "uiKey": "lowBattery"}},
-    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "vibration,sos", "uiKey": "vibration"}},
+    {"type": "ignitionOn", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "ignitionOn", "priority": True}},
+    {"type": "ignitionOff", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "ignitionOff", "priority": True}},
+    {"type": "geofenceEnter", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "geofenceEnter", "priority": True}},
+    {"type": "geofenceExit", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "geofenceExit", "priority": True}},
+    {"type": "commandResult", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "commandResult", "priority": True}},
+    {"type": "deviceOverspeed", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "deviceOverspeed", "priority": True}},
+    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "powerCut", "uiKey": "powerCut", "priority": True}},
+    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "lowBattery,lowPower", "uiKey": "lowBattery", "priority": True}},
+    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "vibration,sos", "uiKey": "vibration", "priority": True}},
 ]
 
 
@@ -246,14 +246,20 @@ def main():
     for spec in NOTIFICATIONS:
         cur = existing_notifs.get(notification_key(spec))
         if cur:
-            api("PUT", f"/api/notifications/{cur['id']}", {**cur, **spec})
+            merged_attrs = {**(cur.get("attributes") or {}), **spec["attributes"]}
+            api("PUT", f"/api/notifications/{cur['id']}", {**cur, **spec, "attributes": merged_attrs})
         else:
             api("POST", "/api/notifications", spec)
+    # Ensure any extra user-created notification rules (e.g. deviceOffline) also carry FCM high priority
+    for n in api("GET", "/api/notifications?all=true"):
+        attrs = n.get("attributes") or {}
+        if not attrs.get("priority"):
+            api("PUT", f"/api/notifications/{n['id']}", {**n, "attributes": {**attrs, "priority": True}})
     wanted_notifs = {notification_key(spec) for spec in NOTIFICATIONS}
     notif_ids = [
         n["id"] for n in api("GET", "/api/notifications?all=true") if notification_key(n) in wanted_notifs
     ]
-    print(f"Synced {len(notif_ids)} Push Notification rules: {notif_ids}")
+    print(f"Synced {len(notif_ids)} Push Notification rules (priority=True): {notif_ids}")
 
     # 5. Link every device & user to all Computed Attributes, Notification rules and Saved Commands
     devices = api("GET", "/api/devices?all=true")
@@ -289,6 +295,24 @@ def main():
             f"Linked user {u['email']} (id={u['id']}) to "
             f"{len(attr_ids)} attributes and {len(notif_ids)} notifications."
         )
+
+    # 6. Ensure every user who can access a device is also linked to that device's geofences
+    #    (so EventsReportProvider and GET /api/geofences never filter out zone enter/exit events).
+    for d in devices:
+        did = d["id"]
+        dev_geofences = api("GET", f"/api/geofences?all=true&deviceId={did}") or []
+        if not dev_geofences:
+            continue
+        dev_users = api("GET", f"/api/users?deviceId={did}") or []
+        target_uids = {u["id"] for u in dev_users} | {admin["id"]}
+        for g in dev_geofences:
+            gid = g["id"]
+            for uid in target_uids:
+                try:
+                    api("POST", "/api/permissions", {"userId": uid, "geofenceId": gid})
+                except Exception:
+                    pass
+        print(f"Synced geofence permissions {[g['id'] for g in dev_geofences]} for device {did} users {sorted(target_uids)}.")
 
 
 if __name__ == "__main__":

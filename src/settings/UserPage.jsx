@@ -87,12 +87,13 @@ const switchTouchTarget = {
   },
 };
 
-const cardShell = (tok) => ({
+const cardShell = (tok, active = false) => ({
   borderRadius: '16px',
   padding: '14px',
   border: 'none',
   backgroundColor: tok.surface.deck,
-  boxShadow: tok.shadow.card,
+  boxShadow: active ? tok.shadow.cardSelected : tok.shadow.card,
+  transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
   display: 'flex',
   flexDirection: 'column',
   gap: '12px',
@@ -215,7 +216,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
   });
 
   return (
-    <div style={cardShell(tok)}>
+    <div style={cardShell(tok, renamingId != null)}>
       <div style={cardHeaderStyle}>
         <div style={cardTitleRowStyle}>
           <DevicesRoundedIcon style={{ fontSize: 17, color: tok.accent.text }} />
@@ -537,7 +538,7 @@ const SharedDriversCard = ({ user }) => {
   });
 
   return (
-    <div style={cardShell(tok)}>
+    <div style={cardShell(tok, expandedDriverId != null)}>
       <div style={cardHeaderStyle}>
         <div style={cardTitleRowStyle}>
           <GroupRoundedIcon style={{ fontSize: 17, color: tok.accent.text }} />
@@ -580,6 +581,8 @@ const SharedDriversCard = ({ user }) => {
               borderRadius: '12px',
               padding: '12px',
               backgroundColor: isExpanded ? tok.surface.raised : tok.surface.well,
+              boxShadow: isExpanded ? tok.shadow.cardSelected : 'none',
+              transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
               display: 'flex',
               flexDirection: 'column',
               gap: 12,
@@ -887,7 +890,7 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
   });
 
   return (
-    <div style={cardShell(tok)}>
+    <div style={cardShell(tok, showPasswordForm || editingName)}>
       <div style={cardHeaderStyle}>
         <div style={cardTitleRowStyle}>
           <PersonRoundedIcon style={{ fontSize: 17, color: tok.accent.text }} />

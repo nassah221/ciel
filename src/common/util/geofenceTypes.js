@@ -9,7 +9,7 @@ import {
 
 export * from './geofenceMath';
 
-export const ensureGeofenceExitRuleLinked = async (deviceId) => {
+const ensureGeofenceRuleTypesLinked = async (deviceId, types) => {
   if (deviceId == null) return;
   const [allRes, devRes] = await Promise.all([
     fetchOrThrow('api/notifications'),
@@ -19,35 +19,62 @@ export const ensureGeofenceExitRuleLinked = async (deviceId) => {
   ]);
   const allList = await allRes.json();
   const list = Array.isArray(allList) ? allList : [];
-  let rule = list.find((n) => n.type === 'geofenceExit');
-  if (!rule) {
-    const createRes = await fetchOrThrow('api/notifications', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'geofenceExit',
-        always: false,
-        notificators: 'web,traccar',
-        attributes: { uiKey: 'geofenceExit' },
-      }),
-    });
-    rule = await createRes.json();
-  }
   const devList = devRes?.ok ? await devRes.json() : [];
-  const linked =
-    rule.always ||
-    (Array.isArray(devList) && devList.some((n) => Number(n.id) === Number(rule.id)));
-  if (!linked && rule?.id != null) {
-    await fetch('api/permissions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        deviceId: Number(deviceId),
-        notificationId: Number(rule.id),
-      }),
-    });
-  }
+
+  await Promise.all(
+    types.map(async (type) => {
+      let rule = list.find((n) => n.type === type);
+      if (!rule) {
+        const createRes = await fetchOrThrow('api/notifications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type,
+            always: false,
+            notificators: 'web,traccar',
+            attributes: { uiKey: type, priority: true },
+          }),
+        });
+        rule = await createRes.json();
+      } else if (!rule.attributes?.priority) {
+        const updateRes = await fetchOrThrow(`api/notifications/${rule.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...rule,
+            attributes: {
+              ...rule.attributes,
+              uiKey: rule.attributes?.uiKey || type,
+              priority: true,
+            },
+          }),
+        }).catch(() => null);
+        if (updateRes?.ok) {
+          rule = await updateRes.json();
+        }
+      }
+      const linked =
+        rule?.always ||
+        (Array.isArray(devList) && devList.some((n) => Number(n.id) === Number(rule?.id)));
+      if (!linked && rule?.id != null) {
+        await fetch('api/permissions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            deviceId: Number(deviceId),
+            notificationId: Number(rule.id),
+          }),
+        });
+      }
+    }),
+  );
 };
+
+export const ensureGeofenceExitRuleLinked = (deviceId) =>
+  ensureGeofenceRuleTypesLinked(deviceId, ['geofenceExit']);
+
+export const ensureGeofenceRulesLinked = (deviceId) =>
+  ensureGeofenceRuleTypesLinked(deviceId, ['geofenceEnter', 'geofenceExit']);
 
 export const armParkWatch = async ({
   deviceId,
