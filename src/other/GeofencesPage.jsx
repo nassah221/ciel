@@ -36,6 +36,7 @@ import {
   isParkWatch,
   isPositionInsideGeofence,
   parseCircleArea,
+  syncGeofenceToManagedUsers,
 } from '../common/util/geofenceTypes';
 
 const FALLBACK_CENTER = { latitude: 24.9523, longitude: 67.0514 };
@@ -415,11 +416,12 @@ const GeofencesPage = () => {
         }
       });
       await Promise.all(permissionCalls);
-      await Promise.all(
-        deviceList
+      await Promise.all([
+        ...deviceList
           .filter((device) => selectedDevices.has(device.id))
           .map((device) => ensureGeofenceRulesLinked(device.id)),
-      );
+        syncGeofenceToManagedUsers(saved.id),
+      ]);
 
       dispatch(
         messagesActions.push({

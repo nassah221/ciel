@@ -296,23 +296,28 @@ def main():
             f"{len(attr_ids)} attributes and {len(notif_ids)} notifications."
         )
 
-    # 6. Ensure every user who can access a device is also linked to that device's geofences
-    #    (so EventsReportProvider and GET /api/geofences never filter out zone enter/exit events).
-    for d in devices:
-        did = d["id"]
-        dev_geofences = api("GET", f"/api/geofences?all=true&deviceId={did}") or []
-        if not dev_geofences:
+    # 6. Share each user's geofences with their own managed sub-users (e.g. hassan -> zainab),
+    #    never with admin or other tenants.
+    for u in users:
+        if u.get("administrator"):
             continue
-        dev_users = api("GET", f"/api/users?deviceId={did}") or []
-        target_uids = {u["id"] for u in dev_users} | {admin["id"]}
-        for g in dev_geofences:
+        uid = u["id"]
+        managed_users = [sub for sub in (api("GET", f"/api/users?userId={uid}") or []) if not sub.get("administrator")]
+        if not managed_users:
+            continue
+        user_geofences = api("GET", f"/api/geofences?userId={uid}") or []
+        for g in user_geofences:
             gid = g["id"]
-            for uid in target_uids:
+            for sub in managed_users:
                 try:
-                    api("POST", "/api/permissions", {"userId": uid, "geofenceId": gid})
+                    api("POST", "/api/permissions", {"userId": sub["id"], "geofenceId": gid})
                 except Exception:
                     pass
-        print(f"Synced geofence permissions {[g['id'] for g in dev_geofences]} for device {did} users {sorted(target_uids)}.")
+        if user_geofences:
+            print(
+                f"Shared geofences {[g['id'] for g in user_geofences]} from {u['email']} "
+                f"to managed accounts {[sub['email'] for sub in managed_users]}."
+            )
 
 
 if __name__ == "__main__":

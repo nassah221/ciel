@@ -76,6 +76,27 @@ export const ensureGeofenceExitRuleLinked = (deviceId) =>
 export const ensureGeofenceRulesLinked = (deviceId) =>
   ensureGeofenceRuleTypesLinked(deviceId, ['geofenceEnter', 'geofenceExit']);
 
+export const syncGeofenceToManagedUsers = async (geofenceId) => {
+  if (geofenceId == null) return;
+  const users = await fetch('api/users')
+    .then((r) => (r.ok ? r.json() : []))
+    .catch(() => []);
+  if (!Array.isArray(users)) return;
+  await Promise.all(
+    users
+      .filter((u) => u?.id != null && !u.administrator)
+      .map((u) =>
+        fetch('api/permissions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: Number(u.id),
+            geofenceId: Number(geofenceId),
+          }),
+        }).catch(() => {}),
+      ),
+  );
+};
 export const armParkWatch = async ({
   deviceId,
   latitude,
@@ -119,6 +140,7 @@ export const armParkWatch = async ({
     }),
   });
   ensureGeofenceExitRuleLinked(deviceId).catch(() => {});
+  syncGeofenceToManagedUsers(created.id).catch(() => {});
   dispatch?.(geofencesActions.update([created]));
   return created;
 };
