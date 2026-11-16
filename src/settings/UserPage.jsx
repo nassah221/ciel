@@ -508,9 +508,11 @@ const SharedDriversCard = ({ user }) => {
         fetchOrThrow('api/attributes/computed')
           .then((r) => r.json())
           .catch(() => []),
-        fetchOrThrow('api/geofences')
-          .then((r) => r.json())
-          .catch(() => []),
+        user.administrator
+          ? Promise.resolve([])
+          : fetchOrThrow(`api/geofences?userId=${user.id}`)
+              .then((r) => r.json())
+              .catch(() => []),
       ]);
       await Promise.all([
         ...notifs.map((n) =>
