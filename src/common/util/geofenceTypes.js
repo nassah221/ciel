@@ -78,13 +78,17 @@ export const ensureGeofenceRulesLinked = (deviceId) =>
 
 export const syncGeofenceToManagedUsers = async (geofenceId) => {
   if (geofenceId == null) return;
-  const users = await fetch('api/users')
+  const me = await fetch('api/session')
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  if (!me?.id || me.administrator) return;
+  const users = await fetch(`api/users?userId=${Number(me.id)}`)
     .then((r) => (r.ok ? r.json() : []))
     .catch(() => []);
   if (!Array.isArray(users)) return;
   await Promise.all(
     users
-      .filter((u) => u?.id != null && !u.administrator)
+      .filter((u) => u?.id != null && Number(u.id) !== Number(me.id) && !u.administrator)
       .map((u) =>
         fetch('api/permissions', {
           method: 'POST',
@@ -97,6 +101,7 @@ export const syncGeofenceToManagedUsers = async (geofenceId) => {
       ),
   );
 };
+
 export const armParkWatch = async ({
   deviceId,
   latitude,
