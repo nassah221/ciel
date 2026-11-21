@@ -305,7 +305,9 @@ const MainPage = () => {
               sx={{
                 position: 'fixed',
                 right: theme.spacing(1.75),
-                bottom: desktop ? 24 : 72,
+                bottom: desktop
+                  ? 24
+                  : `calc(${theme.dimensions.bottomBarHeight + 16}px + env(safe-area-inset-bottom, 0px))`,
                 zIndex: 5,
                 width: 40,
                 height: 40,
