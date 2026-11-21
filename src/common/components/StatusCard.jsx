@@ -415,7 +415,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       alignItems: 'center',
       gap: 8,
       minWidth: 0,
-      marginTop: 4,
+      minHeight: 24,
+      paddingTop: 4,
       paddingBottom: 4,
     },
     addressDot: {
@@ -1083,19 +1084,24 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     return () => window.removeEventListener('traccar-expand-sheet', onExpandSheet);
   }, [applyDetentStyles]);
 
-  // Auto-collapse to Peek bar when user pans the map
+  // Auto-collapse to Peek bar when user pans the map or enters Measure Mode
   useEffect(() => {
-    if (!map) return undefined;
-    const onDragStart = () => {
+    const collapseToPeek = () => {
       setFollowMode(false);
       setStatusExpanded(false);
       setExpandedFull(false);
       setCollapsed(true);
       applyDetentStyles(true, false, true);
     };
-    map.on('dragstart', onDragStart);
+    window.addEventListener('traccar-collapse-sheet', collapseToPeek);
+    if (map) {
+      map.on('dragstart', collapseToPeek);
+    }
     return () => {
-      map.off('dragstart', onDragStart);
+      window.removeEventListener('traccar-collapse-sheet', collapseToPeek);
+      if (map) {
+        map.off('dragstart', collapseToPeek);
+      }
     };
   }, [applyDetentStyles]);
 

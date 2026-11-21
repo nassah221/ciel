@@ -428,11 +428,26 @@ phase('bottom sheet & navbar safe-area-inset-bottom parity');
   if (
     statusCardSrc.includes('stopScheduledMove(true)') &&
     statusCardSrc.includes("touchAction: 'none'") &&
-    !statusCardSrc.includes("addEventListener('pointercancel'")
+    !statusCardSrc.includes("addEventListener('pointercancel'") &&
+    statusCardSrc.includes('paddingTop: 4') &&
+    statusCardSrc.includes('traccar-collapse-sheet')
   ) {
-    ok('StatusCard gesture tracking flushes rAF on release and guards whole-card touch-action');
+    ok(
+      'StatusCard gesture tracking flushes rAF on release, avoids address margin collapse, and ducks on measure',
+    );
   } else {
-    bad('StatusCard gesture tracking', 'missing rAF flush on release or whole-card touch-action');
+    bad('StatusCard gesture tracking', 'missing rAF flush, address paddingTop, or collapse event');
+  }
+
+  const mapRulerSrc = fs.readFileSync(path.join(ROOT, 'src/map/control/MapRuler.jsx'), 'utf8');
+  if (
+    mapRulerSrc.includes('syncAnchorPosition') &&
+    mapRulerSrc.includes('traccar-collapse-sheet') &&
+    mapRulerSrc.includes('hudClosing')
+  ) {
+    ok('MapRuler HUD anchors to trigger rail button, animates exit, and ducks StatusCard');
+  } else {
+    bad('MapRuler HUD choreography', 'missing rail origin anchor, exit transition, or sheet duck');
   }
 }
 
