@@ -1,5 +1,5 @@
 import * as maplibregl from 'maplibre-gl';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useTheme } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
@@ -12,6 +12,7 @@ import { useTranslation } from '../../common/components/LocalizationProvider';
 
 const useStyles = makeStyles()((theme) => {
   const tok = theme.tokens;
+  const isRtl = theme.direction === 'rtl';
   return {
     button: {
       '&&': {
@@ -29,71 +30,99 @@ const useStyles = makeStyles()((theme) => {
         borderRadius: 'inherit',
       },
     },
+    // Option A — Origin-Anchored Rail Pill:
+    // Sits on the exact horizontal centerline of the 44×44 Ruler button in the
+    // MapLibre rail and unfurls outward from the trigger (`transformOrigin: 100% 50%`).
+    // Law 1: 12px control-shell tier − 4px padding = 8px inner button radius.
     hud: {
       position: 'fixed',
-      left: 12,
-      top: 'calc(env(safe-area-inset-top, 0px) + 70px)',
-      maxWidth: 'calc(100vw - 76px)',
-      zIndex: 3,
+      zIndex: 5,
       display: 'flex',
       alignItems: 'center',
-      gap: 0,
-      padding: '3px 4px 3px 12px',
-      borderRadius: 999,
-      backgroundColor: tok.surface.deck,
+      gap: 4,
+      minHeight: 40,
+      padding: '4px 4px 4px 12px',
+      boxSizing: 'border-box',
+      borderRadius: 12,
+      backgroundColor: tok.surface.glass,
+      backdropFilter: 'blur(10px)',
       boxShadow: tok.shadow.card,
-      border: `${tok.lineWidth} solid ${tok.hairline}`,
+      border: 'none',
       fontFamily: '"Inter", sans-serif',
       fontVariantNumeric: 'tabular-nums',
       whiteSpace: 'nowrap',
-      transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+      transformOrigin: isRtl ? '0% 50%' : '100% 50%',
+      opacity: 1,
+      transform: 'translateX(0) scale(1)',
+      transition: `opacity ${tok.motion.duration.base}ms ${tok.motion.easing}, transform ${tok.motion.duration.base}ms ${tok.motion.easing}`,
+      '@supports (transition-timing-function: linear(0, 1))': {
+        transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`,
+      },
       '@starting-style': {
         opacity: 0,
-        transform: 'translateY(-6px) scale(0.97)',
+        transform: `translateX(${isRtl ? -8 : 8}px) scale(0.95)`,
       },
-      [theme.breakpoints.up('md')]: {
-        left: '50%',
-        transform: 'translateX(-50%)',
-        top: 16,
-        maxWidth: 'calc(100vw - 24px)',
-        '@starting-style': {
-          opacity: 0,
-          transform: 'translateX(-50%) translateY(-6px) scale(0.97)',
-        },
-      },
+    },
+    hudClosing: {
+      opacity: 0,
+      transform: `translateX(${isRtl ? -8 : 8}px) scale(0.95)`,
+      pointerEvents: 'none',
+      transition: `opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}, transform ${tok.motion.duration.exit}ms ${tok.motion.easing}`,
+    },
+    readout: {
+      display: 'inline-flex',
+      alignItems: 'baseline',
+      gap: 6,
+      paddingRight: 4,
     },
     hint: {
       color: tok.text.secondary,
-      fontSize: '0.82rem',
+      fontSize: '0.78rem',
       fontWeight: 600,
-      padding: '0 4px',
+      paddingRight: 4,
     },
     total: {
+      fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
       color: tok.text.primary,
-      fontSize: '0.9rem',
-      fontWeight: 700,
+      fontSize: '0.88rem',
+      fontWeight: 800,
+      letterSpacing: '-0.02em',
       fontVariantNumeric: 'tabular-nums',
     },
     count: {
       color: tok.text.secondary,
       fontSize: '0.72rem',
       fontWeight: 600,
-      padding: '0 2px 0 5px',
+      fontVariantNumeric: 'tabular-nums',
     },
+    // Law 1 & Law 2: 32px visual height inside a 40px (12px-radius) shell -> 8px inner radius,
+    // with an invisible 44×44px `::after` hit area so buttons never look bloated.
     action: {
-      minWidth: 44,
-      minHeight: 44,
-      padding: '0 8px',
+      position: 'relative',
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      height: 32,
+      padding: '0 10px',
       border: 'none',
-      borderRadius: 999,
+      borderRadius: 8,
       backgroundColor: 'transparent',
       color: tok.text.secondary,
       fontFamily: 'inherit',
-      fontSize: '0.78rem',
+      fontSize: '0.75rem',
       fontWeight: 700,
       cursor: 'pointer',
       touchAction: 'manipulation',
-      transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+      transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: '50%',
+        transform: 'translateY(-50%)',
+        height: 'max(100%, 44px)',
+      },
       '&:active': {
         backgroundColor: tok.surface.hoverSoft,
         transform: tok.press.button,
@@ -101,12 +130,14 @@ const useStyles = makeStyles()((theme) => {
       '@media (hover: hover) and (pointer: fine)': {
         '&:hover': {
           backgroundColor: tok.surface.hoverSoft,
+          color: tok.text.primary,
         },
       },
     },
     primary: {
       backgroundColor: tok.accent.soft,
       color: tok.accent.text,
+      boxShadow: tok.shadow.badge,
       '&:active': {
         backgroundColor: tok.accent.softHover,
         transform: tok.press.button,
@@ -114,6 +145,7 @@ const useStyles = makeStyles()((theme) => {
       '@media (hover: hover) and (pointer: fine)': {
         '&:hover': {
           backgroundColor: tok.accent.softHover,
+          color: tok.accent.text,
         },
       },
     },
@@ -128,9 +160,12 @@ const MapRuler = ({ positions, onActiveChange }) => {
   const t = useTranslation();
   const distanceUnit = useAttributePreference('distanceUnit');
   const { classes, cx } = useStyles();
+  const isRtl = theme.direction === 'rtl';
 
   const [active, setActive] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [stats, setStats] = useState({ count: 0, total: 0 });
+  const [anchorPos, setAnchorPos] = useState({ top: 274, sideOffset: 56 });
 
   const positionsRef = useRef(positions);
   positionsRef.current = positions;
@@ -140,10 +175,28 @@ const MapRuler = ({ positions, onActiveChange }) => {
 
   const pointsRef = useRef([]);
   const activeRef = useRef(false);
+  const buttonRef = useRef(null);
+  const closeTimerRef = useRef(null);
   const actionsRef = useRef({});
+
+  const syncAnchorPosition = useCallback(() => {
+    const btn = buttonRef.current;
+    if (!btn || typeof window === 'undefined') return;
+    const rect = btn.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return;
+    // Vertically center the 40px HUD with the 44px Ruler button
+    const top = Math.max(12, Math.round(rect.top + (rect.height - 40) / 2));
+    const sideOffset = isRtl
+      ? Math.round(rect.right + 8)
+      : Math.round(window.innerWidth - rect.left + 8);
+    setAnchorPos((prev) =>
+      prev.top === top && prev.sideOffset === sideOffset ? prev : { top, sideOffset },
+    );
+  }, [isRtl]);
 
   useEffect(
     () => () => {
+      clearTimeout(closeTimerRef.current);
       if (activeRef.current) {
         activeRef.current = false;
         onActiveChangeRef.current(false);
@@ -154,6 +207,7 @@ const MapRuler = ({ positions, onActiveChange }) => {
 
   useEffect(() => {
     const color = theme.tokens.accent.solid;
+    const exitDuration = theme.tokens.motion.duration.exit;
     const points = pointsRef.current;
     let button;
 
@@ -254,25 +308,35 @@ const MapRuler = ({ positions, onActiveChange }) => {
     };
 
     const exit = () => {
+      clearTimeout(closeTimerRef.current);
       points.length = 0;
       render();
       activeRef.current = false;
-      setActive(false);
       map.off('click', onClick);
       button?.classList.remove('active');
       onActiveChangeRef.current(false);
+      setClosing(true);
+      closeTimerRef.current = setTimeout(() => {
+        setActive(false);
+        setClosing(false);
+      }, exitDuration);
     };
 
     const toggle = () => {
       if (activeRef.current) {
         exit();
       } else {
+        clearTimeout(closeTimerRef.current);
         activeRef.current = true;
+        syncAnchorPosition();
+        setClosing(false);
         setActive(true);
         button?.classList.add('active');
         map.on('click', onClick);
         render();
         onActiveChangeRef.current(true);
+        // Choreography (Together): duck StatusCard into Mini Peek so the map canvas opens up
+        window.dispatchEvent(new CustomEvent('traccar-collapse-sheet'));
       }
     };
 
@@ -299,17 +363,19 @@ const MapRuler = ({ positions, onActiveChange }) => {
           button.classList.add('active');
         }
         button.onclick = toggle;
+        buttonRef.current = button;
         container.appendChild(button);
         root = createRoot(button);
         root.render(<StraightenIcon fontSize="small" />);
         return container;
       },
       onRemove: () => {
+        buttonRef.current = null;
         queueMicrotask(() => root.unmount());
         container.remove();
       },
     };
-    map.addControl(control, theme.direction === 'rtl' ? 'top-left' : 'top-right');
+    map.addControl(control, isRtl ? 'top-left' : 'top-right');
 
     return () => {
       map.off('click', onClick);
@@ -323,12 +389,13 @@ const MapRuler = ({ positions, onActiveChange }) => {
         map.removeSource('ruler');
       }
     };
-  }, [theme, t, distanceUnit, classes.button, cx]);
+  }, [theme, t, distanceUnit, classes.button, cx, isRtl, syncAnchorPosition]);
 
   useEffect(() => {
     if (!active) {
       return undefined;
     }
+    syncAnchorPosition();
     const onKeyDown = (event) => {
       if (isEditable(event.target)) {
         return;
@@ -345,22 +412,43 @@ const MapRuler = ({ positions, onActiveChange }) => {
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [active]);
+    window.addEventListener('resize', syncAnchorPosition);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', syncAnchorPosition);
+    };
+  }, [active, syncAnchorPosition]);
 
-  if (!active) {
+  if (!active && !closing) {
     return null;
   }
 
+  const posStyle = isRtl
+    ? {
+        top: anchorPos.top,
+        left: anchorPos.sideOffset,
+        maxWidth: `calc(100vw - ${anchorPos.sideOffset + 12}px)`,
+      }
+    : {
+        top: anchorPos.top,
+        right: anchorPos.sideOffset,
+        maxWidth: `calc(100vw - ${anchorPos.sideOffset + 12}px)`,
+      };
+
   return (
-    <div className={classes.hud} role="status">
+    <div
+      className={cx(classes.hud, closing && classes.hudClosing)}
+      style={posStyle}
+      role="status"
+      data-testid="map-ruler-hud"
+    >
       {stats.count > 1 ? (
-        <>
+        <span className={classes.readout}>
           <span className={classes.total}>{formatDistance(stats.total, distanceUnit, t)}</span>
           <span className={classes.count}>
             {stats.count} {t('sharedRulerPoints')}
           </span>
-        </>
+        </span>
       ) : (
         <span className={classes.hint}>
           {stats.count ? t('sharedRulerNext') : t('sharedRulerStart')}
