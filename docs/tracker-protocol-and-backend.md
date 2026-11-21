@@ -99,3 +99,42 @@
   scp deploy/scripts/traccar-history-retention.timer   root@<host>:/etc/systemd/system/traccar-history-retention.timer
   ssh root@<host> 'chmod +x /root/traccar-history-retention.py && systemctl daemon-reload && systemctl enable --now traccar-history-retention.timer'
   ```
+
+## 6. Silent At-the-Pump Fuel Detector & Fuel Ledger (`deploy/scripts/traccar-fuel-detector.py`)
+
+- **Design Philosophy:** Runs silently in the background for all tenants with zero onboarding UI. When a vehicle stops at a petrol pump and shuts off the engine (`ACC OFF`), the detector catches the driver during the **60–90s wait at the pump** (engine off, pump screen + dashboard odo right in front of them), freezes the GPS odometer at that timestamp, persists a non-ephemeral **Pending Refuel**, and fires a push notification.
+- **Data Store — `device.attributes.fuelLedger` (shared by VPS daemon + UI via `PUT /api/devices/:id`):**
+  ```json
+  {
+    "lastPricePerLiter": 275,
+    "pending": [{ "id": "pf_...", "stationName": "Highfly Shell Filling Station", "lat": 24.95546, "lon": 67.04731, "detectedAt": "...", "stoppedDurationSec": 90, "gpsOdometerKm": 14820.4, "distanceSinceLastKm": 284.6, "source": "catalog" }],
+    "entries": [{ "id": "fl_...", "loggedAt": "...", "stationName": "...", "totalPkr": 5000, "liters": 18.18, "pricePerLiter": 275.0, "fullTank": true, "gpsOdometerKm": 14820.4, "distanceKm": 284.6, "dashOdometerKm": null, "kmPerLiter": 15.65, "costPerKm": 17.57 }],
+    "savedPumps": [{ "name": "Highfly Shell Filling Station", "lat": 24.95546, "lon": 67.04731 }],
+    "dismissedStops": [{ "at": "...", "lat": 24.95546, "lon": 67.04731 }]
+  }
+  ```
+  - Bounded caps: `entries` ≤ 100, `pending` ≤ 10, `savedPumps` ≤ 25, `dismissedStops` ≤ 20. Preserves strict multi-tenant isolation without any DB schema migrations.
+- **4-Tier Zero-Hardcoding Station Detection (`evaluate_device_stop`):**
+  1. **Self-learned `savedPumps` (`60m` Haversine):** Instant, zero network. Auto-populated every time a user saves a refuel.
+  2. **Traccar reverse-geocoded `position.address` keywords:** Instant, zero extra API calls (matches `shell`, `pso`, `total parco`, `hascol`, `attock`, `byco`, `caltex`, `petrol`, `filling station`, `fuel station`, `service station`, `cng`).
+  3. **Local Karachi station catalog (`deploy/data/karachi-fuel-stations.json`, `75m`):** `0.05 ms` local lookup, immune to public Overpass `502 Gateway Timeout` errors.
+  4. **Grid-cached OpenStreetMap Overpass fallback (`amenity=fuel`, `55m`):** Cached by `~110m` grid cell for pumps outside the local catalog.
+- **Lifecycle:**
+  1. **Drive observed:** Daemon tracks `saw_drive = True` once `ignition == True` or `speed > 1.0 kn` (prevents firing on cold daemon restart for already-parked cars).
+  2. **Pump stop (`ACC OFF` ≥ 60s, `speed ≤ 1.0 kn`):** Checks the 4 tiers above and suppresses duplicates if a pending, logged, or dismissed stop exists within `100m` and `45 min`.
+  3. **Persist & Notify:** Writes the Pending Refuel (with frozen `totalDistance / 1000` km) via `PUT /api/devices/:id` and sends a push to linked device owners via `POST /api/notifications/send/traccar` & `web`.
+  4. **Foreground & Non-Ephemeral UI:**
+     - `SocketController.jsx` detects newly arrived `pending` IDs and triggers in-app toast + OS notification + chime (deep-linking to `/reports/combined?deviceId=<id>&tab=garage`).
+     - If the push is swiped away, the pending item stays visible in two calm places: the amber CTA strip in `StatusCard.jsx` (only rendered when ≥ 1 pending) and the `PENDING` queue in **Reports → Garage** (`GarageTab.jsx`, with a subtle amber dot on the `Reports` nav tab in `BottomMenu.jsx`).
+  5. **Resolution:** Tapping `Log` opens the 5-second `FuelLogSheet.jsx` (`Rs 1k/2k/3k/5k` quick presets, bi-directional `PKR ↔ Liters ↔ Rate/L`, `Full tank` switch, optional `Dashboard Odo / Trip A`). Saving clears the pending item, updates `km/L` & `cost/km`, and auto-learns the pump into `savedPumps`. `Cancel` closes the dialog without losing the pending item; `Skip` on the Garage card permanently dismisses false stops into `dismissedStops`.
+- **Self-test, Local Dev & Ops:**
+  ```sh
+  # Offline self-test (Haversine, 60s ACC-off gate, dedup/dismissal, savedPump & Highfly Shell catalog)
+  python3 deploy/scripts/traccar-fuel-detector.py --self-test
+
+  # Local UI dev without a live Traccar backend on :8082 (no 502 Bad Gateway)
+  npm run dev:mock
+
+  # Production service logs & status on VPS
+  ssh root@<host> 'systemctl status traccar-fuel-detector --no-pager && journalctl -u traccar-fuel-detector -n 20 --no-pager'
+  ```
