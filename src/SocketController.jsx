@@ -18,6 +18,7 @@ import {
   attachCommandReply,
 } from './common/util/commandAuditLog';
 import { isParkWatch } from './common/util/geofenceTypes';
+import { getPendingRefuels } from './common/util/fuelLedger';
 
 const logoutCode = 4000;
 
@@ -76,6 +77,7 @@ const SocketController = () => {
   const socketRef = useRef();
   const reconnectTimeoutRef = useRef();
   const seenEventIdsRef = useRef(new Set());
+  const seenPendingRefuelIdsRef = useRef(null);
 
   const clearReconnectTimeout = useCallback(() => {
     if (reconnectTimeoutRef.current) {
@@ -401,6 +403,37 @@ const SocketController = () => {
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [authenticated, connectSocket]);
+
+  // Notify live whenever a brand-new Pending Refuel arrives (e.g. ACC OFF >= 60s at a fuel pump)
+  useEffect(() => {
+    const allDevices = Object.values(devices || {});
+    if (allDevices.length === 0) return;
+    if (seenPendingRefuelIdsRef.current === null) {
+      const initial = new Set();
+      allDevices.forEach((dev) => {
+        getPendingRefuels(dev).forEach((p) => initial.add(p.id));
+      });
+      seenPendingRefuelIdsRef.current = initial;
+      return;
+    }
+    allDevices.forEach((dev) => {
+      getPendingRefuels(dev).forEach((p) => {
+        if (seenPendingRefuelIdsRef.current.has(p.id)) return;
+        seenPendingRefuelIdsRef.current.add(p.id);
+        const title = `${dev.name} · At ${p.stationName || 'Fuel Station'}`;
+        const body = 'Refueling? Open Garage or tap Log to record liters & PKR.';
+        dispatch(
+          messagesActions.push({
+            message: `${title} — ${body}`,
+            severity: 'info',
+            onClick: () => navigate(`/reports/combined?deviceId=${dev.id}&tab=garage`),
+          }),
+        );
+        triggerOsNotification(title, body);
+        playNotificationChime();
+      });
+    });
+  }, [devices, dispatch, navigate]);
 
   return null;
 };

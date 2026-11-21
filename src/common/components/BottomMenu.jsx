@@ -20,6 +20,7 @@ import { useTranslation } from './LocalizationProvider';
 import { useRestriction } from '../util/permissions';
 import { nativePostMessage } from './NativeInterface';
 import { cleanupCurrentSessionOnLogout } from '../util/linkedSessions';
+import { getTotalPendingCount } from '../util/fuelLedger';
 
 // Law 6: bottom-nav selection is tonal (accent.soft pill + accent.text label).
 // The pill is a single shared element rendered by BottomMenu and travels between
@@ -62,6 +63,7 @@ const BottomMenu = () => {
   const user = useSelector((state) => state.session.user);
   const socket = useSelector((state) => state.session.socket);
   const selectedDeviceId = useSelector((state) => state.devices.selectedId);
+  const totalPendingCount = getTotalPendingCount(devices);
 
   const currentSelection = () => {
     if (location.pathname === `/settings/user/${user.id}`) {
@@ -87,7 +89,24 @@ const BottomMenu = () => {
           {
             value: 'reports',
             label: t('reportTitle'),
-            icon: <DescriptionRoundedIcon sx={{ fontSize: 22 }} />,
+            icon:
+              totalPendingCount > 0 ? (
+                <Badge
+                  variant="dot"
+                  data-testid="reports-nav-pending-badge"
+                  sx={{
+                    '& .MuiBadge-badge': {
+                      backgroundColor: theme.tokens.amber.solid,
+                      top: 4,
+                      right: 2,
+                    },
+                  }}
+                >
+                  <DescriptionRoundedIcon sx={{ fontSize: 22 }} />
+                </Badge>
+              ) : (
+                <DescriptionRoundedIcon sx={{ fontSize: 22 }} />
+              ),
           },
         ]),
     ...(readonly

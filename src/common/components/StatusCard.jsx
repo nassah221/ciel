@@ -39,6 +39,10 @@ import StreetviewRoundedIcon from '@mui/icons-material/StreetviewRounded';
 import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
 import AddLocationAltRoundedIcon from '@mui/icons-material/AddLocationAltRounded';
+import LocalGasStationRoundedIcon from '@mui/icons-material/LocalGasStationRounded';
+
+import FuelLogSheet from './FuelLogSheet';
+import { getPendingRefuels } from '../util/fuelLedger';
 
 import { useTranslation } from './LocalizationProvider';
 import AddressValue from './AddressValue';
@@ -743,6 +747,9 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
   const moveRafRef = useRef(0);
   const pendingPointRef = useRef({ x: 0, y: 0 });
   const [confirmFuelModal, setConfirmFuelModal] = useState(false);
+  const [fuelLogPending, setFuelLogPending] = useState(null);
+  const pendingRefuels = getPendingRefuels(device);
+  const latestPendingRefuel = pendingRefuels[0] || null;
   const [sendingFuel, setSendingFuel] = useState(false);
   const [busyParkWatch, setBusyParkWatch] = useState(false);
 
@@ -2566,6 +2573,101 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
                         </Box>
                       )}
 
+                      {latestPendingRefuel && !readonly && !deviceReadonly && (
+                        <Box
+                          data-testid="pending-refuel-banner"
+                          sx={{
+                            mb: 1,
+                            px: 1.25,
+                            py: 0.85,
+                            borderRadius: '10px',
+                            backgroundColor: tok.amber.soft,
+                            boxShadow: tok.shadow.badge,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 1,
+                          }}
+                        >
+                          <LocalGasStationRoundedIcon
+                            sx={{
+                              fontSize: 17,
+                              color: tok.amber.text,
+                              flexShrink: 0,
+                            }}
+                          />
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Box
+                              sx={{
+                                fontSize: '0.76rem',
+                                fontWeight: 800,
+                                lineHeight: 1.2,
+                                color: tok.text.primary,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {latestPendingRefuel.stationName || 'Fuel Stop'} ·{' '}
+                              {dayjs(latestPendingRefuel.detectedAt).format('h:mm A')}
+                            </Box>
+                            <Box
+                              sx={{
+                                fontSize: '0.68rem',
+                                fontWeight: 600,
+                                lineHeight: 1.25,
+                                mt: '2px',
+                                color: tok.amber.text,
+                                fontVariantNumeric: 'tabular-nums',
+                              }}
+                            >
+                              Unlogged refuel
+                              {Number.isFinite(Number(latestPendingRefuel.distanceSinceLastKm)) &&
+                              Number(latestPendingRefuel.distanceSinceLastKm) > 0
+                                ? ` · +${Number(latestPendingRefuel.distanceSinceLastKm).toFixed(0)} km`
+                                : ''}
+                              {pendingRefuels.length > 1
+                                ? ` (+${pendingRefuels.length - 1} more)`
+                                : ''}
+                            </Box>
+                          </Box>
+                          <Box
+                            component="button"
+                            type="button"
+                            data-testid="pending-refuel-log-btn"
+                            onClick={() => setFuelLogPending(latestPendingRefuel)}
+                            sx={{
+                              position: 'relative',
+                              height: 28,
+                              px: 1.5,
+                              borderRadius: '8px',
+                              border: 'none',
+                              backgroundColor: tok.accent.solid,
+                              color: tok.accent.onSolid,
+                              boxShadow: tok.shadow.primary,
+                              fontFamily: 'inherit',
+                              fontSize: '0.72rem',
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                              flexShrink: 0,
+                              transition: `transform ${fast}ms ${ease}`,
+                              '&::after': {
+                                content: '""',
+                                position: 'absolute',
+                                left: 0,
+                                right: 0,
+                                top: '50%',
+                                transform: 'translateY(-50%)',
+                                height: 'max(100%, 44px)',
+                              },
+                              '&:active': { transform: tok.press.button },
+                            }}
+                          >
+                            Log
+                          </Box>
+                        </Box>
+                      )}
+
                       {!activeParkWatch &&
                         !isMoving &&
                         position &&
@@ -2982,6 +3084,14 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
           </Button>
         </DialogActions>
       </Dialog>
+
+      <FuelLogSheet
+        open={Boolean(fuelLogPending)}
+        onClose={() => setFuelLogPending(null)}
+        device={device}
+        position={position}
+        pendingItem={fuelLogPending}
+      />
     </>
   );
 };

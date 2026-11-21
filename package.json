@@ -42,6 +42,7 @@
   },
   "scripts": {
     "start": "vite --host",
+    "dev:mock": "VITE_MOCK_API=1 vite --host 127.0.0.1 --port 4177",
     "demo": "vite --config demo/vite.config.js",
     "build": "vite build",
     "generate-pwa-assets": "pwa-assets-generator --preset minimal public/logo.svg",

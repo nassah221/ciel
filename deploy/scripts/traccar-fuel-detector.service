@@ -1,0 +1,13 @@
+[Unit]
+Description=Traccar Silent At-the-Pump Fuel Stop Detector
+After=network.target docker.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/root/traccar/.env
+ExecStart=/usr/bin/python3 /root/traccar-fuel-detector.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

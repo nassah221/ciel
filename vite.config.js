@@ -3,30 +3,38 @@ import react from '@vitejs/plugin-react-swc';
 import svgr from 'vite-plugin-svgr';
 import { VitePWA } from 'vite-plugin-pwa';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+import viteMockTraccar from './scripts/vite-mock-traccar.js';
+
+const mockApi = process.env.VITE_MOCK_API === '1';
 
 export default defineConfig(() => ({
   base: './',
   server: {
     port: 3000,
-    proxy: {
-      '/api/socket': 'ws://localhost:8082',
-      '/api': 'http://localhost:8082',
-    },
+    proxy: mockApi
+      ? undefined
+      : {
+          '/api/socket': 'ws://localhost:8082',
+          '/api': 'http://localhost:8082',
+        },
   },
   // Lets the QA gate smoke-test the real production bundle (not just the dev server)
   // against a live API: `npx vite preview --port 3006`
   preview: {
     port: 3006,
-    proxy: {
-      '/api/socket': 'ws://localhost:8082',
-      '/api': 'http://localhost:8082',
-    },
+    proxy: mockApi
+      ? undefined
+      : {
+          '/api/socket': 'ws://localhost:8082',
+          '/api': 'http://localhost:8082',
+        },
   },
   build: {
     outDir: 'build',
     chunkSizeWarningLimit: 1100,
   },
   plugins: [
+    ...(mockApi ? [viteMockTraccar()] : []),
     svgr(),
     react(),
     VitePWA({
