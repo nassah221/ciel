@@ -48,7 +48,8 @@
 
 html,
 body {
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -93,7 +94,8 @@ body {
 .root {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
 }
 
 /* Unified Material 3 MapLibre Control Pills (matching search bar elevation & dark mode) */
