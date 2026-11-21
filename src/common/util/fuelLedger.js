@@ -255,7 +255,11 @@ export const saveRefuelEntry = async ({
     lastPricePerLiter: rate,
     pending: nextPending.slice(0, MAX_PENDING),
     entries: [newEntry, ...ledger.entries].slice(0, MAX_ENTRIES),
-    savedPumps: upsertSavedPump(ledger.savedPumps, newEntry.stationName, lat, lon),
+    // Never save coordinates from manual logs (user may be logging from Home/Office).
+    // Only persist `savedPumps` when resolving an already-verified pump stop.
+    savedPumps: pendingItem
+      ? upsertSavedPump(ledger.savedPumps, newEntry.stationName, pendingItem.lat, pendingItem.lon)
+      : ledger.savedPumps,
   };
 
   return persistFuelLedger(device, nextLedger);
