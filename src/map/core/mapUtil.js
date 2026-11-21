@@ -400,6 +400,30 @@ export const shortestAngleDelta = (fromDeg, toDeg) => ((toDeg - fromDeg + 540) %
 
 export const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
 
+// Exact critically damped (zeta = 1) angular spring: no overshoot, shortest arc.
+// Steps `currentDeg` toward `targetDeg` for `dtSec` at natural frequency `omega`
+// (rad/s), carrying `velocityDegPerSec` across frames. Returns the new angle
+// normalised to [0, 360), the new velocity, and whether it has settled.
+const ANGULAR_MAX_STEP_SEC = 0.05;
+const ANGULAR_SNAP_DEG = 0.25;
+const ANGULAR_SNAP_VELOCITY = 1.0;
+
+export const stepAngularSpring = (currentDeg, velocityDegPerSec, targetDeg, dtSec, omega) => {
+  const dt = Math.min(ANGULAR_MAX_STEP_SEC, Math.max(0, dtSec));
+  // x0 is the error in the unwrapped frame: current - target in (-180, 180].
+  const x0 = -shortestAngleDelta(currentDeg, targetDeg);
+  const v0 = velocityDegPerSec;
+  const exp = Math.exp(-omega * dt);
+  let x = (x0 + (v0 + omega * x0) * dt) * exp;
+  let v = (v0 - (v0 + omega * x0) * omega * dt) * exp;
+  if (Math.abs(x) < ANGULAR_SNAP_DEG && Math.abs(v) < ANGULAR_SNAP_VELOCITY) {
+    x = 0;
+    v = 0;
+  }
+  const angle = (((targetDeg + x) % 360) + 360) % 360;
+  return { angle, velocity: v, settled: x === 0 && v === 0 };
+};
+
 export const bearingDegrees = (lat1, lon1, lat2, lon2) =>
   (Math.atan2(
     Math.cos(toRadians(lat2)) * Math.sin(toRadians(lon2 - lon1)),

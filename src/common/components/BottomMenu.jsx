@@ -159,6 +159,7 @@ const BottomMenu = () => {
       sx={{
         backgroundColor: theme.tokens.surface.deck,
         borderTop: `${theme.tokens.lineWidth} solid ${theme.tokens.hairline}`,
+        paddingBottom: 'env(safe-area-inset-bottom)',
       }}
     >
       <BottomNavigation

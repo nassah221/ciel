@@ -303,14 +303,6 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
         boxShadow: t.shadow.upwardSheet,
       },
     },
-    cardExpanded: {
-      [theme.breakpoints.up('md')]: {
-        boxShadow: t.shadow.cardSelected,
-      },
-      [theme.breakpoints.down('md')]: {
-        boxShadow: t.shadow.upwardSheetSelected,
-      },
-    },
     sheetHandleWrap: {
       display: 'flex',
       justifyContent: 'center',
@@ -738,7 +730,7 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     startX: 0,
     startY: 0,
     lastY: 0,
-    startTime: 0,
+    samples: [],
     coreFullH: 210,
     extraFullH: 0,
     addressFullH: 0,
@@ -746,6 +738,8 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     startExtraH: 0,
   });
   const suppressClickUntilRef = useRef(0);
+  const moveRafRef = useRef(0);
+  const pendingPointRef = useRef({ x: 0, y: 0 });
   const [confirmFuelModal, setConfirmFuelModal] = useState(false);
   const [sendingFuel, setSendingFuel] = useState(false);
   const [busyParkWatch, setBusyParkWatch] = useState(false);
@@ -1153,7 +1147,7 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
       startX: clientX,
       startY: clientY,
       lastY: clientY,
-      startTime: performance.now(),
+      samples: [{ y: clientY, t: performance.now() }],
       coreFullH,
       extraFullH,
       addressFullH,
@@ -1166,6 +1160,11 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
   const updatePointerTrack = (clientX, clientY) => {
     const st = dragRef.current;
     if (!st.active) return;
+    // Rolling 100ms velocity window: a flick at the tail of a slow drag must
+    // register even though the whole gesture's average velocity is tiny.
+    const now = performance.now();
+    st.samples.push({ y: clientY, t: now });
+    while (st.samples.length > 1 && now - st.samples[0].t > 100) st.samples.shift();
     const dx = clientX - st.startX;
     const dy = clientY - st.startY;
 
@@ -1273,6 +1272,26 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     }
   };
 
+  // Coalesce move-driven DOM writes to one per frame: pointer streams fire
+  // faster than the compositor, so only the latest point matters.
+  const flushPointerMove = () => {
+    moveRafRef.current = 0;
+    const { x, y } = pendingPointRef.current;
+    updatePointerTrack(x, y);
+  };
+
+  const schedulePointerMove = (clientX, clientY) => {
+    pendingPointRef.current = { x: clientX, y: clientY };
+    if (!moveRafRef.current) moveRafRef.current = requestAnimationFrame(flushPointerMove);
+  };
+
+  const stopScheduledMove = () => {
+    if (moveRafRef.current) {
+      cancelAnimationFrame(moveRafRef.current);
+      moveRafRef.current = 0;
+    }
+  };
+
   const finishPointerTrack = (clientY, target) => {
     const st = dragRef.current;
     if (!st.active) return;
@@ -1284,9 +1303,12 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     st.mode = null;
 
     const endY = clientY ?? st.lastY;
+    const now = performance.now();
     const dy = endY - st.startY;
-    const dt = Math.max(1, performance.now() - st.startTime);
-    const vy = dy / dt;
+    st.samples.push({ y: endY, t: now });
+    const windowSamples = st.samples.filter((s) => now - s.t <= 100);
+    const anchor = windowSamples.length ? windowSamples[0] : { y: endY, t: now };
+    const vy = (endY - anchor.y) / Math.max(1, now - anchor.t);
 
     if (!wasLocked) {
       if (collapsed && !target?.closest?.('button, a, .no-drag')) {
@@ -1307,22 +1329,22 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
       nextCollapsed = false;
       const liveExtraH = Math.max(0, Math.min(st.extraFullH, st.startExtraH - dy));
       if (expandedFull) {
-        nextExpandedFull = !(dy > 16 || vy > 0.12 || liveExtraH < st.extraFullH * 0.65);
+        nextExpandedFull = !(dy > 16 || vy > 0.11 || liveExtraH < st.extraFullH * 0.65);
       } else {
         nextExpandedFull =
-          hasExtraMetrics && (dy < -16 || vy < -0.12 || liveExtraH > st.extraFullH * 0.25);
+          hasExtraMetrics && (dy < -16 || vy < -0.11 || liveExtraH > st.extraFullH * 0.25);
       }
     } else {
       nextExpandedFull = false;
       const liveBodyH = Math.max(0, Math.min(st.coreFullH, st.startBodyH - dy));
       if (collapsed) {
-        if (dy > 32 || vy > 0.2) {
+        if (dy > 32 || vy > 0.14) {
           triggerAnimatedDismiss();
           return;
         }
-        nextCollapsed = !(dy < -14 || vy < -0.12 || liveBodyH > st.coreFullH * 0.25);
+        nextCollapsed = !(dy < -14 || vy < -0.14 || liveBodyH > st.coreFullH * 0.25);
       } else {
-        nextCollapsed = Boolean(dy > 18 || vy > 0.15 || liveBodyH < st.coreFullH * 0.75);
+        nextCollapsed = Boolean(dy > 18 || vy > 0.14 || liveBodyH < st.coreFullH * 0.75);
         if (nextCollapsed) {
           setStatusExpanded(false);
         }
@@ -1351,12 +1373,13 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     if (!st.active || st.touchId == null) return;
     const touch = Array.from(e.touches || []).find((tItem) => tItem.identifier === st.touchId);
     if (!touch) return;
-    updatePointerTrack(touch.clientX, touch.clientY);
+    schedulePointerMove(touch.clientX, touch.clientY);
   };
 
   const handleTouchEnd = (e) => {
     const st = dragRef.current;
     if (!st.active) return;
+    stopScheduledMove();
     if (st.touchId != null) {
       const touch = Array.from(e.changedTouches || []).find(
         (tItem) => tItem.identifier === st.touchId,
@@ -1368,11 +1391,31 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     }
   };
 
+  const handlePointerCancel = () => {
+    stopScheduledMove();
+    const st = dragRef.current;
+    if (!st.active) return;
+    const wasLocked = st.locked;
+    st.active = false;
+    st.touchId = null;
+    st.locked = false;
+    st.mode = null;
+    st.samples = [];
+    if (wasLocked) {
+      if (sheetWrapRef.current && sheetWrapRef.current.style.transform) {
+        sheetWrapRef.current.style.transition = sheetSpring;
+        sheetWrapRef.current.style.transform = 'translateY(0px)';
+      }
+      applyDetentStyles(detentRef.current.collapsed, detentRef.current.expandedFull, true);
+    }
+  };
+
   const handleMouseDown = (e) => {
     if (e.button !== 0 || dragRef.current.active) return;
     if (!beginPointerTrack(e.clientX, e.clientY, e.target, null)) return;
-    const onMove = (ev) => updatePointerTrack(ev.clientX, ev.clientY);
+    const onMove = (ev) => schedulePointerMove(ev.clientX, ev.clientY);
     const onUp = (ev) => {
+      stopScheduledMove();
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
       finishPointerTrack(ev.clientY, ev.target);
@@ -1387,6 +1430,22 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
       e.preventDefault();
     }
   };
+
+  // A cancelled gesture (system gesture, window blur, pointercancel) must drop
+  // the drag without leaving the sheet frozen between detents.
+  const cancelDragRef = useRef(null);
+  cancelDragRef.current = handlePointerCancel;
+  useEffect(() => {
+    const onCancel = () => cancelDragRef.current?.();
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('blur', onCancel);
+    return () => {
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('blur', onCancel);
+      cancelAnimationFrame(moveRafRef.current);
+      moveRafRef.current = 0;
+    };
+  }, []);
 
   const handleCenterOnCar = () => {
     setCollapsed(false);
@@ -1957,14 +2016,11 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
             {/* Entire Card surface is draggable with 7px vertical drag-slop disambiguation */}
             <Card
               elevation={0}
-              className={cx(
-                classes.card,
-                !collapsed && (statusExpanded || expandedFull) && classes.cardExpanded,
-              )}
+              className={classes.card}
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
-              onTouchCancel={handleTouchEnd}
+              onTouchCancel={handlePointerCancel}
               onMouseDown={handleMouseDown}
               onClickCapture={handleClickCapture}
             >
