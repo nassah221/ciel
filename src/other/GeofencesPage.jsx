@@ -45,7 +45,15 @@ const EMPTY_COLLECTION = { type: 'FeatureCollection', features: [] };
 
 const HIT_44 = {
   position: 'relative',
-  '&::after': { content: '""', position: 'absolute', inset: '-6px 0' },
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    transform: 'translate(-50%, -50%)',
+    width: 'max(100%, 44px)',
+    height: 'max(100%, 44px)',
+  },
 };
 
 // Radius (m) -> zoom that keeps the circle inside ~35% of the map box.
@@ -476,7 +484,7 @@ const GeofencesPage = () => {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const transition = `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}`;
+  const transition = `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}, filter ${tok.motion.duration.fast}ms ${tok.motion.easing}`;
 
   const pillIdle = {
     display: 'inline-flex',
@@ -491,8 +499,10 @@ const GeofencesPage = () => {
     boxShadow: tok.shadow.button,
     borderRadius: '999px',
     transition,
-    '@media (hover: hover)': { '&:hover': { backgroundColor: tok.control.fillHover } },
-    '&:active': { transform: tok.press.button },
+    '@media (hover: hover) and (pointer: fine)': {
+      '&:hover': { backgroundColor: tok.control.fillHover },
+    },
+    '&:active:not(:disabled)': { transform: tok.press.button },
   };
 
   const pillActive = {
@@ -500,7 +510,9 @@ const GeofencesPage = () => {
     backgroundColor: tok.accent.soft,
     color: tok.accent.text,
     boxShadow: tok.shadow.badge,
-    '@media (hover: hover)': { '&:hover': { backgroundColor: tok.accent.softHover } },
+    '@media (hover: hover) and (pointer: fine)': {
+      '&:hover': { backgroundColor: tok.accent.softHover },
+    },
   };
 
   const sectionLabel = {
@@ -530,6 +542,7 @@ const GeofencesPage = () => {
             px: 1.5,
             justifyContent: 'space-between',
             textAlign: 'left',
+            '&:active:not(:disabled)': { transform: tok.press.card },
           }}
         >
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
@@ -717,7 +730,9 @@ const GeofencesPage = () => {
               backgroundColor: tok.crimson.soft,
               color: tok.crimson.text,
               boxShadow: tok.shadow.badge,
-              '@media (hover: hover)': { '&:hover': { backgroundColor: tok.crimson.softHover } },
+              '@media (hover: hover) and (pointer: fine)': {
+                '&:hover': { backgroundColor: tok.crimson.softHover },
+              },
             }}
           >
             Delete
@@ -928,6 +943,9 @@ const GeofencesPage = () => {
           fontSize: '0.82rem',
           fontWeight: 800,
           transition,
+          '@media (hover: hover) and (pointer: fine)': {
+            '&:hover:not(:disabled)': { filter: 'brightness(1.06)' },
+          },
           '&:active:not(:disabled)': { transform: tok.press.button },
           '&:disabled': {
             boxShadow: 'none',
@@ -962,6 +980,7 @@ const GeofencesPage = () => {
         borderTopLeftRadius: '16px',
         borderTopRightRadius: '16px',
         boxShadow: isEditingZone ? tok.shadow.upwardSheetSelected : tok.shadow.upwardSheet,
+        transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
       };
 
   const content = <Box sx={contentSx}>{mode === 'list' ? renderList() : renderEditor()}</Box>;
@@ -1119,7 +1138,9 @@ const GeofencesPage = () => {
               backgroundColor: tok.crimson.soft,
               color: tok.crimson.text,
               boxShadow: tok.shadow.badge,
-              '@media (hover: hover)': { '&:hover': { backgroundColor: tok.crimson.softHover } },
+              '@media (hover: hover) and (pointer: fine)': {
+                '&:hover': { backgroundColor: tok.crimson.softHover },
+              },
             }}
           >
             <DeleteOutlineRoundedIcon sx={{ fontSize: 16 }} />

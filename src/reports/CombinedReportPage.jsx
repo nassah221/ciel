@@ -37,7 +37,7 @@ import MapRoutePoints from '../map/MapRoutePoints';
 import MapCamera from '../map/MapCamera';
 import MapScale from '../map/MapScale';
 import { deviceEquality } from '../common/util/deviceEquality';
-import SinotrackCommandPanel from '../common/components/SinotrackCommandPanel';
+import TrackerCommandPanel from '../common/components/TrackerCommandPanel';
 import { isParkWatch } from '../common/util/geofenceTypes';
 import { COMMAND_AUDIT_EVENT, getRecordedCommands } from '../common/util/commandAuditLog';
 import {
@@ -1064,8 +1064,10 @@ const CombinedReportPage = () => {
     transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
     ...(interactive &&
       !isSel && {
-        '@media (hover: hover)': { '&:hover': { backgroundColor: tok.surface.hover } },
-        '&:active': { transform: tok.press.card },
+        '@media (hover: hover) and (pointer: fine)': {
+          '&:hover': { backgroundColor: tok.surface.hover },
+        },
+        '&:active:not(:has(button:active))': { transform: tok.press.card },
       }),
   });
   const raisedControl = {
@@ -1095,114 +1097,123 @@ const CombinedReportPage = () => {
       <div
         onClick={(e) => e.stopPropagation()}
         role="presentation"
+        inert={!isOpen}
         style={{
           display: 'grid',
           gridTemplateRows: isOpen ? '1fr' : '0fr',
           opacity: isOpen ? 1 : 0,
-          marginTop: isOpen ? 6 : 0,
-          transition:
-            'grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 210ms cubic-bezier(0.22, 1, 0.36, 1), margin-top 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+          pointerEvents: isOpen ? 'auto' : 'none',
+          transition: isOpen
+            ? 'grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 210ms cubic-bezier(0.22, 1, 0.36, 1)'
+            : 'grid-template-rows 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         <div style={{ overflow: 'hidden', minHeight: 0 }}>
-          <Box
-            className="inline-report-map"
-            sx={{
-              position: 'relative',
-              height: 'clamp(230px, 34vh, 285px)',
-              borderRadius: '12px',
-              overflow: 'hidden',
-              border: 'none',
-              transform: isOpen ? 'scale(1)' : 'scale(0.985)',
-              transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
-          >
-            {isRendered && (
-              <>
-                <MapView>
-                  <MapGeofence />
-                  {selectedTrip && selectedTripRoute?.length > 0 && (
-                    <>
-                      <MapRoutePath positions={selectedTripRoute} />
-                      <MapRoutePoints positions={selectedTripRoute} />
-                    </>
-                  )}
-                  {selectedTrip && (
-                    <MapMarkers
-                      markers={[
-                        {
-                          latitude: selectedTripRoute?.[0]?.latitude ?? selectedTrip.startLat,
-                          longitude: selectedTripRoute?.[0]?.longitude ?? selectedTrip.startLon,
-                          image: 'start-success',
+          <Box sx={{ pt: '6px' }}>
+            <Box
+              className="inline-report-map"
+              sx={{
+                position: 'relative',
+                height: 'clamp(230px, 34vh, 285px)',
+                borderRadius: '12px',
+                overflow: 'hidden',
+                border: 'none',
+                transform: isOpen ? 'scale(1)' : 'scale(0.985)',
+                transition: isOpen
+                  ? 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)'
+                  : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
+              {isRendered && (
+                <>
+                  <MapView>
+                    <MapGeofence />
+                    {selectedTrip && selectedTripRoute?.length > 0 && (
+                      <>
+                        <MapRoutePath positions={selectedTripRoute} />
+                        <MapRoutePoints positions={selectedTripRoute} />
+                      </>
+                    )}
+                    {selectedTrip && (
+                      <MapMarkers
+                        markers={[
+                          {
+                            latitude: selectedTripRoute?.[0]?.latitude ?? selectedTrip.startLat,
+                            longitude: selectedTripRoute?.[0]?.longitude ?? selectedTrip.startLon,
+                            image: 'start-success',
+                          },
+                          {
+                            latitude:
+                              selectedTripRoute?.[selectedTripRoute.length - 1]?.latitude ??
+                              selectedTrip.endLat,
+                            longitude:
+                              selectedTripRoute?.[selectedTripRoute.length - 1]?.longitude ??
+                              selectedTrip.endLon,
+                            image: 'finish-error',
+                          },
+                        ].filter((m) => m.latitude != null && m.longitude != null)}
+                      />
+                    )}
+                    {selectedPin && (
+                      <MapMarkers
+                        markers={[
+                          {
+                            latitude: selectedPin.latitude,
+                            longitude: selectedPin.longitude,
+                            image: 'default-info',
+                          },
+                        ]}
+                      />
+                    )}
+                    {selectedTrip && selectedTripRoute?.length > 0 && (
+                      <MapCamera positions={selectedTripRoute} />
+                    )}
+                    {selectedPin && (
+                      <MapCamera
+                        latitude={selectedPin.latitude}
+                        longitude={selectedPin.longitude}
+                      />
+                    )}
+                  </MapView>
+                  <MapScale />
+                  <IconButton
+                    size="small"
+                    aria-label="Collapse map preview"
+                    title="Collapse map preview"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleCardMap(cardKey, {});
+                    }}
+                    sx={{
+                      position: 'absolute',
+                      top: 8,
+                      right: 8,
+                      zIndex: 5,
+                      // Sibling of the MapLibre control pills: same 36px glass
+                      // squircle, same surface / border / shadow / icon colour.
+                      width: 36,
+                      height: 36,
+                      borderRadius: '12px',
+                      '--omp-btn-rest-bg': tok.surface.glass,
+                      backgroundColor: tok.surface.glass,
+                      border: 'none',
+                      color: tok.text.primary,
+                      boxShadow: tok.shadow.deck,
+                      backdropFilter: 'blur(10px)',
+                      '@media (hover: hover) and (pointer: fine)': {
+                        '&:hover': {
+                          backgroundColor: tok.surface.glass,
                         },
-                        {
-                          latitude:
-                            selectedTripRoute?.[selectedTripRoute.length - 1]?.latitude ??
-                            selectedTrip.endLat,
-                          longitude:
-                            selectedTripRoute?.[selectedTripRoute.length - 1]?.longitude ??
-                            selectedTrip.endLon,
-                          image: 'finish-error',
-                        },
-                      ].filter((m) => m.latitude != null && m.longitude != null)}
-                    />
-                  )}
-                  {selectedPin && (
-                    <MapMarkers
-                      markers={[
-                        {
-                          latitude: selectedPin.latitude,
-                          longitude: selectedPin.longitude,
-                          image: 'default-info',
-                        },
-                      ]}
-                    />
-                  )}
-                  {selectedTrip && selectedTripRoute?.length > 0 && (
-                    <MapCamera positions={selectedTripRoute} />
-                  )}
-                  {selectedPin && (
-                    <MapCamera latitude={selectedPin.latitude} longitude={selectedPin.longitude} />
-                  )}
-                </MapView>
-                <MapScale />
-                <IconButton
-                  size="small"
-                  aria-label="Collapse map preview"
-                  title="Collapse map preview"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleCardMap(cardKey, {});
-                  }}
-                  sx={{
-                    position: 'absolute',
-                    top: 8,
-                    right: 8,
-                    zIndex: 5,
-                    // Sibling of the MapLibre control pills: same 36px glass
-                    // squircle, same surface / border / shadow / icon colour.
-                    width: 36,
-                    height: 36,
-                    borderRadius: '12px',
-                    '--omp-btn-rest-bg': tok.surface.glass,
-                    backgroundColor: tok.surface.glass,
-                    border: 'none',
-                    color: tok.text.primary,
-                    boxShadow: tok.shadow.deck,
-                    backdropFilter: 'blur(10px)',
-                    '@media (hover: hover)': {
-                      '&:hover': {
-                        backgroundColor: tok.surface.glass,
                       },
-                    },
-                    '&:active:not(:disabled)': { transform: tok.press.icon },
-                    ...hitArea,
-                  }}
-                >
-                  <CloseRoundedIcon sx={{ fontSize: 16 }} />
-                </IconButton>
-              </>
-            )}
+                      '&:active:not(:disabled)': { transform: tok.press.icon },
+                      ...hitArea,
+                    }}
+                  >
+                    <CloseRoundedIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </>
+              )}
+            </Box>
           </Box>
         </div>
       </div>
@@ -1253,7 +1264,6 @@ const CombinedReportPage = () => {
                 minWidth: 0,
                 borderRadius: '999px',
                 ...raisedControl,
-                overflow: 'hidden',
               }}
             >
               {period !== 'custom' && (
@@ -1268,12 +1278,14 @@ const CombinedReportPage = () => {
                     height: '100%',
                     p: 0,
                     borderRadius: 0,
+                    borderTopLeftRadius: '999px',
+                    borderBottomLeftRadius: '999px',
                     border: 'none',
                     background: 'transparent',
                     color: 'text.secondary',
                     flexShrink: 0,
                     transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                    '@media (hover: hover)': {
+                    '@media (hover: hover) and (pointer: fine)': {
                       '&:hover': { backgroundColor: tok.control.fillHover },
                     },
                     '&:active:not(:disabled)': { transform: tok.press.button },
@@ -1289,6 +1301,8 @@ const CombinedReportPage = () => {
                 title="Pick report date"
                 onClick={() => setDateModalOpen(true)}
                 sx={{
+                  ...hitArea,
+                  position: 'relative',
                   appearance: 'none',
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -1310,7 +1324,8 @@ const CombinedReportPage = () => {
                   fontVariantNumeric: 'tabular-nums',
                   whiteSpace: 'nowrap',
                   color: 'text.primary',
-                  '@media (hover: hover)': {
+                  transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                  '@media (hover: hover) and (pointer: fine)': {
                     '&:hover': { backgroundColor: tok.control.fillHover },
                   },
                   '&:active': { transform: tok.press.button },
@@ -1336,12 +1351,14 @@ const CombinedReportPage = () => {
                     height: '100%',
                     p: 0,
                     borderRadius: 0,
+                    borderTopRightRadius: '999px',
+                    borderBottomRightRadius: '999px',
                     border: 'none',
                     background: 'transparent',
                     color: 'text.secondary',
                     flexShrink: 0,
                     transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                    '@media (hover: hover)': {
+                    '@media (hover: hover) and (pointer: fine)': {
                       '&:hover': { backgroundColor: tok.control.fillHover },
                     },
                     '&:active:not(:disabled)': { transform: tok.press.button },
@@ -1371,7 +1388,7 @@ const CombinedReportPage = () => {
                   color: 'text.primary',
                   flexShrink: 0,
                   transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                  '@media (hover: hover)': {
+                  '@media (hover: hover) and (pointer: fine)': {
                     '&:hover': { backgroundColor: tok.control.fillHover },
                   },
                   '&:active:not(:disabled)': { transform: tok.press.icon },
@@ -1397,13 +1414,8 @@ const CombinedReportPage = () => {
                 alignItems: 'center',
                 gap: 0.5,
                 width: '100%',
-                overflowX: 'hidden',
-                overflowY: 'hidden',
-                touchAction: 'pan-x',
-                overscrollBehaviorX: 'contain',
                 maxWidth: '100%',
                 minWidth: 0,
-                '&::-webkit-scrollbar': { display: 'none' },
               }}
             >
               {[
@@ -1483,7 +1495,7 @@ const CombinedReportPage = () => {
                       fontWeight: active ? 700 : 600,
                       whiteSpace: 'nowrap',
                       transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                      '@media (hover: hover)': {
+                      '@media (hover: hover) and (pointer: fine)': {
                         '&:hover': {
                           backgroundColor: active ? tok.accent.softHover : tok.control.fillHover,
                           color: active ? tok.accent.text : 'text.primary',
@@ -1708,7 +1720,6 @@ const CombinedReportPage = () => {
               backgroundColor: wellBg,
               border: 'none',
               boxShadow: 'none',
-              overflow: 'hidden',
             }}
           >
             {/* Sliding Active Indicator — 10px radius so it sits concentric
@@ -1763,10 +1774,10 @@ const CombinedReportPage = () => {
                     zIndex: 1,
                     appearance: 'none',
                     cursor: 'pointer',
-                    // Visual height: 36px inside the 4px-padded track = 44px
-                    // bar. `hitArea` widens the hit box to 44px wherever the
-                    // label is narrower than that (the ellipsis clip keeps the
-                    // vertical strut at 36px, the track padding covers the rest).
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minWidth: 0,
                     minHeight: 36,
                     height: 36,
                     px: 1,
@@ -1779,8 +1790,6 @@ const CombinedReportPage = () => {
                     fontWeight: active ? 800 : 600,
                     whiteSpace: 'nowrap',
                     fontVariantNumeric: 'tabular-nums',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
                     transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                     '&:active': {
                       transform: tok.press.button,
@@ -1788,7 +1797,18 @@ const CombinedReportPage = () => {
                   }}
                   title={tab.label}
                 >
-                  {tab.label}
+                  <Box
+                    component="span"
+                    sx={{
+                      display: 'block',
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {tab.label}
+                  </Box>
                 </Box>
               );
             })}
@@ -2029,7 +2049,9 @@ const CombinedReportPage = () => {
                             fontWeight: 700,
                             flexShrink: 0,
                             transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, filter ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                            '@media (hover: hover)': { '&:hover': { filter: 'brightness(1.06)' } },
+                            '@media (hover: hover) and (pointer: fine)': {
+                              '&:hover': { filter: 'brightness(1.06)' },
+                            },
                             '&:active': { transform: tok.press.button },
                             ...hitArea,
                           }}
@@ -2153,7 +2175,8 @@ const CombinedReportPage = () => {
                                 // neutral, only today carries the accent.
                                 backgroundColor: isToday ? tok.accent.fill : tok.neutral.fill,
                                 transformOrigin: 'bottom',
-                                animation: 'barGrowUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both',
+                                animation: 'barGrowUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both',
+                                animationDelay: `${Math.min(i, 8) * 25}ms`,
                               }}
                             />
                             <Typography
@@ -2362,7 +2385,7 @@ const CombinedReportPage = () => {
                         sx={{
                           fontWeight: 800,
                           fontSize: '1.08rem',
-                          color: isToday ? tok.emerald.text : 'text.primary',
+                          color: isToday ? tok.accent.text : 'text.primary',
                           fontVariantNumeric: 'tabular-nums',
                           flexShrink: 0,
                         }}
@@ -2538,7 +2561,7 @@ const CombinedReportPage = () => {
                           whiteSpace: 'nowrap',
                           fontVariantNumeric: 'tabular-nums',
                           transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                          '@media (hover: hover)': {
+                          '@media (hover: hover) and (pointer: fine)': {
                             '&:hover': {
                               backgroundColor: active
                                 ? tok.accent.softHover
@@ -2579,7 +2602,9 @@ const CombinedReportPage = () => {
                     fontWeight: 800,
                     flexShrink: 0,
                     transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, filter ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                    '@media (hover: hover)': { '&:hover': { filter: 'brightness(1.06)' } },
+                    '@media (hover: hover) and (pointer: fine)': {
+                      '&:hover': { filter: 'brightness(1.06)' },
+                    },
                     '&:active': { transform: tok.press.button },
                     ...hitArea,
                   }}
@@ -2595,27 +2620,26 @@ const CombinedReportPage = () => {
                 </Box>
               </Box>
 
-              {/* Smoothly Animated Inline Sinotrack Command & Alert Console */}
+              {/* Smoothly Animated Inline Tracker Command & Alert Console */}
               <div
+                inert={!commandOpen}
                 style={{
                   display: 'grid',
                   gridTemplateRows: commandOpen ? '1fr' : '0fr',
                   opacity: commandOpen ? 1 : 0,
-                  transform: commandOpen ? 'translateY(0)' : 'translateY(-4px)',
-                  transition:
-                    'grid-template-rows 250ms cubic-bezier(0.22, 1, 0.36, 1), opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  marginBottom: commandOpen ? 0 : '-12px',
+                  borderRadius: '16px',
+                  backgroundColor: surfaceBg,
+                  boxShadow: commandOpen ? tok.shadow.cardSelected : 'none',
+                  pointerEvents: commandOpen ? 'auto' : 'none',
+                  transition: commandOpen
+                    ? `grid-template-rows 250ms cubic-bezier(0.22, 1, 0.36, 1), opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 250ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`
+                    : `grid-template-rows 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow ${tok.motion.duration.exit}ms ${tok.motion.easing}`,
                 }}
               >
-                <div style={{ overflow: 'hidden', minHeight: 0, padding: '2px', margin: '-2px' }}>
-                  <Box
-                    sx={{
-                      p: 1.5,
-                      borderRadius: '16px',
-                      ...cardBase,
-                      boxShadow: tok.shadow.cardSelected,
-                    }}
-                  >
-                    <SinotrackCommandPanel
+                <div style={{ overflow: 'hidden', minHeight: 0 }}>
+                  <Box sx={{ p: 1.5 }}>
+                    <TrackerCommandPanel
                       deviceId={activeDeviceId}
                       compact
                       initialSection="commands"

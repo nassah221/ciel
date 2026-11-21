@@ -9,7 +9,7 @@ case "$MODE" in
     ;;
   custom)
     rsync -ac --delete "$TRACCAR_DIR/web-custom/" "$TRACCAR_DIR/web/"
-    echo "Switched $TRACCAR_DIR/web -> CUSTOM Sinotrack-modernized UI (instant, no restart needed)"
+    echo "Switched $TRACCAR_DIR/web -> CUSTOM modernized UI (instant, no restart needed)"
     ;;
   status)
     if diff -rq "$TRACCAR_DIR/web" "$TRACCAR_DIR/web-stock" >/dev/null 2>&1; then

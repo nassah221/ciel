@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Sinotrack Material 3 — pre-flight smoke test.
+ * Fleet Tracker Material 3 — pre-flight smoke test.
  *
  * Deterministic, dependency-free, <1s. Guards the four failure modes that have
  * actually reached the UI:
@@ -257,8 +257,8 @@ phase('visual language / eyebrow hygiene');
     'Power Cut / Battery Disconnected',
   ];
   const uiFiles = [
-    'src/common/components/SinotrackCommandPanel.jsx',
-    'src/common/components/SinotrackStatusCard.jsx',
+    'src/common/components/TrackerCommandPanel.jsx',
+    'src/common/components/StatusCard.jsx',
     'src/reports/CombinedReportPage.jsx',
     'src/other/PositionPage.jsx',
     'src/other/ReplayPage.jsx',

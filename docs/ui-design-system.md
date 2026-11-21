@@ -244,7 +244,7 @@ Every non-map page (`CombinedReportPage`, `PreferencesPage`, `CommandDevicePage`
 **Ban (`[VISUAL-LANG:NO-GRATUITOUS-EYEBROWS]`):**
 
 - **Never add right-hand decorative filler text** to card headers or eyebrows (e.g., `"Live Tracker State"` on Hardware Sensors, `"{n} fixes"` on chart headers). If a header does not have an interactive action button (`Sync`, `Test Push`) or a bound state chip next to the title, the right side stays empty.
-- **Never append parenthetical protocol codes, field counts, or redundant suffixes** to titles or eyebrows (e.g., `(TIME1 & TIME2)`, `(U1, U2, U3)`, `(SINOTRACK)`, `· Telemetry`, `({n} fields)`).
+- **Never append parenthetical protocol codes, field counts, or redundant suffixes** to titles or eyebrows (e.g., `(TIME1 & TIME2)`, `(U1, U2, U3)`, `(TRACKER)`, `· Telemetry`, `({n} fields)`).
 - **Never add restatement sub-labels** beneath self-explanatory telemetry metrics (e.g., `"Internal Li-ion cell"` under Backup Battery, `"Cumulative runtime"` under Engine Hours, `"Compass bearing"` under Heading, `"Total distance"` under Odometer).
 
 #### 10. Card Header Simplicity, Concise Toggle Copy & Bottom Divider Footnotes (`[VISUAL-LANG:CONCISE-COPY]`)
@@ -330,7 +330,7 @@ Every interactive surface must feel physically connected—nothing pops in or ou
   - **Informative Feedback & Closure:** Immediate pre-promise clipboard tick (`1200ms` emerald check, zero toast) on coordinate copy; `180deg` chevron flip on open menus; crisp 2-part/3-part modal closure (`Cancel` left, `Apply`/confirm right).
   - **Error Prevention:** Commit actions (`Set`, `Save`, `Apply`, `Clear`) stay disabled until inputs are valid and changed from the bound tracker value; destructive actions wear crimson only on final dialog confirmation.
 - **Smooth Container Unfolding:** All expandable drawers (Status timeline, Replay Advanced Info Popup, Inline Map Sub-Containers in Reports, Account Disclosures, Custom Command drawer) animate via CSS Grid `grid-template-rows: 0fr <-> 1fr` + `opacity` (`220ms–280ms cubic-bezier(0.22, 1, 0.36, 1)`).
-- **120fps Direct DOM Drag Physics (`SinotrackStatusCard.jsx`, `MainToolbar.jsx`):**
+- **120fps Direct DOM Drag Physics (`StatusCard.jsx`, `MainToolbar.jsx`):**
   - Whole-sheet vertical drag (`7px` vertical drag-slop with `onClickCapture` click suppression after drag) scrubs DOM `ref.style.height` / `transform` directly during `touchmove` with **zero React re-renders per frame**.
   - `bodyWrapRef` stays `height: 'auto'` during Half ↔ Full expand transitions so the bottom action row never jumps.
 - **Scoped `will-change`:** Only apply `will-change: transform` (or `height, opacity`) on elements that actively animate (e.g. seekbar chapter segments, sliding sheet) to avoid mobile VRAM bloat alongside MapLibre's WebGL canvas.
@@ -398,7 +398,7 @@ only springs the app may use.
 
 ## 3. Key Surface Patterns
 
-- **Main Map Popup Sheet (`src/common/components/SinotrackStatusCard.jsx`):**
+- **Main Map Popup Sheet (`src/common/components/StatusCard.jsx`):**
   - 3 detents (`Mini Peek` ↔ `Default 4-Cell` ↔ `Full Configured` when >4 items are enabled in Preferences).
   - Location Pin FAB (`PlaceRoundedIcon`) defaults to **Follow Mode** (cyan) when a vehicle is selected, unsticks when the user pans the map, and re-centers/re-engages when tapped.
 - **Minimal Bottom Replay Dock (`src/other/ReplayPage.jsx` & `src/common/components/M3DatePickerModal.jsx`):**
@@ -490,13 +490,13 @@ MapLibre GL layers are inserted deterministically via `layerGroup` ordering in `
   - `UpdateController.jsx` calls `swRegistration.update()` immediately on registration in addition to periodic checks.
   - `Reload UI` in `PreferencesPage.jsx` unregisters all active Service Workers (`navigator.serviceWorker.getRegistrations()`) and purges `window.caches` before calling `window.location.replace(...)` so stale Workbox precaches can never trap a mobile client.
 
-### 4.5 Saved Zones & 1-Tap Park Watch (`GeofencesPage.jsx`, `MapGeofence.js`, `SavedZonesCard.jsx`, `SinotrackStatusCard.jsx`)
+### 4.5 Saved Zones & 1-Tap Park Watch (`GeofencesPage.jsx`, `MapGeofence.js`, `SavedZonesCard.jsx`, `StatusCard.jsx`)
 
 - **Pin-and-Radius Zone Studio (`/geofences`):** Replaces upstream MapboxDraw vertex editing with a tactile center-pin + live 64-step `@turf/circle` preview (`mapBox` sits strictly above `sheetDeck` on mobile so `50%, 50%` always matches `map.getCenter()`), preset names (`Home`, `Work`, `School`, `Gym`), preset/custom radii (`100 m`–`1 km`+), `Snap to {Vehicle}` camera button, and per-vehicle permission linking (`/api/permissions`).
 - **Map Layer Distinction (`MapGeofence.js`, `layerGroup: 'route-line'`):**
   - **Saved Zones** (`!isParkWatch`): `tokens.accent.solid` fill (`0.12`) + solid `2px` perimeter + `{name} · {radius}` haloed label.
   - **1-Tap Park Watch** (`attributes.kind === 'parkWatch'`): `tokens.amber.solid` fill (`0.11`) + dashed `2.2px` (`[3, 2.5]`) perimeter + `Park Watch · 100 m` label.
-- **StatusCard Integration (`SinotrackStatusCard.jsx`):**
+- **StatusCard Integration (`StatusCard.jsx`):**
   - Shows active Saved Zone pill (`Home`) inline with the address when the vehicle is inside a zone (smallest-radius zone wins).
   - When parked without an active guard, surfaces a 2-pill bar (`Park Watch` + `Save Zone` / `{Zone} · {Radius}`).
   - When armed, renders the `Park Watch Active` (`tokens.amber.soft`) or `Park Watch Triggered` (`tokens.crimson.soft`) banner with a 1-tap raised `Disarm` pill.

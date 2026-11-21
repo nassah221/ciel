@@ -459,43 +459,45 @@ const PositionPage = () => {
                 timeout={theme.tokens.motion.duration.base}
                 easing={theme.tokens.motion.easing}
               >
-                <Paper elevation={0} className={classes.card} sx={{ mt: 1 }}>
-                  <Table size="small" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>{t('stateName')}</TableCell>
-                        <TableCell>{t('sharedName')}</TableCell>
-                        <TableCell>{t('stateValue')}</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {Object.getOwnPropertyNames(item)
-                        .filter((it) => it !== 'attributes')
-                        .map((property) => (
-                          <TableRow key={property}>
-                            <TableCell>{property}</TableCell>
+                <Box sx={{ pt: 1, px: '4px', pb: '6px', mx: '-4px', mb: '-6px' }}>
+                  <Paper elevation={0} className={classes.card}>
+                    <Table size="small" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>{t('stateName')}</TableCell>
+                          <TableCell>{t('sharedName')}</TableCell>
+                          <TableCell>{t('stateValue')}</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {Object.getOwnPropertyNames(item)
+                          .filter((it) => it !== 'attributes')
+                          .map((property) => (
+                            <TableRow key={property}>
+                              <TableCell>{property}</TableCell>
+                              <TableCell>
+                                <strong>{positionAttributes[property]?.name}</strong>
+                              </TableCell>
+                              <TableCell>
+                                <PositionValue position={item} property={property} />
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        {Object.getOwnPropertyNames(item.attributes).map((attribute) => (
+                          <TableRow key={attribute}>
+                            <TableCell>{attribute}</TableCell>
                             <TableCell>
-                              <strong>{positionAttributes[property]?.name}</strong>
+                              <strong>{positionAttributes[attribute]?.name}</strong>
                             </TableCell>
                             <TableCell>
-                              <PositionValue position={item} property={property} />
+                              <PositionValue position={item} attribute={attribute} />
                             </TableCell>
                           </TableRow>
                         ))}
-                      {Object.getOwnPropertyNames(item.attributes).map((attribute) => (
-                        <TableRow key={attribute}>
-                          <TableCell>{attribute}</TableCell>
-                          <TableCell>
-                            <strong>{positionAttributes[attribute]?.name}</strong>
-                          </TableCell>
-                          <TableCell>
-                            <PositionValue position={item} attribute={attribute} />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </Paper>
+                      </TableBody>
+                    </Table>
+                  </Paper>
+                </Box>
               </Collapse>
             </Box>
           </Container>

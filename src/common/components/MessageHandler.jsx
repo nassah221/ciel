@@ -1,5 +1,6 @@
 import {
   Snackbar,
+  Slide,
   Box,
   Typography,
   IconButton,
@@ -28,7 +29,7 @@ import LockOpenRounded from '@mui/icons-material/LockOpenRounded';
 import NotificationsActiveRounded from '@mui/icons-material/NotificationsActiveRounded';
 import PlaceRounded from '@mui/icons-material/PlaceRounded';
 import ShieldRounded from '@mui/icons-material/ShieldRounded';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { usePrevious } from '../../reactHelper';
 import { messagesActions } from '../../store';
@@ -103,12 +104,28 @@ const CloseAction = ({ onClose }) => {
       aria-label="Dismiss"
       onClick={onClose}
       sx={{
+        position: 'relative',
         width: 28,
         height: 28,
         borderRadius: '8px',
         color: tok.text.secondary,
         flexShrink: 0,
-        '&:active': { transform: tok.press.icon },
+        '&::after': {
+          content: '""',
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          width: 'max(100%, 44px)',
+          height: 'max(100%, 44px)',
+        },
+        '@media (hover: hover) and (pointer: fine)': {
+          '&:hover': {
+            backgroundColor: tok.surface.hover,
+            color: tok.text.primary,
+          },
+        },
+        '&:active:not(:disabled)': { transform: tok.press.icon },
       }}
     >
       <CloseRounded sx={{ fontSize: 16 }} />
@@ -142,6 +159,8 @@ const MessageHandler = () => {
   const isEventCard = activeMessage?.variant === 'event' || Boolean(activeMessage?.badge);
 
   const [expanded, setExpanded] = useState(false);
+  const swipeCardRef = useRef(null);
+  const swipeRef = useRef({ active: false, touchId: null, startY: 0, lastY: 0, startTime: 0 });
 
   const handleClose = (_, reason) => {
     if (duration !== null && reason !== 'clickaway') {
@@ -149,6 +168,68 @@ const MessageHandler = () => {
     }
   };
   const dismiss = () => dispatch(messagesActions.pop());
+
+  const swipeHandlers = {
+    onTouchStart: (e) => {
+      if (swipeRef.current.active || e.touches?.length !== 1) return;
+      const touch = e.touches[0];
+      swipeRef.current = {
+        active: true,
+        touchId: touch.identifier,
+        startY: touch.clientY,
+        lastY: touch.clientY,
+        startTime: performance.now(),
+      };
+      if (swipeCardRef.current) {
+        swipeCardRef.current.style.transition = 'none';
+      }
+    },
+    onTouchMove: (e) => {
+      const st = swipeRef.current;
+      if (!st.active || !swipeCardRef.current) return;
+      const touch = Array.from(e.touches || []).find((item) => item.identifier === st.touchId);
+      if (!touch) return;
+      const dy = touch.clientY - st.startY;
+      st.lastY = touch.clientY;
+      const towardDismiss = isEventCard ? dy < 0 : dy > 0;
+      const offsetY = towardDismiss ? dy : dy * 0.22;
+      swipeCardRef.current.style.transform = `translateY(${offsetY.toFixed(1)}px)`;
+    },
+    onTouchEnd: (e) => {
+      const st = swipeRef.current;
+      if (!st.active) return;
+      const touch = Array.from(e.changedTouches || []).find(
+        (item) => item.identifier === st.touchId,
+      );
+      if (!touch) return;
+      st.active = false;
+      st.touchId = null;
+      const dy = touch.clientY - st.startY;
+      const dt = Math.max(1, performance.now() - st.startTime);
+      const vy = dy / dt;
+      const dismissed = isEventCard ? dy < -28 || vy < -0.11 : dy > 28 || vy > 0.11;
+      if (dismissed) {
+        if (swipeCardRef.current) {
+          swipeCardRef.current.style.transform = '';
+          swipeCardRef.current.style.transition = '';
+        }
+        dismiss();
+        return;
+      }
+      if (swipeCardRef.current) {
+        swipeCardRef.current.style.transition = `transform ${tok.motion.duration.swap}ms ${tok.motion.easing}`;
+        swipeCardRef.current.style.transform = 'translateY(0px)';
+      }
+    },
+    onTouchCancel: () => {
+      swipeRef.current.active = false;
+      swipeRef.current.touchId = null;
+      if (swipeCardRef.current) {
+        swipeCardRef.current.style.transition = `transform ${tok.motion.duration.swap}ms ${tok.motion.easing}`;
+        swipeCardRef.current.style.transform = 'translateY(0px)';
+      }
+    },
+  };
 
   const detailsLink = multiline && (
     <>
@@ -179,9 +260,11 @@ const MessageHandler = () => {
           autoHideDuration={duration}
           onClose={handleClose}
           anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+          slots={{ transition: Slide }}
           slotProps={{
             transition: {
-              timeout: tok.motion.duration.modal,
+              direction: 'down',
+              timeout: { enter: 220, exit: 140 },
               easing: tok.motion.easing,
             },
           }}
@@ -194,8 +277,11 @@ const MessageHandler = () => {
           }}
         >
           <Box
+            ref={swipeCardRef}
+            {...swipeHandlers}
             data-testid="heads-up-alert-card"
             sx={{
+              touchAction: 'pan-x',
               borderRadius: '16px',
               backgroundColor: tok.surface.deck,
               border: 'none',
@@ -292,16 +378,21 @@ const MessageHandler = () => {
           autoHideDuration={duration}
           onClose={handleClose}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+          slots={{ transition: Slide }}
           slotProps={{
             transition: {
-              timeout: tok.motion.duration.swap,
+              direction: 'up',
+              timeout: { enter: 220, exit: 140 },
               easing: tok.motion.easing,
             },
           }}
         >
           <Box
+            ref={swipeCardRef}
+            {...swipeHandlers}
             data-testid="action-toast-card"
             sx={{
+              touchAction: 'pan-x',
               borderRadius: '12px',
               backgroundColor: tok.surface.deck,
               border: 'none',

@@ -17,7 +17,7 @@ days) across:
    ``jdbc:h2:./data/database;AUTO_SERVER=TRUE``, guarding
    ``TC_DEVICES.POSITIONID`` and preserving each device's most recent
    ``commandResult`` event so live ``RCONF`` hydration in
-   ``SinotrackCommandPanel`` stays intact.
+   ``TrackerCommandPanel`` stays intact.
 
 3. Daily ``/root/traccar/logs/tracker-server.log.YYYYMMDD`` files older than N
    days.

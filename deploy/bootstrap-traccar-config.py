@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Idempotent REST API provisioner for Traccar + Sinotrack ST-906L fleet setup.
+Idempotent REST API provisioner for Traccar + ST-906L fleet setup.
 Recreates 100% of database-backed configuration on any fresh or existing Traccar server:
   1. First-run admin user bootstrap (if fresh DB has 0 users)
   2. Server & User preferences (Google Road/Hybrid map styles, Popup Info tiles, Asia/Karachi timezone, km/h)
@@ -133,7 +133,7 @@ COMPUTED_ATTRIBUTES = [
         "type": "string",
     },
     {
-        "description": "Sinotrack Power Cut & Low Battery Alarm",
+        "description": "Tracker Power Cut & Low Battery Alarm",
         "attribute": "alarm",
         "expression": '((status != null && (status & 524288) == 0) || (io7 ? (io7 * 1) < 50 : false)) ? "powerCut" : ((io8 ? (io8 * 1) <= 20 : false) ? "lowBattery" : (!ignition && (io7 ? ((io7 * 1) >= 50 && (io7 * 1) < 116) : false) ? "lowPower" : null))',
         "type": "string",

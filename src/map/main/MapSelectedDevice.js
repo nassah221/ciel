@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import useFeatures from '../../common/util/useFeatures';
-import dimensions from '../../common/theme/dimensions';
 import { map } from '../core/MapView';
 import { usePrevious } from '../../reactHelper';
 import { useAttributePreference } from '../../common/util/preferences';
@@ -41,7 +40,7 @@ const MapSelectedDevice = () => {
       map.easeTo({
         center: toMapCoordinates(position.longitude, position.latitude),
         zoom: Math.max(followZoom(map.getZoom()), followFloor),
-        offset: [0, features.disableStatusCard ? 0 : -dimensions.popupMapOffset / 2],
+        offset: [0, !features.disableStatusCard && window.innerWidth < 900 ? -140 : 0],
       });
     }
   }, [

@@ -47,7 +47,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
             // would stack a second edge on top of it.
             boxShadow: tok.shadow.deck,
             backgroundColor: tok.surface.deck,
-            transition: `background-color ${tok.motion.duration.slow}ms ${EASE}`,
+            transition: `background-color 240ms ${EASE}`,
           }
         : {
             position: 'fixed',
@@ -121,7 +121,9 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       opacity: devicesOpen ? 1 : 0,
       transform: devicesOpen ? 'translateY(0) scale(1)' : 'translateY(-14px) scale(0.985)',
       visibility: devicesOpen ? 'visible' : 'hidden',
-      transition: `opacity 240ms ${EASE}, transform 260ms ${EASE}, visibility 260ms`,
+      transition: devicesOpen
+        ? `opacity 240ms ${EASE}, transform 260ms ${EASE}, visibility 0ms`
+        : `opacity 150ms ${EASE}, transform 160ms ${EASE}, visibility 0ms linear 160ms`,
       [theme.breakpoints.down('md')]: {
         paddingTop: 0,
       },
@@ -157,6 +159,7 @@ const MainPage = () => {
   });
   const [filterSort, setFilterSort] = usePersistedState('filterSort', '');
   const [filterMap, setFilterMap] = usePersistedState('filterMap', false);
+  const [motionFilter, setMotionFilter] = useState(null);
 
   const [devicesOpen, setDevicesOpen] = useState(desktop);
   const [eventsOpen, setEventsOpen] = useState(false);
@@ -209,6 +212,14 @@ const MainPage = () => {
     setFilteredPositions,
   );
 
+  const displayedDevices = motionFilter
+    ? filteredDevices.filter((d) => {
+        const p = positions[d.id];
+        const moving = Boolean(p?.attributes?.ignition) || (p?.speed || 0) > 1;
+        return d.status === 'online' && (motionFilter === 'driving' ? moving : !moving);
+      })
+    : filteredDevices;
+
   return (
     <div className={classes.root}>
       {desktop && (
@@ -230,7 +241,7 @@ const MainPage = () => {
           >
             <div className={classes.headerBg} />
             <MainToolbar
-              filteredDevices={filteredDevices}
+              filteredDevices={displayedDevices}
               devicesOpen={devicesOpen}
               setDevicesOpen={setDevicesOpen}
               keyword={keyword}
@@ -241,6 +252,8 @@ const MainPage = () => {
               setFilterSort={setFilterSort}
               filterMap={filterMap}
               setFilterMap={setFilterMap}
+              motionFilter={motionFilter}
+              setMotionFilter={setMotionFilter}
             />
           </Paper>
         )}
@@ -258,7 +271,7 @@ const MainPage = () => {
           )}
           {!features.disableDeviceList && (
             <Paper square elevation={0} className={classes.contentList}>
-              <DeviceList devices={filteredDevices} />
+              <DeviceList devices={displayedDevices} />
             </Paper>
           )}
         </div>
@@ -290,19 +303,38 @@ const MainPage = () => {
               }}
               sx={{
                 position: 'fixed',
-                right: 16,
+                right: theme.spacing(1.75),
                 bottom: desktop ? 24 : 72,
                 zIndex: 5,
-                width: 46,
-                height: 46,
+                width: 40,
+                height: 40,
                 borderRadius: '12px',
-                backgroundColor: theme.tokens.surface.deck,
-                '--omp-btn-rest-bg': theme.tokens.surface.deck,
+                backgroundColor: theme.tokens.surface.glass,
+                '--omp-btn-rest-bg': theme.tokens.surface.glass,
+                backdropFilter: 'blur(10px)',
                 border: 'none',
                 boxShadow: theme.tokens.shadow.card,
-                color: theme.tokens.text.primary,
-                transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
-                '&:active': { transform: theme.tokens.press.icon },
+                color: theme.tokens.text.secondary,
+                '&::after': {
+                  content: '""',
+                  position: 'absolute',
+                  top: '50%',
+                  left: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  width: 'max(100%, 44px)',
+                  height: 'max(100%, 44px)',
+                },
+                transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+                '@starting-style': {
+                  opacity: 0,
+                  transform: 'scale(0.95)',
+                },
+                '@media (hover: hover) and (pointer: fine)': {
+                  '&:hover': {
+                    backgroundColor: theme.tokens.surface.hover,
+                  },
+                },
+                '&:active:not(:disabled)': { transform: theme.tokens.press.icon },
               }}
             >
               <PlaceRoundedIcon sx={{ fontSize: 20 }} />

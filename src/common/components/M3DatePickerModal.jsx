@@ -108,6 +108,10 @@ const M3DatePickerModal = ({
     for (let d = 1; d <= daysInMonth; d += 1) {
       cells.push(startOfMonth.date(d));
     }
+    // Keep a constant 6-row grid (42 cells) so month changes never jump modal height.
+    while (cells.length < 42) {
+      cells.push(null);
+    }
     return cells;
   }, [viewMonth]);
 
@@ -179,6 +183,7 @@ const M3DatePickerModal = ({
   })();
 
   const pillSx = (isActive) => ({
+    position: 'relative',
     cursor: 'pointer',
     display: 'inline-flex',
     alignItems: 'center',
@@ -196,13 +201,23 @@ const M3DatePickerModal = ({
     fontSize: '0.7rem',
     fontWeight: 700,
     transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}, box-shadow ${durFast}ms ${easing}`,
-    '@media (hover: hover)': {
+    '&::after': {
+      content: '""',
+      position: 'absolute',
+      top: '50%',
+      left: '50%',
+      transform: 'translate(-50%, -50%)',
+      width: 'max(100%, 44px)',
+      height: 'max(100%, 44px)',
+    },
+    '@media (hover: hover) and (pointer: fine)': {
       '&:hover': { backgroundColor: isActive ? tok.accent.softHover : tok.control.fillHover },
     },
-    '&:active': { transform: tok.press.button },
+    '&:active:not(:disabled)': { transform: tok.press.button },
   });
 
   const secondaryBtnSx = {
+    position: 'relative',
     cursor: 'pointer',
     height: 32,
     px: '14px',
@@ -217,8 +232,19 @@ const M3DatePickerModal = ({
     fontSize: '0.74rem',
     fontWeight: 700,
     transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
-    '@media (hover: hover)': { '&:hover': { backgroundColor: tok.control.fillHover } },
-    '&:active': { transform: tok.press.button },
+    '&::after': {
+      content: '""',
+      position: 'absolute',
+      top: '50%',
+      left: '50%',
+      transform: 'translate(-50%, -50%)',
+      width: 'max(100%, 44px)',
+      height: 'max(100%, 44px)',
+    },
+    '@media (hover: hover) and (pointer: fine)': {
+      '&:hover': { backgroundColor: tok.control.fillHover },
+    },
+    '&:active:not(:disabled)': { transform: tok.press.button },
   };
 
   return (
@@ -230,7 +256,7 @@ const M3DatePickerModal = ({
         backdrop: {
           sx: {
             backgroundColor: tok.surface.scrim,
-            backdropFilter: 'blur(6px)',
+            backdropFilter: 'blur(2px)',
           },
         },
         paper: {
@@ -324,6 +350,7 @@ const M3DatePickerModal = ({
             data-testid="m3-prev-month"
             onClick={() => setViewMonth((m) => m.subtract(1, 'month'))}
             sx={{
+              position: 'relative',
               width: 32,
               height: 32,
               borderRadius: '999px',
@@ -337,10 +364,19 @@ const M3DatePickerModal = ({
                  (see the touch block in public/styles.css). */
               '--omp-btn-rest-bg': tok.control.fill,
               transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
-              '@media (hover: hover)': {
+              '&::after': {
+                content: '""',
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                width: 44,
+                height: 44,
+              },
+              '@media (hover: hover) and (pointer: fine)': {
                 '&:hover': { color: tok.text.primary, backgroundColor: tok.control.fillHover },
               },
-              '&:active': { transform: tok.press.icon },
+              '&:active:not(:disabled)': { transform: tok.press.icon },
             }}
           >
             <ChevronLeftRoundedIcon sx={{ fontSize: 20 }} />
@@ -352,6 +388,7 @@ const M3DatePickerModal = ({
             disabled={!canGoNextMonth}
             onClick={() => setViewMonth((m) => m.add(1, 'month'))}
             sx={{
+              position: 'relative',
               width: 32,
               height: 32,
               borderRadius: '999px',
@@ -363,7 +400,16 @@ const M3DatePickerModal = ({
               color: tok.text.secondary,
               '--omp-btn-rest-bg': tok.control.fill,
               transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
-              '@media (hover: hover)': {
+              '&::after': {
+                content: '""',
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                width: 44,
+                height: 44,
+              },
+              '@media (hover: hover) and (pointer: fine)': {
                 '&:hover': { color: tok.text.primary, backgroundColor: tok.control.fillHover },
               },
               '&:active:not(:disabled)': { transform: tok.press.icon },
@@ -393,12 +439,18 @@ const M3DatePickerModal = ({
 
       {/* 7-Column Day Grid (M3 Expressive Stadium/Circle Cells) */}
       <Box
+        key={viewMonth.format('YYYY-MM')}
         sx={{
           display: 'grid',
           gridTemplateColumns: 'repeat(7, 1fr)',
           rowGap: '4px',
           columnGap: '4px',
           justifyItems: 'center',
+          transition: `opacity ${durFast}ms ${easing}, filter ${durFast}ms ${easing}`,
+          '@starting-style': {
+            opacity: 0,
+            filter: 'blur(1.5px)',
+          },
         }}
       >
         {calendarCells.map((dayObj, idx) => {
@@ -462,8 +514,8 @@ const M3DatePickerModal = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}, box-shadow ${durFast}ms ${easing}`,
-                '@media (hover: hover)': {
+                transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}, box-shadow ${durFast}ms ${easing}, border-radius ${durFast}ms ${easing}`,
+                '@media (hover: hover) and (pointer: fine)': {
                   '&:hover:not(:disabled)': {
                     backgroundColor: isEndpoint
                       ? tok.accent.solid
@@ -511,6 +563,7 @@ const M3DatePickerModal = ({
               disabled={!canApply}
               onClick={() => applyRange(draftStart, draftEnd)}
               sx={{
+                position: 'relative',
                 cursor: canApply ? 'pointer' : 'default',
                 height: 32,
                 px: '16px',
@@ -525,8 +578,17 @@ const M3DatePickerModal = ({
                 fontFamily: 'inherit',
                 fontSize: '0.74rem',
                 fontWeight: 800,
-                transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
-                '@media (hover: hover)': {
+                transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}, filter ${durFast}ms ${easing}`,
+                '&::after': {
+                  content: '""',
+                  position: 'absolute',
+                  top: '50%',
+                  left: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  width: 'max(100%, 44px)',
+                  height: 'max(100%, 44px)',
+                },
+                '@media (hover: hover) and (pointer: fine)': {
                   '&:hover:not(:disabled)': {
                     backgroundColor: tok.accent.solid,
                     filter: 'brightness(1.06)',

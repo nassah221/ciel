@@ -1,1 +1,2870 @@
-export { default } from './SinotrackStatusCard';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import dayjs from 'dayjs';
+import {
+  Card,
+  CardContent,
+  Typography,
+  IconButton,
+  Menu,
+  MenuItem,
+  CardMedia,
+  Button,
+  Box,
+  Collapse,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  Tooltip,
+  useTheme,
+} from '@mui/material';
+import { makeStyles } from 'tss-react/mui';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import RouteRoundedIcon from '@mui/icons-material/RouteRounded';
+import SendRoundedIcon from '@mui/icons-material/SendRounded';
+import EditRoundedIcon from '@mui/icons-material/EditRounded';
+import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
+import NearMeRoundedIcon from '@mui/icons-material/NearMeRounded';
+import PowerSettingsNewRoundedIcon from '@mui/icons-material/PowerSettingsNewRounded';
+import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
+import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
+import LockRoundedIcon from '@mui/icons-material/LockRounded';
+import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
+import ShareRoundedIcon from '@mui/icons-material/ShareRounded';
+import MapRoundedIcon from '@mui/icons-material/MapRounded';
+import StreetviewRoundedIcon from '@mui/icons-material/StreetviewRounded';
+import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
+import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
+import AddLocationAltRoundedIcon from '@mui/icons-material/AddLocationAltRounded';
+
+import { useTranslation } from './LocalizationProvider';
+import AddressValue from './AddressValue';
+import PositionValue from './PositionValue';
+import usePositionAttributes from '../attributes/usePositionAttributes';
+import { useDeviceReadonly, useRestriction } from '../util/permissions';
+import { useCatch } from '../../reactHelper';
+import { useAttributePreference } from '../util/preferences';
+import { formatAgeShort, formatCourse } from '../util/formatter';
+import {
+  distanceFromMeters,
+  distanceUnitString,
+  speedFromKnots,
+  speedUnitString,
+} from '../util/converter';
+import { map } from '../../map/core/MapView';
+import { toMapCoordinates } from '../../map/core/mapUtil';
+import { followZoom } from '../../map/core/mapZoom';
+import fetchOrThrow from '../util/fetchOrThrow';
+import { recordDispatchedCommand } from '../util/commandAuditLog';
+import { coalesceTripsAndStops, computeContinuousIgnitionTiming } from '../util/reportCache';
+import {
+  DEFAULT_PARK_WATCH_RADIUS_M,
+  armParkWatch,
+  disarmParkWatch,
+  findContainingSavedZones,
+  findParkWatchForDevice,
+  formatRadiusLabel,
+  isPositionInsideGeofence,
+  parseCircleArea,
+} from '../util/geofenceTypes';
+import { messagesActions } from '../../store';
+
+/** Milliseconds elapsed since an ISO timestamp (Infinity when missing). */
+const msSince = (time) => (time ? Date.now() - new Date(time).getTime() : Infinity);
+
+/** Sub-linear rubber-band friction past natural sheet detent bounds. */
+const rubberBand = (overshoot) => (overshoot > 0 ? Math.pow(overshoot, 0.7) : 0);
+
+/** Vertical camera offset on mobile so the vehicle stays centered above the bottom sheet. */
+const sheetCameraOffset = (isCollapsed) =>
+  typeof window !== 'undefined' && window.innerWidth < 900 ? [0, isCollapsed ? -44 : -140] : [0, 0];
+
+const formatDurationShort = (sinceTime) => {
+  if (!sinceTime) return '';
+  const totalSec = Math.max(0, Math.floor((Date.now() - new Date(sinceTime).getTime()) / 1000));
+  if (totalSec < 60) return '<1m';
+  const totalMin = Math.floor(totalSec / 60);
+  if (totalMin < 60) return `${totalMin}m`;
+  const totalHr = Math.floor(totalMin / 60);
+  const remMin = totalMin % 60;
+  if (totalHr < 24) {
+    return remMin > 0 ? `${totalHr}h ${remMin}m` : `${totalHr}h`;
+  }
+  const days = Math.floor(totalHr / 24);
+  const remHr = totalHr % 24;
+  return remHr > 0 ? `${days}d ${remHr}h` : `${days}d`;
+};
+
+const formatDurationMs = (ms) => {
+  if (!ms || ms <= 0) return '0m';
+  const totalMin = Math.max(1, Math.round(ms / 60000));
+  if (totalMin < 60) return `${totalMin}m`;
+  const hr = Math.floor(totalMin / 60);
+  const remMin = totalMin % 60;
+  return remMin > 0 ? `${hr}h ${remMin}m` : `${hr}h`;
+};
+
+const getCompassCardinal = (course) => {
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  let norm = ((Number(course) || 0) + 22.5) % 360;
+  if (norm < 0) norm += 360;
+  return dirs[Math.floor(norm / 45)];
+};
+
+// Spelled-out direction for `title` and `aria-label` only: the compact 2×2
+// instrument pills show the arrow plus the 8-wind code ("↖ NW"), while screen
+// readers and hover tooltips get "North-West".
+const CARDINAL_WORDS = {
+  N: 'North',
+  NE: 'North-East',
+  E: 'East',
+  SE: 'South-East',
+  S: 'South',
+  SW: 'South-West',
+  W: 'West',
+  NW: 'North-West',
+};
+
+const estimateBatterySoc = (voltage) => {
+  if (voltage == null) return null;
+  if (voltage >= 12.65) return 100;
+  if (voltage >= 12.55) return 90;
+  if (voltage >= 12.45) return 80;
+  if (voltage >= 12.35) return 70;
+  if (voltage >= 12.25) return 60;
+  if (voltage >= 12.15) return 50;
+  if (voltage >= 12.05) return 40;
+  if (voltage >= 11.95) return 25;
+  return 15;
+};
+
+const getStartOfDayISO = (timeZone = 'Asia/Karachi') => {
+  try {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).formatToParts(now);
+    const mapParts = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    const h = Number(mapParts.hour || 0) % 24;
+    const m = Number(mapParts.minute || 0);
+    const s = Number(mapParts.second || 0);
+    const elapsedMs = ((h * 60 + m) * 60 + s) * 1000 + now.getMilliseconds();
+    return new Date(now.getTime() - elapsedMs).toISOString();
+  } catch {
+    return dayjs().startOf('day').toISOString();
+  }
+};
+
+const formatTimestampNice = (time, timeZone = 'Asia/Karachi') => {
+  if (!time) return '—';
+  try {
+    const dt = new Date(time);
+    const now = new Date();
+    const dayFmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const timeFmt = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+    const dStr = dayFmt.format(dt);
+    const todayStr = dayFmt.format(now);
+    const yestStr = dayFmt.format(new Date(now.getTime() - 86400000));
+    if (dStr === todayStr) return `Today, ${timeFmt.format(dt)}`;
+    if (dStr === yestStr) return `Yesterday, ${timeFmt.format(dt)}`;
+    const fullFmt = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+    return fullFmt.format(dt);
+  } catch {
+    return dayjs(time).format('MMM D, h:mm A');
+  }
+};
+
+const useStyles = makeStyles()((theme, { desktopPadding }) => {
+  const t = theme.tokens;
+  const hairline = t.hairline;
+  // One easing curve + one duration set for the whole card (docs §2).
+  const motion = {
+    easing: t.motion.easing,
+    fast: t.motion.duration.fast,
+    base: t.motion.duration.base,
+    slow: t.motion.duration.slow,
+  };
+  // Shared geometry for all four action pills. `flex: 1 1 auto` sizes each pill
+  // from its own icon + gap + label width and spreads the leftover slack
+  // evenly, so no label is squeezed against its trailing edge.
+  const actionBtnBase = {
+    appearance: 'none',
+    border: 'none',
+    outline: 'none',
+    margin: 0,
+    position: 'relative',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: '1 1 auto',
+    minWidth: 0,
+    gap: 'clamp(3.5px, 1.2cqi, 5px)',
+    height: 'clamp(32px, 9.2cqi, 38px)',
+    padding: '0 clamp(6px, 2.2cqi, 10px)',
+    borderRadius: 999,
+    fontFamily: theme.typography.fontFamily,
+    fontSize: 'clamp(0.69rem, 3cqi, 0.8rem)',
+    lineHeight: 1,
+    whiteSpace: 'nowrap',
+    cursor: 'pointer',
+    textDecoration: 'none',
+    boxSizing: 'border-box',
+    transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
+    // M3 optical compensation: a 24×24 viewBox glyph carries ~2.1px of
+    // transparent left sidebearing, so leftEdgeToInk would exceed
+    // rightEdgeAfterText without pulling the icon left.
+    '& > svg': {
+      marginLeft: -2,
+      flexShrink: 0,
+    },
+    // Law 2: 44px vertical hit-area without inflating the visual pill.
+    '&::after': {
+      content: '""',
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: '50%',
+      transform: 'translateY(-50%)',
+      height: 'max(100%, 44px)',
+    },
+    '&:active:not(:disabled)': {
+      transform: t.press.button,
+    },
+    '&:disabled': {
+      opacity: 0.45,
+      cursor: 'default',
+    },
+  };
+  return {
+    root: {
+      pointerEvents: 'none',
+      position: 'fixed',
+      zIndex: 5,
+      [theme.breakpoints.up('md')]: {
+        left: `calc(50% + ${desktopPadding} / 2)`,
+        bottom: theme.spacing(2),
+        transform: 'translateX(-50%)',
+        maxWidth: '96vw',
+      },
+      [theme.breakpoints.down('md')]: {
+        left: 0,
+        right: 0,
+        bottom: `${theme.dimensions.bottomBarHeight}px`,
+        width: '100%',
+      },
+    },
+    card: {
+      pointerEvents: 'auto',
+      containerType: 'inline-size',
+      userSelect: 'none',
+      transition: `box-shadow ${motion.fast}ms ${motion.easing}`,
+      backgroundColor: t.surface.deck,
+      [theme.breakpoints.up('md')]: {
+        width: 'clamp(368px, 32vw, 424px)',
+        maxWidth: '94vw',
+        borderRadius: 16,
+        border: 'none',
+        boxShadow: t.shadow.modal,
+      },
+      [theme.breakpoints.down('md')]: {
+        width: '100%',
+        borderTopLeftRadius: 16,
+        borderTopRightRadius: 16,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+        border: 'none',
+        boxShadow: t.shadow.upwardSheet,
+      },
+    },
+    cardExpanded: {
+      [theme.breakpoints.up('md')]: {
+        boxShadow: t.shadow.cardSelected,
+      },
+      [theme.breakpoints.down('md')]: {
+        boxShadow: t.shadow.upwardSheetSelected,
+      },
+    },
+    sheetHandleWrap: {
+      display: 'flex',
+      justifyContent: 'center',
+      paddingTop: 8,
+      paddingBottom: 8,
+      touchAction: 'none',
+      cursor: 'grab',
+      '&:active': {
+        cursor: 'grabbing',
+      },
+    },
+    sheetHandle: {
+      width: 36,
+      height: 5,
+      borderRadius: 999,
+      backgroundColor: t.surface.handle,
+      boxShadow: t.shadow.control,
+      cursor: 'grab',
+      '&:active': {
+        cursor: 'grabbing',
+        transform: t.press.icon,
+      },
+    },
+    floatingCenterFab: {
+      pointerEvents: 'auto',
+      position: 'absolute',
+      right: theme.spacing(1.75),
+      top: -48,
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      // 44px touch target without enlarging the visual chip
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: 'max(100%, 44px)',
+        height: 'max(100%, 44px)',
+      },
+      backgroundColor: t.surface.glass,
+      '--omp-btn-rest-bg': t.surface.glass,
+      border: 'none',
+      boxShadow: t.shadow.card,
+      backdropFilter: 'blur(10px)',
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.surface.hover,
+        },
+      },
+      '&:active:not(:disabled):not(.Mui-disabled)': {
+        transform: t.press.icon,
+      },
+    },
+    media: {
+      height: theme.dimensions.popupImageHeight,
+      overflow: 'hidden',
+      borderTopLeftRadius: 16,
+      borderTopRightRadius: 16,
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'flex-end',
+    },
+    header: {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 'clamp(4px, 1.5cqi, 8px)',
+      padding: '0 clamp(10px, 4cqi, 18px) clamp(8px, 2cqi, 8px)',
+      touchAction: 'none',
+      cursor: 'grab',
+      '&:active': {
+        cursor: 'grabbing',
+      },
+    },
+    headerIconBtn: {
+      position: 'relative',
+      width: 28,
+      height: 28,
+      borderRadius: 999,
+      // 44px touch target without enlarging the visual chip
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: 'max(100%, 44px)',
+        height: 'max(100%, 44px)',
+      },
+      border: 'none',
+      backgroundColor: t.surface.glass,
+      // keep resting fill on touch hover so the chip never goes see-through
+      '--omp-btn-rest-bg': t.surface.glass,
+      boxShadow: t.shadow.button,
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.surface.hover,
+        },
+      },
+      '&:active:not(:disabled):not(.Mui-disabled)': {
+        transform: t.press.icon,
+      },
+    },
+    addressRow: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 8,
+      minWidth: 0,
+      marginTop: 4,
+      paddingBottom: 4,
+    },
+    addressDot: {
+      width: 8,
+      height: 8,
+      borderRadius: '50%',
+      backgroundColor: t.accent.text,
+      flexShrink: 0,
+    },
+    addressText: {
+      fontSize: 'clamp(0.68rem, 3.4cqi, 0.88rem)',
+      lineHeight: 1.3,
+      fontWeight: 600,
+      color: t.text.primary,
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      minWidth: 0,
+      flex: 1,
+    },
+    metaRow: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      width: '100%',
+      gap: 8,
+    },
+    content: {
+      padding: 'clamp(4px, 0.6cqi, 4px) clamp(10px, 4cqi, 18px) clamp(8px, 2cqi, 8px)',
+      '&:last-child': {
+        paddingBottom: 'clamp(8px, 2cqi, 8px)',
+      },
+    },
+    stateDetailBox: {
+      marginTop: 4,
+      marginBottom: 8,
+      padding: theme.spacing(1, 1.5),
+      borderRadius: 8,
+      backgroundColor: t.surface.well,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 4,
+    },
+    stateDetailRow: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing(1),
+      fontSize: '0.75rem',
+      lineHeight: 1.3,
+    },
+    stateDetailLabel: {
+      color: t.text.secondary,
+      fontWeight: 600,
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 8,
+      flexShrink: 0,
+    },
+    stateDetailValue: {
+      color: t.text.primary,
+      fontWeight: 700,
+      fontVariantNumeric: 'tabular-nums',
+      textAlign: 'right',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+    },
+    instrumentWell: {
+      borderRadius: 8,
+      backgroundColor: t.surface.well,
+      border: 'none',
+      boxShadow: 'none',
+      overflow: 'hidden',
+    },
+    instrumentGrid: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    },
+    coreGridTouch: {
+      touchAction: 'none',
+    },
+    extraWrapOuter: {
+      overflow: 'hidden',
+      height: 0,
+      opacity: 0,
+    },
+    extraGridWrap: {
+      borderTop: `${t.lineWidth} solid ${t.hairline}`,
+      maxHeight: '34vh',
+      overflowY: 'auto',
+      touchAction: 'pan-y',
+      overscrollBehavior: 'contain',
+    },
+    instrumentCell: {
+      padding: 'clamp(8px, 2.9cqi, 14px) clamp(8px, 3.3cqi, 16px)',
+      minWidth: 0,
+      overflow: 'hidden',
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'center',
+      position: 'relative',
+    },
+    cellBorderRight: {
+      borderRight: `${t.lineWidth} solid ${hairline}`,
+    },
+    cellBorderTop: {
+      borderTop: `${t.lineWidth} solid ${hairline}`,
+    },
+    metricLabel: {
+      fontSize: 'clamp(0.66rem, 2.8cqi, 0.74rem)',
+      fontWeight: 600,
+      color: t.text.secondary,
+      letterSpacing: '0.01em',
+      lineHeight: 1.15,
+      marginBottom: 'clamp(1px, 0.4cqi, 3px)',
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+    },
+    cellValueRow: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 'clamp(4px, 1.5cqi, 8px)',
+      minWidth: 0,
+    },
+    metricPrimary: {
+      fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+      fontSize: 'clamp(0.84rem, 4.7cqi, 1.32rem)',
+      fontWeight: 800,
+      fontVariantNumeric: 'tabular-nums',
+      letterSpacing: '-0.025em',
+      lineHeight: 1.1,
+      color: t.text.primary,
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      minWidth: 0,
+    },
+    metricUnit: {
+      fontFamily: theme.typography.fontFamily,
+      fontSize: 'clamp(0.69rem, 2.9cqi, 0.8rem)',
+      fontWeight: 600,
+      color: t.text.secondary,
+      // The literal space before the unit span is the whole gap (Law 8).
+      marginLeft: 0,
+      letterSpacing: 0,
+    },
+    cellBadge: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+      height: 'clamp(17px, 5.1cqi, 23px)',
+      padding: '0 clamp(4.5px, 1.8cqi, 9px)',
+      borderRadius: 999,
+      fontSize: 'clamp(0.66rem, 2.55cqi, 0.7rem)',
+      fontWeight: 700,
+      fontVariantNumeric: 'tabular-nums',
+      lineHeight: 1,
+      whiteSpace: 'nowrap',
+      flexShrink: 0,
+      border: 'none',
+      boxShadow: t.shadow.badge,
+      backgroundColor: t.surface.subtle,
+      color: t.text.primary,
+    },
+    cellSubLabel: {
+      marginTop: 'clamp(4px, 1.5cqi, 7px)',
+      fontSize: 'clamp(0.69rem, 2.65cqi, 0.72rem)',
+      fontWeight: 500,
+      color: t.text.secondary,
+      opacity: 0.86,
+      fontVariantNumeric: 'tabular-nums',
+      lineHeight: 1.35,
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+    },
+    actions: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 'clamp(5px, 1.8cqi, 8px)',
+      padding: 'clamp(4px, 0.7cqi, 4px) clamp(10px, 4cqi, 18px) clamp(8px, 2.8cqi, 12px)',
+      touchAction: 'none',
+    },
+    tonalActionBtn: {
+      ...actionBtnBase,
+      backgroundColor: t.control.fill,
+      boxShadow: t.shadow.button,
+      color: t.text.primary,
+      fontWeight: 600,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.control.fillHover,
+        },
+      },
+    },
+    dangerActionBtn: {
+      ...actionBtnBase,
+      backgroundColor: t.crimson.soft,
+      boxShadow: t.shadow.badge,
+      color: t.crimson.text,
+      fontWeight: 700,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.crimson.softHover,
+        },
+      },
+    },
+    restoreActionBtn: {
+      ...actionBtnBase,
+      // Restore is a semantic recovery action, not a brand CTA — Law 6 keeps
+      // solid cyan exclusively for Navigate.
+      backgroundColor: t.emerald.solid,
+      boxShadow: t.shadow.button,
+      color: t.emerald.onSolid,
+      fontWeight: 700,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.emerald.fill,
+        },
+      },
+    },
+    primaryActionBtn: {
+      ...actionBtnBase,
+      backgroundColor: t.accent.solid,
+      boxShadow: t.shadow.primary,
+      color: t.accent.onSolid,
+      fontWeight: 700,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.accent.fill,
+        },
+      },
+    },
+  };
+});
+
+const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPadding = 0 }) => {
+  const { classes, cx } = useStyles({ desktopPadding });
+  const theme = useTheme();
+  const tok = theme.tokens;
+  // One easing curve + one duration set for every transition in the card.
+  const ease = tok.motion.easing;
+  const fast = tok.motion.duration.fast;
+  const base = tok.motion.duration.base;
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const t = useTranslation();
+
+  const deviceReadonly = useDeviceReadonly();
+  const readonly = useRestriction('readonly');
+  const limitCommands = useRestriction('limitCommands');
+  const user = useSelector((state) => state.session.user);
+  const shareDisabled = useRestriction('disableShare');
+
+  const device = useSelector((state) => state.devices.items[deviceId]);
+  const deviceImage = device?.attributes?.deviceImage;
+  const geofences = useSelector((state) => state.geofences.items);
+
+  const positionAttributes = usePositionAttributes(t);
+  const positionItems = useAttributePreference(
+    'positionItems',
+    'speed,power,ignition,dailyDistance,address',
+  );
+
+  const navigationAppLink = useAttributePreference('navigationAppLink');
+  const navigationAppTitle = useAttributePreference('navigationAppTitle');
+  const speedUnit = useAttributePreference('speedUnit');
+  const distanceUnit = useAttributePreference('distanceUnit');
+  const userTimezone = useAttributePreference('timezone', 'Asia/Karachi');
+  const [anchorEl, setAnchorEl] = useState(null);
+  const menuOpenedAtRef = useRef(0);
+  const [collapsed, setCollapsed] = useState(false);
+  const [expandedFull, setExpandedFull] = useState(false);
+  const [entered, setEntered] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [followMode, setFollowMode] = useState(true);
+  const sheetWrapRef = useRef(null);
+  const addressWrapRef = useRef(null);
+  const addressInnerRef = useRef(null);
+  const bodyWrapRef = useRef(null);
+  const bodyInnerRef = useRef(null);
+  const extraWrapRef = useRef(null);
+  const extraInnerRef = useRef(null);
+  const settleTimerRef = useRef(null);
+  const prevDeviceIdRef = useRef(null);
+  const detentRef = useRef({ collapsed: false, expandedFull: false });
+  detentRef.current = { collapsed, expandedFull };
+  const dragRef = useRef({
+    active: false,
+    locked: false,
+    touchId: null,
+    mode: null,
+    inExtraScroll: false,
+    startX: 0,
+    startY: 0,
+    lastY: 0,
+    startTime: 0,
+    coreFullH: 210,
+    extraFullH: 0,
+    addressFullH: 0,
+    startBodyH: 210,
+    startExtraH: 0,
+  });
+  const suppressClickUntilRef = useRef(0);
+  const [confirmFuelModal, setConfirmFuelModal] = useState(false);
+  const [sendingFuel, setSendingFuel] = useState(false);
+  const [busyParkWatch, setBusyParkWatch] = useState(false);
+
+  // Configurable Daily Distance, Top Speed, Drive Time & Parked/Moving Duration state
+  const [dailySummary, setDailySummary] = useState(null);
+  const [activityInfo, setActivityInfo] = useState(null);
+  const [statusExpanded, setStatusExpanded] = useState(false);
+
+  // Parse user-configured positionItems from Map Preferences
+  const configuredItems = (positionItems || 'speed,power,ignition,dailyDistance,address')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const showAddress = configuredItems.includes('address');
+  const metricKeys = configuredItems.filter((k) => k !== 'address');
+  const coreMetricKeys = metricKeys.slice(0, 4);
+  const extraMetricKeys = metricKeys.slice(4);
+  const hasExtraMetrics = extraMetricKeys.length > 0;
+
+  const measureSheetHeights = useCallback(() => {
+    const extraFullH =
+      hasExtraMetrics && extraInnerRef.current ? extraInnerRef.current.offsetHeight : 0;
+    const curExtraWrapH = extraWrapRef.current ? extraWrapRef.current.offsetHeight : 0;
+    const coreFullH = bodyInnerRef.current
+      ? Math.max(0, bodyInnerRef.current.offsetHeight - curExtraWrapH)
+      : 210;
+    const addressFullH = addressInnerRef.current ? addressInnerRef.current.offsetHeight : 0;
+    return { coreFullH, extraFullH, addressFullH };
+  }, [hasExtraMetrics]);
+
+  const applyDetentStyles = useCallback(
+    (nextCollapsed, nextExpandedFull, animate = true) => {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+      const { coreFullH, extraFullH, addressFullH } = measureSheetHeights();
+      const targetExtraH = !nextCollapsed && nextExpandedFull && hasExtraMetrics ? extraFullH : 0;
+      const detentEase = `${base}ms ${ease}`;
+      let needsSettle = false;
+
+      if (!animate && sheetWrapRef.current) {
+        sheetWrapRef.current.style.transition = '';
+        sheetWrapRef.current.style.transform = '';
+        sheetWrapRef.current.style.willChange = 'auto';
+      }
+
+      if (addressWrapRef.current) {
+        const curAddrH = addressWrapRef.current.offsetHeight;
+        const targetAddrH = nextCollapsed ? 0 : addressFullH;
+        if (animate && curAddrH !== targetAddrH) {
+          needsSettle = true;
+          addressWrapRef.current.style.willChange = 'height, opacity';
+          addressWrapRef.current.style.transition = 'none';
+          addressWrapRef.current.style.height = `${curAddrH}px`;
+
+          addressWrapRef.current.offsetHeight;
+          addressWrapRef.current.style.transition = `height ${detentEase}, opacity ${nextCollapsed ? fast : base}ms ${ease}`;
+          addressWrapRef.current.style.height = `${targetAddrH}px`;
+          addressWrapRef.current.style.opacity = nextCollapsed ? '0' : '1';
+        } else if (!animate) {
+          addressWrapRef.current.style.transition = 'none';
+          addressWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
+          addressWrapRef.current.style.opacity = nextCollapsed ? '0' : '1';
+          addressWrapRef.current.style.willChange = 'auto';
+        }
+      }
+
+      if (extraWrapRef.current) {
+        const curExtraH = extraWrapRef.current.offsetHeight;
+        if (animate && curExtraH !== targetExtraH) {
+          needsSettle = true;
+          extraWrapRef.current.style.willChange = 'height, opacity';
+          extraWrapRef.current.style.transition = 'none';
+          extraWrapRef.current.style.height = `${curExtraH}px`;
+
+          extraWrapRef.current.offsetHeight;
+          extraWrapRef.current.style.transition = `height ${detentEase}, opacity ${fast}ms ${ease}`;
+        } else if (!animate) {
+          extraWrapRef.current.style.transition = 'none';
+          extraWrapRef.current.style.willChange = 'auto';
+        }
+        extraWrapRef.current.style.height = `${targetExtraH}px`;
+        extraWrapRef.current.style.opacity = targetExtraH > 0 ? '1' : '0';
+      }
+
+      if (bodyWrapRef.current) {
+        const currentH = bodyWrapRef.current.offsetHeight;
+        const isBodyHeightChanging =
+          nextCollapsed ||
+          currentH < coreFullH - 2 ||
+          (!hasExtraMetrics && currentH > coreFullH + 2);
+
+        if (!isBodyHeightChanging) {
+          // Between Half Expand and Full Expand: keep bodyWrap height: auto so the bottom
+          // button row stays 100% locked to the bottom of the card without ever jumping!
+          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.height = 'auto';
+          bodyWrapRef.current.style.willChange = 'auto';
+        } else if (animate) {
+          needsSettle = true;
+          const targetBodyH = nextCollapsed ? 0 : coreFullH + targetExtraH;
+          bodyWrapRef.current.style.willChange = 'height';
+          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.height = `${currentH}px`;
+
+          bodyWrapRef.current.offsetHeight;
+          bodyWrapRef.current.style.transition = `height ${detentEase}`;
+          bodyWrapRef.current.style.height = `${targetBodyH}px`;
+        } else {
+          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
+          bodyWrapRef.current.style.willChange = 'auto';
+        }
+      }
+
+      if (animate && (needsSettle || sheetWrapRef.current?.style.transform)) {
+        settleTimerRef.current = setTimeout(() => {
+          if (dragRef.current.locked) return;
+          if (addressWrapRef.current) {
+            addressWrapRef.current.style.willChange = 'auto';
+            if (!nextCollapsed) {
+              addressWrapRef.current.style.transition = 'none';
+              addressWrapRef.current.style.height = 'auto';
+            }
+          }
+          if (bodyWrapRef.current) {
+            bodyWrapRef.current.style.willChange = 'auto';
+            if (!nextCollapsed) {
+              bodyWrapRef.current.style.transition = 'none';
+              bodyWrapRef.current.style.height = 'auto';
+            }
+          }
+          if (extraWrapRef.current) {
+            extraWrapRef.current.style.willChange = 'auto';
+          }
+          if (sheetWrapRef.current) {
+            sheetWrapRef.current.style.transition = '';
+            sheetWrapRef.current.style.transform = '';
+            sheetWrapRef.current.style.willChange = 'auto';
+          }
+        }, base + 20);
+      }
+    },
+    [measureSheetHeights, hasExtraMetrics, base, ease, fast],
+  );
+
+  useEffect(
+    () => () => {
+      clearTimeout(settleTimerRef.current);
+    },
+    [],
+  );
+  // Initialize and slide-up entrance animation only when opening from closed; switching
+  // directly between vehicles keeps the sheet docked without dropping off-screen.
+  useLayoutEffect(() => {
+    const wasOpen = Boolean(prevDeviceIdRef.current);
+    prevDeviceIdRef.current = deviceId;
+    setClosing(false);
+    setCollapsed(false);
+    setExpandedFull(false);
+    setStatusExpanded(false);
+    setFollowMode(true);
+    if (sheetWrapRef.current) {
+      sheetWrapRef.current.style.transition = '';
+      sheetWrapRef.current.style.transform = '';
+      sheetWrapRef.current.style.willChange = 'auto';
+    }
+    applyDetentStyles(false, false, false);
+    if (!wasOpen) {
+      setEntered(false);
+      const raf1 = requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setEntered(true);
+        });
+      });
+      return () => cancelAnimationFrame(raf1);
+    }
+    setEntered(true);
+    return undefined;
+  }, [deviceId, applyDetentStyles]);
+
+  // Fetch today's summary (Daily Distance, Max Speed, Drive Time) + 7-day events/trips/stops
+  const ignitionVal = Boolean(position?.attributes?.ignition);
+  const movingVal = ignitionVal || (position?.speed || 0) > 1;
+  useEffect(() => {
+    if (!deviceId) return undefined;
+    let cancelled = false;
+
+    const loadTelemetryHistory = async () => {
+      try {
+        const now = dayjs();
+        const startOfDay = getStartOfDayISO(userTimezone);
+        const start7d = now.subtract(7, 'day').toISOString();
+        const endNow = now.toISOString();
+        const headers = { Accept: 'application/json' };
+
+        const [summaryRes, eventsRes, tripsRes] = await Promise.all([
+          fetch(
+            `api/reports/summary?deviceId=${deviceId}&from=${encodeURIComponent(
+              startOfDay,
+            )}&to=${encodeURIComponent(endNow)}`,
+            { headers },
+          ),
+          fetch(
+            `api/reports/events?deviceId=${deviceId}&from=${encodeURIComponent(
+              start7d,
+            )}&to=${encodeURIComponent(endNow)}`,
+            { headers },
+          ),
+          fetch(
+            `api/reports/trips?deviceId=${deviceId}&from=${encodeURIComponent(
+              start7d,
+            )}&to=${encodeURIComponent(endNow)}`,
+            { headers },
+          ).catch(() => null),
+        ]);
+
+        if (cancelled) return;
+
+        const events = eventsRes.ok ? await eventsRes.json() : [];
+        const rawTrips = tripsRes?.ok ? await tripsRes.json() : [];
+        // Coalesce trips so traffic stops (deviceStopped with ACC ON) or <5m stops never split a trip
+        const { trips: coalescedDesc } = coalesceTripsAndStops(rawTrips, [], events);
+        const lastTrip = coalescedDesc.length > 0 ? coalescedDesc[0] : null;
+
+        const { lastIgnitionOn, lastIgnitionOff, continuousDriveStart } =
+          computeContinuousIgnitionTiming(events);
+
+        const findLastEvt = (type) => {
+          for (let i = events.length - 1; i >= 0; i -= 1) {
+            if (events[i].type === type) return events[i].eventTime;
+          }
+          return null;
+        };
+        const lastMovingEvt = findLastEvt('deviceMoving');
+        const lastStoppedEvt = findLastEvt('deviceStopped');
+        const droveToday = Boolean(
+          movingVal ||
+          (lastIgnitionOn && new Date(lastIgnitionOn) >= new Date(startOfDay)) ||
+          (lastMovingEvt && new Date(lastMovingEvt) >= new Date(startOfDay)),
+        );
+
+        if (summaryRes.ok) {
+          const sumJson = await summaryRes.json();
+          const row = Array.isArray(sumJson) ? sumJson[0] : null;
+          const rawDist = row?.distance || 0;
+          setDailySummary(
+            row
+              ? {
+                  distance: !droveToday ? 0 : rawDist,
+                  endOdometer: row.endOdometer || 0,
+                  maxSpeed: !droveToday ? 0 : row.maxSpeed || 0,
+                  engineHours: !droveToday ? 0 : row.engineHours || 0,
+                  droveToday,
+                }
+              : { distance: 0, endOdometer: 0, maxSpeed: 0, engineHours: 0, droveToday },
+          );
+        }
+
+        // Only ACC OFF ends a driving trip (never deviceStopped while ACC is ON)
+        let parkedSince = lastIgnitionOff || lastStoppedEvt;
+        if (
+          lastIgnitionOff &&
+          (!lastIgnitionOn || new Date(lastIgnitionOff) >= new Date(lastIgnitionOn))
+        ) {
+          parkedSince = lastIgnitionOff;
+        }
+        if (!parkedSince && !lastIgnitionOn && !lastMovingEvt) {
+          const stopsRes = await fetch(
+            `api/reports/stops?deviceId=${deviceId}&from=${encodeURIComponent(
+              now.subtract(48, 'hour').toISOString(),
+            )}&to=${encodeURIComponent(endNow)}`,
+            { headers },
+          );
+          if (stopsRes.ok) {
+            const stops = await stopsRes.json();
+            if (stops.length > 0) {
+              parkedSince = stops[stops.length - 1].startTime;
+            }
+          }
+        }
+
+        if (cancelled) return;
+
+        // Active trip start is the continuous ignition session start (never reset by traffic deviceStopped/deviceMoving)
+        const engineOnSince = continuousDriveStart || lastIgnitionOn || lastMovingEvt;
+        const movingSince = engineOnSince;
+        setActivityInfo({
+          parkedSince,
+          engineOnSince,
+          movingSince,
+          lastIgnitionOn,
+          lastIgnitionOff,
+          lastTripStart: lastTrip?.startTime || lastIgnitionOn || lastMovingEvt,
+          lastTripEnd: lastTrip?.endTime || lastIgnitionOff || lastStoppedEvt,
+          lastTripDistance: lastTrip?.distance || null,
+          lastTripDuration: lastTrip?.duration || null,
+        });
+      } catch {
+        // Non-fatal fallback if reports endpoint fails
+      }
+    };
+
+    loadTelemetryHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [deviceId, movingVal, userTimezone]);
+
+  // Listen for car marker or search-avatar click to slide sheet back up into default 4-cell view
+  useEffect(() => {
+    const onExpandSheet = () => {
+      if (sheetWrapRef.current) {
+        sheetWrapRef.current.style.transition = '';
+        sheetWrapRef.current.style.transform = '';
+        sheetWrapRef.current.style.willChange = 'auto';
+      }
+      setClosing(false);
+      setCollapsed(false);
+      setExpandedFull(false);
+      setFollowMode(true);
+      setEntered(true);
+      applyDetentStyles(false, false, true);
+    };
+    window.addEventListener('traccar-expand-sheet', onExpandSheet);
+    return () => window.removeEventListener('traccar-expand-sheet', onExpandSheet);
+  }, [applyDetentStyles]);
+
+  // Auto-collapse to Peek bar when user pans the map
+  useEffect(() => {
+    if (!map) return undefined;
+    const onDragStart = () => {
+      setFollowMode(false);
+      setStatusExpanded(false);
+      setExpandedFull(false);
+      setCollapsed(true);
+      applyDetentStyles(true, false, true);
+    };
+    map.on('dragstart', onDragStart);
+    return () => {
+      map.off('dragstart', onDragStart);
+    };
+  }, [applyDetentStyles]);
+
+  // Camera lock when Follow Mode is active (sheet-aware offset keeps car centered above sheet)
+  useEffect(() => {
+    if (followMode && position && map) {
+      map.easeTo({
+        center: toMapCoordinates(position.longitude, position.latitude),
+        zoom: followZoom(map.getZoom()),
+        offset: sheetCameraOffset(collapsed),
+        duration: 600,
+      });
+    }
+  }, [followMode, position, collapsed]);
+
+  const triggerAnimatedDismiss = () => {
+    setAnchorEl(null);
+    if (sheetWrapRef.current) {
+      sheetWrapRef.current.style.willChange = 'transform';
+      sheetWrapRef.current.style.transition = `transform ${fast}ms ${ease}`;
+      sheetWrapRef.current.style.transform = 'translateY(calc(100% + 56px))';
+    }
+    setClosing(true);
+    setTimeout(() => {
+      onClose();
+    }, fast);
+  };
+
+  // Whole-card pointer physics with 6px vertical drag-slop disambiguation
+  // Scrubs sheet height 1:1 via DOM refs at 120fps while keeping bottom 100% anchored to navbar.
+  const beginPointerTrack = (clientX, clientY, target, touchId = null) => {
+    if (target?.closest?.('button, a, input, [role="button"], .no-drag')) return false;
+    clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = null;
+    const { coreFullH, extraFullH, addressFullH } = measureSheetHeights();
+    const startExtraH = extraWrapRef.current ? extraWrapRef.current.offsetHeight : 0;
+    const startBodyH = bodyWrapRef.current
+      ? Math.min(coreFullH, bodyWrapRef.current.offsetHeight)
+      : collapsed
+        ? 0
+        : coreFullH;
+    const inExtraScroll = Boolean(
+      expandedFull &&
+      extraInnerRef.current?.contains(target) &&
+      extraInnerRef.current.scrollHeight > extraInnerRef.current.clientHeight + 1,
+    );
+
+    dragRef.current = {
+      active: true,
+      locked: false,
+      touchId,
+      mode: null,
+      inExtraScroll,
+      startX: clientX,
+      startY: clientY,
+      lastY: clientY,
+      startTime: performance.now(),
+      coreFullH,
+      extraFullH,
+      addressFullH,
+      startBodyH,
+      startExtraH,
+    };
+    return true;
+  };
+
+  const updatePointerTrack = (clientX, clientY) => {
+    const st = dragRef.current;
+    if (!st.active) return;
+    const dx = clientX - st.startX;
+    const dy = clientY - st.startY;
+
+    if (!st.locked) {
+      if (Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        st.active = false;
+        st.touchId = null;
+        return;
+      }
+      if (Math.abs(dy) >= 6) {
+        if (st.inExtraScroll) {
+          const atTopPullingDown = dy > 0 && (extraInnerRef.current?.scrollTop ?? 0) <= 0;
+          if (!atTopPullingDown) {
+            st.active = false;
+            st.touchId = null;
+            return;
+          }
+        }
+        st.locked = true;
+        if (bodyWrapRef.current) bodyWrapRef.current.style.willChange = 'height';
+        if (addressWrapRef.current) addressWrapRef.current.style.willChange = 'height, opacity';
+        if (extraWrapRef.current) extraWrapRef.current.style.willChange = 'height, opacity';
+        if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'transform';
+        if (expandedFull || st.startExtraH > 2) {
+          st.mode = 'extra';
+        } else if (collapsed || st.startBodyH < st.coreFullH - 2) {
+          st.mode = 'collapse';
+        } else {
+          st.mode = dy < 0 ? 'extra' : 'collapse';
+        }
+      } else {
+        return;
+      }
+    }
+
+    st.lastY = clientY;
+
+    if (st.mode === 'extra') {
+      if (sheetWrapRef.current && sheetWrapRef.current.style.transform) {
+        sheetWrapRef.current.style.transition = 'none';
+        sheetWrapRef.current.style.transform = 'translateY(0px)';
+      }
+      if (extraWrapRef.current) {
+        // Half Expand <-> Full Expand: bodyWrapRef stays 'auto' so the button row stays locked.
+        if (bodyWrapRef.current) {
+          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.height = 'auto';
+        }
+        const rawExtra = st.startExtraH - dy;
+        const liveExtraH =
+          rawExtra > st.extraFullH
+            ? st.extraFullH + rubberBand(rawExtra - st.extraFullH) * 0.45
+            : Math.max(0, rawExtra);
+        extraWrapRef.current.style.transition = 'none';
+        extraWrapRef.current.style.height = `${liveExtraH}px`;
+        extraWrapRef.current.style.opacity =
+          st.extraFullH > 0
+            ? `${Math.min(1, liveExtraH / Math.max(1, st.extraFullH * 0.65))}`
+            : '0';
+      } else if (bodyWrapRef.current) {
+        // No extra configured metrics: rubber-band upward overshoot past Default 4-Cell.
+        const upwardOvershoot = Math.max(0, -dy);
+        bodyWrapRef.current.style.transition = 'none';
+        bodyWrapRef.current.style.height = `${st.coreFullH + rubberBand(upwardOvershoot) * 0.45}px`;
+      }
+    } else {
+      // Half Expand <-> Collapsed (Mini Peek): extraWrapRef stays 0, bodyWrapRef + addressWrapRef scrub 0..full
+      if (extraWrapRef.current) {
+        extraWrapRef.current.style.transition = 'none';
+        extraWrapRef.current.style.height = '0px';
+        extraWrapRef.current.style.opacity = '0';
+      }
+      const rawBody = st.startBodyH - dy;
+      if (addressWrapRef.current) {
+        const addrProgress =
+          st.coreFullH > 0 ? Math.max(0, Math.min(1, rawBody / st.coreFullH)) : 1;
+        addressWrapRef.current.style.transition = 'none';
+        addressWrapRef.current.style.height = `${addrProgress * st.addressFullH}px`;
+        addressWrapRef.current.style.opacity = `${Math.min(1, addrProgress * 1.4)}`;
+      }
+      if (rawBody < 0) {
+        if (bodyWrapRef.current) {
+          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.height = '0px';
+        }
+        if (sheetWrapRef.current) {
+          const pullDown = collapsed ? -rawBody : rubberBand(-rawBody) * 0.5;
+          sheetWrapRef.current.style.transition = 'none';
+          sheetWrapRef.current.style.transform = `translateY(${pullDown}px)`;
+        }
+      } else {
+        if (sheetWrapRef.current && sheetWrapRef.current.style.transform) {
+          sheetWrapRef.current.style.transition = 'none';
+          sheetWrapRef.current.style.transform = 'translateY(0px)';
+        }
+        if (bodyWrapRef.current) {
+          const liveBodyH =
+            rawBody > st.coreFullH
+              ? st.coreFullH + rubberBand(rawBody - st.coreFullH) * 0.45
+              : rawBody;
+          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.height = `${liveBodyH}px`;
+        }
+      }
+    }
+  };
+
+  const finishPointerTrack = (clientY, target) => {
+    const st = dragRef.current;
+    if (!st.active) return;
+    st.active = false;
+    st.touchId = null;
+    const wasLocked = st.locked;
+    const mode = st.mode;
+    st.locked = false;
+    st.mode = null;
+
+    const endY = clientY ?? st.lastY;
+    const dy = endY - st.startY;
+    const dt = Math.max(1, performance.now() - st.startTime);
+    const vy = dy / dt;
+
+    if (!wasLocked) {
+      if (collapsed && !target?.closest?.('button, a, .no-drag')) {
+        setCollapsed(false);
+        setExpandedFull(false);
+        applyDetentStyles(false, false, true);
+      }
+      return;
+    }
+
+    // Suppress synthetic click that browsers fire right after dragging on a button/link
+    suppressClickUntilRef.current = performance.now() + 260;
+
+    let nextCollapsed;
+    let nextExpandedFull;
+
+    if (mode === 'extra') {
+      nextCollapsed = false;
+      const liveExtraH = Math.max(0, Math.min(st.extraFullH, st.startExtraH - dy));
+      if (expandedFull) {
+        nextExpandedFull = !(dy > 16 || vy > 0.12 || liveExtraH < st.extraFullH * 0.65);
+      } else {
+        nextExpandedFull =
+          hasExtraMetrics && (dy < -16 || vy < -0.12 || liveExtraH > st.extraFullH * 0.25);
+      }
+    } else {
+      nextExpandedFull = false;
+      const liveBodyH = Math.max(0, Math.min(st.coreFullH, st.startBodyH - dy));
+      if (collapsed) {
+        if (dy > 42 || vy > 0.38) {
+          triggerAnimatedDismiss();
+          return;
+        }
+        nextCollapsed = !(dy < -14 || vy < -0.12 || liveBodyH > st.coreFullH * 0.25);
+      } else {
+        nextCollapsed = Boolean(dy > 18 || vy > 0.15 || liveBodyH < st.coreFullH * 0.75);
+        if (nextCollapsed) {
+          setStatusExpanded(false);
+        }
+      }
+    }
+
+    if (sheetWrapRef.current && sheetWrapRef.current.style.transform) {
+      sheetWrapRef.current.style.transition = `transform ${fast}ms ${ease}`;
+      sheetWrapRef.current.style.transform = 'translateY(0px)';
+    }
+
+    setCollapsed(nextCollapsed);
+    setExpandedFull(nextExpandedFull);
+    applyDetentStyles(nextCollapsed, nextExpandedFull, true);
+  };
+
+  const handleTouchStart = (e) => {
+    if (dragRef.current.active) return;
+    const touch = e.changedTouches?.[0] || e.touches?.[0];
+    if (!touch) return;
+    beginPointerTrack(touch.clientX, touch.clientY, e.target, touch.identifier);
+  };
+
+  const handleTouchMove = (e) => {
+    const st = dragRef.current;
+    if (!st.active || st.touchId == null) return;
+    const touch = Array.from(e.touches || []).find((tItem) => tItem.identifier === st.touchId);
+    if (!touch) return;
+    updatePointerTrack(touch.clientX, touch.clientY);
+  };
+
+  const handleTouchEnd = (e) => {
+    const st = dragRef.current;
+    if (!st.active) return;
+    if (st.touchId != null) {
+      const touch = Array.from(e.changedTouches || []).find(
+        (tItem) => tItem.identifier === st.touchId,
+      );
+      if (!touch) return;
+      finishPointerTrack(touch.clientY, e.target);
+    } else {
+      finishPointerTrack(e.changedTouches?.[0]?.clientY, e.target);
+    }
+  };
+
+  const handleMouseDown = (e) => {
+    if (e.button !== 0 || dragRef.current.active) return;
+    if (!beginPointerTrack(e.clientX, e.clientY, e.target, null)) return;
+    const onMove = (ev) => updatePointerTrack(ev.clientX, ev.clientY);
+    const onUp = (ev) => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      finishPointerTrack(ev.clientY, ev.target);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const handleClickCapture = (e) => {
+    if (performance.now() < suppressClickUntilRef.current) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  };
+
+  const handleCenterOnCar = () => {
+    setCollapsed(false);
+    applyDetentStyles(false, expandedFull, true);
+    if (position && map) {
+      map.easeTo({
+        center: toMapCoordinates(position.longitude, position.latitude),
+        zoom: followZoom(map.getZoom()),
+        offset: sheetCameraOffset(false),
+        duration: 650,
+      });
+      setFollowMode(true);
+    }
+  };
+
+  // Saved Zones + 1-Tap Park Watch live from the Traccar geofence store.
+  const containingZones = position
+    ? findContainingSavedZones(geofences, position.latitude, position.longitude)
+    : [];
+  const currentZone = containingZones[0] || null;
+  const currentZoneRadius = currentZone
+    ? formatRadiusLabel(parseCircleArea(currentZone.area)?.radius || DEFAULT_PARK_WATCH_RADIUS_M)
+    : null;
+  const activeParkWatch = findParkWatchForDevice(geofences, deviceId);
+  const hasParkWatch = Boolean(activeParkWatch);
+  const hasCurrentZone = Boolean(currentZone);
+  const parkWatchCircle = activeParkWatch ? parseCircleArea(activeParkWatch.area) : null;
+  const parkWatchRadiusLabel = formatRadiusLabel(
+    parkWatchCircle?.radius || DEFAULT_PARK_WATCH_RADIUS_M,
+  );
+  const parkWatchBreached = Boolean(
+    activeParkWatch &&
+    position &&
+    !isPositionInsideGeofence(activeParkWatch, position.latitude, position.longitude),
+  );
+
+  const handleArmParkWatch = async () => {
+    if (!position || busyParkWatch) return;
+    setBusyParkWatch(true);
+    try {
+      await armParkWatch({
+        deviceId,
+        latitude: position.latitude,
+        longitude: position.longitude,
+        existingGeofences: geofences,
+        dispatch,
+      });
+      dispatch(
+        messagesActions.push({
+          message: `Park Watch active · ${formatRadiusLabel(DEFAULT_PARK_WATCH_RADIUS_M)}`,
+          severity: 'success',
+        }),
+      );
+    } catch (error) {
+      dispatch(messagesActions.push({ message: error.message, severity: 'error' }));
+    } finally {
+      setBusyParkWatch(false);
+    }
+  };
+
+  const handleDisarmParkWatch = async () => {
+    if (!activeParkWatch || busyParkWatch) return;
+    setBusyParkWatch(true);
+    try {
+      await disarmParkWatch({ geofenceId: activeParkWatch.id, dispatch });
+      dispatch(messagesActions.push({ message: 'Park Watch disarmed', severity: 'info' }));
+    } catch (error) {
+      dispatch(messagesActions.push({ message: error.message, severity: 'error' }));
+    } finally {
+      setBusyParkWatch(false);
+    }
+  };
+
+  const attrs = position?.attributes || {};
+  const rawStatus = attrs.status;
+  const isFuelCut =
+    (typeof rawStatus === 'number' && (rawStatus & 134217728) === 0) ||
+    (typeof attrs.Status === 'string' && attrs.Status.includes('FUEL CUT'));
+  const ignition = Boolean(attrs.ignition);
+  const recentIgnitionOffMs = msSince(activityInfo?.lastIgnitionOff);
+  const recentIgnitionOnMs = msSince(activityInfo?.lastIgnitionOn);
+  // If ACC turned off < 5m ago after an active drive, the driving trip hasn't ended yet
+  const withinShortAccOffGrace =
+    !ignition &&
+    recentIgnitionOffMs >= 0 &&
+    recentIgnitionOffMs < 5 * 60 * 1000 &&
+    recentIgnitionOffMs < recentIgnitionOnMs;
+  const isMoving = ignition || (position?.speed || 0) > 1 || withinShortAccOffGrace;
+
+  // Re-measure the sheet when a geofence surface appears/disappears so the
+  // resting detents stay exact (no phantom gap under the action row).
+  useEffect(() => {
+    if (dragRef.current.active) return;
+    applyDetentStyles(detentRef.current.collapsed, detentRef.current.expandedFull, true);
+  }, [hasParkWatch, hasCurrentZone, isMoving, applyDetentStyles]);
+
+  const voltage =
+    attrs.power != null ? Number(attrs.power) : attrs.io7 != null ? Number(attrs.io7) / 10.0 : null;
+  const sat = attrs.sat != null ? Number(attrs.sat) : attrs.io5 != null ? Number(attrs.io5) : null;
+  const rssi =
+    attrs.rssi != null ? Number(attrs.rssi) : attrs.io6 != null ? Number(attrs.io6) : null;
+  const batt =
+    attrs.batteryLevel != null
+      ? Number(attrs.batteryLevel)
+      : attrs.io8 != null
+        ? Number(attrs.io8)
+        : null;
+  const totalDist = attrs.totalDistance ?? position?.totalDistance ?? 0;
+
+  // Live Daily Distance: today's summary distance + any new odometer delta since summary was fetched
+  const liveDailyMeters = dailySummary
+    ? dailySummary.distance +
+      ((dailySummary.droveToday || isMoving) && dailySummary.endOdometer > 0
+        ? Math.max(0, totalDist - dailySummary.endOdometer)
+        : 0)
+    : 0;
+
+  const speedNum = position ? speedFromKnots(position.speed || 0, speedUnit) : 0;
+  const speedVal = String(Math.round(speedNum));
+  const speedUnitStr = speedUnitString(speedUnit, t);
+  const distVal = distanceFromMeters(totalDist, distanceUnit).toFixed(1);
+  const rawDailyDist = distanceFromMeters(liveDailyMeters, distanceUnit);
+  // One distance format across the card (Pass 5) — one decimal, always.
+  const dailyDistVal = rawDailyDist.toFixed(1);
+  const distUnitStr = distanceUnitString(distanceUnit, t);
+  const signalPct = rssi != null ? Math.min(100, Math.round((rssi / 31) * 100)) : null;
+
+  const topSpeedKnots = Math.max(dailySummary?.maxSpeed || 0, position?.speed || 0);
+  const topSpeedVal =
+    topSpeedKnots > 0.5 ? Math.round(speedFromKnots(topSpeedKnots, speedUnit)) : null;
+  const todayDriveTimeStr =
+    dailySummary?.engineHours > 0 ? formatDurationMs(dailySummary.engineHours) : null;
+  const lastTripDistVal =
+    activityInfo?.lastTripDistance > 50
+      ? distanceFromMeters(activityInfo.lastTripDistance, distanceUnit).toFixed(1)
+      : null;
+
+  const handleFuelToggle = useCatch(async () => {
+    setSendingFuel(true);
+    const cmdType = isFuelCut ? 'engineResume' : 'engineStop';
+    try {
+      const response = await fetchOrThrow('api/commands/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceId,
+          type: cmdType,
+        }),
+      });
+      recordDispatchedCommand({
+        deviceId,
+        type: cmdType,
+        userName: user?.name || user?.email || 'Admin',
+        queued: response.status === 202,
+        position,
+      });
+    } finally {
+      setSendingFuel(false);
+      setConfirmFuelModal(false);
+    }
+  });
+
+  // Compute live duration for Parked / Driving / ACC On
+  const activeSinceTime = isMoving
+    ? (position?.speed || 0) > 1
+      ? activityInfo?.movingSince || activityInfo?.engineOnSince || position?.fixTime
+      : activityInfo?.engineOnSince || activityInfo?.movingSince || position?.fixTime
+    : activityInfo?.parkedSince || device?.lastUpdate || position?.fixTime;
+
+  const durationText = formatDurationShort(activeSinceTime);
+
+  const stateBadge =
+    device?.status === 'offline'
+      ? {
+          label: 'Offline',
+          duration: '',
+          fg: tok.neutral.text,
+          bg: tok.neutral.soft,
+        }
+      : isFuelCut
+        ? {
+            label: 'Immobilized',
+            duration: durationText,
+            fg: tok.crimson.text,
+            bg: tok.crimson.soft,
+          }
+        : isMoving
+          ? {
+              label: (position?.speed || 0) > 1 ? 'Driving' : 'ACC On',
+              duration: durationText,
+              fg: tok.emerald.text,
+              bg: tok.emerald.soft,
+            }
+          : {
+              label: 'Parked',
+              duration: durationText,
+              fg: tok.accent.text,
+              bg: tok.accent.soft,
+            };
+
+  // Smart Car Battery / Alternator Diagnosis (cross-checks voltage with ignition state)
+  const estSoc = estimateBatterySoc(voltage);
+  const voltageTone = (() => {
+    if (voltage == null) {
+      return {
+        fg: tok.neutral.text,
+        tag: '—',
+        sub: null,
+      };
+    }
+    if (voltage < 5.0) {
+      return {
+        fg: tok.crimson.text,
+        tag: 'Power Cut',
+        sub: 'External power disconnected',
+      };
+    }
+    if (ignition) {
+      if (voltage >= 13.4) {
+        return {
+          fg: tok.emerald.text,
+          tag: 'Charging',
+          sub: 'Alternator normal',
+        };
+      }
+      if (voltage < 13.2) {
+        return {
+          fg: tok.amber.text,
+          tag: 'Alt Low',
+          sub: 'Alternator low',
+        };
+      }
+      return {
+        fg: tok.emerald.text,
+        tag: 'Active',
+        sub: 'Engine running',
+      };
+    }
+    if (voltage < 12.0) {
+      return {
+        fg: tok.amber.text,
+        tag: 'Weak',
+        sub: `~${estSoc} % charge`,
+      };
+    }
+    if (voltage >= 12.4) {
+      return {
+        fg: tok.accent.text,
+        tag: 'Healthy',
+        sub: `~${estSoc} % charge`,
+      };
+    }
+    return {
+      fg: tok.accent.text,
+      tag: 'Fair',
+      sub: `~${estSoc} % charge`,
+    };
+  })();
+
+  const fixAgeSec = position?.fixTime
+    ? Math.max(0, Math.round(msSince(position.fixTime) / 1000))
+    : 0;
+  const isFreshFix = device?.status !== 'offline' && fixAgeSec < 300;
+
+  const renderInstrumentCell = (key, idx, total) => {
+    const spanFull = total % 2 === 1 && idx === total - 1 && total > 1;
+    const isLeftCol = !spanFull && idx % 2 === 0;
+    const isBottomRow = idx >= 2;
+    const cellClasses = cx(
+      classes.instrumentCell,
+      isLeftCol && total > 1 && classes.cellBorderRight,
+      isBottomRow && classes.cellBorderTop,
+    );
+    const cellStyle = spanFull ? { gridColumn: '1 / -1' } : undefined;
+
+    switch (key) {
+      case 'speed': {
+        const cardinal = getCompassCardinal(position?.course);
+        const arrow = formatCourse(position?.course);
+        const cardinalWord = CARDINAL_WORDS[cardinal] || cardinal;
+        return (
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Speed</div>
+            <div className={classes.cellValueRow}>
+              <div className={classes.metricPrimary} style={{ flexShrink: 0 }}>
+                {speedVal} <span className={classes.metricUnit}>{speedUnitStr}</span>
+              </div>
+              {isMoving ? (
+                <span
+                  className={classes.cellBadge}
+                  title={`Heading ${cardinalWord} (${Math.round(position?.course || 0)}°)`}
+                  aria-label={`Heading ${cardinalWord}, ${Math.round(position?.course || 0)} degrees`}
+                >
+                  <span style={{ color: stateBadge.fg, fontWeight: 800 }}>{arrow}</span>
+                  <span>{cardinal}</span>
+                </span>
+              ) : (
+                <span className={classes.cellBadge} aria-label="Stationary">
+                  Stationary
+                </span>
+              )}
+            </div>
+            {topSpeedVal != null && (
+              <div className={classes.cellSubLabel}>
+                {`Top today: ${topSpeedVal} ${speedUnitStr}`}
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      case 'power':
+      case 'battery':
+        return (
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Car Battery</div>
+            <div className={classes.cellValueRow}>
+              <div className={classes.metricPrimary} style={{ color: voltageTone.fg }}>
+                {voltage != null ? voltage.toFixed(1) : '—'}{' '}
+                <span className={classes.metricUnit}>V</span>
+              </div>
+              <span className={classes.cellBadge} style={{ color: voltageTone.fg }}>
+                {voltageTone.tag}
+              </span>
+            </div>
+            {voltageTone.sub && <div className={classes.cellSubLabel}>{voltageTone.sub}</div>}
+          </div>
+        );
+
+      case 'ignition':
+      case 'status':
+      case 'Status': {
+        const relayColor = isFuelCut ? tok.crimson.text : tok.emerald.text;
+        const fuelSchedule = device?.attributes?.fuelSchedule;
+        const scheduleNote =
+          fuelSchedule?.enabled && fuelSchedule.cutTime && fuelSchedule.restoreTime
+            ? ` · Auto ${fuelSchedule.cutTime}–${fuelSchedule.restoreTime}`
+            : '';
+        return (
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Ignition</div>
+            <div className={classes.cellValueRow}>
+              <div
+                className={classes.metricPrimary}
+                style={{ fontSize: 'clamp(0.74rem, 3.9cqi, 1.08rem)', flexShrink: 0 }}
+              >
+                {ignition ? 'ACC On' : 'ACC Off'}
+              </div>
+              <span className={classes.cellBadge} style={{ color: relayColor }}>
+                {isFuelCut ? 'Fuel Cut' : 'Relay OK'}
+              </span>
+            </div>
+            <div className={classes.cellSubLabel}>
+              {batt != null ? `Backup ${batt} %` : 'Starter relay'}
+              {scheduleNote}
+            </div>
+          </div>
+        );
+      }
+
+      case 'dailyDistance':
+      case 'distance':
+        return (
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Today&apos;s Drive</div>
+            <div className={classes.cellValueRow}>
+              <div className={classes.metricPrimary}>
+                {dailyDistVal} <span className={classes.metricUnit}>{distUnitStr}</span>
+              </div>
+              <span className={classes.cellBadge}>
+                {todayDriveTimeStr || (liveDailyMeters > 0 ? 'Active' : '0m')}
+              </span>
+            </div>
+            <div className={classes.cellSubLabel}>
+              {lastTripDistVal != null
+                ? `Last trip: ${lastTripDistVal} ${distUnitStr}`
+                : totalDist > 0
+                  ? `Total: ${Math.round(distanceFromMeters(totalDist, distanceUnit)).toLocaleString()} ${distUnitStr}`
+                  : ''}
+            </div>
+          </div>
+        );
+
+      case 'totalDistance':
+      case 'odometer':
+        return (
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Odometer</div>
+            <div className={classes.cellValueRow}>
+              <div className={classes.metricPrimary}>
+                {Number(distVal).toLocaleString()}{' '}
+                <span className={classes.metricUnit}>{distUnitStr}</span>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'sat':
+      case 'Telemetry': {
+        const satGood = (sat ?? 0) >= 7;
+        return (
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>GPS Satellites</div>
+            <div className={classes.cellValueRow}>
+              <div className={classes.metricPrimary}>
+                {sat ?? '—'} <span className={classes.metricUnit}>sat</span>
+              </div>
+              <span
+                className={classes.cellBadge}
+                style={{ color: satGood ? tok.accent.text : tok.amber.text }}
+              >
+                {satGood ? 'Locked' : 'Weak'}
+              </span>
+            </div>
+          </div>
+        );
+      }
+
+      case 'rssi': {
+        const gsmStrong = (signalPct ?? 0) >= 65;
+        return (
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>GSM Signal</div>
+            <div className={classes.cellValueRow}>
+              <div className={classes.metricPrimary}>
+                {signalPct != null ? `${signalPct}` : '—'}{' '}
+                <span className={classes.metricUnit}>%</span>
+              </div>
+              <span
+                className={classes.cellBadge}
+                style={{ color: gsmStrong ? tok.emerald.text : tok.amber.text }}
+              >
+                {gsmStrong ? 'Strong' : 'Fair'}
+              </span>
+            </div>
+            {rssi != null && <div className={classes.cellSubLabel}>{`${rssi}/31 CSQ`}</div>}
+          </div>
+        );
+      }
+
+      case 'batteryLevel':
+        return (
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Backup Battery</div>
+            <div className={classes.cellValueRow}>
+              <div className={classes.metricPrimary}>
+                {batt != null ? `${batt}` : '—'} <span className={classes.metricUnit}>%</span>
+              </div>
+              <span className={classes.cellBadge} style={{ color: tok.emerald.text }}>
+                {batt != null && batt < 90 ? 'Backup' : 'Full'}
+              </span>
+            </div>
+          </div>
+        );
+
+      case 'hours': {
+        const hrs = attrs.hours != null ? (Number(attrs.hours) / 3600000).toFixed(1) : '0.0';
+        return (
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Engine Hours</div>
+            <div className={classes.cellValueRow}>
+              <div className={classes.metricPrimary}>
+                {hrs} <span className={classes.metricUnit}>h</span>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      case 'course': {
+        const cardinal = getCompassCardinal(position?.course);
+        const cardinalWord = CARDINAL_WORDS[cardinal] || cardinal;
+        return (
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>Heading</div>
+            <div className={classes.cellValueRow}>
+              <div className={classes.metricPrimary} style={{ flexShrink: 0 }}>
+                {isMoving ? (
+                  <>
+                    {Math.round(position?.course || 0)}{' '}
+                    <span className={classes.metricUnit}>°</span>
+                  </>
+                ) : (
+                  '—'
+                )}
+              </div>
+              {isMoving ? (
+                <span
+                  className={classes.cellBadge}
+                  title={`Heading ${cardinalWord} (${Math.round(position?.course || 0)}°)`}
+                  aria-label={`Heading ${cardinalWord}, ${Math.round(position?.course || 0)} degrees`}
+                >
+                  {formatCourse(position?.course)} {cardinal}
+                </span>
+              ) : (
+                <span className={classes.cellBadge}>Stationary</span>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      default: {
+        const isProp = Object.prototype.hasOwnProperty.call(position, key);
+        const label = positionAttributes[key]?.name || key;
+        return (
+          <div key={key} className={cellClasses} style={cellStyle}>
+            <div className={classes.metricLabel}>{label}</div>
+            <div className={classes.cellValueRow}>
+              <div
+                className={classes.metricPrimary}
+                style={{ fontSize: 'clamp(0.92rem, 4.1cqi, 1.08rem)' }}
+              >
+                <PositionValue
+                  position={position}
+                  property={isProp ? key : null}
+                  attribute={isProp ? null : key}
+                />
+              </div>
+            </div>
+          </div>
+        );
+      }
+    }
+  };
+
+  // Sheet bottom is ALWAYS anchored to the navbar (translateY = 0 when open).
+  // Only entrance and close dismissal translate the outer container.
+  const sheetTranslateY = !entered || closing ? 'calc(100% + 56px)' : '0px';
+  const linkParts = [];
+  if (sat != null) linkParts.push(`${sat} sat`);
+  if (signalPct != null) linkParts.push(`${signalPct} % GSM`);
+  if (batt != null && (batt < 95 || (voltage != null && voltage < 5))) {
+    linkParts.push(`${batt} % batt`);
+  }
+
+  return (
+    <>
+      <div className={classes.root}>
+        {device && (
+          <Box
+            ref={sheetWrapRef}
+            sx={{
+              position: 'relative',
+              transform: `translateY(${sheetTranslateY})`,
+              transition: `transform ${closing ? fast : base}ms ${ease}`,
+            }}
+          >
+            {/* Floating "Center on Selected Car" FAB riding right above the sheet */}
+            {position && (
+              <Tooltip title={followMode ? 'Following' : 'Center on vehicle'}>
+                <IconButton
+                  className={classes.floatingCenterFab}
+                  aria-label="Center map on selected vehicle"
+                  onClick={handleCenterOnCar}
+                  sx={{
+                    color: followMode ? tok.accent.text : tok.text.secondary,
+                    boxShadow: followMode
+                      ? `0 0 0 2px ${tok.accent.soft}, ${tok.shadow.card}`
+                      : undefined,
+                  }}
+                >
+                  <PlaceRoundedIcon sx={{ fontSize: 20 }} />
+                </IconButton>
+              </Tooltip>
+            )}
+
+            {/* Entire Card surface is draggable with 7px vertical drag-slop disambiguation */}
+            <Card
+              elevation={0}
+              className={cx(
+                classes.card,
+                !collapsed && (statusExpanded || expandedFull) && classes.cardExpanded,
+              )}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              onTouchCancel={handleTouchEnd}
+              onMouseDown={handleMouseDown}
+              onClickCapture={handleClickCapture}
+            >
+              <div
+                className={classes.sheetHandleWrap}
+                aria-label={
+                  hasExtraMetrics
+                    ? `Drag vehicle sheet up for ${extraMetricKeys.length} more metrics`
+                    : 'Drag vehicle sheet to expand'
+                }
+                title={
+                  hasExtraMetrics
+                    ? `Drag up for ${extraMetricKeys.length} more metrics`
+                    : 'Drag to expand'
+                }
+              >
+                <div className={classes.sheetHandle} />
+              </div>
+
+              <CardMedia
+                className={cx(deviceImage && classes.media)}
+                image={deviceImage && `api/media/${device.uniqueId}/${deviceImage}`}
+              >
+                <div className={classes.header}>
+                  {/* Row 1: Vehicle Title + Status Pill + Utility Buttons */}
+                  <Box
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1fr) auto',
+                      alignItems: 'center',
+                      gap: 1,
+                      width: '100%',
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 'clamp(4px, 2cqi, 8px)',
+                        minWidth: 0,
+                      }}
+                    >
+                      <Typography
+                        variant="subtitle1"
+                        sx={{
+                          fontWeight: 800,
+                          lineHeight: 1.15,
+                          fontSize: 'clamp(0.88rem, 4.6cqi, 1.28rem)',
+                          letterSpacing: '-0.02em',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {device.name}
+                      </Typography>
+
+                      <Box
+                        component="button"
+                        type="button"
+                        className="no-drag"
+                        aria-label={`${stateBadge.label}${
+                          stateBadge.duration ? ` ${stateBadge.duration}` : ''
+                        } — tap for timeline details`}
+                        aria-expanded={statusExpanded}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (collapsed) {
+                            setCollapsed(false);
+                            setStatusExpanded(true);
+                            applyDetentStyles(false, false, true);
+                          } else {
+                            setStatusExpanded((prev) => !prev);
+                          }
+                        }}
+                        sx={{
+                          appearance: 'none',
+                          border: 'none',
+                          boxShadow: tok.shadow.badge,
+                          outline: 'none',
+                          cursor: 'pointer',
+                          position: 'relative',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 'clamp(3px, 1.4cqi, 6px)',
+                          pl: 'clamp(6px, 2.4cqi, 9px)',
+                          pr: 'clamp(5px, 2cqi, 8px)',
+                          py: 0.5,
+                          minHeight: 24,
+                          borderRadius: 999,
+                          backgroundColor: stateBadge.bg,
+                          color: stateBadge.fg,
+                          fontFamily: 'inherit',
+                          fontSize: 'clamp(0.66rem, 2.8cqi, 0.74rem)',
+                          fontWeight: 700,
+                          letterSpacing: '0.01em',
+                          flexShrink: 0,
+                          // 44px touch target without enlarging the visual pill
+                          '&::after': {
+                            content: '""',
+                            position: 'absolute',
+                            top: '50%',
+                            left: '50%',
+                            transform: 'translate(-50%, -50%)',
+                            width: 'max(100%, 44px)',
+                            height: 'max(100%, 44px)',
+                          },
+                          transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                          '@media (hover: hover) and (pointer: fine)': {
+                            '&:hover': {
+                              filter: 'brightness(1.04)',
+                            },
+                          },
+                          '&:active:not(:disabled)': {
+                            transform: tok.press.button,
+                          },
+                        }}
+                      >
+                        <span>
+                          {stateBadge.label}
+                          {stateBadge.duration ? ` · ${stateBadge.duration}` : ''}
+                        </span>
+                        <KeyboardArrowDownRoundedIcon
+                          sx={{
+                            fontSize: 16,
+                            ml: 0.1,
+                            mr: -0.2,
+                            transition: `transform ${base}ms ${ease}`,
+                            transform: statusExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                          }}
+                        />
+                      </Box>
+                    </Box>
+
+                    <Box
+                      className="no-drag"
+                      sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}
+                    >
+                      <IconButton
+                        size="small"
+                        className={classes.headerIconBtn}
+                        aria-label={t('sharedExtra')}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          menuOpenedAtRef.current = Date.now();
+                          setAnchorEl(e.currentTarget);
+                        }}
+                      >
+                        <MoreVertRoundedIcon sx={{ fontSize: 20 }} />
+                      </IconButton>
+
+                      <IconButton
+                        size="small"
+                        className={classes.headerIconBtn}
+                        aria-label="Close"
+                        color="inherit"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          triggerAnimatedDismiss();
+                        }}
+                      >
+                        <CloseRoundedIcon sx={{ fontSize: 20 }} />
+                      </IconButton>
+                    </Box>
+                  </Box>
+
+                  {/* Smoothly Animated Status Timeline Drawer */}
+                  {position && (
+                    <div
+                      inert={!(statusExpanded && !collapsed)}
+                      style={{
+                        display: 'grid',
+                        gridTemplateRows: statusExpanded && !collapsed ? '1fr' : '0fr',
+                        opacity: statusExpanded && !collapsed ? 1 : 0,
+                        pointerEvents: statusExpanded && !collapsed ? 'auto' : 'none',
+                        transition:
+                          statusExpanded && !collapsed
+                            ? `grid-template-rows 240ms ${ease}, opacity 200ms ${ease}`
+                            : `grid-template-rows 180ms ${ease}, opacity 120ms ${ease}`,
+                      }}
+                    >
+                      <div style={{ overflow: 'hidden', minHeight: 0 }}>
+                        <div
+                          className={classes.stateDetailBox}
+                          data-testid="state-timeline-details"
+                        >
+                          <div className={classes.stateDetailRow}>
+                            <span className={classes.stateDetailLabel}>
+                              <Box
+                                sx={{
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: '50%',
+                                  backgroundColor: tok.accent.solid,
+                                }}
+                              />
+                              Parked since
+                            </span>
+                            <span className={classes.stateDetailValue}>
+                              {isMoving
+                                ? 'Currently active'
+                                : `${formatTimestampNice(activeSinceTime, userTimezone)}${
+                                    durationText ? ` (${durationText})` : ''
+                                  }`}
+                            </span>
+                          </div>
+                          <div className={classes.stateDetailRow}>
+                            <span className={classes.stateDetailLabel}>
+                              <Box
+                                sx={{
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: '50%',
+                                  backgroundColor: tok.emerald.solid,
+                                }}
+                              />
+                              {isMoving ? 'Engine on / Moving since' : 'Last engine / trip'}
+                            </span>
+                            <span className={classes.stateDetailValue}>
+                              {isMoving
+                                ? `${formatTimestampNice(
+                                    activityInfo?.engineOnSince ||
+                                      activityInfo?.movingSince ||
+                                      position?.fixTime,
+                                    userTimezone,
+                                  )}${durationText ? ` (${durationText})` : ''}`
+                                : activityInfo?.lastTripStart
+                                  ? `${formatTimestampNice(activityInfo.lastTripStart, userTimezone)}${
+                                      activityInfo.lastTripEnd
+                                        ? ` – ${new Intl.DateTimeFormat('en-US', {
+                                            timeZone: userTimezone,
+                                            hour: 'numeric',
+                                            minute: '2-digit',
+                                            hour12: true,
+                                          }).format(new Date(activityInfo.lastTripEnd))}`
+                                        : ''
+                                    }`
+                                  : '—'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Row 2: Promoted Primary Address Line (scrubbed 1:1 with bodyWrapRef) */}
+                  {position && showAddress && (
+                    <div
+                      ref={addressWrapRef}
+                      inert={collapsed}
+                      style={{
+                        overflow: 'hidden',
+                        pointerEvents: collapsed ? 'none' : 'auto',
+                      }}
+                    >
+                      <div ref={addressInnerRef}>
+                        <div className={classes.addressRow}>
+                          <span className={classes.addressDot} />
+                          <div className={classes.addressText}>
+                            <AddressValue
+                              latitude={position.latitude}
+                              longitude={position.longitude}
+                              originalAddress={position.address}
+                            />
+                          </div>
+                          {currentZone && (
+                            <Box
+                              component="button"
+                              type="button"
+                              data-testid="current-zone-badge"
+                              onClick={() => navigate(`/geofences?id=${currentZone.id}`)}
+                              sx={{
+                                position: 'relative',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                minHeight: 24,
+                                px: '7px',
+                                py: '1px',
+                                borderRadius: '999px',
+                                border: 'none',
+                                backgroundColor: tok.accent.soft,
+                                color: tok.accent.text,
+                                boxShadow: tok.shadow.badge,
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                whiteSpace: 'nowrap',
+                                flexShrink: 0,
+                                cursor: 'pointer',
+                                fontFamily: 'inherit',
+                                transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                                '@media (hover: hover) and (pointer: fine)': {
+                                  '&:hover': { backgroundColor: tok.accent.softHover },
+                                },
+                                '&:active:not(:disabled)': { transform: tok.press.button },
+                                '&::after': {
+                                  content: '""',
+                                  position: 'absolute',
+                                  left: 0,
+                                  right: 0,
+                                  top: '50%',
+                                  transform: 'translateY(-50%)',
+                                  height: 'max(100%, 44px)',
+                                },
+                              }}
+                            >
+                              {currentZone.name}
+                            </Box>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Row 3: Streamlined Link & Freshness Strip (or 1-line summary when collapsed) */}
+                  {position && (
+                    <div className={classes.metaRow}>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 0.5,
+                          color: 'text.secondary',
+                          minWidth: 0,
+                          flex: 1,
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            backgroundColor: isFreshFix ? tok.emerald.solid : tok.amber.solid,
+                            flexShrink: 0,
+                          }}
+                        />
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{
+                            fontSize: 'clamp(0.68rem, 2.95cqi, 0.76rem)',
+                            fontWeight: 600,
+                            fontVariantNumeric: 'tabular-nums',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {collapsed
+                            ? [
+                                Number(speedVal) > 0 ? `${speedVal} ${speedUnitStr}` : null,
+                                voltage != null ? `${voltage.toFixed(1)} V` : null,
+                                currentZone ? currentZone.name : null,
+                                position.address ||
+                                  `${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}`,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')
+                            : `${isFreshFix ? 'Live' : 'Updated'} · ${formatAgeShort(
+                                position.fixTime,
+                              )}`}
+                        </Typography>
+                      </Box>
+
+                      {!collapsed && linkParts.length > 0 && (
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{
+                            fontSize: 'clamp(0.68rem, 2.95cqi, 0.76rem)',
+                            fontWeight: 600,
+                            fontVariantNumeric: 'tabular-nums',
+                            textAlign: 'right',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {linkParts.join('  ·  ')}
+                        </Typography>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </CardMedia>
+
+              {/* Dynamic body anchored at bottom; height scrubs 1:1 with pointer drag */}
+              <div
+                ref={bodyWrapRef}
+                style={{
+                  overflow: 'hidden',
+                }}
+              >
+                <div ref={bodyInnerRef}>
+                  {position && (
+                    <CardContent className={classes.content}>
+                      <Collapse in={Boolean(isFuelCut)} timeout={240}>
+                        <Box
+                          sx={{
+                            mb: 1,
+                            px: 1,
+                            py: 0.5,
+                            borderRadius: '8px',
+                            backgroundColor: tok.crimson.soft,
+                            color: tok.crimson.text,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 0.5,
+                            fontWeight: 700,
+                            fontSize: '0.75rem',
+                          }}
+                        >
+                          <LockRoundedIcon sx={{ fontSize: 16 }} />
+                          <span>Immobilizer engaged — fuel supply cut</span>
+                        </Box>
+                      </Collapse>
+
+                      {activeParkWatch && (
+                        <Box
+                          data-testid="park-watch-banner"
+                          sx={{
+                            mb: 1,
+                            px: 1.25,
+                            py: 0.85,
+                            borderRadius: '10px',
+                            backgroundColor: parkWatchBreached ? tok.crimson.soft : tok.amber.soft,
+                            boxShadow: tok.shadow.badge,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 1,
+                          }}
+                        >
+                          <ShieldRoundedIcon
+                            sx={{
+                              fontSize: 17,
+                              color: parkWatchBreached ? tok.crimson.text : tok.amber.text,
+                              flexShrink: 0,
+                            }}
+                          />
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Box
+                              sx={{
+                                fontSize: '0.76rem',
+                                fontWeight: 800,
+                                lineHeight: 1.2,
+                                color: parkWatchBreached ? tok.crimson.text : tok.amber.text,
+                              }}
+                            >
+                              {parkWatchBreached ? 'Park Watch Triggered' : 'Park Watch Active'}
+                            </Box>
+                            <Box
+                              sx={{
+                                fontSize: '0.68rem',
+                                fontWeight: 600,
+                                lineHeight: 1.25,
+                                mt: '2px',
+                                color: 'text.secondary',
+                              }}
+                            >
+                              {parkWatchBreached
+                                ? `Moved outside ${parkWatchRadiusLabel} ring`
+                                : `Alert if moved >${parkWatchRadiusLabel}`}
+                            </Box>
+                          </Box>
+                          <Box
+                            component="button"
+                            type="button"
+                            data-testid="disarm-park-watch-btn"
+                            disabled={busyParkWatch}
+                            onClick={handleDisarmParkWatch}
+                            sx={{
+                              position: 'relative',
+                              height: 30,
+                              px: 1.5,
+                              borderRadius: '999px',
+                              border: 'none',
+                              backgroundColor: tok.control.fill,
+                              color: tok.text.primary,
+                              boxShadow: tok.shadow.button,
+                              fontFamily: 'inherit',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              flexShrink: 0,
+                              transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                              '&::after': {
+                                content: '""',
+                                position: 'absolute',
+                                left: 0,
+                                right: 0,
+                                top: '50%',
+                                transform: 'translateY(-50%)',
+                                height: 'max(100%, 44px)',
+                              },
+                              '@media (hover: hover) and (pointer: fine)': {
+                                '&:hover:not(:disabled)': {
+                                  backgroundColor: tok.control.fillHover,
+                                },
+                              },
+                              '&:active:not(:disabled)': { transform: tok.press.button },
+                              '&:disabled': { opacity: 0.45, cursor: 'default' },
+                            }}
+                          >
+                            Disarm
+                          </Box>
+                        </Box>
+                      )}
+
+                      {!activeParkWatch &&
+                        !isMoving &&
+                        position &&
+                        !readonly &&
+                        !deviceReadonly && (
+                          <Box
+                            sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: '8px' }}
+                            data-testid="park-watch-quick-bar"
+                          >
+                            <Box
+                              component="button"
+                              type="button"
+                              data-testid="arm-park-watch-btn"
+                              onClick={handleArmParkWatch}
+                              disabled={busyParkWatch}
+                              sx={{
+                                position: 'relative',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '5px',
+                                flex: '1 1 0',
+                                minWidth: 0,
+                                height: 32,
+                                px: 1.25,
+                                borderRadius: '999px',
+                                border: 'none',
+                                backgroundColor: tok.control.fill,
+                                color: tok.text.primary,
+                                boxShadow: tok.shadow.button,
+                                fontFamily: 'inherit',
+                                fontSize: '0.73rem',
+                                fontWeight: 700,
+                                whiteSpace: 'nowrap',
+                                cursor: 'pointer',
+                                transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                                '&::after': {
+                                  content: '""',
+                                  position: 'absolute',
+                                  left: 0,
+                                  right: 0,
+                                  top: '50%',
+                                  transform: 'translateY(-50%)',
+                                  height: 'max(100%, 44px)',
+                                },
+                                '@media (hover: hover) and (pointer: fine)': {
+                                  '&:hover:not(:disabled)': {
+                                    backgroundColor: tok.control.fillHover,
+                                  },
+                                },
+                                '&:active:not(:disabled)': { transform: tok.press.button },
+                                '&:disabled': { opacity: 0.45, cursor: 'default' },
+                              }}
+                            >
+                              <ShieldRoundedIcon
+                                sx={{ fontSize: 14, color: tok.amber.text, flexShrink: 0 }}
+                              />
+                              <span>Park Watch</span>
+                            </Box>
+                            {currentZone ? (
+                              <Box
+                                component="button"
+                                type="button"
+                                data-testid="quick-zone-btn"
+                                onClick={() => navigate(`/geofences?id=${currentZone.id}`)}
+                                sx={{
+                                  position: 'relative',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: '5px',
+                                  flex: '1 1 0',
+                                  minWidth: 0,
+                                  height: 32,
+                                  px: 1.25,
+                                  borderRadius: '999px',
+                                  border: 'none',
+                                  backgroundColor: tok.accent.soft,
+                                  color: tok.accent.text,
+                                  boxShadow: tok.shadow.badge,
+                                  fontFamily: 'inherit',
+                                  fontSize: '0.73rem',
+                                  fontWeight: 700,
+                                  whiteSpace: 'nowrap',
+                                  cursor: 'pointer',
+                                  transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                                  '&::after': {
+                                    content: '""',
+                                    position: 'absolute',
+                                    left: 0,
+                                    right: 0,
+                                    top: '50%',
+                                    transform: 'translateY(-50%)',
+                                    height: 'max(100%, 44px)',
+                                  },
+                                  '@media (hover: hover) and (pointer: fine)': {
+                                    '&:hover': { backgroundColor: tok.accent.softHover },
+                                  },
+                                  '&:active:not(:disabled)': { transform: tok.press.button },
+                                }}
+                              >
+                                <PlaceRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                                <span
+                                  style={{
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                  }}
+                                >
+                                  {`${currentZone.name} · ${currentZoneRadius}`}
+                                </span>
+                              </Box>
+                            ) : (
+                              <Box
+                                component="button"
+                                type="button"
+                                data-testid="quick-zone-btn"
+                                onClick={() => navigate(`/geofences?new=1&deviceId=${deviceId}`)}
+                                sx={{
+                                  position: 'relative',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: '5px',
+                                  flex: '1 1 0',
+                                  minWidth: 0,
+                                  height: 32,
+                                  px: 1.25,
+                                  borderRadius: '999px',
+                                  border: 'none',
+                                  backgroundColor: tok.control.fill,
+                                  color: tok.text.primary,
+                                  boxShadow: tok.shadow.button,
+                                  fontFamily: 'inherit',
+                                  fontSize: '0.73rem',
+                                  fontWeight: 700,
+                                  whiteSpace: 'nowrap',
+                                  cursor: 'pointer',
+                                  transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                                  '&::after': {
+                                    content: '""',
+                                    position: 'absolute',
+                                    left: 0,
+                                    right: 0,
+                                    top: '50%',
+                                    transform: 'translateY(-50%)',
+                                    height: 'max(100%, 44px)',
+                                  },
+                                  '@media (hover: hover) and (pointer: fine)': {
+                                    '&:hover': { backgroundColor: tok.control.fillHover },
+                                  },
+                                  '&:active:not(:disabled)': { transform: tok.press.button },
+                                }}
+                              >
+                                <AddLocationAltRoundedIcon
+                                  sx={{ fontSize: 14, color: tok.accent.text, flexShrink: 0 }}
+                                />
+                                <span>Save Zone</span>
+                              </Box>
+                            )}
+                          </Box>
+                        )}
+
+                      {coreMetricKeys.length > 0 && (
+                        <div className={classes.instrumentWell} data-testid="instrument-well">
+                          {/* Default Anchored 2x2 Grid (First 4 Configured Items) */}
+                          <div className={cx(classes.instrumentGrid, classes.coreGridTouch)}>
+                            {coreMetricKeys.map((key, idx) =>
+                              renderInstrumentCell(key, idx, coreMetricKeys.length),
+                            )}
+                          </div>
+
+                          {/* Additional Configured Items (Scrubbed 1:1 on upward drag) */}
+                          {hasExtraMetrics && (
+                            <div ref={extraWrapRef} className={classes.extraWrapOuter}>
+                              <div
+                                ref={extraInnerRef}
+                                className={cx(classes.instrumentGrid, classes.extraGridWrap)}
+                                data-testid="extra-configured-metrics"
+                              >
+                                {extraMetricKeys.map((key, idx) =>
+                                  renderInstrumentCell(key, idx, extraMetricKeys.length),
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </CardContent>
+                  )}
+
+                  <div className={classes.actions}>
+                    <button
+                      type="button"
+                      className={classes.tonalActionBtn}
+                      onClick={() => navigate(`/replay?deviceId=${deviceId}`)}
+                      disabled={disableActions || !position}
+                    >
+                      <RouteRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
+                      <span>Replay</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={isFuelCut ? classes.restoreActionBtn : classes.dangerActionBtn}
+                      onClick={() => setConfirmFuelModal(true)}
+                      disabled={disableActions || deviceReadonly || readonly || limitCommands}
+                    >
+                      <PowerSettingsNewRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
+                      <span>{isFuelCut ? 'Restore' : 'Cut Fuel'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={classes.tonalActionBtn}
+                      onClick={() => navigate(`/position/${position?.id}`)}
+                      disabled={!position}
+                    >
+                      <InfoRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
+                      <span>Details</span>
+                    </button>
+                    <a
+                      className={classes.primaryActionBtn}
+                      target="_blank"
+                      rel="noreferrer"
+                      href={
+                        position
+                          ? `https://www.google.com/maps/dir/?api=1&destination=${position.latitude}%2C${position.longitude}`
+                          : '#'
+                      }
+                    >
+                      <NearMeRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
+                      <span>Navigate</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </Box>
+        )}
+      </div>
+
+      {position && (
+        <Menu
+          anchorEl={anchorEl}
+          open={Boolean(anchorEl)}
+          onClose={() => setAnchorEl(null)}
+          anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          slotProps={{
+            paper: {
+              sx: {
+                minWidth: 185,
+                mt: -0.5,
+              },
+            },
+          }}
+        >
+          {!deviceReadonly && (
+            <MenuItem
+              onClick={() => {
+                if (Date.now() - menuOpenedAtRef.current < 320) return;
+                setAnchorEl(null);
+                navigate(`/settings/device/${deviceId}/command`);
+              }}
+            >
+              <SendRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+              {t('deviceCommand')}
+            </MenuItem>
+          )}
+          {!deviceReadonly && (
+            <MenuItem
+              onClick={() => {
+                if (Date.now() - menuOpenedAtRef.current < 320) return;
+                setAnchorEl(null);
+                navigate(`/settings/device/${deviceId}`);
+              }}
+            >
+              <EditRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+              {t('sharedEdit')}
+            </MenuItem>
+          )}
+          {!deviceReadonly && (
+            <MenuItem
+              onClick={() => {
+                if (Date.now() - menuOpenedAtRef.current < 320) return;
+                setAnchorEl(null);
+                navigate(`/geofences?deviceId=${deviceId}`);
+              }}
+            >
+              <ShieldRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+              Saved Zones
+            </MenuItem>
+          )}
+          <MenuItem
+            onClick={() => {
+              if (Date.now() - menuOpenedAtRef.current < 320) return;
+              setAnchorEl(null);
+              navigate('/settings/preferences');
+            }}
+          >
+            <TuneRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            Popup metrics
+          </MenuItem>
+          <MenuItem
+            component="a"
+            target="_blank"
+            href={`https://www.google.com/maps/search/?api=1&query=${position.latitude}%2C${position.longitude}`}
+          >
+            <MapRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            {t('linkGoogleMaps')}
+          </MenuItem>
+          <MenuItem
+            component="a"
+            target="_blank"
+            href={`http://maps.apple.com/?ll=${position.latitude},${position.longitude}`}
+          >
+            <NearMeRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            {t('linkAppleMaps')}
+          </MenuItem>
+          <MenuItem
+            component="a"
+            target="_blank"
+            href={`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${position.latitude}%2C${position.longitude}&heading=${position.course}`}
+          >
+            <StreetviewRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            {t('linkStreetView')}
+          </MenuItem>
+          {navigationAppTitle && navigationAppLink && (
+            <MenuItem
+              component="a"
+              target="_blank"
+              href={navigationAppLink
+                .replace('{latitude}', position.latitude)
+                .replace('{longitude}', position.longitude)}
+            >
+              <NearMeRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+              {navigationAppTitle}
+            </MenuItem>
+          )}
+          {!shareDisabled && !user.temporary && (
+            <MenuItem
+              onClick={() => {
+                if (Date.now() - menuOpenedAtRef.current < 320) return;
+                setAnchorEl(null);
+                navigate(`/settings/device/${deviceId}/share`);
+              }}
+            >
+              <ShareRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+              {t('sharedShare')}
+            </MenuItem>
+          )}
+        </Menu>
+      )}
+
+      {/* 1-Tap Safety Confirmation Modal for Fuel Cut / Restore */}
+      <Dialog
+        open={confirmFuelModal}
+        onClose={() => !sendingFuel && setConfirmFuelModal(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 700 }}>
+          {isFuelCut ? 'Restore Fuel?' : 'Cut Fuel?'}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {isFuelCut
+              ? `Immediately restores fuel supply to ${device?.name}.`
+              : `Cuts fuel to ${device?.name} once speed drops below 20 km/h.`}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button
+            variant="outlined"
+            disabled={sendingFuel}
+            onClick={() => setConfirmFuelModal(false)}
+            sx={{
+              boxShadow: tok.shadow.button,
+              '&:active:not(:disabled)': { transform: tok.press.button },
+            }}
+          >
+            {t('sharedCancel')}
+          </Button>
+          <Button
+            variant="contained"
+            color={isFuelCut ? 'secondary' : 'error'}
+            disabled={sendingFuel}
+            onClick={handleFuelToggle}
+            // Restore is semantic emerald; only the primary CTA owns cyan (Law 6).
+            // The theme's `contained` override paints every non-error button
+            // with the accent fill, so the emerald tone is set here.
+            sx={
+              isFuelCut
+                ? {
+                    backgroundColor: tok.emerald.solid,
+                    color: tok.emerald.onSolid,
+                    boxShadow: tok.shadow.button,
+                    '@media (hover: hover) and (pointer: fine)': {
+                      '&:hover:not(:disabled)': {
+                        backgroundColor: tok.emerald.fill,
+                        filter: 'none',
+                      },
+                    },
+                    '&:active:not(:disabled)': {
+                      backgroundColor: tok.emerald.fill,
+                      filter: 'none',
+                      transform: tok.press.button,
+                    },
+                  }
+                : {
+                    '&:active:not(:disabled)': { transform: tok.press.button },
+                  }
+            }
+          >
+            {sendingFuel ? 'Sending...' : isFuelCut ? 'Restore Fuel' : 'Cut Fuel'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  );
+};
+
+export default StatusCard;

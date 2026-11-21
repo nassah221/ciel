@@ -12,7 +12,7 @@ Self-hosted, 100% reproducible **Traccar 6 + Sinotrack ST-906L (`*HQ` / `h02`)**
 | Path | Description |
 |---|---|
 | `src/` & `public/` | Custom `traccar-web` React 19 + MUI + MapLibre frontend source |
-| `src/common/components/SinotrackStatusCard.jsx` | Pure-`translateY` draggable bottom sheet, configurable `positionItems` 2-col grid, `Daily Distance`, `Parked/Driving` duration pill + expandable timeline, 1-tap `Cut Fuel / Restore` modal |
+| `src/common/components/StatusCard.jsx` | Pure-`translateY` draggable bottom sheet, configurable `positionItems` 2-col grid, `Daily Distance`, `Parked/Driving` duration pill + expandable timeline, 1-tap `Cut Fuel / Restore` modal |
 | `src/main/MainPage.jsx` & `MainToolbar.jsx` | Auto-select primary vehicle on load, unified floating search pill with status-ringed vehicle avatar, floating Center-on-Car button |
 | `src/main/DeviceRow.jsx` | Vehicle list rows with tonal squircle avatars, live voltage badge, and compact age |
 | `src/map/MapPositionMarkers.jsx` | True 4-state dynamic map pins (Grey = Offline, Red = Fuel Cut, Green = Driving/ACC On, Blue = Parked) |
@@ -80,6 +80,6 @@ Within ~30 seconds, all trackers will connect to `<NEW_VPS_IP>:5013` and resume 
 
 ```bash
 /root/traccar/toggle-web.sh stock    # Switch to 100% stock upstream Traccar UI
-/root/traccar/toggle-web.sh custom   # Switch to custom Sinotrack-modernized UI
+/root/traccar/toggle-web.sh custom   # Switch to custom Fleet UI
 /root/traccar/toggle-web.sh status   # Check active UI mode
 ```

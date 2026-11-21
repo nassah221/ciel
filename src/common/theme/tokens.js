@@ -1,5 +1,5 @@
 /**
- * Sinotrack Material 3 Expressive × Tactile Design — semantic token layer.
+ * Fleet Tracker Material 3 Expressive × Tactile Design — semantic token layer.
  *
  * This is the ONLY place raw colour and shadow values live. Components read
  * from `theme.tokens` (never `theme.palette.*`, never a literal hex).
@@ -165,9 +165,9 @@ export const buildTokens = (darkMode) => {
     : '0 0 0 1px color-mix(in srgb, currentColor 16%, transparent), 0 1px 2px 0 color-mix(in srgb, currentColor 14%, transparent)';
 
   const shadowUpwardSheet = darkMode
-    ? '0 -0.5px 0 0 #283548, 0 -4px 10px -4px rgba(0, 0, 0, 0.52)'
-    : `0 -1px 0 0 rgba(${shadowInk}, 0.08), 0 -4px 10px -4px rgba(${shadowInk}, 0.12)`;
-  const shadowUpwardSheetSelected = `inset 0 0 0 1.5px ${accent.border}, ${shadowUpwardSheet}`;
+    ? '0 0 0 0.5px #283548, 0 -4px 10px -4px rgba(0, 0, 0, 0.52)'
+    : `0 0 0 1px rgba(${shadowInk}, 0.08), 0 -4px 10px -4px rgba(${shadowInk}, 0.12)`;
+  const shadowUpwardSheetSelected = `0 0 0 1.5px ${accent.border}, ${shadowUpwardSheet}`;
 
   return {
     accent,

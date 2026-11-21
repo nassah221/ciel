@@ -285,10 +285,8 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                       fontWeight: active ? 800 : 600,
                       textAlign: 'center',
                       whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                      '@media (hover: hover)': {
+                      transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                      '@media (hover: hover) and (pointer: fine)': {
                         '&:hover': {
                           backgroundColor: active ? tok.accent.softHover : tok.control.fillHover,
                           color: active ? tok.accent.text : tok.text.primary,
@@ -306,7 +304,18 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                       '&:active': { transform: tok.press.button },
                     }}
                   >
-                    {tab.shortLabel}
+                    <Box
+                      component="span"
+                      sx={{
+                        display: 'block',
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {tab.shortLabel}
+                    </Box>
                   </Box>
                 );
               })}

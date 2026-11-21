@@ -21,6 +21,7 @@ import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
 import CachedRoundedIcon from '@mui/icons-material/CachedRounded';
 import DisplaySettingsRoundedIcon from '@mui/icons-material/DisplaySettingsRounded';
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import MapRoundedIcon from '@mui/icons-material/MapRounded';
 import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
 import CodeRoundedIcon from '@mui/icons-material/CodeRounded';
@@ -147,8 +148,10 @@ const Pill = ({ selected, onClick, children, sx }) => {
         color: selected ? tokens.accent.text : tokens.text.secondary,
         boxShadow: selected ? tokens.shadow.badge : tokens.shadow.button,
         transition: `background-color ${tokens.motion.duration.fast}ms ${tokens.motion.easing}, color ${tokens.motion.duration.fast}ms ${tokens.motion.easing}, box-shadow ${tokens.motion.duration.fast}ms ${tokens.motion.easing}, transform ${tokens.motion.duration.fast}ms ${tokens.motion.easing}`,
-        '@media (hover: hover)': {
-          backgroundColor: selected ? tokens.accent.softHover : tokens.control.fillHover,
+        '@media (hover: hover) and (pointer: fine)': {
+          '&:hover': {
+            backgroundColor: selected ? tokens.accent.softHover : tokens.control.fillHover,
+          },
         },
         '&:active': { transform: tokens.press.button },
         ...sx,
@@ -235,11 +238,18 @@ const PreferencesPage = () => {
   const socket = useSelector((state) => state.session.socket);
 
   const [token, setToken] = useState(null);
+  const [copiedToken, setCopiedToken] = useState(false);
   const [tokenExpiration, setTokenExpiration] = useState(() =>
     dayjs().add(1, 'week').locale('en').format('YYYY-MM-DD'),
   );
 
   const mapStyles = useMapStyles();
+
+  useEffect(() => {
+    if (!copiedToken) return undefined;
+    const timer = setTimeout(() => setCopiedToken(false), 1200);
+    return () => clearTimeout(timer);
+  }, [copiedToken]);
 
   useEffect(() => {
     if (!saved) return undefined;
@@ -364,7 +374,7 @@ const PreferencesPage = () => {
                 border: 'none',
                 boxShadow: tok.shadow.button,
                 transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                '@media (hover: hover)': {
+                '@media (hover: hover) and (pointer: fine)': {
                   '&:hover': { backgroundColor: tok.control.fillHover },
                 },
                 '&:active': { transform: tok.press.button },
@@ -501,10 +511,12 @@ const PreferencesPage = () => {
                           backgroundColor: selected ? tok.accent.soft : tok.control.fill,
                           boxShadow: selected ? tok.shadow.cardSelected : tok.shadow.button,
                           transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                          '@media (hover: hover)': {
-                            backgroundColor: selected
-                              ? tok.accent.softHover
-                              : tok.control.fillHover,
+                          '@media (hover: hover) and (pointer: fine)': {
+                            '&:hover': {
+                              backgroundColor: selected
+                                ? tok.accent.softHover
+                                : tok.control.fillHover,
+                            },
                           },
                           '&:active': { transform: tok.press.button },
                         }}
@@ -649,13 +661,25 @@ const PreferencesPage = () => {
                       <IconButton
                         size="small"
                         edge="end"
-                        aria-label="Copy API token"
-                        title="Copy API token"
-                        sx={{ width: MIN_TAP_SIZE, height: MIN_TAP_SIZE }}
-                        onClick={() => navigator.clipboard.writeText(token)}
+                        aria-label={copiedToken ? 'API token copied' : 'Copy API token'}
+                        title={copiedToken ? 'Copied' : 'Copy API token'}
+                        sx={{
+                          width: MIN_TAP_SIZE,
+                          height: MIN_TAP_SIZE,
+                          color: copiedToken ? tok.emerald.text : undefined,
+                          transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                        }}
+                        onClick={() => {
+                          setCopiedToken(true);
+                          navigator.clipboard?.writeText(token).catch(() => {});
+                        }}
                         disabled={!token}
                       >
-                        <ContentCopyRoundedIcon fontSize="small" />
+                        {copiedToken ? (
+                          <CheckRoundedIcon fontSize="small" />
+                        ) : (
+                          <ContentCopyRoundedIcon fontSize="small" />
+                        )}
                       </IconButton>
                     </div>
                   </InputAdornment>

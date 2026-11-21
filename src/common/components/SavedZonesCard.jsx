@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { Box, Typography, useTheme } from '@mui/material';
@@ -42,10 +42,11 @@ const SavedZonesCard = () => {
   const selectedId = useSelector((state) => state.devices.selectedId);
 
   const defaultDeviceId = selectedId ?? Object.keys(devices)[0] ?? null;
+  const [busyWatchId, setBusyWatchId] = useState(null);
   const rule = `${tok.lineWidth} solid ${tok.hairline}`;
   const fast = tok.motion.duration.fast;
   const ease = tok.motion.easing;
-  const pressTransition = `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, color ${fast}ms ${ease}, opacity ${fast}ms ${ease}`;
+  const pressTransition = `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, color ${fast}ms ${ease}, opacity ${fast}ms ${ease}, filter ${fast}ms ${ease}`;
 
   const { parkWatches, savedZones } = useMemo(() => {
     const all = Object.values(geofences || {});
@@ -66,6 +67,8 @@ const SavedZonesCard = () => {
       .map((device) => device.name);
 
   const handleDisarm = async (watch) => {
+    if (busyWatchId != null) return;
+    setBusyWatchId(watch.id);
     try {
       await disarmParkWatch({ geofenceId: watch.id, dispatch });
       dispatch(messagesActions.push({ message: 'Park Watch disarmed', severity: 'success' }));
@@ -76,6 +79,8 @@ const SavedZonesCard = () => {
           severity: 'error',
         }),
       );
+    } finally {
+      setBusyWatchId(null);
     }
   };
 
@@ -96,9 +101,10 @@ const SavedZonesCard = () => {
     fontSize: '0.72rem',
     fontWeight: 700,
     transition: pressTransition,
-    '&:active': { transform: tok.press.button },
-    '@media (hover: hover)': {
-      '&:hover': { backgroundColor: tok.control.fillHover },
+    '&:active:not(:disabled)': { transform: tok.press.button },
+    '&:disabled': { opacity: 0.55, cursor: 'default' },
+    '@media (hover: hover) and (pointer: fine)': {
+      '&:hover:not(:disabled)': { backgroundColor: tok.control.fillHover },
     },
     ...HIT_44,
   };
@@ -151,6 +157,9 @@ const SavedZonesCard = () => {
               fontSize: '0.75rem',
               fontWeight: 800,
               transition: pressTransition,
+              '@media (hover: hover) and (pointer: fine)': {
+                '&:hover': { filter: 'brightness(1.06)' },
+              },
               '&:active': { transform: tok.press.button },
               ...HIT_44,
             }}
@@ -242,10 +251,11 @@ const SavedZonesCard = () => {
                 <Box
                   component="button"
                   type="button"
+                  disabled={busyWatchId === watch.id}
                   onClick={() => handleDisarm(watch)}
                   sx={pillSx}
                 >
-                  Disarm
+                  {busyWatchId === watch.id ? 'Disarming…' : 'Disarm'}
                 </Box>
               )}
             </Box>
