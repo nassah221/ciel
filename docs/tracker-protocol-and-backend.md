@@ -1,6 +1,6 @@
 # ST-906L Hardware Protocol, Notifications & Tenant Isolation
 
-## 1. Live `RCONF` Hydration & Hardware Command Center (`src/common/components/SinotrackCommandPanel.jsx`)
+## 1. Live `RCONF` Hydration & Hardware Command Center (`src/common/components/TrackerCommandPanel.jsx`)
 
 - **Settings Navigation Order (`PageLayout.jsx`, `SettingsMenu.jsx`):**
   - Top Settings Submenu Pill Bar & Settings Drawer order: `Preferences` → **`Tracker Control`** (`/settings/tracker-control`) → **`Notifications`** (`/settings/notifications`) → `Vehicles` → `Account`.
@@ -86,7 +86,7 @@
   - **Positions (`DELETE /api/positions` + H2 SQL):** Prunes positions older than 60 days while enforcing the **`tc_devices.positionId` safety guard**:
     - Over REST: clamps `to = min(cutoff, lastPosition.fixTime - 1s)` per device so a parked/offline vehicle (> 60 days without a new GPS fix) never has its `tc_devices.positionId` row deleted and never vanishes from `GET /api/positions` on the live map.
     - Over H2 SQL (`DELETE FROM TC_POSITIONS WHERE FIXTIME < cutoff AND ID NOT IN (SELECT POSITIONID FROM TC_DEVICES WHERE POSITIONID IS NOT NULL)`): guards `POSITIONID` directly at the database level.
-  - **Events (`TC_EVENTS`):** Traccar 6.16 has no `DELETE /api/events` REST endpoint. With `<entry key="database.url">jdbc:h2:./data/database;AUTO_SERVER=TRUE</entry>` in `conf/traccar.xml`, the script invokes H2's `org.h2.tools.Shell` inside the running `traccar` container to delete `TC_EVENTS` older than 60 days while preserving `SELECT MAX(ID) FROM TC_EVENTS WHERE TYPE = 'commandResult' GROUP BY DEVICEID` so live `RCONF` hydration in `SinotrackCommandPanel` never loses a vehicle's last hardware config snapshot. (`TC_ACTIONS` audit rows are left untouched; note that H2 reuses freed pages in-place within `database.mv.db` rather than shrinking the file on disk after `DELETE`.)
+  - **Events (`TC_EVENTS`):** Traccar 6.16 has no `DELETE /api/events` REST endpoint. With `<entry key="database.url">jdbc:h2:./data/database;AUTO_SERVER=TRUE</entry>` in `conf/traccar.xml`, the script invokes H2's `org.h2.tools.Shell` inside the running `traccar` container to delete `TC_EVENTS` older than 60 days while preserving `SELECT MAX(ID) FROM TC_EVENTS WHERE TYPE = 'commandResult' GROUP BY DEVICEID` so live `RCONF` hydration in `TrackerCommandPanel` never loses a vehicle's last hardware config snapshot. (`TC_ACTIONS` audit rows are left untouched; note that H2 reuses freed pages in-place within `database.mv.db` rather than shrinking the file on disk after `DELETE`.)
 - **Self-test & Dry-run:**
   ```sh
   python3 deploy/scripts/traccar-history-retention.py --self-test

@@ -8,7 +8,7 @@
     <entry key="database.user">sa</entry>
     <entry key="database.password" />
 
-    <!-- Sinotrack ST-906L (*HQ,V8) requires h02.ack=true so buffered (FBFFFBFF) frames receive R12 ACKs -->
+    <!-- ST-906L (*HQ,V8) requires h02.ack=true so buffered (FBFFFBFF) frames receive R12 ACKs -->
     <entry key="h02.ack">true</entry>
 
     <!-- Prevent Android WebView / browsers from caching index.html across UI bundle deploys -->

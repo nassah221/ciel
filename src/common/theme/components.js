@@ -38,7 +38,8 @@ export default {
     },
     styleOverrides: {
       root: ({ theme }) => ({
-        '&:active:not(:disabled)': {
+        transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, border-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, box-shadow ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, filter ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+        '&:active:not(:disabled):not(.Mui-disabled)': {
           transform: theme.tokens.press.icon,
         },
         '&.Mui-disabled': {
@@ -73,19 +74,20 @@ export default {
         gap: 10,
         fontSize: '0.82rem',
         fontWeight: 600,
-        '@media (hover: hover)': {
+        transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+        '@media (hover: hover) and (pointer: fine)': {
           '&:hover': {
             backgroundColor: theme.tokens.surface.hover,
           },
         },
-        '&:active': {
+        '&:active:not(:disabled):not(.Mui-disabled)': {
           transform: theme.tokens.press.card,
         },
         '&.Mui-selected': {
           backgroundColor: theme.tokens.accent.soft,
           color: theme.tokens.accent.text,
           fontWeight: 700,
-          '@media (hover: hover)': {
+          '@media (hover: hover) and (pointer: fine)': {
             '&:hover': {
               backgroundColor: theme.tokens.accent.softHover,
             },
@@ -137,7 +139,7 @@ export default {
           borderWidth: '1px',
           transition: `border-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
         },
-        '@media (hover: hover)': {
+        '@media (hover: hover) and (pointer: fine)': {
           '&:hover:not(.Mui-disabled):not(.Mui-focused) .MuiOutlinedInput-notchedOutline': {
             borderColor: theme.tokens.hairlineStrong,
           },
@@ -194,7 +196,8 @@ export default {
         textTransform: 'none',
         fontWeight: 600,
         letterSpacing: '-0.01em',
-        '&:active:not(:disabled)': {
+        transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, border-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, box-shadow ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, filter ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+        '&:active:not(:disabled):not(.Mui-disabled)': {
           transform: theme.tokens.press.button,
         },
         '&.Mui-disabled': {
@@ -213,7 +216,7 @@ export default {
           color: isError ? theme.tokens.crimson.text : theme.tokens.text.primary,
           border: 'none',
           boxShadow: theme.tokens.shadow.button,
-          '@media (hover: hover)': {
+          '@media (hover: hover) and (pointer: fine)': {
             '&:hover': {
               border: 'none',
               backgroundColor: isError ? theme.tokens.crimson.soft : theme.tokens.control.fillHover,
@@ -232,14 +235,14 @@ export default {
           backgroundColor: tone.solid,
           color: tone.onSolid,
           boxShadow: isError ? theme.tokens.shadow.button : theme.tokens.shadow.primary,
-          '@media (hover: hover)': {
-            '&:hover': {
+          '@media (hover: hover) and (pointer: fine)': {
+            '&:hover:not(:disabled):not(.Mui-disabled)': {
               backgroundColor: tone.solid,
               boxShadow: isError ? theme.tokens.shadow.button : theme.tokens.shadow.primary,
               filter: 'brightness(1.06)',
             },
           },
-          '&:active': {
+          '&:active:not(:disabled):not(.Mui-disabled)': {
             backgroundColor: tone.solid,
             boxShadow: isError ? theme.tokens.shadow.button : theme.tokens.shadow.primary,
             filter: 'brightness(0.95)',
@@ -354,6 +357,9 @@ export default {
     },
   },
   MuiDialog: {
+    defaultProps: {
+      transitionDuration: { enter: 240, exit: 140 },
+    },
     styleOverrides: {
       paper: ({ theme }) => ({
         // Law 1 — dialog tier 16px; shadow.modal draws the 1px/0.5px ring + tight drop (no double border).
@@ -361,11 +367,22 @@ export default {
         backgroundColor: theme.tokens.surface.raised,
         border: 'none',
         boxShadow: theme.tokens.shadow.modal,
+        transform: 'scale(1)',
         transition: heroSpring(theme, 'transform'),
+        '@starting-style': {
+          transform: 'scale(0.95)',
+        },
+        '.MuiDialog-container[style*="opacity: 0"] &': {
+          transform: 'scale(0.95)',
+          transition: `transform 140ms ${theme.tokens.motion.easing}`,
+        },
       }),
     },
   },
   MuiMenu: {
+    defaultProps: {
+      transitionDuration: { enter: 150, exit: 120 },
+    },
     styleOverrides: {
       paper: ({ theme }) => ({
         borderRadius: 16,
@@ -373,6 +390,10 @@ export default {
         border: 'none',
         boxShadow: theme.tokens.shadow.menu,
         transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+        '@starting-style': {
+          opacity: 0,
+          transform: 'scale(0.95)',
+        },
       }),
       list: {
         padding: '6px',
@@ -440,13 +461,31 @@ export default {
     },
     styleOverrides: {
       root: ({ theme }) => ({
+        position: 'relative',
         fontWeight: 600,
-        '&.Mui-selected .MuiSvgIcon-root': {
-          backgroundColor: theme.tokens.accent.soft,
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          top: 6,
+          left: '50%',
+          width: 54,
+          height: 28,
           borderRadius: 999,
-          padding: '3px 16px',
+          backgroundColor: theme.tokens.accent.soft,
+          transform: 'translateX(-50%) scaleX(0.55)',
+          opacity: 0,
+          pointerEvents: 'none',
+          transition: `transform ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+        },
+        '& .MuiSvgIcon-root': {
+          position: 'relative',
+          zIndex: 1,
+          padding: '3px 0',
           boxSizing: 'content-box',
-          transition: `background-color ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}, padding ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}`,
+        },
+        '&.Mui-selected::before': {
+          transform: 'translateX(-50%) scaleX(1)',
+          opacity: 1,
         },
       }),
     },

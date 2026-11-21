@@ -47,21 +47,40 @@ const avatarSpringBack = (tok) =>
     ? `transform ${tok.motion.spring.expressiveFastDuration}ms ${tok.motion.spring.expressiveFast}`
     : `transform ${tok.motion.duration.modal}ms ${tok.motion.easing}`;
 
-// Tonal state chips: tinted fill + tinted rim from `currentColor`, no CSS border.
-const statusPillSx = (tok, tone) => ({
+// Interactive filter pills: raised tactile pill at rest, tonal semantic fill when active.
+const statusPillSx = (tok, tone, active) => ({
+  position: 'relative',
   display: 'inline-flex',
   alignItems: 'center',
   gap: 0.75,
   height: 34,
   px: '16px',
   borderRadius: '999px',
+  cursor: 'pointer',
+  flexShrink: 0,
   border: 'none',
-  backgroundColor: tone.soft,
-  boxShadow: tok.shadow.badge,
-  color: tone.text,
+  backgroundColor: active ? tone.soft : tok.control.fill,
+  boxShadow: active ? tok.shadow.badge : tok.shadow.button,
+  color: active ? tone.text : tok.text.secondary,
   fontSize: '0.72rem',
-  fontWeight: 600,
+  fontWeight: active ? 700 : 600,
   fontVariantNumeric: 'tabular-nums',
+  transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    transform: 'translate(-50%, -50%)',
+    width: 'max(100%, 44px)',
+    height: 'max(100%, 44px)',
+  },
+  '@media (hover: hover) and (pointer: fine)': {
+    '&:hover': {
+      backgroundColor: active ? tone.softHover : tok.control.fillHover,
+    },
+  },
+  '&:active': { transform: tok.press.button },
 });
 
 const useStyles = makeStyles()((theme, { devicesOpen }) => {
@@ -93,8 +112,13 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       height: 36,
       color: tok.text.primary,
       flexShrink: 0,
-      transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-      '&:active': { transform: tok.press.icon },
+      transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+      '@media (hover: hover) and (pointer: fine)': {
+        '&:hover': {
+          backgroundColor: tok.surface.hoverSoft,
+        },
+      },
+      '&:active:not(:disabled):not(.Mui-disabled)': { transform: tok.press.icon },
       // 44px touch target without enlarging the visual chip
       '&::after': {
         content: '""',
@@ -162,6 +186,8 @@ const MainToolbar = ({
   setFilterSort,
   filterMap,
   setFilterMap,
+  motionFilter,
+  setMotionFilter,
 }) => {
   const { classes } = useStyles({ devicesOpen });
   const theme = useTheme();
@@ -181,11 +207,34 @@ const MainToolbar = ({
 
   const toolbarRef = useRef();
   const searchInputRef = useRef(null);
+  const devicesPaperRef = useRef(null);
   const avatarInnerRef = useRef(null);
-  const avatarSwipeRef = useRef({ active: false, swiping: false, startY: 0, lastY: 0 });
+  const avatarSwipeRef = useRef({
+    active: false,
+    swiping: false,
+    touchId: null,
+    startY: 0,
+    lastY: 0,
+    startTime: 0,
+  });
+  const avatarTimersRef = useRef([]);
+  const avatarMouseCleanupRef = useRef(null);
   const avatarSuppressClickUntilRef = useRef(0);
   const [filterAnchorEl, setFilterAnchorEl] = useState(null);
   const [devicesAnchorEl, setDevicesAnchorEl] = useState(null);
+
+  const clearAvatarTimers = () => {
+    avatarTimersRef.current.forEach((id) => clearTimeout(id));
+    avatarTimersRef.current = [];
+  };
+
+  useEffect(
+    () => () => {
+      clearAvatarTimers();
+      avatarMouseCleanupRef.current?.();
+    },
+    [],
+  );
 
   const deviceList = Object.values(devices);
   const selectedDevice = (selectedDeviceId && devices[selectedDeviceId]) || deviceList[0] || null;
@@ -215,17 +264,24 @@ const MainToolbar = ({
       map.easeTo({
         center: toMapCoordinates(selectedPos.longitude, selectedPos.latitude),
         zoom: followZoom(map.getZoom()),
+        offset: [0, window.innerWidth < 900 ? -140 : 0],
         duration: 650,
       });
     }
   };
 
-  const beginAvatarSwipe = (clientY) => {
+  const beginAvatarSwipe = (clientY, touchId = null) => {
+    clearAvatarTimers();
+    if (avatarInnerRef.current) {
+      avatarInnerRef.current.style.willChange = 'transform, opacity';
+    }
     avatarSwipeRef.current = {
       active: true,
       swiping: false,
+      touchId,
       startY: clientY,
       lastY: clientY,
+      startTime: performance.now(),
     };
   };
 
@@ -250,25 +306,36 @@ const MainToolbar = ({
     const st = avatarSwipeRef.current;
     if (!st.active) return;
     st.active = false;
+    st.touchId = null;
     const wasSwiping = st.swiping;
     st.swiping = false;
 
     const dy = (clientY ?? st.lastY) - st.startY;
+    const dt = Math.max(1, performance.now() - st.startTime);
+    const vy = dy / dt;
     const el = avatarInnerRef.current;
-    if (!wasSwiping || !el) return;
+    if (!wasSwiping || !el) {
+      if (el) el.style.willChange = 'auto';
+      return;
+    }
 
     avatarSuppressClickUntilRef.current = performance.now() + 260;
 
-    // Single device or short pull -> elastic spring-back in direction of gesture
-    if (deviceList.length <= 1 || Math.abs(dy) < 11) {
+    // Single device or short/slow pull -> elastic spring-back in direction of gesture
+    if (deviceList.length <= 1 || (Math.abs(dy) < 11 && Math.abs(vy) <= 0.11)) {
       const peak = Math.sign(dy || 1) * Math.max(8, Math.min(12, Math.abs(dy) * 0.55));
       el.style.transition = `transform ${tok.motion.duration.exit}ms ${tok.motion.easing}`;
       el.style.transform = `translateY(${peak.toFixed(1)}px) scale(0.94)`;
-      setTimeout(() => {
+      const t1 = setTimeout(() => {
         if (!avatarInnerRef.current) return;
         avatarInnerRef.current.style.transition = avatarSpringBack(tok);
         avatarInnerRef.current.style.transform = 'translateY(0px) scale(1)';
+        const t2 = setTimeout(() => {
+          if (avatarInnerRef.current) avatarInnerRef.current.style.willChange = 'auto';
+        }, tok.motion.spring.expressiveFastDuration);
+        avatarTimersRef.current.push(t2);
       }, 70);
+      avatarTimersRef.current.push(t1);
       return;
     }
 
@@ -287,7 +354,7 @@ const MainToolbar = ({
     el.style.transform = `translateY(${exitY}px) scale(0.82)`;
     el.style.opacity = '0';
 
-    setTimeout(() => {
+    const t1 = setTimeout(() => {
       if (nextDevice) {
         dispatch(devicesActions.selectId(nextDevice.id));
         window.dispatchEvent(
@@ -297,7 +364,8 @@ const MainToolbar = ({
         if (nextPos && map) {
           map.easeTo({
             center: toMapCoordinates(nextPos.longitude, nextPos.latitude),
-            zoom: Math.max(map.getZoom(), 16),
+            zoom: followZoom(map.getZoom()),
+            offset: [0, window.innerWidth < 900 ? -140 : 0],
             duration: 550,
           });
         }
@@ -310,19 +378,30 @@ const MainToolbar = ({
       avatarInnerRef.current.style.transition = `transform ${tok.motion.duration.swap}ms ${tok.motion.easing}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`;
       avatarInnerRef.current.style.transform = 'translateY(0px) scale(1)';
       avatarInnerRef.current.style.opacity = '1';
+      const t2 = setTimeout(() => {
+        if (avatarInnerRef.current) avatarInnerRef.current.style.willChange = 'auto';
+      }, tok.motion.duration.swap);
+      avatarTimersRef.current.push(t2);
     }, 85);
+    avatarTimersRef.current.push(t1);
   };
 
   const handleAvatarMouseDown = (e) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    avatarMouseCleanupRef.current?.();
     beginAvatarSwipe(e.clientY);
     const onMove = (ev) => updateAvatarSwipe(ev.clientY);
     const onUp = (ev) => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      cleanup();
       finishAvatarSwipe(ev.clientY);
     };
+    const cleanup = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      avatarMouseCleanupRef.current = null;
+    };
+    avatarMouseCleanupRef.current = cleanup;
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
   };
@@ -385,14 +464,18 @@ const MainToolbar = ({
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
           onFocus={() => setDevicesAnchorEl(toolbarRef.current)}
-          onBlur={() => setDevicesAnchorEl(null)}
+          onBlur={(e) => {
+            if (!devicesPaperRef.current?.contains(e.relatedTarget)) {
+              setDevicesAnchorEl(null);
+            }
+          }}
         />
 
         <IconButton
           size="small"
           className={classes.pillIconBtn}
           aria-label="Filter vehicles"
-          onClick={() => setFilterAnchorEl(toolbarRef.current)}
+          onClick={(e) => setFilterAnchorEl(e.currentTarget)}
         >
           <Badge
             color="info"
@@ -429,16 +512,34 @@ const MainToolbar = ({
               onClick={handleSelectedCarAvatarClick}
               onTouchStart={(e) => {
                 e.stopPropagation();
-                if (e.touches?.length === 1) beginAvatarSwipe(e.touches[0].clientY);
+                if (avatarSwipeRef.current.active || e.touches?.length !== 1) return;
+                beginAvatarSwipe(e.touches[0].clientY, e.touches[0].identifier);
               }}
               onTouchMove={(e) => {
-                if (e.touches?.length === 1) updateAvatarSwipe(e.touches[0].clientY);
+                const st = avatarSwipeRef.current;
+                if (!st.active) return;
+                const touch = Array.from(e.touches || []).find(
+                  (item) => item.identifier === st.touchId,
+                );
+                if (touch) updateAvatarSwipe(touch.clientY);
               }}
               onTouchEnd={(e) => {
-                finishAvatarSwipe(e.changedTouches?.[0]?.clientY);
+                const st = avatarSwipeRef.current;
+                if (!st.active) return;
+                const touch = Array.from(e.changedTouches || []).find(
+                  (item) => item.identifier === st.touchId,
+                );
+                if (touch) finishAvatarSwipe(touch.clientY);
               }}
               onTouchCancel={(e) => {
-                finishAvatarSwipe(e.changedTouches?.[0]?.clientY);
+                const st = avatarSwipeRef.current;
+                if (!st.active) return;
+                const touch = Array.from(e.changedTouches || []).find(
+                  (item) => item.identifier === st.touchId,
+                );
+                if (touch || (e.touches?.length ?? 0) === 0) {
+                  finishAvatarSwipe(touch?.clientY);
+                }
               }}
               onMouseDown={handleAvatarMouseDown}
               sx={{
@@ -456,7 +557,6 @@ const MainToolbar = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  willChange: 'transform, opacity',
                 }}
               >
                 <Avatar
@@ -491,8 +591,11 @@ const MainToolbar = ({
         marginThreshold={0}
         slotProps={{
           paper: {
+            ref: devicesPaperRef,
             className: classes.dropdownPaper,
             style: { width: toolbarRef.current?.clientWidth },
+            onMouseDown: (e) => e.preventDefault(),
+            onClick: () => setDevicesAnchorEl(null),
           },
         }}
         elevation={0}
@@ -503,7 +606,14 @@ const MainToolbar = ({
           <DeviceRow key={filteredDevices[index].id} devices={filteredDevices} index={index} />
         ))}
         {filteredDevices.length > 3 && (
-          <ListItemButton alignItems="center" onClick={() => setDevicesOpen(true)}>
+          <ListItemButton
+            alignItems="center"
+            onClick={() => setDevicesOpen(true)}
+            sx={{
+              transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+              '&:active': { transform: tok.press.card },
+            }}
+          >
             <ListItemText primary={t('notificationAlways')} style={{ textAlign: 'center' }} />
           </ListItemButton>
         )}
@@ -515,7 +625,11 @@ const MainToolbar = ({
         onClose={() => setFilterAnchorEl(null)}
         anchorOrigin={{
           vertical: 'bottom',
-          horizontal: 'left',
+          horizontal: 'right',
+        }}
+        transformOrigin={{
+          vertical: 'top',
+          horizontal: 'right',
         }}
         slotProps={{
           paper: {
@@ -529,7 +643,10 @@ const MainToolbar = ({
             <Select
               label={t('deviceStatus')}
               value={filter.statuses}
-              onChange={(e) => setFilter({ ...filter, statuses: e.target.value })}
+              onChange={(e) => {
+                setMotionFilter?.(null);
+                setFilter({ ...filter, statuses: e.target.value });
+              }}
               multiple
             >
               <MenuItem value="online">{`${t('deviceStatusOnline')} (${deviceStatusCount('online')})`}</MenuItem>
@@ -597,63 +714,110 @@ const MainToolbar = ({
             display: 'flex',
             alignItems: 'center',
             gap: 0.75,
-            px: 0,
+            px: '2px',
+            mx: '-2px',
             pt: 1,
-            pb: 0.25,
+            pb: '6px',
+            mb: '-4px',
             overflowX: 'auto',
           }}
         >
           <Box
             role="button"
             tabIndex={0}
-            aria-pressed={filter.statuses.length === 0}
-            onClick={() => setFilter({ ...filter, statuses: [] })}
+            aria-pressed={filter.statuses.length === 0 && !motionFilter}
+            onClick={() => {
+              setFilter({ ...filter, statuses: [] });
+              setMotionFilter?.(null);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 setFilter({ ...filter, statuses: [] });
+                setMotionFilter?.(null);
               }
             }}
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 0.75,
-              height: 34,
-              px: '16px',
-              borderRadius: '999px',
-              cursor: 'pointer',
-              border: 'none',
-              backgroundColor: filter.statuses.length === 0 ? tok.accent.soft : tok.control.fill,
-              boxShadow: filter.statuses.length === 0 ? tok.shadow.badge : tok.shadow.button,
-              color: filter.statuses.length === 0 ? tok.accent.text : tok.text.secondary,
-              fontSize: '0.72rem',
-              fontWeight: filter.statuses.length === 0 ? 700 : 600,
-              fontVariantNumeric: 'tabular-nums',
-              transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-              '@media (hover: hover)': {
-                '&:hover': {
-                  backgroundColor:
-                    filter.statuses.length === 0 ? tok.accent.softHover : tok.control.fillHover,
-                },
-              },
-              '&:active': { transform: tok.press.button },
-            }}
+            sx={statusPillSx(tok, tok.accent, filter.statuses.length === 0 && !motionFilter)}
           >
             All · {deviceList.length}
           </Box>
 
-          <Box sx={statusPillSx(tok, tok.emerald)}>
+          <Box
+            role="button"
+            tabIndex={0}
+            aria-pressed={motionFilter === 'driving'}
+            onClick={() => {
+              setFilter({ ...filter, statuses: [] });
+              setMotionFilter?.((prev) => (prev === 'driving' ? null : 'driving'));
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setFilter({ ...filter, statuses: [] });
+                setMotionFilter?.((prev) => (prev === 'driving' ? null : 'driving'));
+              }
+            }}
+            sx={statusPillSx(tok, tok.emerald, motionFilter === 'driving')}
+          >
             <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: tok.emerald.text }} />
             Driving · {movingCount}
           </Box>
 
-          <Box sx={statusPillSx(tok, tok.amber)}>
+          <Box
+            role="button"
+            tabIndex={0}
+            aria-pressed={motionFilter === 'parked'}
+            onClick={() => {
+              setFilter({ ...filter, statuses: [] });
+              setMotionFilter?.((prev) => (prev === 'parked' ? null : 'parked'));
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setFilter({ ...filter, statuses: [] });
+                setMotionFilter?.((prev) => (prev === 'parked' ? null : 'parked'));
+              }
+            }}
+            sx={statusPillSx(tok, tok.amber, motionFilter === 'parked')}
+          >
             <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: tok.amber.text }} />
             Parked · {parkedCount}
           </Box>
 
           {offlineCount > 0 && (
-            <Box sx={statusPillSx(tok, tok.neutral)}>Offline · {offlineCount}</Box>
+            <Box
+              role="button"
+              tabIndex={0}
+              aria-pressed={
+                !motionFilter && filter.statuses.length === 1 && filter.statuses[0] === 'offline'
+              }
+              onClick={() => {
+                setMotionFilter?.(null);
+                const next =
+                  filter.statuses.length === 1 && filter.statuses[0] === 'offline'
+                    ? []
+                    : ['offline'];
+                setFilter({ ...filter, statuses: next });
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setMotionFilter?.(null);
+                  const next =
+                    filter.statuses.length === 1 && filter.statuses[0] === 'offline'
+                      ? []
+                      : ['offline'];
+                  setFilter({ ...filter, statuses: next });
+                }
+              }}
+              sx={statusPillSx(
+                tok,
+                tok.neutral,
+                !motionFilter && filter.statuses.length === 1 && filter.statuses[0] === 'offline',
+              )}
+            >
+              Offline · {offlineCount}
+            </Box>
           )}
         </Box>
       </Collapse>

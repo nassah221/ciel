@@ -118,8 +118,8 @@ const SocketController = () => {
           if (isConfigReadback) {
             // RCONF readbacks are silent background verifications unless the user
             // pressed Sync themselves.
-            if (window.__sinotrackManualSyncPending) {
-              window.__sinotrackManualSyncPending = false;
+            if (window.__trackerManualSyncPending) {
+              window.__trackerManualSyncPending = false;
               dispatch(
                 messagesActions.push({ message: 'Tracker settings synced', severity: 'success' }),
               );

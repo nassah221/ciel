@@ -10,6 +10,8 @@ import {
   Alert,
   IconButton,
   Tooltip,
+  Box,
+  CircularProgress,
 } from '@mui/material';
 import CountryFlag from 'react-country-flag';
 import { makeStyles } from 'tss-react/mui';
@@ -60,9 +62,25 @@ const useStyles = makeStyles()((theme) => ({
   },
   link: {
     cursor: 'pointer',
-  },
-  flag: {
-    marginRight: theme.spacing(1),
+    position: 'relative',
+    display: 'inline-flex',
+    alignItems: 'center',
+    minHeight: 24,
+    padding: '4px 6px',
+    borderRadius: 8,
+    transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+    '&::after': {
+      content: '""',
+      position: 'absolute',
+      top: '50%',
+      left: '50%',
+      transform: 'translate(-50%, -50%)',
+      width: 'max(100%, 44px)',
+      height: 44,
+    },
+    '&:active': {
+      transform: theme.tokens.press.button,
+    },
   },
 }));
 
@@ -187,30 +205,47 @@ const LoginPage = () => {
     <LoginLayout>
       <div className={classes.options}>
         {nativeEnvironment && changeEnabled && (
-          <IconButton color="primary" onClick={() => navigate('/change-server')}>
-            <Tooltip
-              title={`${t('settingsServer')}: ${window.location.hostname}`}
-              open={showServerTooltip}
-              arrow
+          <Tooltip
+            title={`${t('settingsServer')}: ${window.location.hostname}`}
+            open={showServerTooltip}
+            onClose={() => setShowServerTooltip(false)}
+            arrow
+          >
+            <IconButton
+              color="primary"
+              aria-label={t('settingsServer')}
+              onClick={() => {
+                setShowServerTooltip(false);
+                navigate('/change-server');
+              }}
             >
               <VpnLockRoundedIcon />
-            </Tooltip>
-          </IconButton>
+            </IconButton>
+          </Tooltip>
         )}
         {!nativeEnvironment && (
-          <IconButton color="primary" onClick={() => setShowQr(true)}>
-            <QrCode2RoundedIcon />
-          </IconButton>
+          <Tooltip title={t('sharedQrCode')}>
+            <IconButton
+              color="primary"
+              aria-label={t('sharedQrCode')}
+              onClick={() => setShowQr(true)}
+            >
+              <QrCode2RoundedIcon />
+            </IconButton>
+          </Tooltip>
         )}
         {languageEnabled && (
           <FormControl>
             <Select value={language} onChange={(e) => setLocalLanguage(e.target.value)}>
               {languageList.map((it) => (
                 <MenuItem key={it.code} value={it.code}>
-                  <span className={classes.flag}>
+                  <Box
+                    component="span"
+                    sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}
+                  >
                     <CountryFlag countryCode={it.country} svg />
-                  </span>
-                  {it.name}
+                    <span>{it.name}</span>
+                  </Box>
                 </MenuItem>
               ))}
             </Select>
@@ -268,28 +303,45 @@ const LoginPage = () => {
               onChange={(e) => setPassword(e.target.value)}
               onInput={(e) => setPassword(e.target.value)}
             />
-            {codeEnabled && (
-              <TextField
-                required
-                error={failed}
-                label={t('loginTotpCode')}
-                name="code"
-                value={code}
-                type="number"
-                autoComplete="one-time-code"
-                onChange={(e) => setCode(e.target.value)}
-                slotProps={{ htmlInput: { inputMode: 'numeric' } }}
-                sx={{ '& .MuiInputBase-input': { fontVariantNumeric: 'tabular-nums' } }}
-              />
-            )}
+            <Box
+              inert={!codeEnabled}
+              sx={{
+                display: 'grid',
+                gridTemplateRows: codeEnabled ? '1fr' : '0fr',
+                opacity: codeEnabled ? 1 : 0,
+                marginTop: codeEnabled ? 0 : -2,
+                pointerEvents: codeEnabled ? 'auto' : 'none',
+                transition: codeEnabled
+                  ? `grid-template-rows ${theme.tokens.motion.duration.slow}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}, margin-top ${theme.tokens.motion.duration.slow}ms ${theme.tokens.motion.easing}`
+                  : `grid-template-rows ${theme.tokens.motion.duration.swap}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.exit}ms ${theme.tokens.motion.easing}, margin-top ${theme.tokens.motion.duration.swap}ms ${theme.tokens.motion.easing}`,
+              }}
+            >
+              <Box sx={{ overflow: 'hidden', minHeight: 0 }}>
+                <Box sx={{ pt: '6px' }}>
+                  <TextField
+                    fullWidth
+                    required={codeEnabled}
+                    error={failed}
+                    label={t('loginTotpCode')}
+                    name="code"
+                    value={code}
+                    type="number"
+                    autoComplete="one-time-code"
+                    onChange={(e) => setCode(e.target.value)}
+                    slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+                    sx={{ '& .MuiInputBase-input': { fontVariantNumeric: 'tabular-nums' } }}
+                  />
+                </Box>
+              </Box>
+            </Box>
             <Button
-              onClick={handlePasswordLogin}
               type="submit"
               variant="contained"
               color="primary"
               disabled={submitting || (codeEnabled && !code)}
+              startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
-              {t('loginLogin')}
+              {submitting ? 'Signing in…' : t('loginLogin')}
             </Button>
           </>
         )}

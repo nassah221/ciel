@@ -138,20 +138,28 @@ const driverHasCommands = (driver) => !driver.limitCommands && !driver.deviceRea
  * docs §2 — expand/collapse unfolds on the CSS Grid `0fr <-> 1fr` mechanism,
  * never on height. The wrapper animates; the child clips.
  */
-const disclosureOuterStyle = (tok, open) => ({
+const disclosureOuterStyle = (tok, open, extraTransition = '') => ({
   display: 'grid',
   gridTemplateRows: open ? '1fr' : '0fr',
   opacity: open ? 1 : 0,
-  transition: `grid-template-rows ${tok.motion.duration.slow}ms ${tok.motion.easing}, opacity ${tok.motion.duration.base}ms ${tok.motion.easing}`,
+  transition: `${
+    open
+      ? `grid-template-rows ${tok.motion.duration.slow}ms ${tok.motion.easing}, opacity ${tok.motion.duration.base}ms ${tok.motion.easing}`
+      : `grid-template-rows ${tok.motion.duration.swap}ms ${tok.motion.easing}, opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}`
+  }${extraTransition ? `, ${extraTransition}` : ''}`,
   pointerEvents: open ? 'auto' : 'none',
 });
 
 const disclosureInnerStyle = {
   overflow: 'hidden',
   minHeight: 0,
+};
+
+const disclosureBodyStyle = {
   display: 'flex',
   flexDirection: 'column',
   gap: 12,
+  paddingBlock: 6,
 };
 
 const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
@@ -261,7 +269,8 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               {renamingId === session.id ? (
-                <input
+                <Box
+                  component="input"
                   autoFocus
                   value={renameValue}
                   onChange={(e) => setRenameValue(e.target.value)}
@@ -270,7 +279,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                     if (e.key === 'Enter') e.currentTarget.blur();
                     if (e.key === 'Escape') setRenamingId(null);
                   }}
-                  style={{
+                  sx={{
                     width: '100%',
                     height: 28,
                     padding: '0 8px',
@@ -281,6 +290,11 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                     fontSize: 13.5,
                     fontWeight: 700,
                     outline: 'none',
+                    transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                    '&:focus': {
+                      backgroundColor: tok.surface.inputFocus,
+                      boxShadow: `0 0 0 2px ${tok.focusRing}`,
+                    },
                   }}
                 />
               ) : (
@@ -339,7 +353,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                   boxShadow: tok.shadow.button,
                   '--omp-btn-rest-bg': tok.control.fill,
                   color: tok.text.secondary,
-                  '@media (hover: hover)': {
+                  '@media (hover: hover) and (pointer: fine)': {
                     '&:hover': { backgroundColor: tok.surface.hover },
                   },
                 }}
@@ -574,10 +588,10 @@ const SharedDriversCard = ({ user }) => {
             fontWeight: 700,
             fontSize: '0.75rem',
             whiteSpace: 'nowrap',
-            '@media (hover: hover)': {
+            '@media (hover: hover) and (pointer: fine)': {
               '&:hover': { backgroundColor: tok.accent.fill },
             },
-            '&:active': { transform: tok.press.button },
+            '&:active:not(:disabled)': { transform: tok.press.button },
           }}
         >
           Add Driver
@@ -590,14 +604,14 @@ const SharedDriversCard = ({ user }) => {
           <div
             key={driver.id}
             style={{
-              borderRadius: '12px',
+              borderRadius: '8px',
               padding: '12px',
               backgroundColor: isExpanded ? tok.surface.raised : tok.surface.well,
               boxShadow: isExpanded ? tok.shadow.cardSelected : 'none',
               transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
               display: 'flex',
               flexDirection: 'column',
-              gap: 12,
+              gap: 6,
             }}
           >
             <Box
@@ -621,7 +635,9 @@ const SharedDriversCard = ({ user }) => {
                 px: '6px',
                 borderRadius: '8px',
                 transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                '@media (hover: hover)': { backgroundColor: tok.surface.hover },
+                '@media (hover: hover) and (pointer: fine)': {
+                  '&:hover': { backgroundColor: tok.surface.hover },
+                },
                 '&:active': { transform: tok.press.card },
               }}
             >
@@ -672,104 +688,108 @@ const SharedDriversCard = ({ user }) => {
             </Box>
             <div style={disclosureOuterStyle(tok, isExpanded)} inert={!isExpanded}>
               <div style={disclosureInnerStyle}>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                  }}
-                >
-                  <span style={{ fontSize: 13, fontWeight: 600, color: tok.text.primary }}>
-                    Account Enabled
-                  </span>
-                  <Switch
-                    checked={!driver.disabled}
-                    disabled={busy}
-                    onChange={(e) => handleAccountToggle(driver, e.target.checked)}
-                    sx={switchTouchTarget}
-                  />
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                  }}
-                >
-                  <span style={{ fontSize: 13, fontWeight: 600, color: tok.text.primary }}>
-                    Fuel Cut
-                  </span>
-                  <Switch
-                    checked={allowCommands}
-                    disabled={busy}
-                    onChange={(e) => handleCommandsToggle(driver, e.target.checked)}
-                    sx={switchTouchTarget}
-                  />
-                </div>
-                <div
-                  style={{
-                    height: 36,
-                    borderRadius: '12px',
-                    padding: '3px',
-                    backgroundColor: tok.surface.input,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                  }}
-                >
-                  <input
-                    type="password"
-                    value={passwords[driver.id] || ''}
-                    onChange={(e) =>
-                      setPasswords((prev) => ({ ...prev, [driver.id]: e.target.value }))
-                    }
-                    placeholder="New password"
+                <div style={disclosureBodyStyle}>
+                  <div
                     style={{
-                      flex: 1,
-                      minWidth: 0,
-                      height: 28,
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: 'transparent',
-                      color: tok.text.primary,
-                      fontSize: 12,
-                      padding: '0 6px',
-                      outline: 'none',
-                    }}
-                  />
-                  <Button
-                    disableElevation
-                    size="small"
-                    disabled={busy || !(passwords[driver.id] || '').trim()}
-                    onClick={() => handlePassword(driver)}
-                    sx={{
-                      ...touchTarget,
-                      flexShrink: 0,
-                      height: 28,
-                      minHeight: 28,
-                      padding: '0 10px',
-                      borderRadius: '8px',
-                      backgroundColor: tok.accent.solid,
-                      color: tok.accent.onSolid,
-                      boxShadow: tok.shadow.primary,
-                      fontWeight: 700,
-                      fontSize: '0.7rem',
-                      '@media (hover: hover)': {
-                        '&:hover': { backgroundColor: tok.accent.fill },
-                      },
-                      '&:active:not(:disabled)': { transform: tok.press.button },
-                      '&.Mui-disabled': {
-                        backgroundColor: tok.control.disabledBg,
-                        color: tok.control.disabledText,
-                        boxShadow: 'none',
-                        opacity: 1,
-                      },
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
                     }}
                   >
-                    Set Password
-                  </Button>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: tok.text.primary }}>
+                      Account Enabled
+                    </span>
+                    <Switch
+                      checked={!driver.disabled}
+                      disabled={busy}
+                      onChange={(e) => handleAccountToggle(driver, e.target.checked)}
+                      sx={switchTouchTarget}
+                    />
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                    }}
+                  >
+                    <span style={{ fontSize: 13, fontWeight: 600, color: tok.text.primary }}>
+                      Fuel Cut
+                    </span>
+                    <Switch
+                      checked={allowCommands}
+                      disabled={busy}
+                      onChange={(e) => handleCommandsToggle(driver, e.target.checked)}
+                      sx={switchTouchTarget}
+                    />
+                  </div>
+                  <Box
+                    sx={{
+                      height: 36,
+                      borderRadius: '12px',
+                      padding: '3px',
+                      backgroundColor: tok.surface.input,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                      '&:focus-within': { boxShadow: `0 0 0 2px ${tok.focusRing}` },
+                    }}
+                  >
+                    <input
+                      type="password"
+                      value={passwords[driver.id] || ''}
+                      onChange={(e) =>
+                        setPasswords((prev) => ({ ...prev, [driver.id]: e.target.value }))
+                      }
+                      placeholder="New password"
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        height: 28,
+                        borderRadius: '8px',
+                        border: 'none',
+                        background: 'transparent',
+                        color: tok.text.primary,
+                        fontSize: 12,
+                        padding: '0 6px',
+                        outline: 'none',
+                      }}
+                    />
+                    <Button
+                      disableElevation
+                      size="small"
+                      disabled={busy || !(passwords[driver.id] || '').trim()}
+                      onClick={() => handlePassword(driver)}
+                      sx={{
+                        ...touchTarget,
+                        flexShrink: 0,
+                        height: 28,
+                        minHeight: 28,
+                        padding: '0 10px',
+                        borderRadius: '8px',
+                        backgroundColor: tok.accent.solid,
+                        color: tok.accent.onSolid,
+                        boxShadow: tok.shadow.primary,
+                        fontWeight: 700,
+                        fontSize: '0.7rem',
+                        '@media (hover: hover) and (pointer: fine)': {
+                          '&:hover': { backgroundColor: tok.accent.fill },
+                        },
+                        '&:active:not(:disabled)': { transform: tok.press.button },
+                        '&.Mui-disabled': {
+                          backgroundColor: tok.control.disabledBg,
+                          color: tok.control.disabledText,
+                          boxShadow: 'none',
+                          opacity: 1,
+                        },
+                      }}
+                    >
+                      Set Password
+                    </Button>
+                  </Box>
                 </div>
               </div>
             </div>
@@ -778,8 +798,12 @@ const SharedDriversCard = ({ user }) => {
       })}
       <div
         style={{
-          ...disclosureOuterStyle(tok, Boolean(status)),
-          marginBottom: status ? 0 : -12,
+          ...disclosureOuterStyle(
+            tok,
+            Boolean(status),
+            `margin-top ${status ? tok.motion.duration.slow : tok.motion.duration.swap}ms ${tok.motion.easing}`,
+          ),
+          marginTop: status ? 0 : -12,
         }}
         inert={!status}
       >
@@ -839,7 +863,9 @@ const SharedDriversCard = ({ user }) => {
               backgroundColor: tok.control.fill,
               color: tok.text.primary,
               boxShadow: tok.shadow.button,
-              '@media (hover: hover)': { backgroundColor: tok.control.fillHover },
+              '@media (hover: hover) and (pointer: fine)': {
+                '&:hover': { backgroundColor: tok.control.fillHover },
+              },
               '&:active': { transform: tok.press.button },
             }}
           >
@@ -926,7 +952,7 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
             fontWeight: 700,
             fontSize: '0.75rem',
             whiteSpace: 'nowrap',
-            '@media (hover: hover)': {
+            '@media (hover: hover) and (pointer: fine)': {
               '&:hover': { backgroundColor: tok.control.fillHover },
             },
             '&:active': { transform: tok.press.button },
@@ -953,7 +979,8 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           {editingName ? (
-            <input
+            <Box
+              component="input"
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -965,7 +992,7 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
                   setEditingName(false);
                 }
               }}
-              style={{
+              sx={{
                 width: '100%',
                 height: 28,
                 padding: '0 8px',
@@ -976,6 +1003,11 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
                 fontSize: 13.5,
                 fontWeight: 700,
                 outline: 'none',
+                transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                '&:focus': {
+                  backgroundColor: tok.surface.inputFocus,
+                  boxShadow: `0 0 0 2px ${tok.focusRing}`,
+                },
               }}
             />
           ) : (
@@ -1031,7 +1063,9 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
           px: '6px',
           borderRadius: '8px',
           transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-          '@media (hover: hover)': { backgroundColor: tok.surface.hover },
+          '@media (hover: hover) and (pointer: fine)': {
+            '&:hover': { backgroundColor: tok.surface.hover },
+          },
           '&:active': { transform: tok.press.card },
         }}
       >
@@ -1045,67 +1079,71 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
         )}
       </Box>
       <div style={disclosureOuterStyle(tok, showPasswordForm)} inert={!showPasswordForm}>
-        <div style={{ ...disclosureInnerStyle, gap: 0 }}>
-          <div
-            style={{
-              height: 36,
-              borderRadius: '12px',
-              padding: '3px',
-              backgroundColor: tok.surface.input,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="New password"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                height: 28,
-                borderRadius: '8px',
-                border: 'none',
-                background: 'transparent',
-                color: tok.text.primary,
-                fontSize: 12,
-                padding: '0 6px',
-                outline: 'none',
-              }}
-            />
-            <Button
-              disableElevation
-              size="small"
-              disabled={busy || !password.trim()}
-              onClick={commitPassword}
+        <div style={disclosureInnerStyle}>
+          <div style={{ paddingBlock: 6 }}>
+            <Box
               sx={{
-                ...touchTarget,
-                flexShrink: 0,
-                height: 28,
-                minHeight: 28,
-                padding: '0 10px',
-                borderRadius: '8px',
-                backgroundColor: tok.accent.solid,
-                color: tok.accent.onSolid,
-                boxShadow: tok.shadow.primary,
-                fontWeight: 700,
-                fontSize: '0.7rem',
-                '@media (hover: hover)': {
-                  '&:hover': { backgroundColor: tok.accent.fill },
-                },
-                '&:active:not(:disabled)': { transform: tok.press.button },
-                '&.Mui-disabled': {
-                  backgroundColor: tok.control.disabledBg,
-                  color: tok.control.disabledText,
-                  boxShadow: 'none',
-                  opacity: 1,
-                },
+                height: 36,
+                borderRadius: '12px',
+                padding: '3px',
+                backgroundColor: tok.surface.input,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                '&:focus-within': { boxShadow: `0 0 0 2px ${tok.focusRing}` },
               }}
             >
-              Set Password
-            </Button>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="New password"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  height: 28,
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: 'transparent',
+                  color: tok.text.primary,
+                  fontSize: 12,
+                  padding: '0 6px',
+                  outline: 'none',
+                }}
+              />
+              <Button
+                disableElevation
+                size="small"
+                disabled={busy || !password.trim()}
+                onClick={commitPassword}
+                sx={{
+                  ...touchTarget,
+                  flexShrink: 0,
+                  height: 28,
+                  minHeight: 28,
+                  padding: '0 10px',
+                  borderRadius: '8px',
+                  backgroundColor: tok.accent.solid,
+                  color: tok.accent.onSolid,
+                  boxShadow: tok.shadow.primary,
+                  fontWeight: 700,
+                  fontSize: '0.7rem',
+                  '@media (hover: hover) and (pointer: fine)': {
+                    '&:hover': { backgroundColor: tok.accent.fill },
+                  },
+                  '&:active:not(:disabled)': { transform: tok.press.button },
+                  '&.Mui-disabled': {
+                    backgroundColor: tok.control.disabledBg,
+                    color: tok.control.disabledText,
+                    boxShadow: 'none',
+                    opacity: 1,
+                  },
+                }}
+              >
+                Set Password
+              </Button>
+            </Box>
           </div>
         </div>
       </div>
@@ -1284,12 +1322,20 @@ const UserPage = () => {
                   endAdornment={
                     <InputAdornment position="end">
                       <TotpQrCodeButton email={item.email} totpKey={item.totpKey} />
-                      <IconButton size="small" edge="end" onClick={handleGenerateTotp}>
+                      <IconButton
+                        size="small"
+                        edge="end"
+                        aria-label="Generate TOTP key"
+                        sx={touchTarget}
+                        onClick={handleGenerateTotp}
+                      >
                         <CachedRoundedIcon fontSize="small" />
                       </IconButton>
                       <IconButton
                         size="small"
                         edge="end"
+                        aria-label="Clear TOTP key"
+                        sx={touchTarget}
                         onClick={() => setItem({ ...item, totpKey: null })}
                       >
                         <CloseRoundedIcon fontSize="small" />

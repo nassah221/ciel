@@ -211,6 +211,11 @@ const useStyles = makeStyles()((theme) => {
       gap: 8,
       touchAction: 'manipulation',
       border: 'none',
+      transition: `box-shadow ${durFast}ms ${easing}, transform ${durBase}ms ${easing}, opacity ${durBase}ms ${easing}`,
+      '@starting-style': {
+        opacity: 0,
+        transform: 'translateY(16px)',
+      },
       [theme.breakpoints.up('md')]: {
         /* Law 1 — card/sheet tier of the radius ladder. The card shadow carries
            its own ring, so no CSS border is added on top of it. */
@@ -237,17 +242,31 @@ const useStyles = makeStyles()((theme) => {
       },
     },
     sheetHandleWrap: {
+      position: 'relative',
       display: 'flex',
       justifyContent: 'center',
       paddingTop: 4,
       paddingBottom: 4,
       cursor: 'pointer',
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: 0,
+        right: 0,
+        height: 44,
+        transform: 'translateY(-50%)',
+      },
+      '&:active > div': {
+        transform: tok.press.icon,
+      },
     },
     sheetHandle: {
       width: 36,
       height: 4,
       borderRadius: 999,
       backgroundColor: tok.surface.handle,
+      transition: `transform ${durFast}ms ${easing}`,
     },
     headerRow: {
       display: 'flex',
@@ -290,13 +309,13 @@ const useStyles = makeStyles()((theme) => {
         height: 44,
         transform: 'translate(-50%, -50%)',
       },
-      '@media (hover: hover)': {
+      '@media (hover: hover) and (pointer: fine)': {
         '&:hover': {
           color: theme.palette.text.primary,
           backgroundColor: wellBg,
         },
       },
-      '&:active': {
+      '&:active:not(:disabled)': {
         transform: tok.press.icon,
       },
     },
@@ -320,6 +339,15 @@ const useStyles = makeStyles()((theme) => {
       whiteSpace: 'normal',
       overflowWrap: 'break-word',
       minWidth: 0,
+      transition: `transform ${durFast}ms ${easing}, opacity ${durFast}ms ${easing}`,
+      '@media (hover: hover) and (pointer: fine)': {
+        '&:hover': {
+          opacity: 0.78,
+        },
+      },
+      '&:active:not(:disabled)': {
+        transform: tok.press.card,
+      },
     },
     headerRight: {
       display: 'flex',
@@ -362,7 +390,7 @@ const useStyles = makeStyles()((theme) => {
       color: theme.palette.text.secondary,
       position: 'relative',
       flexShrink: 0,
-      transition: `color ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
+      transition: `transform ${durFast}ms ${easing}, color ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — 44px wide segment, hit area extended to 44px tall. */
       '&::after': {
         content: '""',
@@ -373,7 +401,7 @@ const useStyles = makeStyles()((theme) => {
         height: 44,
         transform: 'translate(-50%, -50%)',
       },
-      '@media (hover: hover)': {
+      '@media (hover: hover) and (pointer: fine)': {
         '&:hover:not(:disabled)': {
           color: theme.palette.text.primary,
           backgroundColor: tok.neutral.soft,
@@ -419,12 +447,12 @@ const useStyles = makeStyles()((theme) => {
         height: 44,
         transform: 'translate(-50%, -50%)',
       },
-      '@media (hover: hover)': {
+      '@media (hover: hover) and (pointer: fine)': {
         '&:hover': {
           backgroundColor: tok.neutral.soft,
         },
       },
-      '&:active': {
+      '&:active:not(:disabled)': {
         transform: tok.press.button,
       },
     },
@@ -513,19 +541,18 @@ const useStyles = makeStyles()((theme) => {
         right: 0,
         height: '100%',
       },
-      '@media (hover: hover)': {
+      '@media (hover: hover) and (pointer: fine)': {
         '&:hover': {
           backgroundColor: tok.accent.softHover,
         },
       },
-      '&:active': {
+      '&:active:not(:disabled)': {
         transform: tok.press.button,
       },
     },
     /* Smooth Integrated Advanced Info Popup Drawer */
     infoDrawer: {
       display: 'grid',
-      transition: `grid-template-rows ${durBase}ms ${easing}, opacity ${durBase}ms ${easing}`,
     },
     infoDrawerInner: {
       overflow: 'hidden',
@@ -596,12 +623,12 @@ const useStyles = makeStyles()((theme) => {
         right: 0,
         height: 44,
       },
-      '@media (hover: hover)': {
+      '@media (hover: hover) and (pointer: fine)': {
         '&:hover': {
           color: theme.palette.text.primary,
         },
       },
-      '&:active': {
+      '&:active:not(:disabled)': {
         transform: tok.press.button,
       },
     },
@@ -706,7 +733,6 @@ const useStyles = makeStyles()((theme) => {
       borderRadius: 999,
       overflow: 'hidden',
       transformOrigin: 'center center',
-      willChange: 'transform',
       transition: `transform ${durBase}ms ${easing}, background-color ${durFast}ms ${easing}`,
     },
     chapterSegmentFill: {
@@ -715,7 +741,6 @@ const useStyles = makeStyles()((theme) => {
       /* Stadium cap; the parent segment clips it to its own radius. */
       borderRadius: 999,
       transformOrigin: 'left center',
-      willChange: 'transform',
       transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
     },
     slider: {
@@ -821,7 +846,7 @@ const useStyles = makeStyles()((theme) => {
         height: 44,
         transform: 'translate(-50%, -50%)',
       },
-      '@media (hover: hover)': {
+      '@media (hover: hover) and (pointer: fine)': {
         '&:hover': {
           backgroundColor: tok.control.fillHover,
         },
@@ -846,7 +871,7 @@ const useStyles = makeStyles()((theme) => {
       border: 'none',
       boxShadow: tok.shadow.primary,
       position: 'relative',
-      transition: `transform ${durFast}ms ${easing}`,
+      transition: `transform ${durFast}ms ${easing}, filter ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — already 56px wide, hit area extended to 44px tall. */
       '&::after': {
         content: '""',
@@ -857,8 +882,8 @@ const useStyles = makeStyles()((theme) => {
         height: 44,
         transform: 'translate(-50%, -50%)',
       },
-      '@media (hover: hover)': {
-        '&:hover': {
+      '@media (hover: hover) and (pointer: fine)': {
+        '&:hover:not(:disabled)': {
           backgroundColor: tok.accent.solid,
           filter: 'brightness(1.06)',
         },
@@ -866,7 +891,7 @@ const useStyles = makeStyles()((theme) => {
       '&:focus': {
         backgroundColor: tok.accent.solid,
       },
-      '&:active': {
+      '&:active:not(:disabled)': {
         backgroundColor: tok.accent.solid,
         transform: tok.press.button,
       },
@@ -902,12 +927,12 @@ const useStyles = makeStyles()((theme) => {
         height: 44,
         transform: 'translate(-50%, -50%)',
       },
-      '@media (hover: hover)': {
+      '@media (hover: hover) and (pointer: fine)': {
         '&:hover': {
           backgroundColor: tok.accent.softHover,
         },
       },
-      '&:active': {
+      '&:active:not(:disabled)': {
         transform: tok.press.button,
       },
     },
@@ -956,6 +981,7 @@ const ReplayPage = () => {
   const from = searchParams.get('from');
   const to = searchParams.get('to');
   const [playing, setPlaying] = useState(false);
+  const [isScrubbing, setIsScrubbing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [speed, setSpeed] = useState(1);
 
@@ -1234,19 +1260,83 @@ const ReplayPage = () => {
   };
 
   // Whole-dock vertical swipe to expand/collapse Advanced Info Popup
-  const dragRef = useRef({ active: false, startY: 0 });
-  const onPointerDown = (e) => {
-    if (e.target.closest('button, input, label, a, .MuiSlider-root')) return;
-    const y = e.touches ? e.touches[0].clientY : e.clientY;
-    dragRef.current = { active: true, startY: y };
+  const dragRef = useRef({ active: false, touchId: null, startY: 0, lastY: 0, startTime: 0 });
+  const mouseSwipeCleanupRef = useRef(null);
+
+  useEffect(() => () => mouseSwipeCleanupRef.current?.(), []);
+
+  const isInteractiveTarget = (target) =>
+    Boolean(target?.closest?.('button, input, label, a, .MuiSlider-root'));
+
+  const handleDockTouchStart = (e) => {
+    if (dragRef.current.active || e.touches?.length !== 1) return;
+    if (isInteractiveTarget(e.target)) return;
+    const touch = e.touches[0];
+    dragRef.current = {
+      active: true,
+      touchId: touch.identifier,
+      startY: touch.clientY,
+      lastY: touch.clientY,
+      startTime: performance.now(),
+    };
   };
-  const onPointerUp = (e) => {
-    if (!dragRef.current.active) return;
+
+  const handleDockTouchMove = (e) => {
+    const st = dragRef.current;
+    if (!st.active) return;
+    const touch = Array.from(e.touches || []).find((item) => item.identifier === st.touchId);
+    if (touch) st.lastY = touch.clientY;
+  };
+
+  const finishDockSwipe = (endY) => {
+    const st = dragRef.current;
+    if (!st.active) return;
+    st.active = false;
+    st.touchId = null;
+    const dy = (endY ?? st.lastY) - st.startY;
+    const dt = Math.max(1, performance.now() - st.startTime);
+    const vy = dy / dt;
+    if (dy < -18 || vy < -0.11) setShowCard(true);
+    else if (dy > 18 || vy > 0.11) setShowCard(false);
+  };
+
+  const handleDockTouchEnd = (e) => {
+    const st = dragRef.current;
+    if (!st.active) return;
+    const touch = Array.from(e.changedTouches || []).find((item) => item.identifier === st.touchId);
+    if (touch) finishDockSwipe(touch.clientY);
+  };
+
+  const handleDockTouchCancel = () => {
     dragRef.current.active = false;
-    const y = e.changedTouches ? e.changedTouches[0].clientY : e.clientY;
-    const dy = y - dragRef.current.startY;
-    if (dy < -18) setShowCard(true);
-    else if (dy > 18) setShowCard(false);
+    dragRef.current.touchId = null;
+  };
+
+  const handleDockMouseDown = (e) => {
+    if (e.button !== 0 || isInteractiveTarget(e.target)) return;
+    mouseSwipeCleanupRef.current?.();
+    dragRef.current = {
+      active: true,
+      touchId: null,
+      startY: e.clientY,
+      lastY: e.clientY,
+      startTime: performance.now(),
+    };
+    const onMove = (ev) => {
+      if (dragRef.current.active) dragRef.current.lastY = ev.clientY;
+    };
+    const onUp = (ev) => {
+      cleanup();
+      finishDockSwipe(ev.clientY);
+    };
+    const cleanup = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      mouseSwipeCleanupRef.current = null;
+    };
+    mouseSwipeCleanupRef.current = cleanup;
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
   };
 
   return (
@@ -1286,10 +1376,11 @@ const ReplayPage = () => {
         <div
           className={cx(classes.dockCard, showCard && classes.dockCardExpanded)}
           data-testid="replay-controls"
-          onTouchStart={onPointerDown}
-          onTouchEnd={onPointerUp}
-          onMouseDown={onPointerDown}
-          onMouseUp={onPointerUp}
+          onTouchStart={handleDockTouchStart}
+          onTouchMove={handleDockTouchMove}
+          onTouchEnd={handleDockTouchEnd}
+          onTouchCancel={handleDockTouchCancel}
+          onMouseDown={handleDockMouseDown}
         >
           {loaded && (
             <div className={classes.sheetHandleWrap} onClick={() => setShowCard((s) => !s)}>
@@ -1397,9 +1488,12 @@ const ReplayPage = () => {
                 style={{
                   gridTemplateRows: showCard ? '1fr' : '0fr',
                   opacity: showCard ? 1 : 0,
+                  transition: showCard
+                    ? `grid-template-rows ${tok.motion.duration.base}ms ${tok.motion.easing}, opacity 180ms ${tok.motion.easing}`
+                    : `grid-template-rows 150ms ${tok.motion.easing}, opacity 120ms ${tok.motion.easing}`,
                 }}
               >
-                <div className={classes.infoDrawerInner}>
+                <div className={classes.infoDrawerInner} inert={!showCard}>
                   {currentPosition && (
                     <div className={classes.infoDrawerContent}>
                       <div className={classes.addressLine}>
@@ -1600,6 +1694,7 @@ const ReplayPage = () => {
                             style={{
                               flexGrow: span,
                               backgroundColor: baseColor,
+                              willChange: isActive ? 'transform' : 'auto',
                               transform: isActive ? 'scaleY(1.4)' : 'scaleY(1)',
                             }}
                           >
@@ -1608,6 +1703,7 @@ const ReplayPage = () => {
                               style={{
                                 transform: `scaleX(${fillPct / 100})`,
                                 backgroundColor: fillColor,
+                                transition: isScrubbing || playing ? 'none' : undefined,
                               }}
                             />
                           </div>
@@ -1620,11 +1716,17 @@ const ReplayPage = () => {
                     max={positions.length - 1}
                     step={1}
                     value={clampedIndex}
-                    onChange={(_, value) => setIndex(value)}
+                    onMouseDown={() => setIsScrubbing(true)}
+                    onTouchStart={() => setIsScrubbing(true)}
+                    onChange={(_, value) => {
+                      setIsScrubbing(true);
+                      setIndex(value);
+                    }}
+                    onChangeCommitted={() => setIsScrubbing(false)}
                     sx={{
                       '& .MuiSlider-thumb': {
                         backgroundColor: activeParkedChapter ? tok.amber.fill : tok.accent.solid,
-                        '@media (hover: hover)': {
+                        '@media (hover: hover) and (pointer: fine)': {
                           '&:hover': {
                             boxShadow: `0 0 0 5px ${tok.neutral.soft}`,
                           },

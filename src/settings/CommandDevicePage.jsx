@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom';
 import { Box, useTheme } from '@mui/material';
 import PageLayout from '../common/components/PageLayout';
 import SettingsMenu from './components/SettingsMenu';
-import SinotrackCommandPanel from '../common/components/SinotrackCommandPanel';
+import TrackerCommandPanel from '../common/components/TrackerCommandPanel';
 
 const CommandDevicePage = () => {
   const { id } = useParams();
@@ -17,7 +17,7 @@ const CommandDevicePage = () => {
         }}
       >
         <Box className="page-card-stack">
-          <SinotrackCommandPanel deviceId={id} initialSection="commands" />
+          <TrackerCommandPanel deviceId={id} initialSection="commands" />
         </Box>
       </Box>
     </PageLayout>

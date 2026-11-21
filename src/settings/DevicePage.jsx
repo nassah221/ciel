@@ -192,12 +192,18 @@ const DevicePage = () => {
                         px: 1,
                         minHeight: 80,
                         borderRadius: '12px',
-                        border: selected
-                          ? `1.5px solid ${tok.accent.border}`
-                          : '1.5px solid transparent',
-                        backgroundColor: selected ? tok.accent.soft : tok.surface.well,
-                        transition:
-                          'background-color 150ms ease, border-color 150ms ease, color 150ms ease',
+                        border: 'none',
+                        backgroundColor: selected ? tok.accent.soft : tok.control.fill,
+                        boxShadow: selected ? tok.shadow.cardSelected : tok.shadow.button,
+                        transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                        '@media (hover: hover) and (pointer: fine)': {
+                          '&:hover': {
+                            backgroundColor: selected
+                              ? tok.accent.softHover
+                              : tok.control.fillHover,
+                          },
+                        },
+                        '&:active': { transform: tok.press.button },
                       }}
                     >
                       <MedallionPreview iconKey={opt.id} fill={activeFill} />
@@ -255,9 +261,10 @@ const DevicePage = () => {
                         borderRadius: '50%',
                         background: option.background,
                         boxShadow: selected
-                          ? `0 0 0 2.5px ${tok.accent.solid}`
+                          ? `0 0 0 2.5px ${tok.accent.solid}, ${tok.shadow.deck}`
                           : `0 0 0 1px ${tok.hairlineStrong}`,
-                        transition: 'box-shadow 150ms ease, border-color 150ms ease',
+                        transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                        '&:active': { transform: tok.press.icon },
                         '&::after': {
                           content: '""',
                           position: 'absolute',

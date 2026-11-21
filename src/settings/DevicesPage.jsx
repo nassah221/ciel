@@ -172,7 +172,7 @@ const DevicesPage = () => {
         <TableFooter>
           <TableRow>
             <TableCell>
-              <Button onClick={handleExport} variant="text">
+              <Button onClick={handleExport} variant="text" disabled={items.length === 0}>
                 {t('reportExport')}
               </Button>
             </TableCell>
@@ -183,6 +183,21 @@ const DevicesPage = () => {
                     checked={showAll}
                     onChange={(e) => setShowAll(e.target.checked)}
                     size="small"
+                    sx={{
+                      '&.MuiSwitch-root': {
+                        position: 'relative',
+                        overflow: 'visible',
+                        '&::after': {
+                          content: '""',
+                          position: 'absolute',
+                          top: '50%',
+                          left: '50%',
+                          width: 'max(100%, 44px)',
+                          height: 44,
+                          transform: 'translate(-50%, -50%)',
+                        },
+                      },
+                    }}
                   />
                 }
                 label={t('notificationAlways')}

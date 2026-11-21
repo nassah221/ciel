@@ -37,7 +37,7 @@ import {
   triggerOsNotification,
 } from './NativeInterface';
 
-const PASSWORD_KEY = 'sinotrack_tracker_password';
+const PASSWORD_KEY = 'tracker_password';
 const KNOTS_PER_KMH = 1.852;
 
 /**
@@ -320,7 +320,7 @@ const HARDWARE_SWITCH_ITEMS = [
   },
 ];
 
-const SinotrackCommandPanel = ({
+const TrackerCommandPanel = ({
   deviceId: propDeviceId,
   initialSection = 'all',
   onCommandSent,
@@ -367,7 +367,7 @@ const SinotrackCommandPanel = ({
     border: 'none',
     backgroundColor: tok.control.fill,
     boxShadow: tok.shadow.button,
-    '@media (hover: hover)': {
+    '@media (hover: hover) and (pointer: fine)': {
       '&:hover:not(:disabled)': { backgroundColor: tok.control.fillHover },
     },
   };
@@ -376,7 +376,7 @@ const SinotrackCommandPanel = ({
     backgroundColor: tok.accent.soft,
     color: tok.accent.text,
     boxShadow: tok.shadow.badge,
-    '@media (hover: hover)': {
+    '@media (hover: hover) and (pointer: fine)': {
       '&:hover:not(:disabled)': { backgroundColor: tok.accent.softHover },
     },
   };
@@ -387,6 +387,9 @@ const SinotrackCommandPanel = ({
     backgroundColor: tok.accent.solid,
     color: tok.accent.onSolid,
     boxShadow: tok.shadow.primary,
+    '@media (hover: hover) and (pointer: fine)': {
+      '&:hover:not(:disabled)': { filter: 'brightness(1.06)' },
+    },
     '&:active:not(:disabled)': { transform: tok.press.button },
     '&:disabled': {
       cursor: 'default',
@@ -404,7 +407,7 @@ const SinotrackCommandPanel = ({
   const ease = tok.motion?.easing || 'cubic-bezier(0.22, 1, 0.36, 1)';
   const fast = tok.motion?.duration?.fast || 150;
   // Named transitions only — never `all`. Paint + press, nothing else.
-  const pressTransition = `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, border-color ${fast}ms ${ease}, color ${fast}ms ${ease}, opacity ${fast}ms ${ease}`;
+  const pressTransition = `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, border-color ${fast}ms ${ease}, color ${fast}ms ${ease}, opacity ${fast}ms ${ease}, filter ${fast}ms ${ease}`;
   // 36px concentric well: the focused ring is drawn on the shell so the nested
   // field never doubles it; the field itself still deepens one step on focus.
   const shell36 = {
@@ -479,7 +482,7 @@ const SinotrackCommandPanel = ({
       if (activeDeviceId) {
         try {
           localStorage.setItem(
-            `sinotrack_rconf_${activeDeviceId}`,
+            `tracker_rconf_${activeDeviceId}`,
             JSON.stringify({ parsed, syncTime: syncTime || new Date().toISOString() }),
           );
         } catch {
@@ -497,7 +500,7 @@ const SinotrackCommandPanel = ({
         if (activeDeviceId) {
           try {
             localStorage.setItem(
-              `sinotrack_rconf_${activeDeviceId}`,
+              `tracker_rconf_${activeDeviceId}`,
               JSON.stringify({ parsed: next, syncTime: new Date().toISOString() }),
             );
           } catch {
@@ -875,7 +878,7 @@ const SinotrackCommandPanel = ({
   useEffect(() => {
     if (!activeDeviceId) return;
     try {
-      const saved = localStorage.getItem(`sinotrack_rconf_${activeDeviceId}`);
+      const saved = localStorage.getItem(`tracker_rconf_${activeDeviceId}`);
       if (saved) {
         const obj = JSON.parse(saved);
         if (obj?.parsed) {
@@ -891,8 +894,8 @@ const SinotrackCommandPanel = ({
   }, [activeDeviceId, applyHydratedConfig, fetchLatestRconfFromEvents]);
 
   const confirmManualSync = useCallback(() => {
-    if (window.__sinotrackManualSyncPending) {
-      window.__sinotrackManualSyncPending = false;
+    if (window.__trackerManualSyncPending) {
+      window.__trackerManualSyncPending = false;
       toast('Tracker settings synced', 'success');
     }
   }, [toast]);
@@ -913,10 +916,10 @@ const SinotrackCommandPanel = ({
 
   const readConfig = async () => {
     setReading(true);
-    window.__sinotrackManualSyncPending = true;
+    window.__trackerManualSyncPending = true;
     const ok = await sendRaw('RCONF', 'Sync tracker settings', { silent: true });
     if (!ok) {
-      window.__sinotrackManualSyncPending = false;
+      window.__trackerManualSyncPending = false;
       setReading(false);
       return;
     }
@@ -1011,7 +1014,7 @@ const SinotrackCommandPanel = ({
 
   return (
     <Box
-      data-testid="sinotrack-command-panel"
+      data-testid="tracker-command-panel"
       className="card-stack"
       sx={{
         gap: 'var(--card-gap, 12px)',
@@ -1184,7 +1187,18 @@ const SinotrackCommandPanel = ({
                   </Box>
 
                   {busyKey === item.key ? (
-                    <CircularProgress size={18} />
+                    <Box
+                      sx={{
+                        width: 46,
+                        height: 26,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <CircularProgress size={18} />
+                    </Box>
                   ) : (
                     <Switch
                       disabled={hwOff}
@@ -1313,7 +1327,7 @@ const SinotrackCommandPanel = ({
                   fontSize: '0.75rem',
                   fontWeight: 800,
                   flexShrink: 0,
-                  transition: `transform ${fast}ms ${ease}`,
+                  transition: pressTransition,
                   ...HIT_44,
                   ...primaryShell,
                 }}
@@ -1449,186 +1463,211 @@ const SinotrackCommandPanel = ({
               />
             </Box>
 
-            {fuelSchedule.enabled && (
-              <>
+            <Box
+              inert={!fuelSchedule.enabled}
+              sx={{
+                display: 'grid',
+                gridTemplateRows: fuelSchedule.enabled ? '1fr' : '0fr',
+                opacity: fuelSchedule.enabled ? 1 : 0,
+                marginTop: fuelSchedule.enabled ? 0 : '-12px',
+                pointerEvents: fuelSchedule.enabled ? 'auto' : 'none',
+                transition: fuelSchedule.enabled
+                  ? `grid-template-rows ${tok.motion.duration.slow}ms ${ease}, opacity ${tok.motion.duration.base}ms ${ease}, margin-top ${tok.motion.duration.slow}ms ${ease}`
+                  : `grid-template-rows ${tok.motion.duration.swap}ms ${ease}, opacity ${tok.motion.duration.exit}ms ${ease}, margin-top ${tok.motion.duration.swap}ms ${ease}`,
+              }}
+            >
+              <Box sx={{ overflow: 'hidden', minHeight: 0 }}>
                 <Box
-                  role="status"
                   sx={{
-                    px: 1,
-                    py: 0.75,
-                    borderRadius: '8px',
-                    backgroundColor: fuelTone.soft,
-                    border: 'none',
-                    boxShadow: tok.shadow.badge,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 1.5,
+                    pt: '2px',
+                    px: '2px',
+                    mx: '-2px',
                   }}
                 >
-                  <Typography
+                  <Box
+                    role="status"
                     sx={{
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      color: fuelTone.text,
-                      lineHeight: 1.35,
+                      px: 1,
+                      py: 0.75,
+                      borderRadius: '8px',
+                      backgroundColor: fuelTone.soft,
+                      border: 'none',
+                      boxShadow: tok.shadow.badge,
                     }}
                   >
-                    {fuelBannerText}
-                  </Typography>
-                </Box>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
-                    {[
-                      {
-                        key: 'cutTime',
-                        eyebrow: 'Cut fuel at',
-                        tone: tok.crimson,
-                        fallback: '00:00',
-                      },
-                      {
-                        key: 'restoreTime',
-                        eyebrow: 'Restore fuel at',
-                        tone: tok.emerald,
-                        fallback: '06:00',
-                      },
-                    ].map((well) => (
-                      <Box
-                        key={well.key}
-                        sx={{
-                          px: 1,
-                          py: 1,
-                          borderRadius: '8px',
-                          backgroundColor: wellBg,
-                        }}
-                      >
-                        <Typography
-                          sx={{
-                            color: 'text.secondary',
-                            fontSize: '0.68rem',
-                            fontWeight: 600,
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {well.eyebrow}
-                        </Typography>
-                        <Box
-                          component="input"
-                          type="time"
-                          aria-label={well.eyebrow}
-                          value={fuelSchedule[well.key] || well.fallback}
-                          onChange={(e) =>
-                            updateFuelSchedule({ [well.key]: e.target.value || well.fallback })
-                          }
-                          sx={{
-                            appearance: 'none',
-                            display: 'block',
-                            width: '100%',
-                            mt: 0.5,
-                            p: 0,
-                            fontFamily: 'inherit',
-                            fontSize: '1.25rem',
-                            fontWeight: 800,
-                            fontVariantNumeric: 'tabular-nums',
-                            background: 'transparent',
-                            border: 'none',
-                            outline: 'none',
-                            color: 'text.primary',
-                            colorScheme: theme.palette.mode,
-                          }}
-                        />
-                      </Box>
-                    ))}
-                  </Box>
-
-                  <Box>
-                    <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', mb: 0.5 }}>
-                      Active days
-                    </Typography>
-                    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0.5 }}>
-                      {FUEL_DAY_OPTIONS.map(({ d, label }) => {
-                        const days = fuelSchedule.days || DEFAULT_FUEL_SCHEDULE.days;
-                        const active = days.includes(d);
-                        return (
-                          <Box
-                            key={d}
-                            component="button"
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() =>
-                              updateFuelSchedule({
-                                days: active
-                                  ? days.filter((value) => value !== d)
-                                  : [...days, d].sort((a, b) => a - b),
-                              })
-                            }
-                            sx={{
-                              appearance: 'none',
-                              cursor: 'pointer',
-                              height: 36,
-                              borderRadius: '8px',
-                              color: active ? tok.accent.text : tok.text.secondary,
-                              fontFamily: 'inherit',
-                              fontSize: '0.72rem',
-                              fontWeight: active ? 800 : 600,
-                              transition: pressTransition,
-                              '&:active:not(:disabled)': { transform: tok.press.button },
-                              ...HIT_44,
-                              ...(active ? tonalShell : raisedShell),
-                            }}
-                          >
-                            {label}
-                          </Box>
-                        );
-                      })}
-                    </Box>
-                  </Box>
-
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 1,
-                      }}
-                    >
-                      <Box sx={{ minWidth: 0, flex: 1 }}>
-                        <Typography sx={{ fontWeight: 700, fontSize: '0.78rem' }}>
-                          Wait for Engine Off
-                        </Typography>
-                        <Typography
-                          sx={{
-                            fontSize: '0.72rem',
-                            color: 'text.secondary',
-                            mt: 0.5,
-                            lineHeight: 1.3,
-                          }}
-                        >
-                          Only cut fuel after the car parks
-                        </Typography>
-                      </Box>
-                      <Switch
-                        checked={fuelSchedule.waitForAccOff !== false}
-                        onChange={(e) => updateFuelSchedule({ waitForAccOff: e.target.checked })}
-                        slotProps={{
-                          input: { 'aria-label': 'Wait for Engine Off before cutting fuel' },
-                        }}
-                        sx={SWITCH_44}
-                      />
-                    </Box>
                     <Typography
                       sx={{
-                        fontSize: '0.66rem',
-                        color: 'text.secondary',
-                        pt: 1,
-                        borderTop: rule,
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        color: fuelTone.text,
                         lineHeight: 1.35,
                       }}
                     >
-                      Fuel only cuts below 20 km/h. Manual restore pauses the schedule until the
-                      next window.
+                      {fuelBannerText}
                     </Typography>
                   </Box>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+                      {[
+                        {
+                          key: 'cutTime',
+                          eyebrow: 'Cut fuel at',
+                          tone: tok.crimson,
+                          fallback: '00:00',
+                        },
+                        {
+                          key: 'restoreTime',
+                          eyebrow: 'Restore fuel at',
+                          tone: tok.emerald,
+                          fallback: '06:00',
+                        },
+                      ].map((well) => (
+                        <Box
+                          key={well.key}
+                          sx={{
+                            px: 1,
+                            py: 1,
+                            borderRadius: '8px',
+                            backgroundColor: wellBg,
+                          }}
+                        >
+                          <Typography
+                            sx={{
+                              color: 'text.secondary',
+                              fontSize: '0.68rem',
+                              fontWeight: 600,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {well.eyebrow}
+                          </Typography>
+                          <Box
+                            component="input"
+                            type="time"
+                            aria-label={well.eyebrow}
+                            value={fuelSchedule[well.key] || well.fallback}
+                            onChange={(e) =>
+                              updateFuelSchedule({ [well.key]: e.target.value || well.fallback })
+                            }
+                            sx={{
+                              appearance: 'none',
+                              display: 'block',
+                              width: '100%',
+                              mt: 0.5,
+                              p: 0,
+                              fontFamily: 'inherit',
+                              fontSize: '1.25rem',
+                              fontWeight: 800,
+                              fontVariantNumeric: 'tabular-nums',
+                              background: 'transparent',
+                              border: 'none',
+                              outline: 'none',
+                              color: 'text.primary',
+                              colorScheme: theme.palette.mode,
+                            }}
+                          />
+                        </Box>
+                      ))}
+                    </Box>
+
+                    <Box>
+                      <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', mb: 0.5 }}>
+                        Active days
+                      </Typography>
+                      <Box
+                        sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0.5 }}
+                      >
+                        {FUEL_DAY_OPTIONS.map(({ d, label }) => {
+                          const days = fuelSchedule.days || DEFAULT_FUEL_SCHEDULE.days;
+                          const active = days.includes(d);
+                          return (
+                            <Box
+                              key={d}
+                              component="button"
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() =>
+                                updateFuelSchedule({
+                                  days: active
+                                    ? days.filter((value) => value !== d)
+                                    : [...days, d].sort((a, b) => a - b),
+                                })
+                              }
+                              sx={{
+                                appearance: 'none',
+                                cursor: 'pointer',
+                                height: 36,
+                                borderRadius: '8px',
+                                color: active ? tok.accent.text : tok.text.secondary,
+                                fontFamily: 'inherit',
+                                fontSize: '0.72rem',
+                                fontWeight: active ? 800 : 600,
+                                transition: pressTransition,
+                                '&:active:not(:disabled)': { transform: tok.press.button },
+                                ...HIT_44,
+                                ...(active ? tonalShell : raisedShell),
+                              }}
+                            >
+                              {label}
+                            </Box>
+                          );
+                        })}
+                      </Box>
+                    </Box>
+
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 1,
+                        }}
+                      >
+                        <Box sx={{ minWidth: 0, flex: 1 }}>
+                          <Typography sx={{ fontWeight: 700, fontSize: '0.78rem' }}>
+                            Wait for Engine Off
+                          </Typography>
+                          <Typography
+                            sx={{
+                              fontSize: '0.72rem',
+                              color: 'text.secondary',
+                              mt: 0.5,
+                              lineHeight: 1.3,
+                            }}
+                          >
+                            Only cut fuel after the car parks
+                          </Typography>
+                        </Box>
+                        <Switch
+                          checked={fuelSchedule.waitForAccOff !== false}
+                          onChange={(e) => updateFuelSchedule({ waitForAccOff: e.target.checked })}
+                          slotProps={{
+                            input: { 'aria-label': 'Wait for Engine Off before cutting fuel' },
+                          }}
+                          sx={SWITCH_44}
+                        />
+                      </Box>
+                      <Typography
+                        sx={{
+                          fontSize: '0.66rem',
+                          color: 'text.secondary',
+                          pt: 1,
+                          borderTop: rule,
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        Fuel only cuts below 20 km/h. Manual restore pauses the schedule until the
+                        next window.
+                      </Typography>
+                    </Box>
+                  </Box>
                 </Box>
-              </>
-            )}
+              </Box>
+            </Box>
           </Box>
 
           {/* 1. Hardware Sensor & SIM Alert Switches (Backed by Live RCONF State!) */}
@@ -1712,7 +1751,18 @@ const SinotrackCommandPanel = ({
                   </Box>
 
                   {busyHwKey === hw.rconfKey ? (
-                    <CircularProgress size={18} />
+                    <Box
+                      sx={{
+                        width: 46,
+                        height: 26,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <CircularProgress size={18} />
+                    </Box>
                   ) : (
                     <Switch
                       checked={isOn}
@@ -2107,7 +2157,7 @@ const SinotrackCommandPanel = ({
                         fontSize: '0.75rem',
                         fontWeight: 800,
                         flexShrink: 0,
-                        transition: `transform ${fast}ms ${ease}`,
+                        transition: pressTransition,
                         ...HIT_44,
                         ...primaryShell,
                       }}
@@ -2134,7 +2184,7 @@ const SinotrackCommandPanel = ({
                         fontWeight: 700,
                         flexShrink: 0,
                         transition: pressTransition,
-                        '@media (hover: hover)': {
+                        '@media (hover: hover) and (pointer: fine)': {
                           '&:hover:not(:disabled)': { backgroundColor: tok.crimson.softHover },
                         },
                         '&:active:not(:disabled)': { transform: tok.press.button },
@@ -2356,7 +2406,7 @@ const SinotrackCommandPanel = ({
                   fontSize: '0.75rem',
                   fontWeight: 700,
                   transition: pressTransition,
-                  '@media (hover: hover)': {
+                  '@media (hover: hover) and (pointer: fine)': {
                     '&:hover': { backgroundColor: tok.amber.softHover },
                   },
                   '&:active:not(:disabled)': { transform: tok.press.button },
@@ -2417,7 +2467,7 @@ const SinotrackCommandPanel = ({
                   fontSize: '0.75rem',
                   fontWeight: 800,
                   flexShrink: 0,
-                  transition: `transform ${fast}ms ${ease}`,
+                  transition: pressTransition,
                   ...HIT_44,
                   ...primaryShell,
                 }}
@@ -2442,4 +2492,4 @@ const SinotrackCommandPanel = ({
   );
 };
 
-export default SinotrackCommandPanel;
+export default TrackerCommandPanel;

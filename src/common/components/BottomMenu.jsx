@@ -1,16 +1,6 @@
-import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
-import {
-  Paper,
-  BottomNavigation,
-  BottomNavigationAction,
-  Menu,
-  MenuItem,
-  Typography,
-  Badge,
-  useTheme,
-} from '@mui/material';
+import { Paper, BottomNavigation, BottomNavigationAction, Badge, useTheme } from '@mui/material';
 
 import DescriptionRoundedIcon from '@mui/icons-material/DescriptionRounded';
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
@@ -24,22 +14,40 @@ import { useRestriction } from '../util/permissions';
 import { nativePostMessage } from './NativeInterface';
 import { cleanupCurrentSessionOnLogout } from '../util/linkedSessions';
 
-// Law 6: bottom-nav selection is tonal (accent.soft fill + accent.text label),
-// never a solid brand fill. One easing curve, one duration.
+// Law 6: bottom-nav selection is tonal (accent.soft pill + accent.text label),
+// animated via GPU transform + opacity on ::before (zero padding layout shift).
 const navActionSx = (tok) => ({
+  position: 'relative',
   minWidth: 64,
   fontSize: '0.7rem',
   fontWeight: 600,
   fontVariantNumeric: 'tabular-nums',
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    top: 6,
+    left: '50%',
+    width: 54,
+    height: 28,
+    borderRadius: '999px',
+    backgroundColor: tok.accent.soft,
+    transform: 'translateX(-50%) scaleX(0.55)',
+    opacity: 0,
+    pointerEvents: 'none',
+    transition: `transform ${tok.motion.duration.base}ms ${tok.motion.easing}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+  },
+  '& .MuiSvgIcon-root': {
+    position: 'relative',
+    zIndex: 1,
+    padding: '3px 0',
+    boxSizing: 'content-box',
+  },
   '&.Mui-selected': {
     color: tok.accent.text,
   },
-  '&.Mui-selected .MuiSvgIcon-root': {
-    backgroundColor: tok.accent.soft,
-    borderRadius: '999px',
-    padding: '3px 16px',
-    boxSizing: 'content-box',
-    transition: `background-color ${tok.motion.duration.swap}ms ${tok.motion.easing}`,
+  '&.Mui-selected::before': {
+    transform: 'translateX(-50%) scaleX(1)',
+    opacity: 1,
   },
   '&.Mui-selected .MuiBottomNavigationAction-label': {
     fontWeight: 700,
@@ -60,8 +68,6 @@ const BottomMenu = () => {
   const socket = useSelector((state) => state.session.socket);
   const selectedDeviceId = useSelector((state) => state.devices.selectedId);
 
-  const [anchorEl, setAnchorEl] = useState(null);
-
   const currentSelection = () => {
     if (location.pathname === `/settings/user/${user.id}`) {
       return 'account';
@@ -78,14 +84,7 @@ const BottomMenu = () => {
     return null;
   };
 
-  const handleAccount = () => {
-    setAnchorEl(null);
-    navigate(`/settings/user/${user.id}`);
-  };
-
   const handleLogout = async () => {
-    setAnchorEl(null);
-
     await cleanupCurrentSessionOnLogout(user).catch(() => {});
 
     await fetch('api/session', { method: 'DELETE' });
@@ -179,14 +178,6 @@ const BottomMenu = () => {
           />
         )}
       </BottomNavigation>
-      <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={() => setAnchorEl(null)}>
-        <MenuItem onClick={handleAccount}>
-          <Typography color="textPrimary">{t('settingsUser')}</Typography>
-        </MenuItem>
-        <MenuItem onClick={handleLogout}>
-          <Typography color="error">{t('loginLogout')}</Typography>
-        </MenuItem>
-      </Menu>
     </Paper>
   );
 };

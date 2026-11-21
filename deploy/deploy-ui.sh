@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# One-command build & deploy of custom Sinotrack-modernized Traccar Web UI
+# One-command build & deploy of custom modernized Traccar Web UI
 # Usage:
 #   ./deploy/deploy-ui.sh
 # Reads TRACCAR_SSH_HOST, TRACCAR_SSH_KEY, TRACCAR_REMOTE_DIR from .env or env.
