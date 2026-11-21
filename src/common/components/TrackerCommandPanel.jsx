@@ -1415,11 +1415,35 @@ const TrackerCommandPanel = ({
                 ...tonalShell,
               }}
             >
-              {reading ? (
-                <CircularProgress size={16} sx={{ color: tok.accent.text }} />
-              ) : (
-                <SyncRoundedIcon sx={{ fontSize: 16 }} />
-              )}
+              <Box
+                sx={{
+                  width: 16,
+                  height: 16,
+                  display: 'inline-grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <SyncRoundedIcon
+                  sx={{
+                    gridArea: '1 / 1',
+                    fontSize: 16,
+                    opacity: reading ? 0 : 1,
+                    transform: reading ? 'scale(0.9)' : 'scale(1)',
+                    transition: `opacity ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                  }}
+                />
+                <CircularProgress
+                  size={16}
+                  sx={{
+                    gridArea: '1 / 1',
+                    color: tok.accent.text,
+                    opacity: reading ? 1 : 0,
+                    transform: reading ? 'scale(1)' : 'scale(0.9)',
+                    transition: `opacity ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                  }}
+                />
+              </Box>
               <span>{reading ? 'Syncing…' : 'Sync'}</span>
             </Box>
           </Box>
@@ -1750,27 +1774,44 @@ const TrackerCommandPanel = ({
                     </Typography>
                   </Box>
 
-                  {busyHwKey === hw.rconfKey ? (
-                    <Box
-                      sx={{
-                        width: 46,
-                        height: 26,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <CircularProgress size={18} />
-                    </Box>
-                  ) : (
+                  <Box
+                    aria-busy={busyHwKey === hw.rconfKey || undefined}
+                    sx={{
+                      position: 'relative',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      minWidth: 46,
+                      minHeight: 26,
+                    }}
+                  >
                     <Switch
                       checked={isOn}
+                      disabled={busyHwKey === hw.rconfKey}
                       onChange={(e) => handleToggleHardwareSwitch(hw, e.target.checked)}
                       slotProps={{ input: { 'aria-label': hw.label } }}
-                      sx={SWITCH_44}
+                      sx={{
+                        ...SWITCH_44,
+                        opacity: busyHwKey === hw.rconfKey ? 0.45 : 1,
+                        transition: `opacity ${fast}ms ${ease}`,
+                      }}
                     />
-                  )}
+                    <CircularProgress
+                      size={18}
+                      sx={{
+                        position: 'absolute',
+                        top: '50%',
+                        left: '50%',
+                        mt: '-9px',
+                        ml: '-9px',
+                        color: tok.accent.text,
+                        opacity: busyHwKey === hw.rconfKey ? 1 : 0,
+                        pointerEvents: 'none',
+                        transition: `opacity ${fast}ms ${ease}`,
+                      }}
+                    />
+                  </Box>
                 </Box>
               );
             })}

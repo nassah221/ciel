@@ -1,6 +1,13 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Paper, BottomNavigation, BottomNavigationAction, Badge, useTheme } from '@mui/material';
+import {
+  Paper,
+  Box,
+  BottomNavigation,
+  BottomNavigationAction,
+  Badge,
+  useTheme,
+} from '@mui/material';
 
 import DescriptionRoundedIcon from '@mui/icons-material/DescriptionRounded';
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
@@ -14,28 +21,15 @@ import { useRestriction } from '../util/permissions';
 import { nativePostMessage } from './NativeInterface';
 import { cleanupCurrentSessionOnLogout } from '../util/linkedSessions';
 
-// Law 6: bottom-nav selection is tonal (accent.soft pill + accent.text label),
-// animated via GPU transform + opacity on ::before (zero padding layout shift).
+// Law 6: bottom-nav selection is tonal (accent.soft pill + accent.text label).
+// The pill is a single shared element rendered by BottomMenu and travels between
+// tab slots via transform (no padding/layout shift, one object instead of N).
 const navActionSx = (tok) => ({
   position: 'relative',
   minWidth: 64,
   fontSize: '0.7rem',
   fontWeight: 600,
   fontVariantNumeric: 'tabular-nums',
-  '&::before': {
-    content: '""',
-    position: 'absolute',
-    top: 6,
-    left: '50%',
-    width: 54,
-    height: 28,
-    borderRadius: '999px',
-    backgroundColor: tok.accent.soft,
-    transform: 'translateX(-50%) scaleX(0.55)',
-    opacity: 0,
-    pointerEvents: 'none',
-    transition: `transform ${tok.motion.duration.base}ms ${tok.motion.easing}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-  },
   '& .MuiSvgIcon-root': {
     position: 'relative',
     zIndex: 1,
@@ -45,14 +39,15 @@ const navActionSx = (tok) => ({
   '&.Mui-selected': {
     color: tok.accent.text,
   },
-  '&.Mui-selected::before': {
-    transform: 'translateX(-50%) scaleX(1)',
-    opacity: 1,
-  },
   '&.Mui-selected .MuiBottomNavigationAction-label': {
     fontWeight: 700,
   },
 });
+
+// BottomNavigation clones every direct child with `selected`/`showLabel`/`value`/
+// `onChange`; a plain Box would forward `showLabel` to the DOM and React warns.
+// This decorative slot drops the cloned props.
+const PillSlot = ({ sx }) => <Box aria-hidden sx={sx} />;
 
 const BottomMenu = () => {
   const theme = useTheme();
@@ -83,6 +78,42 @@ const BottomMenu = () => {
     }
     return null;
   };
+
+  const tabs = [
+    { value: 'map', label: t('mapTitle'), icon: <MapRoundedIcon sx={{ fontSize: 22 }} /> },
+    ...(disableReports
+      ? []
+      : [
+          {
+            value: 'reports',
+            label: t('reportTitle'),
+            icon: <DescriptionRoundedIcon sx={{ fontSize: 22 }} />,
+          },
+        ]),
+    ...(readonly
+      ? [
+          {
+            value: 'logout',
+            label: t('loginLogout'),
+            icon: <ExitToAppRoundedIcon sx={{ fontSize: 22 }} />,
+          },
+        ]
+      : [
+          {
+            value: 'settings',
+            label: t('settingsTitle'),
+            icon: <SettingsRoundedIcon sx={{ fontSize: 22 }} />,
+          },
+          {
+            value: 'account',
+            label: t('settingsUser'),
+            icon: <PersonRoundedIcon sx={{ fontSize: 22 }} />,
+          },
+        ]),
+  ];
+
+  const selection = currentSelection();
+  const activeIndex = tabs.findIndex((tab) => tab.value === selection);
 
   const handleLogout = async () => {
     await cleanupCurrentSessionOnLogout(user).catch(() => {});
@@ -134,49 +165,56 @@ const BottomMenu = () => {
         value={currentSelection()}
         onChange={handleSelection}
         showLabels
-        sx={{ backgroundColor: 'transparent' }}
+        sx={{ backgroundColor: 'transparent', position: 'relative' }}
       >
-        <BottomNavigationAction
-          label={t('mapTitle')}
-          icon={
-            <Badge color="error" variant="dot" overlap="circular" invisible={socket !== false}>
-              <MapRoundedIcon sx={{ fontSize: 22 }} />
-            </Badge>
-          }
-          value="map"
-          sx={navActionSx(theme.tokens)}
-        />
-        {!disableReports && (
+        <PillSlot
+          sx={{
+            position: 'absolute',
+            top: 6,
+            left: 0,
+            width: `${100 / tabs.length}%`,
+            height: 28,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+            opacity: activeIndex < 0 ? 0 : 1,
+            transform: `translateX(${Math.max(activeIndex, 0) * 100}%)`,
+            transition: `transform ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+            '@supports (transition-timing-function: linear(0, 1))': {
+              transition: `transform ${theme.tokens.motion.spring.standardDuration}ms ${theme.tokens.motion.spring.standard}, opacity ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+            },
+            '@media (prefers-reduced-motion: reduce)': {
+              transitionProperty: 'opacity',
+            },
+          }}
+        >
+          <Box
+            sx={{
+              width: 54,
+              height: 28,
+              borderRadius: '999px',
+              backgroundColor: theme.tokens.accent.soft,
+            }}
+          />
+        </PillSlot>
+        {tabs.map(({ value, label, icon }) => (
           <BottomNavigationAction
-            label={t('reportTitle')}
-            icon={<DescriptionRoundedIcon sx={{ fontSize: 22 }} />}
-            value="reports"
+            key={value}
+            label={label}
+            icon={
+              value === 'map' ? (
+                <Badge color="error" variant="dot" overlap="circular" invisible={socket !== false}>
+                  {icon}
+                </Badge>
+              ) : (
+                icon
+              )
+            }
+            value={value}
             sx={navActionSx(theme.tokens)}
           />
-        )}
-        {!readonly && (
-          <BottomNavigationAction
-            label={t('settingsTitle')}
-            icon={<SettingsRoundedIcon sx={{ fontSize: 22 }} />}
-            value="settings"
-            sx={navActionSx(theme.tokens)}
-          />
-        )}
-        {readonly ? (
-          <BottomNavigationAction
-            label={t('loginLogout')}
-            icon={<ExitToAppRoundedIcon sx={{ fontSize: 22 }} />}
-            value="logout"
-            sx={navActionSx(theme.tokens)}
-          />
-        ) : (
-          <BottomNavigationAction
-            label={t('settingsUser')}
-            icon={<PersonRoundedIcon sx={{ fontSize: 22 }} />}
-            value="account"
-            sx={navActionSx(theme.tokens)}
-          />
-        )}
+        ))}
       </BottomNavigation>
     </Paper>
   );

@@ -239,6 +239,16 @@ const CombinedReportPage = () => {
 
   // Report datasets
   const [loading, setLoading] = useState(false);
+  // Keyframe gate: the tab bodies unmount on every flip, which replayed
+  // `sectionReveal` / `barGrowUp` from zero. Play them once per dataset instead.
+  const revealedDatasetsRef = useRef(new Set());
+  const datasetKey = `${activeTab}|${period}|${stepOffset}|${customFrom}|${customTo}|${loading}`;
+  const revealDataset = useMemo(() => {
+    if (loading) return false;
+    if (revealedDatasetsRef.current.has(datasetKey)) return false;
+    revealedDatasetsRef.current.add(datasetKey);
+    return true;
+  }, [datasetKey, loading]);
   const [trips, setTrips] = useState([]);
   const [dailyRows, setDailyRows] = useState([]);
   const [stops, setStops] = useState([]);
@@ -251,10 +261,12 @@ const CombinedReportPage = () => {
   // Inline card map sub-container state (openMapKey controls 0fr<->1fr; renderedMapKey stays alive during 280ms close)
   const [openMapKey, setOpenMapKey] = useState(null);
   const [renderedMapKey, setRenderedMapKey] = useState(null);
+  const [switchingMapKey, setSwitchingMapKey] = useState(null);
   const [selectedTrip, setSelectedTrip] = useState(null);
   const [selectedTripRoute, setSelectedTripRoute] = useState(null);
   const [selectedPin, setSelectedPin] = useState(null);
   const closeMapTimerRef = useRef(null);
+  const switchMapTimerRef = useRef(null);
 
   const toggleCardMap = (cardKey, { trip = null, pin = null }) => {
     clearTimeout(closeMapTimerRef.current);
@@ -267,6 +279,14 @@ const CombinedReportPage = () => {
         setSelectedPin(null);
       }, 280);
     } else {
+      if (openMapKey && openMapKey !== cardKey) {
+        // Card -> card handoff: only one MapLibre canvas exists, so the outgoing
+        // card's <MapView> unmounts this same commit. Snap its box shut instead of
+        // animating a 200ms hollow collapse (MEDIUM #10).
+        setSwitchingMapKey(openMapKey);
+        clearTimeout(switchMapTimerRef.current);
+        switchMapTimerRef.current = setTimeout(() => setSwitchingMapKey(null), 80);
+      }
       setSelectedTrip(trip);
       setSelectedPin(pin);
       setRenderedMapKey(cardKey);
@@ -277,6 +297,7 @@ const CombinedReportPage = () => {
   useEffect(
     () => () => {
       clearTimeout(closeMapTimerRef.current);
+      clearTimeout(switchMapTimerRef.current);
     },
     [],
   );
@@ -301,14 +322,16 @@ const CombinedReportPage = () => {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [openMapKey, dateModalOpen]);
 
-  // Continuously resize MapLibre canvas during the 280ms expand/collapse transition
+  // Resize the single MapLibre canvas for exactly as long as the box animates:
+  // 280ms open (+ margin) vs 200ms close (+ margin).
   useEffect(() => {
     if (!renderedMapKey) return undefined;
+    const budget = openMapKey ? 300 : 210;
     let rafId;
     const start = performance.now();
     const tick = (now) => {
       map.resize();
-      if (now - start < 310) {
+      if (now - start < budget) {
         rafId = requestAnimationFrame(tick);
       }
     };
@@ -1093,6 +1116,7 @@ const CombinedReportPage = () => {
   const renderInlineMapSubcontainer = (cardKey) => {
     const isOpen = openMapKey === cardKey;
     const isRendered = renderedMapKey === cardKey;
+    const isSwitchingOut = switchingMapKey === cardKey;
     return (
       <div
         onClick={(e) => e.stopPropagation()}
@@ -1103,9 +1127,11 @@ const CombinedReportPage = () => {
           gridTemplateRows: isOpen ? '1fr' : '0fr',
           opacity: isOpen ? 1 : 0,
           pointerEvents: isOpen ? 'auto' : 'none',
-          transition: isOpen
-            ? 'grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 210ms cubic-bezier(0.22, 1, 0.36, 1)'
-            : 'grid-template-rows 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transition: isSwitchingOut
+            ? 'grid-template-rows 0ms linear, opacity 0ms linear'
+            : isOpen
+              ? 'grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 210ms cubic-bezier(0.22, 1, 0.36, 1)'
+              : 'grid-template-rows 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         <div style={{ overflow: 'hidden', minHeight: 0 }}>
@@ -1824,7 +1850,9 @@ const CombinedReportPage = () => {
             <Box
               className="card-stack"
               sx={{
-                animation: 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both',
+                animation: revealDataset
+                  ? 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both'
+                  : 'none',
               }}
             >
               {trips.length === 0 ? (
@@ -2073,7 +2101,9 @@ const CombinedReportPage = () => {
             <Box
               className="card-stack"
               sx={{
-                animation: 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both',
+                animation: revealDataset
+                  ? 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both'
+                  : 'none',
               }}
             >
               {dailyRows.length > 0 && (
@@ -2175,8 +2205,10 @@ const CombinedReportPage = () => {
                                 // neutral, only today carries the accent.
                                 backgroundColor: isToday ? tok.accent.fill : tok.neutral.fill,
                                 transformOrigin: 'bottom',
-                                animation: 'barGrowUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both',
-                                animationDelay: `${Math.min(i, 8) * 25}ms`,
+                                animation: revealDataset
+                                  ? 'barGrowUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both'
+                                  : 'none',
+                                animationDelay: revealDataset ? `${Math.min(i, 8) * 25}ms` : '0ms',
                               }}
                             />
                             <Typography
@@ -2404,7 +2436,9 @@ const CombinedReportPage = () => {
             <Box
               className="card-stack"
               sx={{
-                animation: 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both',
+                animation: revealDataset
+                  ? 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both'
+                  : 'none',
               }}
             >
               {stops.length === 0 ? (
@@ -2506,7 +2540,9 @@ const CombinedReportPage = () => {
             <Box
               className="card-stack"
               sx={{
-                animation: 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both',
+                animation: revealDataset
+                  ? 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both'
+                  : 'none',
               }}
             >
               <Box

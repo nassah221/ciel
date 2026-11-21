@@ -411,7 +411,7 @@ const PreferencesPage = () => {
                   </Typography>
                 </Box>
               </AccordionSummary>
-              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
                 <SettingRow
                   title="Auto Night Map"
                   control={
@@ -472,7 +472,7 @@ const PreferencesPage = () => {
                   </Typography>
                 </Box>
               </AccordionSummary>
-              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
                 <Box
                   sx={{
                     display: 'grid',
@@ -621,7 +621,7 @@ const PreferencesPage = () => {
               </Typography>
             </Box>
           </AccordionSummary>
-          <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+          <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
             <TextField
               label={t('userExpirationTime')}
               type="date"

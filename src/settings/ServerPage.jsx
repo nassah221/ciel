@@ -95,7 +95,7 @@ const ServerPage = () => {
               <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
                 <SectionHeader icon={SettingsRoundedIcon}>{t('sharedPreferences')}</SectionHeader>
               </AccordionSummary>
-              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
                 <TextField
                   value={item.mapUrl || ''}
                   onChange={(event) => setItem({ ...item, mapUrl: event.target.value })}
@@ -243,7 +243,7 @@ const ServerPage = () => {
               <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
                 <SectionHeader icon={PlaceRoundedIcon}>{t('sharedLocation')}</SectionHeader>
               </AccordionSummary>
-              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
                 <TextField
                   type="number"
                   value={item.latitude || 0}
@@ -286,7 +286,7 @@ const ServerPage = () => {
               <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
                 <SectionHeader icon={ShieldRoundedIcon}>{t('sharedPermissions')}</SectionHeader>
               </AccordionSummary>
-              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
                 <FormGroup>
                   <FormControlLabel
                     control={
@@ -357,7 +357,7 @@ const ServerPage = () => {
               <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
                 <SectionHeader icon={FolderRoundedIcon}>{t('sharedFile')}</SectionHeader>
               </AccordionSummary>
-              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
                 <FileInput
                   placeholder={t('sharedSelectFile')}
                   value={null}

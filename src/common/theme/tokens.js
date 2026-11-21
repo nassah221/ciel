@@ -286,6 +286,7 @@ export const buildTokens = (darkMode) => {
         exit: 120, // menu / popover / quick exit
         fast: 150, // press squeeze, hover colour, menu open
         swap: 200, // content swap, modal/sheet exit
+        dismiss: 160, // swipe-thrown card leaves screen faster than sheet exit
         base: 220, // default surface transition
         modal: 240, // dialog / side-drawer entrance
         slow: 280, // grid-template-rows 0fr <-> 1fr disclosure

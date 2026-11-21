@@ -136,7 +136,7 @@ const CalendarPage = () => {
                 </Typography>
               </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
               <TextField
                 value={item.name || ''}
                 onChange={(event) => setItem({ ...item, name: event.target.value })}

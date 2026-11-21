@@ -1365,6 +1365,14 @@ const ReplayPage = () => {
         {clampedIndex < positions.length && (
           <MapPositionMarkers
             positions={[positions[clampedIndex]]}
+            smoothDeviceId={selectedDeviceId}
+            smooth={{
+              mode: 'replay',
+              index: clampedIndex,
+              durationMs: Math.max(40, Math.round(BASE_INTERVAL_MS / speed)),
+              paused: !playing,
+              isScrubbing,
+            }}
             onMarkerClick={onMarkerClick}
             showStatus
           />

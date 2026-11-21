@@ -29,7 +29,7 @@ import LockOpenRounded from '@mui/icons-material/LockOpenRounded';
 import NotificationsActiveRounded from '@mui/icons-material/NotificationsActiveRounded';
 import PlaceRounded from '@mui/icons-material/PlaceRounded';
 import ShieldRounded from '@mui/icons-material/ShieldRounded';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { usePrevious } from '../../reactHelper';
 import { messagesActions } from '../../store';
@@ -160,6 +160,7 @@ const MessageHandler = () => {
 
   const [expanded, setExpanded] = useState(false);
   const swipeCardRef = useRef(null);
+  const swipeExitedRef = useRef(false);
   const swipeRef = useRef({ active: false, touchId: null, startY: 0, lastY: 0, startTime: 0 });
 
   const handleClose = (_, reason) => {
@@ -209,11 +210,32 @@ const MessageHandler = () => {
       const vy = dy / dt;
       const dismissed = isEventCard ? dy < -28 || vy < -0.11 : dy > 28 || vy > 0.11;
       if (dismissed) {
-        if (swipeCardRef.current) {
-          swipeCardRef.current.style.transform = '';
-          swipeCardRef.current.style.transition = '';
+        const el = swipeCardRef.current;
+        if (!el) {
+          dismiss();
+          return;
         }
-        dismiss();
+        const direction = isEventCard ? -1 : 1;
+        el.style.transition = `transform ${tok.motion.duration.dismiss}ms ${tok.motion.easing}, opacity ${tok.motion.duration.dismiss}ms ${tok.motion.easing}`;
+        // Continue from the drag offset just written by onTouchMove — never reset to 0 first.
+        el.style.transform = `translateY(${direction * 120}%)`;
+        el.style.opacity = '0';
+        let done = false;
+        let fallback;
+        let onEnd;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(fallback);
+          el.removeEventListener('transitionend', onEnd);
+          swipeExitedRef.current = true;
+          dismiss();
+        };
+        onEnd = (event) => {
+          if (event.target === el && event.propertyName === 'transform') finish();
+        };
+        el.addEventListener('transitionend', onEnd);
+        fallback = setTimeout(finish, 180);
         return;
       }
       if (swipeCardRef.current) {
@@ -230,6 +252,16 @@ const MessageHandler = () => {
       }
     },
   };
+
+  useEffect(() => {
+    swipeExitedRef.current = false;
+    const el = swipeCardRef.current;
+    if (el) {
+      el.style.transition = '';
+      el.style.transform = '';
+      el.style.opacity = '';
+    }
+  }, [activeMessage]);
 
   const detailsLink = multiline && (
     <>
@@ -264,7 +296,7 @@ const MessageHandler = () => {
           slotProps={{
             transition: {
               direction: 'down',
-              timeout: { enter: 220, exit: 140 },
+              timeout: { enter: 220, exit: swipeExitedRef.current ? 0 : 140 },
               easing: tok.motion.easing,
             },
           }}
@@ -382,7 +414,7 @@ const MessageHandler = () => {
           slotProps={{
             transition: {
               direction: 'up',
-              timeout: { enter: 220, exit: 140 },
+              timeout: { enter: 220, exit: swipeExitedRef.current ? 0 : 140 },
               easing: tok.motion.easing,
             },
           }}

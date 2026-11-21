@@ -328,6 +328,31 @@ body[data-theme='dark'] .inline-report-map .maplibregl-ctrl-scale {
     animation-iteration-count: 1 !important;
   }
 
+  /* `prefers-reduced-motion` means "no movement", not "no feedback". The
+     universal reset above zeroes every transition, which also kills the tonal
+     fill / opacity cues that say "this tab is selected", "this toggle is on",
+     "this toast is leaving". Re-state colour + opacity only on the surfaces
+     that carry that meaning; transform and box-shadow stay instant so nothing
+     travels. 150ms = tok.motion.duration.fast. */
+  .MuiButtonBase-root,
+  .MuiButton-root,
+  .MuiIconButton-root,
+  .MuiMenuItem-root,
+  .MuiSwitch-track,
+  .MuiBottomNavigationAction-root,
+  [role='button'][aria-pressed] {
+    transition:
+      opacity 150ms ease,
+      background-color 150ms ease,
+      color 150ms ease !important;
+  }
+
+  /* The bottom-nav indicator animates opacity (state) and scaleX (movement)
+     in one rule; keep only the state half. */
+  .MuiBottomNavigationAction-root::before {
+    transition: opacity 150ms ease !important;
+  }
+
   /* The MapLibre control pills carry their own `!important` transition, which
      out-specifies the universal reset above. Restate it here (same file, same
      specificity, later in source order) and drop the press-scale so the map
@@ -465,37 +490,6 @@ a:focus-visible,
   to {
     transform: scaleY(1);
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .MuiIconButton-root,
-  .MuiBottomNavigationAction-root,
-  .MuiButton-root,
-  .MuiMenuItem-root {
-    /* Named properties only — never `transition: all`.
-       One easing curve app-wide and the 150ms tactile press timing. */
-    transition:
-      transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      filter 150ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .MuiIconButton-root:active:not(:disabled):not(.Mui-disabled) {
-    transform: scale(0.94);
-  }
-  .MuiBottomNavigationAction-root:active:not(:disabled):not(.Mui-disabled),
-  .MuiButton-root:active:not(:disabled):not(.Mui-disabled) {
-    transform: scale(0.97);
-  }
-  .MuiMenuItem-root:active:not(:disabled):not(.Mui-disabled) {
-    transform: scale(0.99);
-  }
-  button:disabled:active,
-  .Mui-disabled:active {
-    transform: none !important;
   }
 }
 

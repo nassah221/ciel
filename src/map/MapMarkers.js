@@ -3,6 +3,7 @@ import { useTheme } from '@mui/material/styles';
 import { useMediaQuery } from '@mui/material';
 import { map } from './core/MapView';
 import useMapLayer from './core/useMapLayer';
+import useSmoothMarker from './core/useSmoothMarker';
 import { useAttributePreference } from '../common/util/preferences';
 import { useCatchCallback } from '../reactHelper';
 import { findFonts, toMapCoordinates } from './core/mapUtil';
@@ -17,12 +18,17 @@ const MapMarkers = ({
   direction,
   onClick,
   disabled,
+  smooth,
+  sourceIdRef,
   layerGroup = direction ? 'vehicle' : 'markers',
 }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
   const iconScale = useAttributePreference('iconScale', desktop ? 0.75 : 1);
+
+  const localIdRef = useRef(null);
+  const layerIdRef = sourceIdRef ?? localIdRef;
 
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
@@ -122,7 +128,37 @@ const MapMarkers = ({
     });
   }
 
-  useMapLayer({
+  const featureCollection = {
+    type: 'FeatureCollection',
+    features: markers.map(
+      ({
+        latitude,
+        longitude,
+        image,
+        directionImage,
+        title,
+        rotation,
+        direction: showDirection,
+        ...rest
+      }) => ({
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: toMapCoordinates(longitude, latitude),
+        },
+        properties: {
+          ...rest,
+          image: image || 'default-neutral',
+          directionImage: directionImage || 'direction',
+          title: title || '',
+          rotation: rotation || 0,
+          direction: showDirection || false,
+        },
+      }),
+    ),
+  };
+
+  const layerId = useMapLayer({
     layerGroup,
     source: cluster ? { cluster: true, clusterMaxZoom: 14, clusterRadius: 50 } : undefined,
     layers,
@@ -136,36 +172,22 @@ const MapMarkers = ({
       onClusterClick,
       layerGroup,
     ],
-    data: {
-      type: 'FeatureCollection',
-      features: markers.map(
-        ({
-          latitude,
-          longitude,
-          image,
-          directionImage,
-          title,
-          rotation,
-          direction: showDirection,
-          ...rest
-        }) => ({
-          type: 'Feature',
-          geometry: {
-            type: 'Point',
-            coordinates: toMapCoordinates(longitude, latitude),
-          },
-          properties: {
-            ...rest,
-            image: image || 'default-neutral',
-            directionImage: directionImage || 'direction',
-            title: title || '',
-            rotation: rotation || 0,
-            direction: showDirection || false,
-          },
-        }),
-      ),
-    },
-    dataDeps: [markers, showTitles],
+    // Smooth layers are written frame-by-frame by useSmoothMarker; letting
+    // useMapLayer seed them would teleport the cursor on every React render.
+    data: smooth ? undefined : featureCollection,
+    dataDeps: smooth ? [] : [markers, showTitles],
+  });
+
+  layerIdRef.current = layerId;
+
+  useSmoothMarker({
+    sourceIdRef: layerIdRef,
+    targetFeature: smooth ? (featureCollection.features[0] ?? null) : null,
+    mode: smooth?.mode,
+    sequenceKey: smooth?.sequenceKey,
+    durationMs: smooth?.durationMs,
+    paused: smooth?.paused,
+    isScrubbing: smooth?.isScrubbing,
   });
 
   return null;

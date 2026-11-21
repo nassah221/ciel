@@ -380,3 +380,47 @@ export const findFonts = (map) => {
   }
   return ['Open Sans Regular', 'Arial Unicode MS Regular'];
 };
+
+// --- Smooth map cursor -------------------------------------------------------
+// Small, dependency-free geodesy used by useSmoothMarker. All functions are pure.
+
+const EARTH_RADIUS_M = 6371008.8;
+const toRadians = (degrees) => (degrees * Math.PI) / 180;
+
+// Equirectangular approximation: exact enough for the 500 m teleport guard.
+export const distanceMeters = (lat1, lon1, lat2, lon2) => {
+  const dLat = toRadians(lat2 - lat1);
+  const dLon = toRadians(lon2 - lon1) * Math.cos(toRadians((lat1 + lat2) / 2));
+  return Math.hypot(dLat, dLon) * EARTH_RADIUS_M;
+};
+
+// Signed shortest turn from `fromDeg` to `toDeg`, in (-180, 180].
+// 355° -> 5° = +10°, 5° -> 355° = -10°.
+export const shortestAngleDelta = (fromDeg, toDeg) => ((toDeg - fromDeg + 540) % 360) - 180;
+
+export const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+export const bearingDegrees = (lat1, lon1, lat2, lon2) =>
+  (Math.atan2(
+    Math.cos(toRadians(lat2)) * Math.sin(toRadians(lon2 - lon1)),
+    Math.cos(toRadians(lat1)) * Math.sin(toRadians(lat2)) -
+      Math.sin(toRadians(lat1)) * Math.cos(toRadians(lat2)) * Math.cos(toRadians(lon2 - lon1)),
+  ) *
+    180) /
+  Math.PI;
+
+// Linear position lerp + shortest-arc heading slerp.
+// `from`/`to` are { latitude, longitude, course? }. A missing course falls back
+// to the bearing of the segment, so a device that reports `course: null` never
+// spins through north.
+export const interpolatePosition = (from, to, t) => {
+  const progress = Math.min(1, Math.max(0, t));
+  const latitude = from.latitude + (to.latitude - from.latitude) * progress;
+  const longitude = from.longitude + (to.longitude - from.longitude) * progress;
+  const fromCourse = Number.isFinite(from.course)
+    ? from.course
+    : bearingDegrees(from.latitude, from.longitude, to.latitude, to.longitude);
+  const toCourse = Number.isFinite(to.course) ? to.course : fromCourse;
+  const rotation = fromCourse + shortestAngleDelta(fromCourse, toCourse) * progress;
+  return { latitude, longitude, course: ((rotation % 360) + 360) % 360 };
+};

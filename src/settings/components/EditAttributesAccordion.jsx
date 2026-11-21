@@ -153,7 +153,7 @@ const EditAttributesAccordion = ({
           </Typography>
         </Box>
       </AccordionSummary>
-      <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+      <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
         {convertToList(attributes).map(({ key, value, type, dataType }) => {
           if (type === 'boolean') {
             return (

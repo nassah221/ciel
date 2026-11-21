@@ -15,6 +15,8 @@ const MapPositionMarkers = ({
   selectedPosition,
   titleField,
   disabled,
+  smooth,
+  smoothDeviceId,
 }) => {
   const devices = useSelector((state) => state.devices.items);
   const selectedDeviceId = useSelector((state) => state.devices.selectedId);
@@ -84,6 +86,8 @@ const MapPositionMarkers = ({
       deviceId: position.deviceId,
       latitude: position.latitude,
       longitude: position.longitude,
+      fixTime: position.fixTime,
+      course: position.course,
       image: showDirection ? `glyph-${key}` : `${key}-${color}`,
       directionImage: `direction-${color}`,
       title: titles[titleField || 'name'],
@@ -91,6 +95,20 @@ const MapPositionMarkers = ({
       direction: showDirection,
     };
   };
+
+  // The smooth layer must contain the animated marker's device, even when the
+  // page's device (Replay) is not the Redux-selected one.
+  const smoothTargetId = smoothDeviceId ?? selectedDeviceId;
+  const smoothTarget = smooth ? positions.find((it) => it.deviceId === smoothTargetId) : undefined;
+  const smoothConfig = smooth?.mode
+    ? {
+        mode: smooth.mode,
+        sequenceKey: smooth.mode === 'replay' ? smooth.index : smoothTarget?.id,
+        durationMs: smooth.durationMs,
+        paused: smooth.paused,
+        isScrubbing: smooth.isScrubbing,
+      }
+    : undefined;
 
   const markers = positions.filter((it) => devices.hasOwnProperty(it.deviceId)).map(buildMarker);
 
@@ -115,9 +133,10 @@ const MapPositionMarkers = ({
         disabled={disabled}
       />
       <MapMarkers
-        markers={markers.filter((it) => it.deviceId === selectedDeviceId)}
+        markers={markers.filter((it) => it.deviceId === smoothTargetId)}
         showTitles
         direction
+        smooth={smoothConfig}
         onClick={onClick}
         disabled={disabled}
       />

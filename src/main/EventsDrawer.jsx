@@ -88,12 +88,36 @@ const EventsDrawer = ({ open, onClose }) => {
       anchor="right"
       open={open}
       onClose={onClose}
+      // 240ms in = tok.motion.duration.modal, 150ms out = tok.motion.duration.fast.
+      // Slide's default easing is theme.transitions.easing.easeOut/sharp, both
+      // repointed at tokens.motion.easing in src/common/theme/index.js.
+      transitionDuration={{ enter: tok.motion.duration.modal, exit: tok.motion.duration.fast }}
       slotProps={{
+        // The scrim keeps its token opacity fade; the 2px backdrop-filter is what
+        // forces a WebGL re-blur of the MapLibre canvas on every open frame.
+        backdrop: {
+          sx: { backdropFilter: 'none' },
+        },
         paper: {
           sx: {
             backgroundColor: tok.surface.page,
             width: `min(${theme.dimensions.eventsDrawerWidth}, 88vw)`,
             height: '100%',
+          },
+        },
+        // Promote only for the duration of the slide, then release the layer.
+        transition: {
+          onEnter: (node) => {
+            node.style.willChange = 'transform';
+          },
+          onEntered: (node) => {
+            node.style.willChange = 'auto';
+          },
+          onExit: (node) => {
+            node.style.willChange = 'transform';
+          },
+          onExited: (node) => {
+            node.style.willChange = 'auto';
           },
         },
       }}
