@@ -1,5 +1,6 @@
 import { switchClasses } from '@mui/material/Switch';
 import { snackbarClasses } from '@mui/material/Snackbar';
+import Fade from '@mui/material/Fade';
 
 /**
  * Hero-surface & tactile motion helpers.
@@ -13,11 +14,6 @@ import { snackbarClasses } from '@mui/material/Snackbar';
 const heroSpring = (theme, property = 'transform') => [
   `${property} ${theme.tokens.motion.duration.modal}ms ${theme.tokens.motion.easing}`,
   `${property} ${theme.tokens.motion.spring.expressiveDuration}ms ${theme.tokens.motion.spring.expressive}`,
-];
-
-const standardSpring = (theme, property = 'transform') => [
-  `${property} ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}`,
-  `${property} ${theme.tokens.motion.spring.standardDuration}ms ${theme.tokens.motion.spring.standard}`,
 ];
 
 export default {
@@ -332,6 +328,7 @@ export default {
     styleOverrides: {
       root: ({ theme }) => ({
         color: theme.tokens.neutral.text,
+        transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
         '&:active:not(.Mui-disabled)': {
           transform: theme.tokens.press.icon,
         },
@@ -382,6 +379,7 @@ export default {
   MuiMenu: {
     defaultProps: {
       transitionDuration: { enter: 150, exit: 120 },
+      slots: { transition: Fade },
     },
     styleOverrides: {
       paper: ({ theme }) => ({
@@ -389,11 +387,6 @@ export default {
         backgroundColor: theme.tokens.surface.raised,
         border: 'none',
         boxShadow: theme.tokens.shadow.menu,
-        transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
-        '@starting-style': {
-          opacity: 0,
-          transform: 'scale(0.95)',
-        },
       }),
       list: {
         padding: '6px',
@@ -405,7 +398,6 @@ export default {
       paper: ({ theme }) => ({
         backgroundColor: theme.tokens.surface.deck,
         boxShadow: theme.tokens.shadow.modal,
-        transition: heroSpring(theme, 'transform'),
       }),
     },
   },
@@ -418,7 +410,10 @@ export default {
       root: ({ theme }) => ({
         borderRadius: '16px !important',
         border: 'none',
-        boxShadow: theme.tokens.shadow.card,
+        // Same layer count as `shadow.cardSelected` (4). Layer 0 is the accent
+        // ring at rest, invisible; layers 1-3 are `shadow.card` untouched, so
+        // CSS interpolates index-for-index and only the ring fades in.
+        boxShadow: `0 0 0 0px transparent, ${theme.tokens.shadow.card}`,
         backgroundColor: theme.tokens.surface.deck,
         transition: `box-shadow ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
         margin: '0 !important',
@@ -447,6 +442,17 @@ export default {
       },
     },
   },
+  MuiAccordionDetails: {
+    styleOverrides: {
+      root: {
+        // Any sub-element that paints above the collapse root's top edge
+        // (a floating <InputLabel>, an outset shadow ring) is clipped while
+        // MuiCollapse has `overflow: hidden` and pops in on the last frame.
+        // 10px clears the 9px floating-label overhang and the 1.5px ring.
+        paddingTop: '10px',
+      },
+    },
+  },
   MuiBottomNavigation: {
     styleOverrides: {
       root: ({ theme }) => ({
@@ -463,29 +469,16 @@ export default {
       root: ({ theme }) => ({
         position: 'relative',
         fontWeight: 600,
-        '&::before': {
-          content: '""',
-          position: 'absolute',
-          top: 6,
-          left: '50%',
-          width: 54,
-          height: 28,
-          borderRadius: 999,
-          backgroundColor: theme.tokens.accent.soft,
-          transform: 'translateX(-50%) scaleX(0.55)',
-          opacity: 0,
-          pointerEvents: 'none',
-          transition: `transform ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+        transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+        // Tab press was only defined in public/styles.css:489-491; it lives here now.
+        '&:active:not(:disabled):not(.Mui-disabled)': {
+          transform: theme.tokens.press.button, // scale(0.97)
         },
         '& .MuiSvgIcon-root': {
           position: 'relative',
           zIndex: 1,
           padding: '3px 0',
           boxSizing: 'content-box',
-        },
-        '&.Mui-selected::before': {
-          transform: 'translateX(-50%) scaleX(1)',
-          opacity: 1,
         },
       }),
     },
@@ -509,7 +502,6 @@ export default {
             bottom: `${theme.dimensions.bottomBarHeight + 12}px`,
           },
         },
-        transition: standardSpring(theme, 'transform'),
       }),
     },
   },

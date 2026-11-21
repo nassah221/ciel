@@ -207,6 +207,7 @@ const MainToolbar = ({
 
   const toolbarRef = useRef();
   const searchInputRef = useRef(null);
+  const keyboardSearchRef = useRef(false);
   const devicesPaperRef = useRef(null);
   const avatarInnerRef = useRef(null);
   const avatarSwipeRef = useRef({
@@ -273,6 +274,9 @@ const MainToolbar = ({
   const beginAvatarSwipe = (clientY, touchId = null) => {
     clearAvatarTimers();
     if (avatarInnerRef.current) {
+      avatarInnerRef.current.style.transition = 'none';
+      avatarInnerRef.current.style.opacity = '1';
+      avatarInnerRef.current.style.transform = 'translateY(0px) scale(1)';
       avatarInnerRef.current.style.willChange = 'transform, opacity';
     }
     avatarSwipeRef.current = {
@@ -300,6 +304,25 @@ const MainToolbar = ({
     const offsetY = Math.sign(dy) * Math.min(maxPull, Math.pow(Math.abs(dy), 0.78));
     avatarInnerRef.current.style.transition = 'none';
     avatarInnerRef.current.style.transform = `translateY(${offsetY.toFixed(1)}px) scale(0.94)`;
+  };
+
+  const cancelAvatarSwipe = () => {
+    const st = avatarSwipeRef.current;
+    if (!st.active) return;
+    st.active = false;
+    st.swiping = false;
+    st.touchId = null;
+    clearAvatarTimers();
+    const el = avatarInnerRef.current;
+    if (!el) return;
+    avatarSuppressClickUntilRef.current = performance.now() + 260;
+    el.style.opacity = '1';
+    el.style.transition = avatarSpringBack(tok);
+    el.style.transform = 'translateY(0px) scale(1)';
+    const t = setTimeout(() => {
+      if (avatarInnerRef.current) avatarInnerRef.current.style.willChange = 'auto';
+    }, tok.motion.spring.expressiveFastDuration);
+    avatarTimersRef.current.push(t);
   };
 
   const finishAvatarSwipe = (clientY) => {
@@ -422,6 +445,7 @@ const MainToolbar = ({
       const isCommandK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
       if (!isSlash && !isCommandK) return;
       event.preventDefault();
+      keyboardSearchRef.current = true;
       searchInputRef.current?.focus();
     };
     window.addEventListener('keydown', onKeyDown);
@@ -463,8 +487,12 @@ const MainToolbar = ({
           placeholder={t('sharedSearchDevices')}
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
+          onPointerDown={() => {
+            keyboardSearchRef.current = false;
+          }}
           onFocus={() => setDevicesAnchorEl(toolbarRef.current)}
           onBlur={(e) => {
+            keyboardSearchRef.current = false;
             if (!devicesPaperRef.current?.contains(e.relatedTarget)) {
               setDevicesAnchorEl(null);
             }
@@ -531,16 +559,7 @@ const MainToolbar = ({
                 );
                 if (touch) finishAvatarSwipe(touch.clientY);
               }}
-              onTouchCancel={(e) => {
-                const st = avatarSwipeRef.current;
-                if (!st.active) return;
-                const touch = Array.from(e.changedTouches || []).find(
-                  (item) => item.identifier === st.touchId,
-                );
-                if (touch || (e.touches?.length ?? 0) === 0) {
-                  finishAvatarSwipe(touch?.clientY);
-                }
-              }}
+              onTouchCancel={() => cancelAvatarSwipe()}
               onMouseDown={handleAvatarMouseDown}
               sx={{
                 p: 0.25,
@@ -584,6 +603,11 @@ const MainToolbar = ({
         open={!!devicesAnchorEl && !devicesOpen}
         anchorEl={devicesAnchorEl}
         onClose={() => setDevicesAnchorEl(null)}
+        transitionDuration={
+          keyboardSearchRef.current
+            ? 0
+            : { enter: tok.motion.duration.fast, exit: tok.motion.duration.exit }
+        }
         anchorOrigin={{
           vertical: 'bottom',
           horizontal: 'left',

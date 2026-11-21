@@ -118,6 +118,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       zIndex: 4,
       display: 'flex',
       minHeight: 0,
+      transformOrigin: '50% 0%',
       opacity: devicesOpen ? 1 : 0,
       transform: devicesOpen ? 'translateY(0) scale(1)' : 'translateY(-14px) scale(0.985)',
       visibility: devicesOpen ? 'visible' : 'hidden',

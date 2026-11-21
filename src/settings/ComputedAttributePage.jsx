@@ -109,7 +109,7 @@ const ComputedAttributePage = () => {
                 </Typography>
               </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
               <TextField
                 value={item.description || ''}
                 onChange={(e) => setItem({ ...item, description: e.target.value })}
@@ -178,7 +178,7 @@ const ComputedAttributePage = () => {
                 </Typography>
               </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
               <TextField
                 type="number"
                 value={item.priority || 0}
@@ -197,7 +197,7 @@ const ComputedAttributePage = () => {
                 </Typography>
               </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
               <SelectField
                 value={deviceId}
                 onChange={(e) => setDeviceId(Number(e.target.value))}

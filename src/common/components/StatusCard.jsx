@@ -671,6 +671,21 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
   const ease = tok.motion.easing;
   const fast = tok.motion.duration.fast;
   const base = tok.motion.duration.base;
+  const supportsLinearEasing =
+    typeof CSS !== 'undefined' && typeof CSS.supports === 'function'
+      ? CSS.supports('transition-timing-function', 'linear(0, 1)')
+      : false;
+  // Hero detent spring for imperative DOM writes (single declaration, so probe it):
+  // legacy curve when `linear()` is unsupported, M3 Expressive spring otherwise.
+  const sheetSpring = supportsLinearEasing
+    ? `transform ${tok.motion.spring.expressiveDuration}ms ${tok.motion.spring.expressive}`
+    : `transform ${base}ms ${ease}`;
+  // Same two declarations for `sx`, which supports CSS-style fallback arrays:
+  // the legacy curve is first and is dropped only if the parser rejects `linear()`.
+  const sheetSpringFallback = [
+    `transform ${base}ms ${ease}`,
+    `transform ${tok.motion.spring.expressiveDuration}ms ${tok.motion.spring.expressive}`,
+  ];
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const t = useTranslation();
@@ -769,7 +784,6 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
       const { coreFullH, extraFullH, addressFullH } = measureSheetHeights();
       const targetExtraH = !nextCollapsed && nextExpandedFull && hasExtraMetrics ? extraFullH : 0;
       const detentEase = `${base}ms ${ease}`;
-      let needsSettle = false;
 
       if (!animate && sheetWrapRef.current) {
         sheetWrapRef.current.style.transition = '';
@@ -777,73 +791,84 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
         sheetWrapRef.current.style.willChange = 'auto';
       }
 
-      if (addressWrapRef.current) {
-        const curAddrH = addressWrapRef.current.offsetHeight;
-        const targetAddrH = nextCollapsed ? 0 : addressFullH;
-        if (animate && curAddrH !== targetAddrH) {
-          needsSettle = true;
-          addressWrapRef.current.style.willChange = 'height, opacity';
-          addressWrapRef.current.style.transition = 'none';
-          addressWrapRef.current.style.height = `${curAddrH}px`;
+      // --- Phase 1: reads only. One layout flush, batched before any write. ---
+      const targetAddrH = nextCollapsed ? 0 : addressFullH;
+      const curAddrH = addressWrapRef.current?.offsetHeight ?? 0;
+      const curExtraH = extraWrapRef.current?.offsetHeight ?? 0;
+      const currentH = bodyWrapRef.current?.offsetHeight ?? 0;
+      const isBodyHeightChanging =
+        nextCollapsed || currentH < coreFullH - 2 || (!hasExtraMetrics && currentH > coreFullH + 2);
+      const targetBodyH = nextCollapsed ? 0 : coreFullH + targetExtraH;
 
-          addressWrapRef.current.offsetHeight;
-          addressWrapRef.current.style.transition = `height ${detentEase}, opacity ${nextCollapsed ? fast : base}ms ${ease}`;
-          addressWrapRef.current.style.height = `${targetAddrH}px`;
-          addressWrapRef.current.style.opacity = nextCollapsed ? '0' : '1';
-        } else if (!animate) {
-          addressWrapRef.current.style.transition = 'none';
-          addressWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
-          addressWrapRef.current.style.opacity = nextCollapsed ? '0' : '1';
-          addressWrapRef.current.style.willChange = 'auto';
-        }
+      const animateAddr = animate && !!addressWrapRef.current && curAddrH !== targetAddrH;
+      const animateExtra = animate && !!extraWrapRef.current && curExtraH !== targetExtraH;
+      const animateBody = animate && !!bodyWrapRef.current && isBodyHeightChanging;
+      const needsSettle = animateAddr || animateExtra || animateBody;
+
+      // --- Phase 2: pin start heights, all writes, no reads. ---
+      if (animateAddr) {
+        addressWrapRef.current.style.willChange = 'height, opacity';
+        addressWrapRef.current.style.transition = 'none';
+        addressWrapRef.current.style.height = `${curAddrH}px`;
+      } else if (addressWrapRef.current && !animate) {
+        addressWrapRef.current.style.transition = 'none';
+        addressWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
+        addressWrapRef.current.style.opacity = nextCollapsed ? '0' : '1';
+        addressWrapRef.current.style.willChange = 'auto';
       }
 
       if (extraWrapRef.current) {
-        const curExtraH = extraWrapRef.current.offsetHeight;
-        if (animate && curExtraH !== targetExtraH) {
-          needsSettle = true;
+        if (animateExtra) {
           extraWrapRef.current.style.willChange = 'height, opacity';
           extraWrapRef.current.style.transition = 'none';
           extraWrapRef.current.style.height = `${curExtraH}px`;
-
-          extraWrapRef.current.offsetHeight;
-          extraWrapRef.current.style.transition = `height ${detentEase}, opacity ${fast}ms ${ease}`;
         } else if (!animate) {
           extraWrapRef.current.style.transition = 'none';
           extraWrapRef.current.style.willChange = 'auto';
         }
-        extraWrapRef.current.style.height = `${targetExtraH}px`;
-        extraWrapRef.current.style.opacity = targetExtraH > 0 ? '1' : '0';
       }
 
       if (bodyWrapRef.current) {
-        const currentH = bodyWrapRef.current.offsetHeight;
-        const isBodyHeightChanging =
-          nextCollapsed ||
-          currentH < coreFullH - 2 ||
-          (!hasExtraMetrics && currentH > coreFullH + 2);
-
         if (!isBodyHeightChanging) {
           // Between Half Expand and Full Expand: keep bodyWrap height: auto so the bottom
           // button row stays 100% locked to the bottom of the card without ever jumping!
           bodyWrapRef.current.style.transition = 'none';
           bodyWrapRef.current.style.height = 'auto';
           bodyWrapRef.current.style.willChange = 'auto';
-        } else if (animate) {
-          needsSettle = true;
-          const targetBodyH = nextCollapsed ? 0 : coreFullH + targetExtraH;
+        } else if (animateBody) {
           bodyWrapRef.current.style.willChange = 'height';
           bodyWrapRef.current.style.transition = 'none';
           bodyWrapRef.current.style.height = `${currentH}px`;
-
-          bodyWrapRef.current.offsetHeight;
-          bodyWrapRef.current.style.transition = `height ${detentEase}`;
-          bodyWrapRef.current.style.height = `${targetBodyH}px`;
-        } else {
+        } else if (!animate) {
           bodyWrapRef.current.style.transition = 'none';
           bodyWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
           bodyWrapRef.current.style.willChange = 'auto';
         }
+      }
+
+      // --- Phase 3: a single forced reflow commits every pinned start height. ---
+      if (needsSettle) {
+        void (sheetWrapRef.current?.offsetHeight ?? bodyWrapRef.current?.offsetHeight);
+      }
+
+      // --- Phase 4: target heights + transitions, still no reads. ---
+      if (animateAddr) {
+        addressWrapRef.current.style.transition = `height ${detentEase}, opacity ${nextCollapsed ? fast : base}ms ${ease}`;
+        addressWrapRef.current.style.height = `${targetAddrH}px`;
+        addressWrapRef.current.style.opacity = nextCollapsed ? '0' : '1';
+      }
+
+      if (extraWrapRef.current) {
+        if (animateExtra) {
+          extraWrapRef.current.style.transition = `height ${detentEase}, opacity ${fast}ms ${ease}`;
+        }
+        extraWrapRef.current.style.height = `${targetExtraH}px`;
+        extraWrapRef.current.style.opacity = targetExtraH > 0 ? '1' : '0';
+      }
+
+      if (animateBody) {
+        bodyWrapRef.current.style.transition = `height ${detentEase}`;
+        bodyWrapRef.current.style.height = `${targetBodyH}px`;
       }
 
       if (animate && (needsSettle || sheetWrapRef.current?.style.transform)) {
@@ -1291,7 +1316,7 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
       nextExpandedFull = false;
       const liveBodyH = Math.max(0, Math.min(st.coreFullH, st.startBodyH - dy));
       if (collapsed) {
-        if (dy > 42 || vy > 0.38) {
+        if (dy > 32 || vy > 0.2) {
           triggerAnimatedDismiss();
           return;
         }
@@ -1305,7 +1330,7 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     }
 
     if (sheetWrapRef.current && sheetWrapRef.current.style.transform) {
-      sheetWrapRef.current.style.transition = `transform ${fast}ms ${ease}`;
+      sheetWrapRef.current.style.transition = sheetSpring;
       sheetWrapRef.current.style.transform = 'translateY(0px)';
     }
 
@@ -1907,7 +1932,7 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
             sx={{
               position: 'relative',
               transform: `translateY(${sheetTranslateY})`,
-              transition: `transform ${closing ? fast : base}ms ${ease}`,
+              transition: closing ? `transform ${fast}ms ${ease}` : sheetSpringFallback,
             }}
           >
             {/* Floating "Center on Selected Car" FAB riding right above the sheet */}

@@ -47,6 +47,7 @@ const MainMap = ({ filteredPositions, selectedPosition, onEventsClick }) => {
         <PoiMap />
         <MapPositionMarkers
           positions={filteredPositions}
+          smooth={{ mode: 'live' }}
           onMarkerClick={onMarkerClick}
           selectedPosition={selectedPosition}
           showStatus

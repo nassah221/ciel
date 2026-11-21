@@ -134,7 +134,7 @@ const DevicePage = () => {
                 </Typography>
               </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
               <TextField
                 value={item.name || ''}
                 onChange={(event) => setItem({ ...item, name: event.target.value })}
@@ -160,7 +160,7 @@ const DevicePage = () => {
                 </Typography>
               </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
               <Box
                 sx={{
                   display: 'grid',
@@ -286,7 +286,7 @@ const DevicePage = () => {
                 </Typography>
               </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
               <SelectField
                 value={item.groupId}
                 onChange={(event) => setItem({ ...item, groupId: Number(event.target.value) })}
@@ -362,7 +362,7 @@ const DevicePage = () => {
                   </Typography>
                 </Box>
               </AccordionSummary>
-              <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+              <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
                 <FileInput
                   placeholder={t('attributeDeviceImage')}
                   value={imageFile}

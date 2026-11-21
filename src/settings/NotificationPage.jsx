@@ -77,7 +77,7 @@ const NotificationPage = () => {
                 </Typography>
               </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
               <SelectField
                 value={item.type}
                 onChange={(e) => setItem({ ...item, type: e.target.value })}
@@ -158,7 +158,7 @@ const NotificationPage = () => {
                 </Typography>
               </Box>
             </AccordionSummary>
-            <AccordionDetails className={classes.details} sx={{ px: '16px', pt: 0, pb: '16px' }}>
+            <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
               <TextField
                 value={item.description || ''}
                 onChange={(e) => setItem({ ...item, description: e.target.value })}
