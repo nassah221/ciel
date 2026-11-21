@@ -19,6 +19,8 @@ import TrendingUpRoundedIcon from '@mui/icons-material/TrendingUpRounded';
 import PageLayout from '../common/components/PageLayout';
 import M3DatePickerModal from '../common/components/M3DatePickerModal';
 import ReportsMenu from './components/ReportsMenu';
+import GarageTab from './components/GarageTab';
+import { getPendingRefuels } from '../common/util/fuelLedger';
 import AddressValue from '../common/components/AddressValue';
 import VehicleSelect from '../common/components/VehicleSelect';
 import { useTranslation } from '../common/components/LocalizationProvider';
@@ -154,7 +156,7 @@ const computePeriodBounds = (periodKey, offsetSteps = 0, customFrom = '', custom
 
 const inferInitialTab = (pathname, searchParams) => {
   const qTab = searchParams.get('tab');
-  if (['trips', 'daily', 'stops', 'events'].includes(qTab)) return qTab;
+  if (['trips', 'daily', 'stops', 'events', 'garage'].includes(qTab)) return qTab;
   if (pathname.endsWith('/summary') || pathname.endsWith('/chart')) return 'daily';
   if (pathname.endsWith('/stops')) return 'stops';
   if (pathname.endsWith('/events') || pathname.endsWith('/audit')) return 'events';
@@ -214,6 +216,10 @@ const CombinedReportPage = () => {
     if (selectedReduxDeviceId && devices[selectedReduxDeviceId]) return selectedReduxDeviceId;
     return deviceList[0]?.id || null;
   }, [searchParams, devices, selectedReduxDeviceId, deviceList]);
+  const liveActiveDevice = useSelector((state) =>
+    activeDeviceId ? state.devices.items[activeDeviceId] : null,
+  );
+  const activePendingRefuels = getPendingRefuels(liveActiveDevice);
 
   // `today` / `yesterday` are legacy aliases for the single `day` scope: they
   // resolve to a step offset instead of a second set of pill + stepper labels.
@@ -1111,7 +1117,7 @@ const CombinedReportPage = () => {
         return tok.accent.text;
     }
   };
-  const tabIndex = Math.max(0, ['trips', 'daily', 'stops', 'events'].indexOf(activeTab));
+  const tabIndex = Math.max(0, ['trips', 'daily', 'stops', 'events', 'garage'].indexOf(activeTab));
 
   const renderInlineMapSubcontainer = (cardKey) => {
     const isOpen = openMapKey === cardKey;
@@ -1737,7 +1743,7 @@ const CombinedReportPage = () => {
             sx={{
               position: 'relative',
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+              gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
               p: '4px',
               // Concentric curvature: the track is 14px, the sliding indicator
               // and the tabs inside it are 14 − 4 = 10px. Equal radii do NOT
@@ -1757,7 +1763,7 @@ const CombinedReportPage = () => {
                 top: 4,
                 bottom: 4,
                 left: 4,
-                width: 'calc((100% - 8px) / 4)',
+                width: 'calc((100% - 8px) / 5)',
                 borderRadius: '10px',
                 backgroundColor: tok.accent.soft,
                 border: 'none',
@@ -1778,6 +1784,7 @@ const CombinedReportPage = () => {
               { id: 'daily', label: `Daily (${dailyRows.length})` },
               { id: 'stops', label: `Stops (${stops.length})` },
               { id: 'events', label: `Events (${unifiedEvents.length})` },
+              { id: 'garage', label: 'Garage', dot: activePendingRefuels.length > 0 },
             ].map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -1813,6 +1820,7 @@ const CombinedReportPage = () => {
                     color: active ? tok.accent.text : 'text.secondary',
                     fontFamily: 'inherit',
                     fontSize: 'clamp(0.66rem, 2.7cqi, 0.76rem)',
+                    gap: '4px',
                     fontWeight: active ? 800 : 600,
                     whiteSpace: 'nowrap',
                     fontVariantNumeric: 'tabular-nums',
@@ -1835,6 +1843,20 @@ const CombinedReportPage = () => {
                   >
                     {tab.label}
                   </Box>
+                  {tab.dot && (
+                    <Box
+                      component="span"
+                      data-testid="garage-tab-pending-dot"
+                      aria-hidden="true"
+                      sx={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: '50%',
+                        backgroundColor: tok.amber.solid,
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
                 </Box>
               );
             })}
@@ -2907,6 +2929,12 @@ const CombinedReportPage = () => {
                 })
               )}
             </Box>
+          )}
+          {activeTab === 'garage' && (
+            <GarageTab
+              device={liveActiveDevice}
+              position={activeDeviceId ? positionsByDevice?.[activeDeviceId] : null}
+            />
           )}
         </Box>
       </Box>
