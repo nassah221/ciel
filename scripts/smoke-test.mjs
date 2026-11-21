@@ -393,6 +393,50 @@ phase('geofencing / Saved Zones & Park Watch');
 }
 
 // ---------------------------------------------------------------------------
+// Check 7 — bottom sheet & floating HUD safe-area-inset-bottom parity
+// ---------------------------------------------------------------------------
+phase('bottom sheet & navbar safe-area-inset-bottom parity');
+{
+  const bottomMenuSrc = fs.readFileSync(
+    path.join(ROOT, 'src/common/components/BottomMenu.jsx'),
+    'utf8',
+  );
+  const statusCardSrc = fs.readFileSync(
+    path.join(ROOT, 'src/common/components/StatusCard.jsx'),
+    'utf8',
+  );
+  const replaySrc = fs.readFileSync(path.join(ROOT, 'src/other/ReplayPage.jsx'), 'utf8');
+  const mainPageSrc = fs.readFileSync(path.join(ROOT, 'src/main/MainPage.jsx'), 'utf8');
+
+  if (bottomMenuSrc.includes('env(safe-area-inset-bottom)')) {
+    for (const [label, src] of [
+      ['StatusCard.jsx', statusCardSrc],
+      ['ReplayPage.jsx', replaySrc],
+      ['MainPage.jsx', mainPageSrc],
+    ]) {
+      if (src.includes('env(safe-area-inset-bottom')) {
+        ok(`${label} anchors above BottomMenu safe-area-inset-bottom`);
+      } else {
+        bad(
+          `${label}: missing env(safe-area-inset-bottom)`,
+          'BottomMenu includes safe-area-inset-bottom padding, so bottom sheets/FABs must offset by it',
+        );
+      }
+    }
+  }
+
+  if (
+    statusCardSrc.includes('stopScheduledMove(true)') &&
+    statusCardSrc.includes("touchAction: 'none'") &&
+    !statusCardSrc.includes("addEventListener('pointercancel'")
+  ) {
+    ok('StatusCard gesture tracking flushes rAF on release and guards whole-card touch-action');
+  } else {
+    bad('StatusCard gesture tracking', 'missing rAF flush on release or whole-card touch-action');
+  }
+}
+
+// ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
 function phase(name) {

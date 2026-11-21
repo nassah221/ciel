@@ -196,7 +196,7 @@ const useStyles = makeStyles()((theme) => {
       [theme.breakpoints.down('md')]: {
         left: 0,
         right: 0,
-        bottom: `${theme.dimensions.bottomBarHeight}px`,
+        bottom: `calc(${theme.dimensions.bottomBarHeight}px + env(safe-area-inset-bottom, 0px))`,
         width: '100%',
       },
     },

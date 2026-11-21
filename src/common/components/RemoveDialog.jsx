@@ -28,7 +28,7 @@ const RemoveDialog = ({ open, endpoint, itemId, onResult }) => {
       anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       sx={{
         bottom: {
-          xs: `calc(${theme.dimensions.bottomBarHeight}px + 8px)`,
+          xs: `calc(${theme.dimensions.bottomBarHeight}px + 8px + env(safe-area-inset-bottom, 0px))`,
           md: 24,
         },
       }}

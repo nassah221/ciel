@@ -276,13 +276,14 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       [theme.breakpoints.down('md')]: {
         left: 0,
         right: 0,
-        bottom: `${theme.dimensions.bottomBarHeight}px`,
+        bottom: `calc(${theme.dimensions.bottomBarHeight}px + env(safe-area-inset-bottom, 0px))`,
         width: '100%',
       },
     },
     card: {
       pointerEvents: 'auto',
       containerType: 'inline-size',
+      touchAction: 'none',
       userSelect: 'none',
       transition: `box-shadow ${motion.fast}ms ${motion.easing}`,
       backgroundColor: t.surface.deck,
@@ -865,7 +866,11 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
         bodyWrapRef.current.style.height = `${targetBodyH}px`;
       }
 
-      if (animate && (needsSettle || sheetWrapRef.current?.style.transform)) {
+      const hasTransformSnap = Boolean(sheetWrapRef.current?.style.transform);
+      if (animate && (needsSettle || hasTransformSnap)) {
+        const settleDelay = hasTransformSnap
+          ? Math.max(base, tok.motion.spring.expressiveDuration) + 20
+          : base + 20;
         settleTimerRef.current = setTimeout(() => {
           if (dragRef.current.locked) return;
           if (addressWrapRef.current) {
@@ -890,10 +895,10 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
             sheetWrapRef.current.style.transform = '';
             sheetWrapRef.current.style.willChange = 'auto';
           }
-        }, base + 20);
+        }, settleDelay);
       }
     },
-    [measureSheetHeights, hasExtraMetrics, base, ease, fast],
+    [measureSheetHeights, hasExtraMetrics, base, ease, fast, tok.motion.spring.expressiveDuration],
   );
 
   useEffect(
@@ -1111,7 +1116,8 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     if (sheetWrapRef.current) {
       sheetWrapRef.current.style.willChange = 'transform';
       sheetWrapRef.current.style.transition = `transform ${fast}ms ${ease}`;
-      sheetWrapRef.current.style.transform = 'translateY(calc(100% + 56px))';
+      sheetWrapRef.current.style.transform =
+        'translateY(calc(100% + 56px + env(safe-area-inset-bottom, 0px)))';
     }
     setClosing(true);
     setTimeout(() => {
@@ -1127,11 +1133,34 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     settleTimerRef.current = null;
     const { coreFullH, extraFullH, addressFullH } = measureSheetHeights();
     const startExtraH = extraWrapRef.current ? extraWrapRef.current.offsetHeight : 0;
-    const startBodyH = bodyWrapRef.current
-      ? Math.min(coreFullH, bodyWrapRef.current.offsetHeight)
+    const rawBodyWrapH = bodyWrapRef.current
+      ? bodyWrapRef.current.offsetHeight
       : collapsed
         ? 0
         : coreFullH;
+    const startBodyH = Math.min(coreFullH, Math.max(0, rawBodyWrapH - startExtraH));
+    const startAddrH = addressWrapRef.current
+      ? addressWrapRef.current.offsetHeight
+      : collapsed
+        ? 0
+        : addressFullH;
+
+    // Interruptibility rule (/gestures): if the user catches the sheet mid-transition,
+    // freeze in-flight CSS height transitions at their live computed pixel heights so
+    // the card never jumps or continues animating under the finger.
+    if (addressWrapRef.current && addressWrapRef.current.style.transition) {
+      addressWrapRef.current.style.transition = 'none';
+      addressWrapRef.current.style.height = `${startAddrH}px`;
+    }
+    if (extraWrapRef.current && extraWrapRef.current.style.transition) {
+      extraWrapRef.current.style.transition = 'none';
+      extraWrapRef.current.style.height = `${startExtraH}px`;
+    }
+    if (bodyWrapRef.current && bodyWrapRef.current.style.transition) {
+      bodyWrapRef.current.style.transition = 'none';
+      bodyWrapRef.current.style.height = startExtraH > 2 ? 'auto' : `${startBodyH}px`;
+    }
+
     const inExtraScroll = Boolean(
       expandedFull &&
       extraInnerRef.current?.contains(target) &&
@@ -1285,10 +1314,14 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     if (!moveRafRef.current) moveRafRef.current = requestAnimationFrame(flushPointerMove);
   };
 
-  const stopScheduledMove = () => {
+  const stopScheduledMove = (flush = false) => {
     if (moveRafRef.current) {
       cancelAnimationFrame(moveRafRef.current);
       moveRafRef.current = 0;
+      if (flush) {
+        const { x, y } = pendingPointRef.current;
+        updatePointerTrack(x, y);
+      }
     }
   };
 
@@ -1379,7 +1412,7 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
   const handleTouchEnd = (e) => {
     const st = dragRef.current;
     if (!st.active) return;
-    stopScheduledMove();
+    stopScheduledMove(true);
     if (st.touchId != null) {
       const touch = Array.from(e.changedTouches || []).find(
         (tItem) => tItem.identifier === st.touchId,
@@ -1392,7 +1425,7 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
   };
 
   const handlePointerCancel = () => {
-    stopScheduledMove();
+    stopScheduledMove(false);
     const st = dragRef.current;
     if (!st.active) return;
     const wasLocked = st.locked;
@@ -1415,7 +1448,7 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     if (!beginPointerTrack(e.clientX, e.clientY, e.target, null)) return;
     const onMove = (ev) => schedulePointerMove(ev.clientX, ev.clientY);
     const onUp = (ev) => {
-      stopScheduledMove();
+      stopScheduledMove(true);
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
       finishPointerTrack(ev.clientY, ev.target);
@@ -1431,16 +1464,14 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     }
   };
 
-  // A cancelled gesture (system gesture, window blur, pointercancel) must drop
+  // A cancelled gesture (system gesture, window blur, touchcancel) must drop
   // the drag without leaving the sheet frozen between detents.
   const cancelDragRef = useRef(null);
   cancelDragRef.current = handlePointerCancel;
   useEffect(() => {
     const onCancel = () => cancelDragRef.current?.();
-    window.addEventListener('pointercancel', onCancel);
     window.addEventListener('blur', onCancel);
     return () => {
-      window.removeEventListener('pointercancel', onCancel);
       window.removeEventListener('blur', onCancel);
       cancelAnimationFrame(moveRafRef.current);
       moveRafRef.current = 0;
@@ -1974,7 +2005,8 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
 
   // Sheet bottom is ALWAYS anchored to the navbar (translateY = 0 when open).
   // Only entrance and close dismissal translate the outer container.
-  const sheetTranslateY = !entered || closing ? 'calc(100% + 56px)' : '0px';
+  const sheetTranslateY =
+    !entered || closing ? 'calc(100% + 56px + env(safe-area-inset-bottom, 0px))' : '0px';
   const linkParts = [];
   if (sat != null) linkParts.push(`${sat} sat`);
   if (signalPct != null) linkParts.push(`${signalPct} % GSM`);

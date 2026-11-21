@@ -499,7 +499,7 @@ export default {
       root: ({ theme }) => ({
         [`&.${snackbarClasses.anchorOriginBottomCenter}`]: {
           [theme.breakpoints.down('md')]: {
-            bottom: `${theme.dimensions.bottomBarHeight + 12}px`,
+            bottom: `calc(${theme.dimensions.bottomBarHeight + 12}px + env(safe-area-inset-bottom, 0px))`,
           },
         },
       }),
