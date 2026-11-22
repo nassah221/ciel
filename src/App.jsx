@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useMediaQuery, useTheme } from '@mui/material';
@@ -50,6 +51,29 @@ const App = () => {
   const termsUrl = useSelector((state) => state.session.server.attributes.termsUrl);
   const user = useSelector((state) => state.session.user);
 
+  const topTab =
+    user && location.pathname === `/settings/user/${user.id}`
+      ? 'account'
+      : location.pathname.startsWith('/settings')
+        ? 'settings'
+        : location.pathname.startsWith('/reports')
+          ? 'reports'
+          : location.pathname === '/'
+            ? 'map'
+            : 'other';
+
+  const prevTabRef = useRef(null);
+  const [mapFadeActive, setMapFadeActive] = useState(false);
+
+  useEffect(() => {
+    if (prevTabRef.current !== null && prevTabRef.current !== 'map' && topTab === 'map') {
+      setMapFadeActive(true);
+    } else if (topTab !== 'map') {
+      setMapFadeActive(false);
+    }
+    prevTabRef.current = topTab;
+  }, [topTab]);
+
   const acceptTerms = useCatch(async () => {
     const response = await fetchOrThrow(`api/users/${user.id}`, {
       method: 'PUT',
@@ -101,7 +125,15 @@ const App = () => {
       <CachingController />
       <UpdateController />
       <MotionController />
-      <div className={classes.page}>
+      <div
+        className={classes.page}
+        style={
+          mapFadeActive
+            ? { animation: `navFadeMap 180ms ${theme.tokens.motion.easing}` }
+            : undefined
+        }
+        onAnimationEnd={() => setMapFadeActive(false)}
+      >
         <Outlet />
       </div>
       {!desktop && !features.disableTabs && (

@@ -1,8 +1,8 @@
 # Workflow, Iteration & QA Validation Gates
 
 ## 1. Mockup-First UI Iteration
-- When designing or restructuring any UI surface, **present an inline ` ```svg ` mockup first** before writing component code.
-- Use side-by-side mockups (`Collapsed` vs. `Expanded`, or `Option A` vs. `Option B`) to resolve layout questions (button symmetry, negative space, badge density) in seconds.
+- When designing or restructuring any UI surface, **create a compact self-contained `.html` artifact** in the conversation artifact directory (`UserFacing: true`, `RequestFeedback: false`) and embed it inline via `<agent-embed src="file:///...">` before writing component code. Never output raw ` ```svg ` fenced markdown code blocks in chat responses — they render as source text rather than visuals.
+- Use side-by-side mockups or interactive view toggles (`Collapsed` vs. `Expanded`, or `Option A` vs. `Option B`) to resolve layout questions (button symmetry, negative space, badge density) in seconds.
 - Only write/update the React component once the visual direction is settled with the user.
 
 ## 2. Full-File Replacement vs. Surgical Edits

@@ -23,6 +23,7 @@ import {
 } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
@@ -87,7 +88,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
   const tok = theme.tokens;
   return {
     wrapper: {
-      padding: devicesOpen ? theme.spacing(1.25, 1.5, 1, 1.5) : theme.spacing(1, 1.5),
+      padding: theme.spacing(1, 1.5),
     },
     searchPill: {
       display: 'flex',
@@ -474,11 +475,42 @@ const MainToolbar = ({
           aria-label={devicesOpen ? 'Show map' : 'Show vehicle list'}
           onClick={() => setDevicesOpen(!devicesOpen)}
         >
-          {devicesOpen ? (
-            <ArrowBackRoundedIcon sx={{ fontSize: 20 }} />
-          ) : (
-            <MenuRoundedIcon sx={{ fontSize: 20 }} />
-          )}
+          <Box
+            aria-hidden="true"
+            sx={{
+              position: 'relative',
+              width: 20,
+              height: 20,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <MenuRoundedIcon
+              sx={{
+                position: 'absolute',
+                fontSize: 20,
+                opacity: devicesOpen ? 0 : 1,
+                transform: devicesOpen ? 'rotate(90deg) scale(0.75)' : 'rotate(0deg) scale(1)',
+                transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.base}ms ${tok.motion.easing}`,
+                '@supports (transition-timing-function: linear(0, 1))': {
+                  transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`,
+                },
+              }}
+            />
+            <ArrowBackRoundedIcon
+              sx={{
+                position: 'absolute',
+                fontSize: 20,
+                opacity: devicesOpen ? 1 : 0,
+                transform: devicesOpen ? 'rotate(0deg) scale(1)' : 'rotate(-90deg) scale(0.75)',
+                transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.base}ms ${tok.motion.easing}`,
+                '@supports (transition-timing-function: linear(0, 1))': {
+                  transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`,
+                },
+              }}
+            />
+          </Box>
         </IconButton>
 
         <InputBase
@@ -499,36 +531,54 @@ const MainToolbar = ({
           }}
         />
 
-        <IconButton
-          size="small"
-          className={classes.pillIconBtn}
-          aria-label="Filter vehicles"
-          onClick={(e) => setFilterAnchorEl(e.currentTarget)}
-        >
-          <Badge
-            color="info"
-            variant="dot"
-            invisible={!filter.statuses.length && !filter.groups.length && !filter.geofences.length}
-          >
-            <TuneRoundedIcon sx={{ fontSize: 20 }} />
-          </Badge>
-        </IconButton>
-
-        {!deviceReadonly && (
+        {keyword.length > 0 ? (
           <IconButton
             size="small"
             className={classes.pillIconBtn}
-            aria-label="Add vehicle"
-            onClick={() => navigate('/settings/device')}
+            aria-label="Clear search"
+            onClick={() => {
+              setKeyword('');
+              searchInputRef.current?.focus();
+            }}
           >
-            <Tooltip
-              open={!deviceReadonly && devicesLoaded && Object.keys(devices).length === 0}
-              title={t('deviceRegisterFirst')}
-              arrow
-            >
-              <AddRoundedIcon sx={{ fontSize: 20 }} />
-            </Tooltip>
+            <CloseRoundedIcon sx={{ fontSize: 18 }} />
           </IconButton>
+        ) : (
+          <>
+            <IconButton
+              size="small"
+              className={classes.pillIconBtn}
+              aria-label="Filter vehicles"
+              onClick={(e) => setFilterAnchorEl(e.currentTarget)}
+            >
+              <Badge
+                color="info"
+                variant="dot"
+                invisible={
+                  !filter.statuses.length && !filter.groups.length && !filter.geofences.length
+                }
+              >
+                <TuneRoundedIcon sx={{ fontSize: 20 }} />
+              </Badge>
+            </IconButton>
+
+            {!deviceReadonly && (
+              <IconButton
+                size="small"
+                className={classes.pillIconBtn}
+                aria-label="Add vehicle"
+                onClick={() => navigate('/settings/device')}
+              >
+                <Tooltip
+                  open={!deviceReadonly && devicesLoaded && Object.keys(devices).length === 0}
+                  title={t('deviceRegisterFirst')}
+                  arrow
+                >
+                  <AddRoundedIcon sx={{ fontSize: 20 }} />
+                </Tooltip>
+              </IconButton>
+            )}
+          </>
         )}
 
         {/* Google-Maps-style Selected Car Avatar Ring inside right end of search pill */}

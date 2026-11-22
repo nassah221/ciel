@@ -1780,10 +1780,10 @@ const CombinedReportPage = () => {
               }}
             />
             {[
-              { id: 'trips', label: `Trips (${trips.length})` },
-              { id: 'daily', label: `Daily (${dailyRows.length})` },
-              { id: 'stops', label: `Stops (${stops.length})` },
-              { id: 'events', label: `Events (${unifiedEvents.length})` },
+              { id: 'trips', label: 'Trips' },
+              { id: 'daily', label: 'Daily' },
+              { id: 'stops', label: 'Stops' },
+              { id: 'events', label: 'Events' },
               { id: 'garage', label: 'Garage', dot: activePendingRefuels.length > 0 },
             ].map((tab) => {
               const active = activeTab === tab.id;
@@ -1819,7 +1819,7 @@ const CombinedReportPage = () => {
                     backgroundColor: 'transparent',
                     color: active ? tok.accent.text : 'text.secondary',
                     fontFamily: 'inherit',
-                    fontSize: 'clamp(0.66rem, 2.7cqi, 0.76rem)',
+                    fontSize: '0.76rem',
                     gap: '4px',
                     fontWeight: active ? 800 : 600,
                     whiteSpace: 'nowrap',
@@ -2589,13 +2589,14 @@ const CombinedReportPage = () => {
                   }}
                 >
                   {[
-                    { id: 'all', label: `All (${eventCounts.all})` },
-                    { id: 'commands', label: `Commands (${eventCounts.commands})` },
-                    { id: 'alarms', label: `Alarms (${eventCounts.alarms})` },
-                    { id: 'ignition', label: `Ignition (${eventCounts.ignition})` },
-                    { id: 'geofences', label: `Geofences (${eventCounts.geofences})` },
+                    { id: 'all', label: 'All', count: eventCounts.all, showAlways: true },
+                    { id: 'commands', label: 'Commands', count: eventCounts.commands },
+                    { id: 'alarms', label: 'Alarms', count: eventCounts.alarms },
+                    { id: 'ignition', label: 'Ignition', count: eventCounts.ignition },
+                    { id: 'geofences', label: 'Geofences', count: eventCounts.geofences },
                   ].map((f) => {
                     const active = eventFilter === f.id;
+                    const showCount = f.showAlways || f.count > 0;
                     return (
                       <Box
                         key={f.id}
@@ -2605,6 +2606,9 @@ const CombinedReportPage = () => {
                         sx={{
                           appearance: 'none',
                           cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
                           height: 34,
                           minHeight: 34,
                           px: 1.5,
@@ -2630,7 +2634,19 @@ const CombinedReportPage = () => {
                           '&:active': { transform: tok.press.button },
                         }}
                       >
-                        {f.label}
+                        <span>{f.label}</span>
+                        {showCount && (
+                          <Box
+                            component="span"
+                            sx={{
+                              fontSize: '0.68rem',
+                              fontWeight: 600,
+                              opacity: active ? 0.88 : 0.68,
+                            }}
+                          >
+                            {f.count}
+                          </Box>
+                        )}
                       </Box>
                     );
                   })}

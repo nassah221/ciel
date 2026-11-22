@@ -159,6 +159,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
       : []),
   ];
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
+  const activeSubIndex = settingsSubtabs.findIndex((tab) => tab.match(location.pathname));
 
   const [searchParams] = useSearchParams();
 
@@ -244,86 +245,133 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
             <Box
               data-testid="settings-subtabs"
               sx={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
-                alignItems: 'center',
-                gap: 0.75,
                 px: 2,
                 py: 1,
                 borderBottom: `${tok.lineWidth} solid ${tok.hairline}`,
               }}
             >
-              {settingsSubtabs.map((tab) => {
-                const active = tab.match(location.pathname);
-                return (
-                  <Box
-                    key={tab.path}
-                    component="button"
-                    type="button"
-                    data-active={active ? 'true' : 'false'}
-                    aria-current={active ? 'page' : undefined}
-                    aria-label={tab.label}
-                    title={tab.label}
-                    onClick={() => navigate(tab.path)}
-                    sx={{
-                      appearance: 'none',
-                      cursor: 'pointer',
-                      position: 'relative',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      height: 34,
-                      px: 1,
-                      minWidth: 0,
-                      borderRadius: '999px',
-                      border: 'none',
-                      backgroundColor: active ? tok.accent.soft : tok.control.fill,
-                      color: active ? tok.accent.text : tok.text.secondary,
-                      boxShadow: active ? tok.shadow.badge : tok.shadow.button,
-                      fontFamily: 'inherit',
-                      fontSize: '0.72rem',
-                      fontWeight: active ? 800 : 600,
-                      textAlign: 'center',
-                      whiteSpace: 'nowrap',
-                      transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                      '@media (hover: hover) and (pointer: fine)': {
-                        '&:hover': {
-                          backgroundColor: active ? tok.accent.softHover : tok.control.fillHover,
-                          color: active ? tok.accent.text : tok.text.primary,
-                        },
-                      },
-                      '&::after': {
-                        content: '""',
-                        position: 'absolute',
-                        left: 0,
-                        right: 0,
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        height: MIN_TAP_SIZE,
-                      },
-                      '&:active': { transform: tok.press.button },
-                    }}
-                  >
+              <Box
+                role="tablist"
+                aria-label="Settings sections"
+                sx={{
+                  position: 'relative',
+                  display: 'grid',
+                  gridTemplateColumns: `repeat(${settingsSubtabs.length}, minmax(0, 1fr))`,
+                  alignItems: 'center',
+                  p: '4px',
+                  borderRadius: '14px',
+                  backgroundColor: tok.surface.well,
+                }}
+              >
+                <Box
+                  aria-hidden="true"
+                  sx={{
+                    position: 'absolute',
+                    top: 4,
+                    bottom: 4,
+                    left: 4,
+                    width: `calc((100% - 8px) / ${settingsSubtabs.length})`,
+                    borderRadius: '10px',
+                    backgroundColor: tok.accent.soft,
+                    boxShadow: tok.shadow.badge,
+                    opacity: activeSubIndex < 0 ? 0 : 1,
+                    transform: `translateX(${Math.max(activeSubIndex, 0) * 100}%)`,
+                    transition: `transform ${tok.motion.duration.base}ms ${tok.motion.easing}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                    '@supports (transition-timing-function: linear(0, 1))': {
+                      transition: `transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                    },
+                    pointerEvents: 'none',
+                  }}
+                />
+                {settingsSubtabs.map((tab) => {
+                  const active = tab.match(location.pathname);
+                  return (
                     <Box
-                      component="span"
+                      key={tab.path}
+                      component="button"
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      data-active={active ? 'true' : 'false'}
+                      aria-current={active ? 'page' : undefined}
+                      aria-label={tab.label}
+                      title={tab.label}
+                      onClick={() => navigate(tab.path)}
                       sx={{
-                        display: 'block',
+                        appearance: 'none',
+                        cursor: 'pointer',
+                        position: 'relative',
+                        zIndex: 1,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        height: 34,
+                        px: 1,
                         minWidth: 0,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
+                        borderRadius: '10px',
+                        border: 'none',
+                        backgroundColor: 'transparent',
+                        color: active ? tok.accent.text : tok.text.secondary,
+                        fontFamily: 'inherit',
+                        fontSize: '0.74rem',
+                        fontWeight: active ? 800 : 600,
+                        textAlign: 'center',
                         whiteSpace: 'nowrap',
+                        transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                        '@media (hover: hover) and (pointer: fine)': {
+                          '&:hover': {
+                            color: active ? tok.accent.text : tok.text.primary,
+                          },
+                        },
+                        '&::after': {
+                          content: '""',
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          height: MIN_TAP_SIZE,
+                        },
+                        '&:active': { transform: tok.press.button },
                       }}
                     >
-                      {tab.shortLabel}
+                      <Box
+                        component="span"
+                        sx={{
+                          display: 'block',
+                          minWidth: 0,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {tab.shortLabel}
+                      </Box>
                     </Box>
-                  </Box>
-                );
-              })}
+                  );
+                })}
+              </Box>
             </Box>
           )}
         </AppBar>
       )}
-      <div className={classes.content}>{children}</div>
+      <div className={classes.content} data-scroll-container="page">
+        <Box
+          key={location.pathname}
+          sx={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+            animation: `navFadeThrough ${tok.motion.duration.swap}ms ${tok.motion.easing}`,
+            '@media (prefers-reduced-motion: reduce)': {
+              animation: `navFadeMap ${tok.motion.duration.fast}ms ease`,
+            },
+          }}
+        >
+          {children}
+        </Box>
+      </div>
     </div>
   );
 };
