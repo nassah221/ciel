@@ -1,6 +1,102 @@
+import { createElement } from 'react';
 import { switchClasses } from '@mui/material/Switch';
 import { snackbarClasses } from '@mui/material/Snackbar';
+import { useTheme } from '@mui/material/styles';
 import Fade from '@mui/material/Fade';
+
+const supportsLinearEasing =
+  typeof CSS !== 'undefined' && typeof CSS.supports === 'function'
+    ? CSS.supports('transition-timing-function', 'linear(0, 1)')
+    : false;
+
+const isReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Trigger-anchored popover transition for MUI <Menu>.
+ *
+ * MUI's <Fade> overwrites `node.style.transition` inline to `'opacity ...'`,
+ * which stripped scale from menus when we switched off Grow. This wrapper
+ * layers `scale(0.92) -> scale(1)` onto Fade using Popover's computed
+ * `transformOrigin`, keeping utility menus monotonic (M3 Standard spring)
+ * and collapsing to opacity-only under `prefers-reduced-motion`.
+ */
+const MenuPopoverTransition = ({
+  ref,
+  onEnter,
+  onEntering,
+  onEntered,
+  onExit,
+  onExited,
+  ...rest
+}) => {
+  const theme = useTheme();
+  const tok = theme?.tokens;
+  const ease = tok?.motion?.easing || 'cubic-bezier(0.22, 1, 0.36, 1)';
+  const enterOpacityMs = tok?.motion?.duration?.fast ?? 150;
+  const exitMs = tok?.motion?.duration?.exit ?? 120;
+  const enterTransformSpec =
+    supportsLinearEasing && tok?.motion?.spring?.standard
+      ? `${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`
+      : `${tok?.motion?.duration?.base ?? 220}ms ${ease}`;
+
+  const handleEnter = (node, isAppearing) => {
+    if (isReducedMotion()) {
+      onEnter?.(node, isAppearing);
+      return;
+    }
+    node.style.willChange = 'transform, opacity';
+    node.style.transition = 'none';
+    node.style.transform = 'scale(0.92)';
+    void node.offsetWidth;
+    node.style.transition = `opacity ${enterOpacityMs}ms ${ease}, transform ${enterTransformSpec}`;
+    onEnter?.(node, isAppearing);
+  };
+
+  const handleEntering = (node, isAppearing) => {
+    // Popover computes and writes `node.style.transformOrigin` inside `onEntering`.
+    onEntering?.(node, isAppearing);
+    if (!isReducedMotion()) {
+      node.style.transform = 'scale(1)';
+    }
+  };
+
+  const handleEntered = (node, isAppearing) => {
+    node.style.willChange = 'auto';
+    if (!isReducedMotion()) {
+      node.style.transform = 'none';
+    }
+    onEntered?.(node, isAppearing);
+  };
+
+  const handleExit = (node) => {
+    onExit?.(node);
+    if (isReducedMotion()) {
+      return;
+    }
+    node.style.willChange = 'transform, opacity';
+    node.style.transition = `opacity ${exitMs}ms ${ease}, transform ${exitMs}ms ${ease}`;
+    node.style.transform = 'scale(0.95)';
+  };
+
+  const handleExited = (node) => {
+    node.style.willChange = 'auto';
+    node.style.transform = '';
+    onExited?.(node);
+  };
+
+  return createElement(Fade, {
+    ...rest,
+    ref,
+    onEnter: handleEnter,
+    onEntering: handleEntering,
+    onEntered: handleEntered,
+    onExit: handleExit,
+    onExited: handleExited,
+  });
+};
 
 /**
  * Hero-surface & tactile motion helpers.
@@ -378,8 +474,8 @@ export default {
   },
   MuiMenu: {
     defaultProps: {
-      transitionDuration: { enter: 150, exit: 120 },
-      slots: { transition: Fade },
+      transitionDuration: { enter: 220, exit: 120 },
+      slots: { transition: MenuPopoverTransition },
     },
     styleOverrides: {
       paper: ({ theme }) => ({

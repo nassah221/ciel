@@ -2220,13 +2220,41 @@ const StatusCard = ({
                         size="small"
                         className={classes.headerIconBtn}
                         aria-label={t('sharedExtra')}
+                        aria-haspopup="menu"
+                        aria-expanded={Boolean(anchorEl)}
                         onClick={(e) => {
                           e.stopPropagation();
                           menuOpenedAtRef.current = Date.now();
                           setAnchorEl(e.currentTarget);
                         }}
+                        sx={
+                          anchorEl
+                            ? {
+                                backgroundColor: tok.accent.soft,
+                                '--omp-btn-rest-bg': tok.accent.soft,
+                                color: tok.accent.text,
+                                boxShadow: tok.shadow.badge,
+                              }
+                            : undefined
+                        }
                       >
-                        <MoreVertRoundedIcon sx={{ fontSize: 20 }} />
+                        <MoreVertRoundedIcon
+                          sx={{
+                            fontSize: 20,
+                            transform: anchorEl ? 'rotate(90deg)' : 'rotate(0deg)',
+                            transition: anchorEl
+                              ? `transform ${base}ms ${ease}`
+                              : `transform ${tok.motion.duration.exit}ms ${ease}`,
+                            ...(anchorEl && {
+                              '@supports (transition-timing-function: linear(0, 1))': {
+                                transition: `transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`,
+                              },
+                            }),
+                            '@media (prefers-reduced-motion: reduce)': {
+                              transform: 'none',
+                            },
+                          }}
+                        />
                       </IconButton>
 
                       <IconButton
@@ -2919,68 +2947,68 @@ const StatusCard = ({
         )}
       </div>
 
-      {position && (
-        <Menu
-          anchorEl={anchorEl}
-          open={Boolean(anchorEl)}
-          onClose={() => setAnchorEl(null)}
-          anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
-          transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-          slotProps={{
-            paper: {
-              sx: {
-                minWidth: 185,
-                mt: -0.5,
-              },
+      <Menu
+        anchorEl={anchorEl}
+        open={Boolean(anchorEl)}
+        onClose={() => setAnchorEl(null)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        slotProps={{
+          paper: {
+            sx: {
+              minWidth: 185,
+              mt: -0.5,
             },
-          }}
-        >
-          {!deviceReadonly && (
-            <MenuItem
-              onClick={() => {
-                if (Date.now() - menuOpenedAtRef.current < 320) return;
-                setAnchorEl(null);
-                navigate(`/settings/device/${deviceId}/command`);
-              }}
-            >
-              <SendRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-              {t('deviceCommand')}
-            </MenuItem>
-          )}
-          {!deviceReadonly && (
-            <MenuItem
-              onClick={() => {
-                if (Date.now() - menuOpenedAtRef.current < 320) return;
-                setAnchorEl(null);
-                navigate(`/settings/device/${deviceId}`);
-              }}
-            >
-              <EditRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-              {t('sharedEdit')}
-            </MenuItem>
-          )}
-          {!deviceReadonly && (
-            <MenuItem
-              onClick={() => {
-                if (Date.now() - menuOpenedAtRef.current < 320) return;
-                setAnchorEl(null);
-                navigate(`/geofences?deviceId=${deviceId}`);
-              }}
-            >
-              <ShieldRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-              Saved Zones
-            </MenuItem>
-          )}
+          },
+        }}
+      >
+        {!deviceReadonly && (
           <MenuItem
             onClick={() => {
-              if (Date.now() - menuOpenedAtRef.current < 320) return;
+              if (Date.now() - menuOpenedAtRef.current < 200) return;
               setAnchorEl(null);
-              navigate('/settings/preferences');
+              navigate(`/settings/device/${deviceId}/command`);
             }}
           >
-            <TuneRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-            Popup metrics
+            <SendRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            {t('deviceCommand')}
           </MenuItem>
+        )}
+        {!deviceReadonly && (
+          <MenuItem
+            onClick={() => {
+              if (Date.now() - menuOpenedAtRef.current < 200) return;
+              setAnchorEl(null);
+              navigate(`/settings/device/${deviceId}`);
+            }}
+          >
+            <EditRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            {t('sharedEdit')}
+          </MenuItem>
+        )}
+        {!deviceReadonly && (
+          <MenuItem
+            onClick={() => {
+              if (Date.now() - menuOpenedAtRef.current < 200) return;
+              setAnchorEl(null);
+              navigate(`/geofences?deviceId=${deviceId}`);
+            }}
+          >
+            <ShieldRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            Saved Zones
+          </MenuItem>
+        )}
+        <MenuItem
+          onClick={() => {
+            if (Date.now() - menuOpenedAtRef.current < 200) return;
+            setAnchorEl(null);
+            navigate('/settings/preferences');
+          }}
+        >
+          <TuneRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+          Popup metrics
+        </MenuItem>
+        {position && (
           <MenuItem
             component="a"
             target="_blank"
@@ -2989,6 +3017,8 @@ const StatusCard = ({
             <MapRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
             {t('linkGoogleMaps')}
           </MenuItem>
+        )}
+        {position && (
           <MenuItem
             component="a"
             target="_blank"
@@ -2997,6 +3027,8 @@ const StatusCard = ({
             <NearMeRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
             {t('linkAppleMaps')}
           </MenuItem>
+        )}
+        {position && (
           <MenuItem
             component="a"
             target="_blank"
@@ -3005,32 +3037,32 @@ const StatusCard = ({
             <StreetviewRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
             {t('linkStreetView')}
           </MenuItem>
-          {navigationAppTitle && navigationAppLink && (
-            <MenuItem
-              component="a"
-              target="_blank"
-              href={navigationAppLink
-                .replace('{latitude}', position.latitude)
-                .replace('{longitude}', position.longitude)}
-            >
-              <NearMeRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-              {navigationAppTitle}
-            </MenuItem>
-          )}
-          {!shareDisabled && !user.temporary && (
-            <MenuItem
-              onClick={() => {
-                if (Date.now() - menuOpenedAtRef.current < 320) return;
-                setAnchorEl(null);
-                navigate(`/settings/device/${deviceId}/share`);
-              }}
-            >
-              <ShareRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-              {t('sharedShare')}
-            </MenuItem>
-          )}
-        </Menu>
-      )}
+        )}
+        {position && navigationAppTitle && navigationAppLink && (
+          <MenuItem
+            component="a"
+            target="_blank"
+            href={navigationAppLink
+              .replace('{latitude}', position.latitude)
+              .replace('{longitude}', position.longitude)}
+          >
+            <NearMeRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            {navigationAppTitle}
+          </MenuItem>
+        )}
+        {!shareDisabled && !user.temporary && (
+          <MenuItem
+            onClick={() => {
+              if (Date.now() - menuOpenedAtRef.current < 200) return;
+              setAnchorEl(null);
+              navigate(`/settings/device/${deviceId}/share`);
+            }}
+          >
+            <ShareRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            {t('sharedShare')}
+          </MenuItem>
+        )}
+      </Menu>
 
       {/* 1-Tap Safety Confirmation Modal for Fuel Cut / Restore */}
       <Dialog
