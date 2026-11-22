@@ -1,3 +1,5 @@
+import { WebSocketServer } from 'ws';
+
 /**
  * Stateful in-memory Traccar API mock plugin for Vite (`VITE_MOCK_API=1`).
  *
@@ -222,13 +224,27 @@ export default function viteMockTraccar() {
     });
   };
 
+  const attachSocket = (httpServer) => {
+    if (!httpServer) return;
+    const wss = new WebSocketServer({ noServer: true });
+    httpServer.on('upgrade', (req, socket, head) => {
+      const path = (req.url || '').split('?')[0];
+      if (!path.endsWith('/api/socket')) return;
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        ws.send(JSON.stringify({ devices: state.devices, positions: state.positions }));
+      });
+    });
+  };
+
   return {
     name: 'vite-mock-traccar',
     configureServer(server) {
       attachMiddleware(server.middlewares);
+      attachSocket(server.httpServer);
     },
     configurePreviewServer(server) {
       attachMiddleware(server.middlewares);
+      attachSocket(server.httpServer);
     },
   };
 }
