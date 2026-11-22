@@ -342,11 +342,25 @@ body[data-theme='dark'] .inline-report-map .maplibregl-ctrl-scale {
   .MuiMenuItem-root,
   .MuiSwitch-track,
   .MuiBottomNavigationAction-root,
+  .m3-nav-item,
+  .m3-nav-pill,
+  .m3-nav-icon-out,
+  .m3-nav-icon-fill,
   [role='button'][aria-pressed] {
     transition:
       opacity 150ms ease,
       background-color 150ms ease,
       color 150ms ease !important;
+  }
+
+  .m3-nav-pill {
+    transform: scaleX(1) !important;
+  }
+
+  .m3-nav-item:active .m3-nav-inner,
+  .m3-nav-icon-out,
+  .m3-nav-icon-fill {
+    transform: none !important;
   }
 
   /* The bottom-nav indicator animates opacity (state) and scaleX (movement)
@@ -392,6 +406,7 @@ body[data-theme='dark'] .inline-report-map .maplibregl-ctrl-scale {
 .MuiButtonBase-root:focus-visible,
 .MuiMenuItem-root:focus-visible,
 .MuiTab-root:focus-visible,
+.m3-nav-item:focus-visible,
 button:focus-visible,
 a:focus-visible,
 [role='button']:focus-visible,
@@ -403,6 +418,7 @@ a:focus-visible,
 
 .MuiTab-root:focus-visible,
 .MuiMenuItem-root:focus-visible,
+.m3-nav-item:focus-visible,
 [role='menuitem']:focus-visible {
   outline-offset: -2px !important;
 }
@@ -468,8 +484,29 @@ a:focus-visible,
   .MuiIconButton-root:focus:not(:focus-visible),
   .MuiTab-root:focus:not(:focus-visible),
   .MuiMenuItem-root:focus:not(:focus-visible),
-  .MuiBottomNavigationAction-root:focus:not(:focus-visible) {
+  .MuiBottomNavigationAction-root:focus:not(:focus-visible),
+  .m3-nav-item:focus:not(:focus-visible) {
     outline: none !important;
+  }
+}
+
+@keyframes navFadeMap {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes navFadeThrough {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 

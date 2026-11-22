@@ -661,7 +661,14 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
   };
 });
 
-const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPadding = 0 }) => {
+const StatusCard = ({
+  deviceId,
+  position,
+  onClose,
+  disableActions,
+  desktopPadding = '0px',
+  hidden = false,
+}) => {
   const { classes, cx } = useStyles({ desktopPadding });
   const theme = useTheme();
   const tok = theme.tokens;
@@ -678,12 +685,6 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
   const sheetSpring = supportsLinearEasing
     ? `transform ${tok.motion.spring.expressiveDuration}ms ${tok.motion.spring.expressive}`
     : `transform ${base}ms ${ease}`;
-  // Same two declarations for `sx`, which supports CSS-style fallback arrays:
-  // the legacy curve is first and is dropped only if the parser rejects `linear()`.
-  const sheetSpringFallback = [
-    `transform ${base}ms ${ease}`,
-    `transform ${tok.motion.spring.expressiveDuration}ms ${tok.motion.spring.expressive}`,
-  ];
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const t = useTranslation();
@@ -1129,8 +1130,7 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
     if (sheetWrapRef.current) {
       sheetWrapRef.current.style.willChange = 'transform';
       sheetWrapRef.current.style.transition = `transform ${fast}ms ${ease}`;
-      sheetWrapRef.current.style.transform =
-        'translateY(calc(100% + 56px + env(safe-area-inset-bottom, 0px)))';
+      sheetWrapRef.current.style.transform = `translateY(calc(100% + ${theme.dimensions.bottomBarHeight}px + env(safe-area-inset-bottom, 0px)))`;
     }
     setClosing(true);
     setTimeout(() => {
@@ -2017,9 +2017,18 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
   };
 
   // Sheet bottom is ALWAYS anchored to the navbar (translateY = 0 when open).
-  // Only entrance and close dismissal translate the outer container.
+  // Only entrance, close dismissal, and mobile list-open duck translate the outer container.
   const sheetTranslateY =
-    !entered || closing ? 'calc(100% + 56px + env(safe-area-inset-bottom, 0px))' : '0px';
+    !entered || closing || hidden
+      ? `calc(100% + ${theme.dimensions.bottomBarHeight}px + env(safe-area-inset-bottom, 0px))`
+      : '0px';
+  const sheetMotion =
+    closing || hidden
+      ? `transform ${fast}ms ${ease}, opacity ${fast}ms ${ease}`
+      : [
+          `transform ${base}ms ${ease}, opacity ${fast}ms ${ease}`,
+          `transform ${tok.motion.spring.expressiveDuration}ms ${tok.motion.spring.expressive}, opacity ${fast}ms ${ease}`,
+        ];
   const linkParts = [];
   if (sat != null) linkParts.push(`${sat} sat`);
   if (signalPct != null) linkParts.push(`${signalPct} % GSM`);
@@ -2033,10 +2042,13 @@ const StatusCard = ({ deviceId, position, onClose, disableActions, desktopPaddin
         {device && (
           <Box
             ref={sheetWrapRef}
+            aria-hidden={hidden || undefined}
             sx={{
               position: 'relative',
               transform: `translateY(${sheetTranslateY})`,
-              transition: closing ? `transform ${fast}ms ${ease}` : sheetSpringFallback,
+              opacity: hidden ? 0 : 1,
+              pointerEvents: hidden ? 'none' : undefined,
+              transition: sheetMotion,
             }}
           >
             {/* Floating "Center on Selected Car" FAB riding right above the sheet */}

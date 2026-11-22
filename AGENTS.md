@@ -4,7 +4,7 @@
 
 ## Non-Negotiable Session Gates (Read First)
 
-1. **Mockup First for UI Changes:** Before editing layout/UI code, iterate with inline ` ```svg ` mockups (e.g. Collapsed vs. Expanded, Option A vs. B) and get user agreement on the visual structure.
+1. **Mockup First for UI Changes:** Before editing layout/UI code, create a compact self-contained HTML mockup artifact (`UserFacing: true`, `RequestFeedback: false`) and embed it inline via `<agent-embed src="file:///...">` (per `generative_ui`, never raw ` ```svg ` fenced code blocks which render as source text in chat) and get user agreement on the visual structure.
 2. **Never Deploy Blindly (`./deploy/deploy-ui.sh` Gate):**
    - **NEVER** run `./deploy/deploy-ui.sh` or push UI changes to production before running the local QA gate **and** receiving explicit user sign-off (`"LGTM"` / `"ship it"`).
 3. **Mandatory Local QA Gate (`npm run build` + Local Vite + Browser `eval`):**

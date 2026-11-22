@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
-import { Paper, IconButton, Tooltip } from '@mui/material';
+import { Box, Paper, IconButton, Tooltip } from '@mui/material';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import { makeStyles } from 'tss-react/mui';
 import { useTheme } from '@mui/material/styles';
@@ -17,6 +17,9 @@ import { useAttributePreference } from '../common/util/preferences';
 import dayjs from 'dayjs';
 import { prefetchReportFast } from '../common/util/reportCache';
 import useFeatures from '../common/util/useFeatures';
+import { map } from '../map/core/MapView';
+import { toMapCoordinates } from '../map/core/mapUtil';
+import { followZoom } from '../map/core/mapZoom';
 
 const MainMap = lazy(() => import('./MainMap'));
 
@@ -78,7 +81,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
         ? { borderBottom: `${tok.lineWidth} solid ${tok.hairline}` }
         : {
             position: 'fixed',
-            top: theme.spacing(0.5),
+            top: 0,
             left: 0,
             right: 0,
             border: 'none',
@@ -203,6 +206,33 @@ const MainPage = () => {
     return () => clearTimeout(timer);
   }, [selectedDeviceId]);
 
+  useEffect(() => {
+    const onRetapMap = () => {
+      if (!desktop && devicesOpen) {
+        setDevicesOpen(false);
+      }
+      const list = Object.values(devices);
+      const preferred = list.find((d) => d.name?.toLowerCase().includes('my passo')) || list[0];
+      const targetId = selectedDeviceId || preferred?.id;
+      if (!targetId) return;
+      dispatch(devicesActions.selectId(targetId));
+      window.dispatchEvent(
+        new CustomEvent('traccar-expand-sheet', { detail: { deviceId: targetId } }),
+      );
+      const pos = positions[targetId];
+      if (pos && map) {
+        map.easeTo({
+          center: toMapCoordinates(pos.longitude, pos.latitude),
+          zoom: followZoom(map.getZoom()),
+          offset: [0, window.innerWidth < 900 ? -140 : 0],
+          duration: 550,
+        });
+      }
+    };
+    window.addEventListener('traccar-nav-retap-map', onRetapMap);
+    return () => window.removeEventListener('traccar-nav-retap-map', onRetapMap);
+  }, [desktop, devicesOpen, selectedDeviceId, devices, positions, dispatch]);
+
   useFilter(
     keyword,
     filter,
@@ -282,13 +312,35 @@ const MainPage = () => {
           </div>
         )}
       </div>
+      {desktop && !devicesOpen && !features.disableTabs && (
+        <Box
+          data-testid="desktop-collapsed-nav-dock"
+          sx={{
+            position: 'fixed',
+            left: theme.spacing(1.5),
+            bottom: theme.spacing(1.5),
+            width: theme.dimensions.drawerWidthDesktop,
+            zIndex: 4,
+            opacity: 1,
+            transform: 'translateY(0)',
+            transition: `opacity ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}, transform ${theme.tokens.motion.duration.base}ms ${theme.tokens.motion.easing}`,
+            '@starting-style': {
+              opacity: 0,
+              transform: 'translateY(10px)',
+            },
+          }}
+        >
+          <BottomMenu floating />
+        </Box>
+      )}
       <EventsDrawer open={eventsOpen} onClose={() => setEventsOpen(false)} />
       {selectedDeviceId && !features.disableStatusCard ? (
         <StatusCard
           deviceId={selectedDeviceId}
           position={selectedPosition}
           onClose={() => dispatch(devicesActions.selectId(null))}
-          desktopPadding={features.disableDeviceList ? 0 : theme.dimensions.drawerWidthDesktop}
+          desktopPadding={features.disableDeviceList ? '0px' : theme.dimensions.drawerWidthDesktop}
+          hidden={!desktop && devicesOpen}
         />
       ) : (
         !features.disableStatusCard &&
