@@ -681,9 +681,13 @@ const SharedDriversCard = ({ user }) => {
                 </div>
               </div>
               {isExpanded ? (
-                <ExpandLessRoundedIcon style={{ fontSize: 16, color: tok.text.secondary }} />
+                <ExpandLessRoundedIcon
+                  style={{ fontSize: 16, color: tok.text.secondary, marginRight: -4 }}
+                />
               ) : (
-                <ExpandMoreRoundedIcon style={{ fontSize: 16, color: tok.text.secondary }} />
+                <ExpandMoreRoundedIcon
+                  style={{ fontSize: 16, color: tok.text.secondary, marginRight: -4 }}
+                />
               )}
             </Box>
             <div style={disclosureOuterStyle(tok, isExpanded)} inert={!isExpanded}>
@@ -856,7 +860,7 @@ const SharedDriversCard = ({ user }) => {
             label="Fuel Cut"
           />
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ px: '24px', pb: '20px', pt: '4px' }}>
           <Button
             onClick={closeAdd}
             sx={{
@@ -1073,9 +1077,13 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
           Change password
         </span>
         {showPasswordForm ? (
-          <ExpandLessRoundedIcon style={{ fontSize: 16, color: tok.text.secondary }} />
+          <ExpandLessRoundedIcon
+            style={{ fontSize: 16, color: tok.text.secondary, marginRight: -4 }}
+          />
         ) : (
-          <ExpandMoreRoundedIcon style={{ fontSize: 16, color: tok.text.secondary }} />
+          <ExpandMoreRoundedIcon
+            style={{ fontSize: 16, color: tok.text.secondary, marginRight: -4 }}
+          />
         )}
       </Box>
       <div style={disclosureOuterStyle(tok, showPasswordForm)} inert={!showPasswordForm}>

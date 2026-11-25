@@ -336,7 +336,7 @@ const M3DatePickerModal = ({
           justifyContent: 'space-between',
           pt: '12px',
           pb: '8px',
-          px: '2px',
+          px: 0,
         }}
       >
         <Box component="span" className={classes.monthLabel}>

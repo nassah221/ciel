@@ -323,7 +323,7 @@ const PreferencesPage = () => {
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 12,
-            padding: '14px',
+            padding: '14px 16px',
             borderRadius: '16px',
             border: 'none',
             backgroundColor: tok.surface.deck,
@@ -544,7 +544,7 @@ const PreferencesPage = () => {
                   sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'space-around',
+                    justifyContent: 'space-between',
                     py: 0.5,
                   }}
                 >

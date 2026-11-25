@@ -9,6 +9,9 @@ const mockApi = process.env.VITE_MOCK_API === '1';
 
 export default defineConfig(() => ({
   base: './',
+  optimizeDeps: {
+    include: ['react/jsx-runtime'],
+  },
   server: {
     port: 3000,
     proxy: mockApi

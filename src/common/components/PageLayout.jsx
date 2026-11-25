@@ -178,15 +178,14 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
           className={classes.desktopDrawer}
           slotProps={{ paper: { className: classes.desktopDrawer } }}
         >
-          <Toolbar>
+          <Toolbar disableGutters sx={{ px: 2 }}>
             {!miniVariant && (
               <>
                 <IconButton
                   color="inherit"
-                  edge="start"
                   aria-label="Back to map"
                   title="Back to map"
-                  sx={{ mr: 2, width: MIN_TAP_SIZE, height: MIN_TAP_SIZE }}
+                  sx={{ ml: '-10px', mr: '2px', width: MIN_TAP_SIZE, height: MIN_TAP_SIZE }}
                   onClick={() => navigate('/')}
                 >
                   <BackIcon />
@@ -196,11 +195,11 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
             )}
             <IconButton
               color="inherit"
-              edge="start"
               aria-label={miniVariant ? 'Expand navigation drawer' : 'Collapse navigation drawer'}
               title={miniVariant ? 'Expand navigation drawer' : 'Collapse navigation drawer'}
               sx={{
-                ml: miniVariant ? -2 : 'auto',
+                ml: miniVariant ? '-10px' : 'auto',
+                mr: miniVariant ? undefined : '-10px',
                 width: MIN_TAP_SIZE,
                 height: MIN_TAP_SIZE,
               }}
@@ -245,7 +244,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
             <Box
               data-testid="settings-subtabs"
               sx={{
-                px: 2,
+                px: 'var(--page-pad-x, 14px)',
                 py: 1,
                 borderBottom: `${tok.lineWidth} solid ${tok.hairline}`,
               }}
@@ -306,7 +305,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                         alignItems: 'center',
                         justifyContent: 'center',
                         height: 34,
-                        px: 1,
+                        px: 0.5,
                         minWidth: 0,
                         borderRadius: '10px',
                         border: 'none',

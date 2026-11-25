@@ -260,8 +260,8 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
             disabled={saving}
             sx={{
               color: tok.text.secondary,
-              mt: -0.25,
-              mr: -0.5,
+              mt: '-4.5px',
+              mr: '-10px',
               position: 'relative',
               transition: `transform 160ms ${EASE_OUT}, color 150ms ease`,
               '&:active': { transform: 'scale(0.94)' },
@@ -572,7 +572,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
                 '&:hover': { color: tok.text.primary },
               }}
             >
-              <AddRoundedIcon sx={{ fontSize: 15 }} />
+              <AddRoundedIcon sx={{ fontSize: 15, ml: '-3px' }} />
               Add dashboard odometer / Trip A
             </Box>
           </Box>

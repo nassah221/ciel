@@ -229,7 +229,7 @@ const DevicePage = () => {
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-around',
+                  justifyContent: 'space-between',
                   py: 0.5,
                 }}
               >
@@ -338,10 +338,12 @@ const DevicePage = () => {
                 disabled={!manager}
               />
               <FormControlLabel
+                sx={{ ml: '-9px' }}
                 control={
                   <Checkbox
                     checked={item.disabled}
                     onChange={(event) => setItem({ ...item, disabled: event.target.checked })}
+                    sx={{ p: '6px', mr: '-2px' }}
                   />
                 }
                 label={t('sharedDisabled')}
