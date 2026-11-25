@@ -7,11 +7,13 @@ import {
   TableCell,
   TableHead,
   TableBody,
+  Box,
   Button,
   TableFooter,
   FormControlLabel,
   Switch,
 } from '@mui/material';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import LinkRoundedIcon from '@mui/icons-material/LinkRounded';
 import { useTheme } from '@mui/material/styles';
 import { useAsyncTask, useScrollToLoad, pageSize } from '../reactHelper';
@@ -106,7 +108,37 @@ const DevicesPage = () => {
 
   return (
     <PageLayout menu={<SettingsMenu />} breadcrumbs={['settingsTitle', 'deviceTitle']}>
-      <SearchHeader keyword={searchKeyword} setKeyword={setSearchKeyword} />
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1.5,
+          pr: { xs: 2, sm: 3 },
+        }}
+      >
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <SearchHeader keyword={searchKeyword} setKeyword={setSearchKeyword} />
+        </Box>
+        {!deviceReadonly && (
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={<AddRoundedIcon sx={{ fontSize: 18 }} />}
+            onClick={() => navigate('/settings/device')}
+            sx={{
+              flexShrink: 0,
+              borderRadius: '999px',
+              height: 36,
+              px: 2,
+              fontWeight: 700,
+              textTransform: 'none',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Add Vehicle
+          </Button>
+        )}
+      </Box>
       <Table
         className={classes.table}
         sx={{ '& .MuiTableCell-body': { fontVariantNumeric: 'tabular-nums' } }}

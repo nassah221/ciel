@@ -40,7 +40,7 @@ const MapSelectedDevice = () => {
       map.easeTo({
         center: toMapCoordinates(position.longitude, position.latitude),
         zoom: Math.max(followZoom(map.getZoom()), followFloor),
-        offset: [0, !features.disableStatusCard && window.innerWidth < 900 ? -140 : 0],
+        offset: [0, !features.disableStatusCard ? (window.innerWidth < 900 ? -140 : -155) : 0],
       });
     }
   }, [

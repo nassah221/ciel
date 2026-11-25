@@ -76,7 +76,7 @@ const BottomMenu = ({ floating = false }) => {
       label: t('mapTitle'),
       OutlinedIcon: MapOutlinedIcon,
       FilledIcon: MapFilledIcon,
-      dot: socket === false ? { color: tok.crimson.solid } : null,
+      dot: socket === false ? { color: tok.crimson.solid, srText: 'disconnected' } : null,
     },
     ...(disableReports
       ? []
@@ -88,7 +88,11 @@ const BottomMenu = ({ floating = false }) => {
             FilledIcon: ReportsFilledIcon,
             dot:
               totalPendingCount > 0
-                ? { color: tok.amber.solid, testId: 'reports-nav-pending-badge' }
+                ? {
+                    color: tok.amber.solid,
+                    testId: 'reports-nav-pending-badge',
+                    srText: `${totalPendingCount} unlogged ${totalPendingCount === 1 ? 'refuel' : 'refuels'}`,
+                  }
                 : null,
           },
         ]),
@@ -393,6 +397,24 @@ const BottomMenu = ({ floating = false }) => {
                   }}
                 >
                   {label}
+                  {dot?.srText && (
+                    <Box
+                      component="span"
+                      sx={{
+                        position: 'absolute',
+                        width: 1,
+                        height: 1,
+                        padding: 0,
+                        margin: -1,
+                        overflow: 'hidden',
+                        clip: 'rect(0, 0, 0, 0)',
+                        whiteSpace: 'nowrap',
+                        border: 0,
+                      }}
+                    >
+                      {`, ${dot.srText}`}
+                    </Box>
+                  )}
                 </Box>
               </Box>
             </Box>

@@ -57,7 +57,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
             left: 0,
             top: 0,
             width: theme.dimensions.drawerWidthDesktop,
-            margin: theme.spacing(1.5),
+            margin: 0,
             zIndex: 3,
             backgroundColor: 'transparent',
             border: 'none',
@@ -165,7 +165,17 @@ const MainPage = () => {
   const [filterMap, setFilterMap] = usePersistedState('filterMap', false);
   const [motionFilter, setMotionFilter] = useState(null);
 
-  const [devicesOpen, setDevicesOpen] = useState(desktop);
+  const deviceCount = Object.keys(devices).length;
+  const [devicesOpen, setDevicesOpen] = useState(false);
+  const autoOpenedDesktopRef = useRef(false);
+  useEffect(() => {
+    if (desktop && deviceCount > 1 && !autoOpenedDesktopRef.current) {
+      autoOpenedDesktopRef.current = true;
+      setDevicesOpen(true);
+    } else if (deviceCount === 1 && devicesOpen) {
+      setDevicesOpen(false);
+    }
+  }, [desktop, deviceCount, devicesOpen]);
   const [eventsOpen, setEventsOpen] = useState(false);
 
   const { classes } = useStyles({ devicesOpen });
@@ -224,7 +234,7 @@ const MainPage = () => {
         map.easeTo({
           center: toMapCoordinates(pos.longitude, pos.latitude),
           zoom: followZoom(map.getZoom()),
-          offset: [0, window.innerWidth < 900 ? -140 : 0],
+          offset: [0, window.innerWidth < 900 ? -140 : -155],
           duration: 550,
         });
       }
@@ -251,14 +261,17 @@ const MainPage = () => {
       })
     : filteredDevices;
 
+  const singleVehicleMode = deviceCount === 1 && !devicesOpen;
+
   return (
-    <div className={classes.root}>
+    <div className={classes.root} data-single-vehicle={singleVehicleMode ? 'true' : undefined}>
       {desktop && (
         <Suspense fallback={null}>
           <MainMap
             filteredPositions={filteredPositions}
             selectedPosition={selectedPosition}
             onEventsClick={onEventsClick}
+            devicesOpen={devicesOpen}
           />
         </Suspense>
       )}
@@ -339,7 +352,14 @@ const MainPage = () => {
           deviceId={selectedDeviceId}
           position={selectedPosition}
           onClose={() => dispatch(devicesActions.selectId(null))}
-          desktopPadding={features.disableDeviceList ? '0px' : theme.dimensions.drawerWidthDesktop}
+          desktopPadding={
+            features.disableDeviceList || !devicesOpen ? '0px' : theme.dimensions.drawerWidthDesktop
+          }
+          desktopMinLeft={
+            features.disableTabs
+              ? '0px'
+              : `calc(${theme.spacing(1.5)} + ${theme.dimensions.drawerWidthDesktop} + ${theme.spacing(2)})`
+          }
           hidden={!desktop && devicesOpen}
         />
       ) : (

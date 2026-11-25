@@ -40,6 +40,8 @@ const MapNotification = ({ enabled, onClick }) => {
         container.className = 'maplibregl-ctrl maplibregl-ctrl-group';
         const button = document.createElement('button');
         button.type = 'button';
+        button.title = 'Alerts';
+        button.setAttribute('aria-label', 'Alerts');
         button.className = cx('maplibregl-ctrl-icon', classes.button);
         button.onclick = () => onClickRef.current();
         container.appendChild(button);

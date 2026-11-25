@@ -205,16 +205,73 @@ body[data-theme='dark'] .maplibregl-ctrl-group button:disabled > span.maplibregl
 
 @media (max-width: 899px) {
   .maplibregl-ctrl-top-right {
-    top: 66px !important;
+    top: 62px !important;
     right: 6px !important;
   }
   .maplibregl-ctrl-top-right .maplibregl-ctrl-group {
-    margin-top: 6px !important;
+    margin-top: 4px !important;
   }
   .maplibregl-ctrl-group button {
     width: 44px !important;
     height: 44px !important;
   }
+  .maplibregl-ctrl-compass {
+    display: none !important;
+  }
+  [data-single-vehicle='true'] .maplibregl-ctrl-top-right {
+    top: 12px !important;
+    right: 12px !important;
+  }
+  [data-single-vehicle='true'] .maplibregl-ctrl-top-right .maplibregl-ctrl {
+    margin: 0 0 6px 0 !important;
+  }
+}
+
+@media (min-width: 900px) {
+  [data-single-vehicle='true'] .maplibregl-ctrl-top-right {
+    top: 12px !important;
+    right: 12px !important;
+  }
+  [data-single-vehicle='true'] .maplibregl-ctrl-top-right .maplibregl-ctrl {
+    margin: 0 0 6px 0 !important;
+  }
+  .maplibregl-ctrl-bottom-left {
+    bottom: 84px !important;
+    left: 12px !important;
+  }
+}
+
+/* Dark-mode MapLibre scale & attribution pills (WCAG AA >= 4.5:1) */
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme='light']) .maplibregl-ctrl-attrib,
+  body:not([data-theme='light']) .maplibregl-ctrl-scale {
+    background: rgba(17, 23, 34, 0.9) !important;
+    color: #cbd5e1 !important;
+    border-color: rgba(148, 163, 184, 0.35) !important;
+    border-radius: 999px !important;
+  }
+  body:not([data-theme='light']) .maplibregl-ctrl-attrib a {
+    color: #cbd5e1 !important;
+  }
+  body:not([data-theme='light']) .maplibregl-ctrl-attrib-button {
+    filter: invert(0.92) hue-rotate(180deg);
+  }
+}
+
+body[data-theme='dark'] .maplibregl-ctrl-attrib,
+body[data-theme='dark'] .maplibregl-ctrl-scale {
+  background: rgba(17, 23, 34, 0.9) !important;
+  color: #cbd5e1 !important;
+  border-color: rgba(148, 163, 184, 0.35) !important;
+  border-radius: 999px !important;
+}
+
+body[data-theme='dark'] .maplibregl-ctrl-attrib a {
+  color: #cbd5e1 !important;
+}
+
+body[data-theme='dark'] .maplibregl-ctrl-attrib-button {
+  filter: invert(0.92) hue-rotate(180deg);
 }
 
 /* ==========================================================================
