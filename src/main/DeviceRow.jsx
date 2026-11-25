@@ -1,7 +1,6 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { makeStyles } from 'tss-react/mui';
 import {
-  IconButton,
   Tooltip,
   Avatar,
   ListItemAvatar,
@@ -206,29 +205,22 @@ const DeviceRow = ({ devices, index, style }) => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             {position.attributes.hasOwnProperty('alarm') && (
               <Tooltip title={`${t('eventAlarm')}: ${formatAlarm(position.attributes.alarm, t)}`}>
-                <IconButton
-                  size="small"
+                <Box
+                  component="span"
+                  role="img"
+                  aria-label={`${t('eventAlarm')}: ${formatAlarm(position.attributes.alarm, t)}`}
                   sx={{
-                    position: 'relative',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     width: 28,
                     height: 28,
                     borderRadius: '8px',
                     color: theme.tokens.crimson.text,
-                    transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
-                    '&:active': { transform: theme.tokens.press.icon },
-                    '&::after': {
-                      content: '""',
-                      position: 'absolute',
-                      top: '50%',
-                      left: '50%',
-                      transform: 'translate(-50%, -50%)',
-                      width: 44,
-                      height: 44,
-                    },
                   }}
                 >
                   <ErrorIcon sx={{ fontSize: 18 }} />
-                </IconButton>
+                </Box>
               </Tooltip>
             )}
             {voltage != null && (
@@ -260,24 +252,17 @@ const DeviceRow = ({ devices, index, style }) => {
               <Tooltip
                 title={`${t('positionBatteryLevel')}: ${formatPercentage(position.attributes.batteryLevel)}`}
               >
-                <IconButton
-                  size="small"
+                <Box
+                  component="span"
+                  role="img"
+                  aria-label={`${t('positionBatteryLevel')}: ${formatPercentage(position.attributes.batteryLevel)}`}
                   sx={{
-                    position: 'relative',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     width: 28,
                     height: 28,
                     borderRadius: '8px',
-                    transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
-                    '&:active': { transform: theme.tokens.press.icon },
-                    '&::after': {
-                      content: '""',
-                      position: 'absolute',
-                      top: '50%',
-                      left: '50%',
-                      transform: 'translate(-50%, -50%)',
-                      width: 44,
-                      height: 44,
-                    },
                   }}
                 >
                   {(position.attributes.batteryLevel > 70 &&
@@ -297,7 +282,7 @@ const DeviceRow = ({ devices, index, style }) => {
                     ) : (
                       <Battery20Icon sx={{ fontSize: 18 }} className={classes.error} />
                     ))}
-                </IconButton>
+                </Box>
               </Tooltip>
             )}
           </Box>

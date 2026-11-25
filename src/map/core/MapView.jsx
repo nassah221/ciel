@@ -123,7 +123,17 @@ const MapView = ({ children }) => {
     const navigation = new maplibregl.NavigationControl();
     map.addControl(attribution, theme.direction === 'rtl' ? 'bottom-left' : 'bottom-right');
     map.addControl(navigation, theme.direction === 'rtl' ? 'top-left' : 'top-right');
+    const collapseIfNarrowDesktop = () => {
+      const el = attribution._container;
+      if (el && window.innerWidth >= 900 && window.innerWidth < 1200) {
+        el.removeAttribute('open');
+        el.classList.remove('maplibregl-compact-show');
+      }
+    };
+    collapseIfNarrowDesktop();
+    map.once('styledata', collapseIfNarrowDesktop);
     return () => {
+      map.off('styledata', collapseIfNarrowDesktop);
       map.removeControl(navigation);
       map.removeControl(attribution);
     };

@@ -18,7 +18,7 @@ import MapRuler from '../map/control/MapRuler';
 import MapNotification from '../map/control/MapNotification';
 import useFeatures from '../common/util/useFeatures';
 
-const MainMap = ({ filteredPositions, selectedPosition, onEventsClick }) => {
+const MainMap = ({ filteredPositions, selectedPosition, onEventsClick, devicesOpen = false }) => {
   const theme = useTheme();
   const dispatch = useDispatch();
 
@@ -61,7 +61,7 @@ const MainMap = ({ filteredPositions, selectedPosition, onEventsClick }) => {
         )}
       </MapView>
       <MapScale />
-      {desktop && !features.disableDeviceList && (
+      {desktop && devicesOpen && !features.disableDeviceList && (
         <MapPadding
           start={
             parseInt(theme.dimensions.drawerWidthDesktop, 10) + parseInt(theme.spacing(1.5), 10)

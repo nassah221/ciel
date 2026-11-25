@@ -18,10 +18,12 @@ import {
   DialogContent,
   DialogContentText,
   DialogActions,
+  Divider,
   Tooltip,
   useTheme,
 } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import RouteRoundedIcon from '@mui/icons-material/RouteRounded';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
@@ -82,9 +84,11 @@ const msSince = (time) => (time ? Date.now() - new Date(time).getTime() : Infini
 /** Sub-linear rubber-band friction past natural sheet detent bounds. */
 const rubberBand = (overshoot) => (overshoot > 0 ? Math.pow(overshoot, 0.7) : 0);
 
-/** Vertical camera offset on mobile so the vehicle stays centered above the bottom sheet. */
+/** Vertical camera offset so the vehicle stays centered above the card on mobile & desktop. */
 const sheetCameraOffset = (isCollapsed) =>
-  typeof window !== 'undefined' && window.innerWidth < 900 ? [0, isCollapsed ? -44 : -140] : [0, 0];
+  typeof window !== 'undefined' && window.innerWidth < 900
+    ? [0, isCollapsed ? -44 : -140]
+    : [0, isCollapsed ? -44 : -155];
 
 const formatDurationShort = (sinceTime) => {
   if (!sinceTime) return '';
@@ -205,9 +209,10 @@ const formatTimestampNice = (time, timeZone = 'Asia/Karachi') => {
   }
 };
 
-const useStyles = makeStyles()((theme, { desktopPadding }) => {
+const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
   const t = theme.tokens;
   const hairline = t.hairline;
+  const desktopCardWidth = 'clamp(368px, 32vw, 424px)';
   // One easing curve + one duration set for the whole card (docs §2).
   const motion = {
     easing: t.motion.easing,
@@ -272,7 +277,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       position: 'fixed',
       zIndex: 5,
       [theme.breakpoints.up('md')]: {
-        left: `calc(50% + ${desktopPadding} / 2)`,
+        left: `max(calc(50% + ${desktopPadding} / 2), calc(${desktopMinLeft} + ${desktopCardWidth} / 2))`,
         bottom: theme.spacing(2),
         transform: 'translateX(-50%)',
         maxWidth: '96vw',
@@ -292,7 +297,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       transition: `box-shadow ${motion.fast}ms ${motion.easing}`,
       backgroundColor: t.surface.deck,
       [theme.breakpoints.up('md')]: {
-        width: 'clamp(368px, 32vw, 424px)',
+        width: desktopCardWidth,
         maxWidth: '94vw',
         borderRadius: 16,
         border: 'none',
@@ -300,6 +305,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       },
       [theme.breakpoints.down('md')]: {
         width: '100%',
+        maxHeight: 'calc(100dvh - 148px)',
+        overflowY: 'auto',
         borderTopLeftRadius: 16,
         borderTopRightRadius: 16,
         borderBottomLeftRadius: 0,
@@ -309,6 +316,10 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       },
     },
     sheetHandleWrap: {
+      appearance: 'none',
+      border: 'none',
+      background: 'transparent',
+      width: '100%',
       display: 'flex',
       justifyContent: 'center',
       paddingTop: 8,
@@ -317,6 +328,9 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       cursor: 'grab',
       '&:active': {
         cursor: 'grabbing',
+      },
+      [theme.breakpoints.up('md')]: {
+        display: 'none',
       },
     },
     sheetHandle: {
@@ -334,7 +348,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     floatingCenterFab: {
       pointerEvents: 'auto',
       position: 'absolute',
-      right: theme.spacing(1.75),
+      left: theme.spacing(1.75),
       top: -48,
       width: 40,
       height: 40,
@@ -378,6 +392,9 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
       flexDirection: 'column',
       gap: 'clamp(4px, 1.5cqi, 8px)',
       padding: '0 clamp(10px, 4cqi, 18px) clamp(8px, 2cqi, 8px)',
+      [theme.breakpoints.up('md')]: {
+        paddingTop: 14,
+      },
       touchAction: 'none',
       cursor: 'grab',
       '&:active': {
@@ -668,9 +685,10 @@ const StatusCard = ({
   onClose,
   disableActions,
   desktopPadding = '0px',
+  desktopMinLeft = '0px',
   hidden = false,
 }) => {
-  const { classes, cx } = useStyles({ desktopPadding });
+  const { classes, cx } = useStyles({ desktopPadding, desktopMinLeft });
   const theme = useTheme();
   const tok = theme.tokens;
   // One easing curve + one duration set for every transition in the card.
@@ -708,8 +726,10 @@ const StatusCard = ({
 
   const navigationAppLink = useAttributePreference('navigationAppLink');
   const navigationAppTitle = useAttributePreference('navigationAppTitle');
-  const speedUnit = useAttributePreference('speedUnit');
-  const distanceUnit = useAttributePreference('distanceUnit');
+  const speedUnit = useAttributePreference('speedUnit', 'kmh');
+  const distanceUnit = useAttributePreference('distanceUnit', 'km');
+  const [addressCopied, setAddressCopied] = useState(false);
+  const [addressExpanded, setAddressExpanded] = useState(false);
   const userTimezone = useAttributePreference('timezone', 'Asia/Karachi');
   const [anchorEl, setAnchorEl] = useState(null);
   const menuOpenedAtRef = useRef(0);
@@ -1126,7 +1146,7 @@ const StatusCard = ({
     }
   }, [followMode, position, collapsed]);
 
-  const triggerAnimatedDismiss = () => {
+  const triggerAnimatedDismiss = useCallback(() => {
     setAnchorEl(null);
     if (sheetWrapRef.current) {
       sheetWrapRef.current.style.willChange = 'transform';
@@ -1137,7 +1157,7 @@ const StatusCard = ({
     setTimeout(() => {
       onClose();
     }, fast);
-  };
+  }, [ease, fast, onClose, theme.dimensions.bottomBarHeight]);
 
   // Whole-card pointer physics with 6px vertical drag-slop disambiguation
   // Scrubs sheet height 1:1 via DOM refs at 120fps while keeping bottom 100% anchored to navbar.
@@ -1640,13 +1660,23 @@ const StatusCard = ({
           type: cmdType,
         }),
       });
+      const queued = response.status === 202;
       recordDispatchedCommand({
         deviceId,
         type: cmdType,
         userName: user?.name || user?.email || 'Admin',
-        queued: response.status === 202,
+        queued,
         position,
       });
+      const label = isFuelCut ? 'Fuel restore' : 'Fuel cut';
+      dispatch(
+        messagesActions.push({
+          message: queued
+            ? `${label} queued — runs when tracker reconnects`
+            : `${label} command sent to ${device?.name || 'vehicle'}`,
+          severity: queued ? 'info' : 'success',
+        }),
+      );
     } finally {
       setSendingFuel(false);
       setConfirmFuelModal(false);
@@ -1679,7 +1709,7 @@ const StatusCard = ({
           }
         : isMoving
           ? {
-              label: (position?.speed || 0) > 1 ? 'Driving' : 'ACC On',
+              label: (position?.speed || 0) > 1 ? 'Driving' : 'Engine On',
               duration: durationText,
               fg: tok.emerald.text,
               bg: tok.emerald.soft,
@@ -1733,20 +1763,20 @@ const StatusCard = ({
       return {
         fg: tok.amber.text,
         tag: 'Weak',
-        sub: `~${estSoc} % charge`,
+        sub: `~${estSoc}% charge`,
       };
     }
     if (voltage >= 12.4) {
       return {
         fg: tok.accent.text,
         tag: 'Healthy',
-        sub: `~${estSoc} % charge`,
+        sub: `~${estSoc}% charge`,
       };
     }
     return {
       fg: tok.accent.text,
       tag: 'Fair',
-      sub: `~${estSoc} % charge`,
+      sub: `~${estSoc}% charge`,
     };
   })();
 
@@ -1837,14 +1867,14 @@ const StatusCard = ({
                 className={classes.metricPrimary}
                 style={{ fontSize: 'clamp(0.74rem, 3.9cqi, 1.08rem)', flexShrink: 0 }}
               >
-                {ignition ? 'ACC On' : 'ACC Off'}
+                {ignition ? 'Engine On' : 'Engine Off'}
               </div>
               <span className={classes.cellBadge} style={{ color: relayColor }}>
-                {isFuelCut ? 'Fuel Cut' : 'Relay OK'}
+                {isFuelCut ? 'Fuel Cut' : 'Fuel OK'}
               </span>
             </div>
             <div className={classes.cellSubLabel}>
-              {batt != null ? `Backup ${batt} %` : 'Starter relay'}
+              {batt != null ? `Backup ${batt}%` : 'Starter relay'}
               {scheduleNote}
             </div>
           </div>
@@ -2032,10 +2062,66 @@ const StatusCard = ({
         ];
   const linkParts = [];
   if (sat != null) linkParts.push(`${sat} sat`);
-  if (signalPct != null) linkParts.push(`${signalPct} % GSM`);
+  if (signalPct != null) linkParts.push(`${signalPct}% GSM`);
   if (batt != null && (batt < 95 || (voltage != null && voltage < 5))) {
-    linkParts.push(`${batt} % batt`);
+    linkParts.push(`${batt}% batt`);
   }
+
+  // Keyboard Escape dismisses StatusCard when no modal/menu is open.
+  useEffect(() => {
+    if (!device || hidden || confirmFuelModal || Boolean(anchorEl) || Boolean(fuelLogPending)) {
+      return undefined;
+    }
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      const target = event.target;
+      const typing =
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (typing) return;
+      event.preventDefault();
+      triggerAnimatedDismiss();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [device, hidden, confirmFuelModal, anchorEl, fuelLogPending, triggerAnimatedDismiss]);
+
+  const handleCycleSheetDetent = () => {
+    if (collapsed) {
+      setCollapsed(false);
+      setExpandedFull(false);
+      applyDetentStyles(false, false, true);
+    } else if (!expandedFull && hasExtraMetrics) {
+      setExpandedFull(true);
+      applyDetentStyles(false, true, true);
+    } else {
+      setCollapsed(true);
+      setExpandedFull(false);
+      setStatusExpanded(false);
+      applyDetentStyles(true, false, true);
+    }
+  };
+
+  const handleAddressTap = () => {
+    if (typeof window !== 'undefined' && window.getSelection?.()?.toString()) {
+      return;
+    }
+    setAddressExpanded((prev) => !prev);
+    const textToCopy =
+      position?.address ||
+      (position ? `${position.latitude.toFixed(6)}, ${position.longitude.toFixed(6)}` : '');
+    if (textToCopy && navigator.clipboard?.writeText) {
+      setAddressCopied(true);
+      navigator.clipboard.writeText(textToCopy).catch(() => {});
+      setTimeout(() => setAddressCopied(false), 1200);
+    }
+  };
+
+  const showParkWatchBar =
+    !activeParkWatch && !isMoving && Boolean(position) && !readonly && !deviceReadonly;
 
   return (
     <>
@@ -2082,21 +2168,28 @@ const StatusCard = ({
               onMouseDown={handleMouseDown}
               onClickCapture={handleClickCapture}
             >
-              <div
-                className={classes.sheetHandleWrap}
+              <button
+                type="button"
+                className={cx(classes.sheetHandleWrap, 'no-drag')}
+                aria-expanded={!collapsed}
+                onClick={handleCycleSheetDetent}
                 aria-label={
-                  hasExtraMetrics
-                    ? `Drag vehicle sheet up for ${extraMetricKeys.length} more metrics`
-                    : 'Drag vehicle sheet to expand'
+                  collapsed
+                    ? 'Expand vehicle sheet'
+                    : hasExtraMetrics && !expandedFull
+                      ? `Expand vehicle sheet for ${extraMetricKeys.length} more metrics`
+                      : 'Collapse vehicle sheet to mini peek'
                 }
                 title={
-                  hasExtraMetrics
-                    ? `Drag up for ${extraMetricKeys.length} more metrics`
-                    : 'Drag to expand'
+                  collapsed
+                    ? 'Tap or drag to expand'
+                    : hasExtraMetrics && !expandedFull
+                      ? `Tap or drag up for ${extraMetricKeys.length} more metrics`
+                      : 'Tap or drag down to collapse'
                 }
               >
                 <div className={classes.sheetHandle} />
-              </div>
+              </button>
 
               <CardMedia
                 className={cx(deviceImage && classes.media)}
@@ -2122,8 +2215,10 @@ const StatusCard = ({
                       }}
                     >
                       <Typography
+                        component="h1"
                         variant="subtitle1"
                         sx={{
+                          margin: 0,
                           fontWeight: 800,
                           lineHeight: 1.15,
                           fontSize: 'clamp(0.88rem, 4.6cqi, 1.28rem)',
@@ -2215,12 +2310,12 @@ const StatusCard = ({
 
                     <Box
                       className="no-drag"
-                      sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}
+                      sx={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}
                     >
                       <IconButton
                         size="small"
                         className={classes.headerIconBtn}
-                        aria-label={t('sharedExtra')}
+                        aria-label="More vehicle actions"
                         aria-haspopup="menu"
                         aria-expanded={Boolean(anchorEl)}
                         onClick={(e) => {
@@ -2323,7 +2418,7 @@ const StatusCard = ({
                                   backgroundColor: tok.emerald.solid,
                                 }}
                               />
-                              {isMoving ? 'Engine on / Moving since' : 'Last engine / trip'}
+                              {isMoving ? 'Engine on since' : 'Last trip'}
                             </span>
                             <span className={classes.stateDetailValue}>
                               {isMoving
@@ -2367,13 +2462,84 @@ const StatusCard = ({
                       <div ref={addressInnerRef} style={{ minWidth: 0, width: '100%' }}>
                         <div className={classes.addressRow}>
                           <span className={classes.addressDot} />
-                          <div className={classes.addressText}>
-                            <AddressValue
-                              latitude={position.latitude}
-                              longitude={position.longitude}
-                              originalAddress={position.address}
-                            />
-                          </div>
+                          <Box
+                            component="button"
+                            type="button"
+                            className={cx(classes.addressText, 'no-drag')}
+                            onClick={handleAddressTap}
+                            title={
+                              addressCopied ? 'Address copied' : 'Tap to expand and copy address'
+                            }
+                            aria-label="Expand and copy vehicle address"
+                            sx={{
+                              position: 'relative',
+                              appearance: 'none',
+                              border: 'none',
+                              background: 'transparent',
+                              padding: 0,
+                              margin: 0,
+                              minHeight: 24,
+                              textAlign: 'left',
+                              fontFamily: 'inherit',
+                              fontSize: 'inherit',
+                              color: 'inherit',
+                              cursor: 'pointer',
+                              userSelect: 'text',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 0.75,
+                              whiteSpace: addressExpanded ? 'normal' : 'nowrap',
+                              '&::after': {
+                                content: '""',
+                                position: 'absolute',
+                                left: 0,
+                                right: 0,
+                                top: '50%',
+                                transform: 'translateY(-50%)',
+                                height: 'max(100%, 44px)',
+                              },
+                            }}
+                          >
+                            <span
+                              style={{
+                                position: 'relative',
+                                zIndex: 1,
+                                minWidth: 0,
+                                overflow: addressExpanded ? 'visible' : 'hidden',
+                                textOverflow: addressExpanded ? 'clip' : 'ellipsis',
+                                whiteSpace: addressExpanded ? 'normal' : 'nowrap',
+                              }}
+                            >
+                              <AddressValue
+                                latitude={position.latitude}
+                                longitude={position.longitude}
+                                originalAddress={position.address}
+                              />
+                            </span>
+                            {addressCopied && (
+                              <CheckRoundedIcon
+                                sx={{ fontSize: 14, color: tok.emerald.text, flexShrink: 0 }}
+                              />
+                            )}
+                          </Box>
+                          <Box
+                            component="span"
+                            role="status"
+                            aria-live="polite"
+                            sx={{
+                              position: 'absolute',
+                              width: '1px',
+                              height: '1px',
+                              padding: 0,
+                              margin: '-1px',
+                              overflow: 'hidden',
+                              clip: 'rect(0, 0, 0, 0)',
+                              whiteSpace: 'nowrap',
+                              border: 0,
+                            }}
+                          >
+                            {addressCopied ? 'Address copied' : ''}
+                          </Box>
                           {currentZone && (
                             <Box
                               component="button"
@@ -2683,17 +2849,17 @@ const StatusCard = ({
                               position: 'relative',
                               height: 28,
                               px: 1.5,
-                              borderRadius: '8px',
+                              borderRadius: '999px',
                               border: 'none',
-                              backgroundColor: tok.accent.solid,
-                              color: tok.accent.onSolid,
-                              boxShadow: tok.shadow.primary,
+                              backgroundColor: tok.control.fill,
+                              color: tok.text.primary,
+                              boxShadow: tok.shadow.button,
                               fontFamily: 'inherit',
                               fontSize: '0.72rem',
-                              fontWeight: 800,
+                              fontWeight: 700,
                               cursor: 'pointer',
                               flexShrink: 0,
-                              transition: `transform ${fast}ms ${ease}`,
+                              transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
                               '&::after': {
                                 content: '""',
                                 position: 'absolute',
@@ -2702,6 +2868,11 @@ const StatusCard = ({
                                 top: '50%',
                                 transform: 'translateY(-50%)',
                                 height: 'max(100%, 44px)',
+                              },
+                              '@media (hover: hover) and (pointer: fine)': {
+                                '&:hover': {
+                                  backgroundColor: tok.control.fillHover,
+                                },
                               },
                               '&:active': { transform: tok.press.button },
                             }}
@@ -2974,7 +3145,7 @@ const StatusCard = ({
             }}
           >
             <SendRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-            {t('deviceCommand')}
+            Tracker commands
           </MenuItem>
         )}
         {!deviceReadonly && (
@@ -2986,10 +3157,10 @@ const StatusCard = ({
             }}
           >
             <EditRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-            {t('sharedEdit')}
+            Edit vehicle
           </MenuItem>
         )}
-        {!deviceReadonly && (
+        {!deviceReadonly && !showParkWatchBar && (
           <MenuItem
             onClick={() => {
               if (Date.now() - menuOpenedAtRef.current < 200) return;
@@ -3009,8 +3180,9 @@ const StatusCard = ({
           }}
         >
           <TuneRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-          Popup metrics
+          Card metrics
         </MenuItem>
+        {(position || (!shareDisabled && !user.temporary)) && <Divider sx={{ my: 0.5 }} />}
         {position && (
           <MenuItem
             component="a"
@@ -3062,7 +3234,7 @@ const StatusCard = ({
             }}
           >
             <ShareRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-            {t('sharedShare')}
+            Share location
           </MenuItem>
         )}
       </Menu>

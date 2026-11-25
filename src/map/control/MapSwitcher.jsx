@@ -89,6 +89,8 @@ const MapSwitcher = ({ styles, selectedId, onSelect }) => {
         element.className = 'maplibregl-ctrl maplibregl-ctrl-group';
         const button = document.createElement('button');
         button.type = 'button';
+        button.title = 'Map layers';
+        button.setAttribute('aria-label', 'Map layers');
         button.className = cx('maplibregl-ctrl-icon', classes.button);
         button.onclick = () => {
           button.blur();

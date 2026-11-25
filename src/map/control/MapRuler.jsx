@@ -358,6 +358,7 @@ const MapRuler = ({ positions, onActiveChange }) => {
         button = document.createElement('button');
         button.type = 'button';
         button.title = t('sharedDistance');
+        button.setAttribute('aria-label', t('sharedDistance'));
         button.className = cx('maplibregl-ctrl-icon', classes.button);
         if (activeRef.current) {
           button.classList.add('active');

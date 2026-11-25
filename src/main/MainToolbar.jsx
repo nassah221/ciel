@@ -8,12 +8,15 @@ import {
   FormControl,
   InputLabel,
   Select,
+  Menu,
   MenuItem,
+  Divider,
   FormGroup,
   FormControlLabel,
   Checkbox,
   Badge,
   ListItemButton,
+  ListItemIcon,
   ListItemText,
   Tooltip,
   Box,
@@ -27,6 +30,9 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
+import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
+import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
+import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { useDeviceReadonly } from '../common/util/permissions';
 import { mapIconKey, mapIcons } from '../map/core/preloadImages';
@@ -84,11 +90,11 @@ const statusPillSx = (tok, tone, active) => ({
   '&:active': { transform: tok.press.button },
 });
 
-const useStyles = makeStyles()((theme, { devicesOpen }) => {
+const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
   const tok = theme.tokens;
   return {
     wrapper: {
-      padding: theme.spacing(1, 1.5),
+      padding: singleVehicleMode ? theme.spacing(1.5) : theme.spacing(1, 1.5),
     },
     searchPill: {
       display: 'flex',
@@ -102,9 +108,60 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       backdropFilter: 'blur(12px)',
       gap: 4,
       transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-      // Focus reads as a tonal accent ring on the pill, never a white UA outline.
-      '&:focus-within': {
+      // Focus reads as a tonal accent ring only when the search input itself is focused,
+      // not when clicking toolbar icon buttons.
+      '&:has(input:focus)': {
         boxShadow: `0 0 0 2px ${tok.focusRing}, ${tok.shadow.card}`,
+      },
+    },
+    singleCarRow: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'flex-start',
+      gap: 8,
+      width: '100%',
+      pointerEvents: 'none',
+    },
+    singleCarPill: {
+      pointerEvents: 'auto',
+      position: 'relative',
+      display: 'inline-flex',
+      alignItems: 'center',
+      height: 44,
+      padding: 0,
+      borderRadius: 999,
+      backgroundColor: tok.surface.glass,
+      boxShadow: tok.shadow.card,
+      backdropFilter: 'blur(12px)',
+      color: tok.text.primary,
+      fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+      maxWidth: '100%',
+    },
+    singleCarMenuTrigger: {
+      appearance: 'none',
+      border: 'none',
+      background: 'transparent',
+      margin: 0,
+      height: '100%',
+      padding: '0 12px 0 8px',
+      borderRadius: '0 999px 999px 0',
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 8,
+      color: 'inherit',
+      fontFamily: 'inherit',
+      cursor: 'pointer',
+      minWidth: 0,
+      transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+      '@media (hover: hover) and (pointer: fine)': {
+        '&:hover': {
+          backgroundColor: tok.surface.hoverSoft,
+        },
+      },
+      '&:active': { transform: tok.press.button },
+      '&:focus-visible': {
+        outline: 'none',
+        boxShadow: `inset 0 0 0 2px ${tok.focusRing}`,
       },
     },
     pillIconBtn: {
@@ -150,7 +207,8 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
     carAvatarIcon: {
       width: 17,
       height: 17,
-      filter: 'brightness(0) invert(1)',
+      filter: theme.palette.mode === 'dark' ? 'brightness(0) invert(1)' : 'brightness(0)',
+      opacity: theme.palette.mode === 'dark' ? 1 : 0.88,
     },
     filterPanel: {
       display: 'flex',
@@ -190,7 +248,6 @@ const MainToolbar = ({
   motionFilter,
   setMotionFilter,
 }) => {
-  const { classes } = useStyles({ devicesOpen });
   const theme = useTheme();
   const tok = theme.tokens;
   const dispatch = useDispatch();
@@ -206,7 +263,12 @@ const MainToolbar = ({
   const devicesLoaded = useSelector((state) => state.devices.loaded);
   const geofences = useSelector((state) => state.geofences.items);
 
+  const deviceList = Object.values(devices);
+  const singleVehicleMode = deviceList.length === 1 && !devicesOpen;
+  const { classes } = useStyles({ devicesOpen, singleVehicleMode });
+
   const toolbarRef = useRef();
+  const singleCarPillRef = useRef(null);
   const searchInputRef = useRef(null);
   const keyboardSearchRef = useRef(false);
   const devicesPaperRef = useRef(null);
@@ -224,6 +286,7 @@ const MainToolbar = ({
   const avatarSuppressClickUntilRef = useRef(0);
   const [filterAnchorEl, setFilterAnchorEl] = useState(null);
   const [devicesAnchorEl, setDevicesAnchorEl] = useState(null);
+  const [singleCarMenuAnchor, setSingleCarMenuAnchor] = useState(null);
 
   const clearAvatarTimers = () => {
     avatarTimersRef.current.forEach((id) => clearTimeout(id));
@@ -238,7 +301,6 @@ const MainToolbar = ({
     [],
   );
 
-  const deviceList = Object.values(devices);
   const selectedDevice = (selectedDeviceId && devices[selectedDeviceId]) || deviceList[0] || null;
   const selectedPos = selectedDevice ? positions[selectedDevice.id] : null;
   const isSelectedMoving =
@@ -266,7 +328,7 @@ const MainToolbar = ({
       map.easeTo({
         center: toMapCoordinates(selectedPos.longitude, selectedPos.latitude),
         zoom: followZoom(map.getZoom()),
-        offset: [0, window.innerWidth < 900 ? -140 : 0],
+        offset: [0, window.innerWidth < 900 ? -140 : -155],
         duration: 650,
       });
     }
@@ -389,7 +451,7 @@ const MainToolbar = ({
           map.easeTo({
             center: toMapCoordinates(nextPos.longitude, nextPos.latitude),
             zoom: followZoom(map.getZoom()),
-            offset: [0, window.innerWidth < 900 ? -140 : 0],
+            offset: [0, window.innerWidth < 900 ? -140 : -155],
             duration: 550,
           });
         }
@@ -453,6 +515,30 @@ const MainToolbar = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const avatarSwipeHandlers = {
+    onTouchStart: (e) => {
+      e.stopPropagation();
+      if (avatarSwipeRef.current.active || e.touches?.length !== 1) return;
+      beginAvatarSwipe(e.touches[0].clientY, e.touches[0].identifier);
+    },
+    onTouchMove: (e) => {
+      const st = avatarSwipeRef.current;
+      if (!st.active) return;
+      const touch = Array.from(e.touches || []).find((item) => item.identifier === st.touchId);
+      if (touch) updateAvatarSwipe(touch.clientY);
+    },
+    onTouchEnd: (e) => {
+      const st = avatarSwipeRef.current;
+      if (!st.active) return;
+      const touch = Array.from(e.changedTouches || []).find(
+        (item) => item.identifier === st.touchId,
+      );
+      if (touch) finishAvatarSwipe(touch.clientY);
+    },
+    onTouchCancel: () => cancelAvatarSwipe(),
+    onMouseDown: handleAvatarMouseDown,
+  };
+
   const deviceStatusCount = (status) => deviceList.filter((d) => d.status === status).length;
 
   const movingCount = deviceList.filter((d) => {
@@ -465,9 +551,193 @@ const MainToolbar = ({
   }).length;
   const offlineCount = deviceStatusCount('offline');
 
+  const singleCarStatusLabel =
+    selectedDevice?.status === 'offline'
+      ? 'Offline'
+      : isSelectedFuelCut
+        ? 'Fuel Cut'
+        : isSelectedMoving
+          ? 'Driving'
+          : 'Live';
+
+  if (singleVehicleMode && selectedDevice) {
+    const menuOpen = Boolean(singleCarMenuAnchor);
+    return (
+      <Box className={classes.wrapper}>
+        <div className={classes.singleCarRow} data-testid="single-vehicle-header">
+          <div ref={singleCarPillRef} className={classes.singleCarPill}>
+            <Tooltip title={`Center on ${selectedDevice.name}`}>
+              <IconButton
+                size="small"
+                aria-label={`Center map on ${selectedDevice.name}`}
+                onClick={handleSelectedCarAvatarClick}
+                {...avatarSwipeHandlers}
+                sx={{
+                  position: 'relative',
+                  p: 0,
+                  ml: '6px',
+                  flexShrink: 0,
+                  touchAction: 'none',
+                  userSelect: 'none',
+                  '&::after': {
+                    content: '""',
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    width: 'max(100%, 40px)',
+                    height: 'max(100%, 44px)',
+                  },
+                  '&:active:not(:disabled)': { transform: tok.press.icon },
+                }}
+              >
+                <div
+                  ref={avatarInnerRef}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden',
+                    borderRadius: '50%',
+                  }}
+                >
+                  <Avatar
+                    sx={{
+                      width: 32,
+                      height: 32,
+                      backgroundColor: `${ringColor}28`,
+                      border: `2px solid ${ringColor}`,
+                      transition: `border-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                    }}
+                  >
+                    <img
+                      className={classes.carAvatarIcon}
+                      src={mapIcons[mapIconKey(selectedDevice.category)]}
+                      alt=""
+                    />
+                  </Avatar>
+                </div>
+              </IconButton>
+            </Tooltip>
+            <button
+              type="button"
+              className={classes.singleCarMenuTrigger}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label={`${selectedDevice.name} (${singleCarStatusLabel}) — vehicle menu`}
+              onClick={() => setSingleCarMenuAnchor(singleCarPillRef.current)}
+            >
+              <Box
+                component="span"
+                sx={{
+                  fontWeight: 800,
+                  fontSize: '0.88rem',
+                  letterSpacing: '-0.015em',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {selectedDevice.name}
+              </Box>
+              <Box
+                component="span"
+                sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  color: ringColor,
+                  flexShrink: 0,
+                }}
+              >
+                <Box
+                  component="span"
+                  aria-hidden="true"
+                  sx={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    backgroundColor: ringColor,
+                  }}
+                />
+                {singleCarStatusLabel}
+              </Box>
+              <KeyboardArrowDownRoundedIcon
+                aria-hidden="true"
+                sx={{
+                  fontSize: 18,
+                  color: tok.text.secondary,
+                  ml: -0.25,
+                  flexShrink: 0,
+                  transform: menuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: `transform ${tok.motion.duration.base}ms ${tok.motion.easing}`,
+                }}
+              />
+            </button>
+          </div>
+        </div>
+
+        <Menu
+          anchorEl={singleCarMenuAnchor}
+          open={menuOpen}
+          onClose={() => setSingleCarMenuAnchor(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+          slotProps={{
+            paper: {
+              sx: {
+                mt: 0.75,
+                minWidth: 204,
+              },
+            },
+          }}
+        >
+          <MenuItem
+            onClick={() => {
+              setSingleCarMenuAnchor(null);
+              handleSelectedCarAvatarClick();
+            }}
+          >
+            <ListItemIcon>
+              <MyLocationRoundedIcon fontSize="small" sx={{ color: tok.accent.text }} />
+            </ListItemIcon>
+            <ListItemText primary={`Center on ${selectedDevice.name}`} />
+          </MenuItem>
+          <Divider sx={{ my: 0.5 }} />
+          {!deviceReadonly && (
+            <MenuItem
+              onClick={() => {
+                setSingleCarMenuAnchor(null);
+                navigate('/settings/device');
+              }}
+            >
+              <ListItemIcon>
+                <AddRoundedIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText primary="Add vehicle" />
+            </MenuItem>
+          )}
+          <MenuItem
+            onClick={() => {
+              setSingleCarMenuAnchor(null);
+              navigate('/settings/devices');
+            }}
+          >
+            <ListItemIcon>
+              <DirectionsCarRoundedIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText primary="Manage vehicles" />
+          </MenuItem>
+        </Menu>
+      </Box>
+    );
+  }
+
   return (
     <Box className={classes.wrapper}>
-      {/* Single unified Material 3 Search Bar pill */}
+      {/* Multi-vehicle Material 3 Search Bar pill */}
       <div ref={toolbarRef} className={classes.searchPill}>
         <IconButton
           size="small"
@@ -516,7 +786,8 @@ const MainToolbar = ({
         <InputBase
           className={classes.searchInput}
           inputRef={searchInputRef}
-          placeholder={t('sharedSearchDevices')}
+          inputProps={{ 'aria-label': 'Search vehicles' }}
+          placeholder="Search vehicles"
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
           onPointerDown={() => {
@@ -588,36 +859,23 @@ const MainToolbar = ({
               size="small"
               aria-label={`Selected vehicle: ${selectedDevice.name}`}
               onClick={handleSelectedCarAvatarClick}
-              onTouchStart={(e) => {
-                e.stopPropagation();
-                if (avatarSwipeRef.current.active || e.touches?.length !== 1) return;
-                beginAvatarSwipe(e.touches[0].clientY, e.touches[0].identifier);
-              }}
-              onTouchMove={(e) => {
-                const st = avatarSwipeRef.current;
-                if (!st.active) return;
-                const touch = Array.from(e.touches || []).find(
-                  (item) => item.identifier === st.touchId,
-                );
-                if (touch) updateAvatarSwipe(touch.clientY);
-              }}
-              onTouchEnd={(e) => {
-                const st = avatarSwipeRef.current;
-                if (!st.active) return;
-                const touch = Array.from(e.changedTouches || []).find(
-                  (item) => item.identifier === st.touchId,
-                );
-                if (touch) finishAvatarSwipe(touch.clientY);
-              }}
-              onTouchCancel={() => cancelAvatarSwipe()}
-              onMouseDown={handleAvatarMouseDown}
+              {...avatarSwipeHandlers}
               sx={{
+                position: 'relative',
                 p: 0.25,
                 ml: 0.25,
                 flexShrink: 0,
-                overflow: 'hidden',
                 touchAction: 'none',
                 userSelect: 'none',
+                '&::after': {
+                  content: '""',
+                  position: 'absolute',
+                  top: '50%',
+                  left: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  width: 'max(100%, 44px)',
+                  height: 'max(100%, 44px)',
+                },
               }}
             >
               <div
@@ -626,6 +884,8 @@ const MainToolbar = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  overflow: 'hidden',
+                  borderRadius: '50%',
                 }}
               >
                 <Avatar
@@ -780,7 +1040,7 @@ const MainToolbar = ({
       </Popover>
 
       <Collapse
-        in={Boolean(devicesOpen && deviceList.length > 0)}
+        in={Boolean(devicesOpen && deviceList.length > 1)}
         timeout={tok.motion.duration.base}
       >
         <Box
@@ -797,19 +1057,12 @@ const MainToolbar = ({
           }}
         >
           <Box
-            role="button"
-            tabIndex={0}
+            component="button"
+            type="button"
             aria-pressed={filter.statuses.length === 0 && !motionFilter}
             onClick={() => {
               setFilter({ ...filter, statuses: [] });
               setMotionFilter?.(null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                setFilter({ ...filter, statuses: [] });
-                setMotionFilter?.(null);
-              }
             }}
             sx={statusPillSx(tok, tok.accent, filter.statuses.length === 0 && !motionFilter)}
           >
@@ -817,19 +1070,12 @@ const MainToolbar = ({
           </Box>
 
           <Box
-            role="button"
-            tabIndex={0}
+            component="button"
+            type="button"
             aria-pressed={motionFilter === 'driving'}
             onClick={() => {
               setFilter({ ...filter, statuses: [] });
               setMotionFilter?.((prev) => (prev === 'driving' ? null : 'driving'));
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                setFilter({ ...filter, statuses: [] });
-                setMotionFilter?.((prev) => (prev === 'driving' ? null : 'driving'));
-              }
             }}
             sx={statusPillSx(tok, tok.emerald, motionFilter === 'driving')}
           >
@@ -838,19 +1084,12 @@ const MainToolbar = ({
           </Box>
 
           <Box
-            role="button"
-            tabIndex={0}
+            component="button"
+            type="button"
             aria-pressed={motionFilter === 'parked'}
             onClick={() => {
               setFilter({ ...filter, statuses: [] });
               setMotionFilter?.((prev) => (prev === 'parked' ? null : 'parked'));
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                setFilter({ ...filter, statuses: [] });
-                setMotionFilter?.((prev) => (prev === 'parked' ? null : 'parked'));
-              }
             }}
             sx={statusPillSx(tok, tok.amber, motionFilter === 'parked')}
           >
@@ -860,8 +1099,8 @@ const MainToolbar = ({
 
           {offlineCount > 0 && (
             <Box
-              role="button"
-              tabIndex={0}
+              component="button"
+              type="button"
               aria-pressed={
                 !motionFilter && filter.statuses.length === 1 && filter.statuses[0] === 'offline'
               }
@@ -872,17 +1111,6 @@ const MainToolbar = ({
                     ? []
                     : ['offline'];
                 setFilter({ ...filter, statuses: next });
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setMotionFilter?.(null);
-                  const next =
-                    filter.statuses.length === 1 && filter.statuses[0] === 'offline'
-                      ? []
-                      : ['offline'];
-                  setFilter({ ...filter, statuses: next });
-                }
               }}
               sx={statusPillSx(
                 tok,
