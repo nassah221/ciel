@@ -473,7 +473,7 @@ const useStyles = makeStyles()((theme) => {
       justifyContent: 'space-between',
       gap: 8,
       minWidth: 0,
-      padding: '0 4px',
+      padding: 0,
     },
     telemetryLeft: {
       display: 'flex',

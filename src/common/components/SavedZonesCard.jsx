@@ -119,6 +119,7 @@ const SavedZonesCard = () => {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 1,
+          px: 1.75,
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -182,7 +183,7 @@ const SavedZonesCard = () => {
         {empty && (
           <Box
             sx={{
-              px: 2,
+              px: 1.75,
               py: 2,
               display: 'flex',
               alignItems: 'center',

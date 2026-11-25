@@ -312,6 +312,21 @@ row:        { display: 'grid', gridTemplateColumns: 'auto 1fr auto', alignItems:
 - Header-bound chips (`Synced 2h ago`, `Current: UTC+5`, `Active: 30s`) stay **inline after the card
   title** per Law 9 — they qualify the card, not a list row.
 
+### 1.2 Gridline & Container Edge Policy
+
+_Established 2026-11-25 (Hassan — `/gridlines` Alignment Pass)._ Every container below holds `<= 1px` edge alignment across `1440px` desktop and `390px` mobile:
+
+| Container / Surface | Lead / Box Line | Icon Centre / Label Line | Trailing / Trail Centre | Notes |
+|---|---|---|---|---|
+| **Desktop Settings & Reports Sidebar** (`PageLayout.jsx`) | `19–20px` icon lead | `28px` icon centre, `52px` label | `26–29px` collapse button centre | `Toolbar disableGutters sx={{ px: 2 }}`, `-10px` optical bleed on back/collapse `IconButton`s. |
+| **Mobile Settings Sub-Nav** (`PageLayout.jsx`) | `var(--page-pad-x)` (`14px` `<600px`, `20px` `>=600px`) | — | `var(--page-pad-x)` (`14px` `<600px`) | Flush with `.page-card-stack`; `4px` well padding; `px: 0.5` (`4px`) per tab so 5 pills fit at `390px` without clipping. |
+| **Settings & Alerts Cards** (`TrackerCommandPanel`, `SavedZonesCard`, `UserPage`) | `14px` (`px: 1.75`) | `35–39px` header label (`17px` icon + `4px` gap) | `14px` | `UserPage` disclosure chevrons use `-4px` right margin; `GarageTab` summary/rows and `PreferencesPage` Interface card use `16px` (`px: 2`). |
+| **Modal Dialogs** (`UserPage`, `GeofencesPage`) | `24px` (`px: 3`) | — | `24px` | `DialogTitle`, `DialogContent`, and `DialogActions` (`px: 3, pb: 2.5, pt: 0.5`) share one `24px` horizontal edge. |
+| **Calendar Picker** (`M3DatePickerModal.jsx`) | `16px` | — | `16px` | Month header uses `px: 0` inside the `16px`-padded modal container. |
+| **Map Status Card & Replay Dock** (`StatusCard.jsx`, `ReplayPage.jsx`) | `16–18px` box (`clamp(14px, 4.2cqi, 18px)`), `28–31px` lead | — | `16–18px` | `6px` dot-to-text gap; `telemetryStrip` `padding: 0`; `bottomGapPx === 0`, `centerOffsetPx === 0`. |
+| **Events & Fuel Sheets** (`EventsDrawer.jsx`, `FuelLogSheet.jsx`) | `16px` (`EventsDrawer`), `20px` (`FuelLogSheet`) | — | `16px` / `20px` | Close `IconButton`s use optical negative margin (`mr: '-11px'` / `mr: '-10px', mt: '-4.5px'`); Fuel odometer `+` icon uses `ml: '-3px'`. |
+| **Saved Zones Studio** (`GeofencesPage.jsx`) | `16px` (`px: 2`) | — | `16px` | Custom radius input flexes (`flex: '1 1 80px'`) to close cleanly on the `16px` trailing line. |
+
 ## 2. Lively GPU-Composited Animations & Touch Physics
 
 Every interactive surface must feel physically connected—nothing pops in or out abruptly:

@@ -43,6 +43,7 @@ const useStyles = makeStyles()((theme) => ({
     right: theme.spacing(2),
     display: 'flex',
     flexDirection: 'row',
+    alignItems: 'center',
     gap: theme.spacing(1),
   },
   container: {

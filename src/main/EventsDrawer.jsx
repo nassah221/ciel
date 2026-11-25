@@ -166,6 +166,7 @@ const EventsDrawer = ({ open, onClose }) => {
           sx={{
             width: 32,
             height: 32,
+            mr: '-11px',
             borderRadius: '8px',
             color: tok.text.secondary,
             '&:active': { transform: tok.press.icon },

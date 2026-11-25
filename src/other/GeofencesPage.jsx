@@ -815,8 +815,11 @@ const GeofencesPage = () => {
           ))}
           <Box
             sx={{
+              flex: '1 1 80px',
+              minWidth: '80px',
               display: 'flex',
               alignItems: 'center',
+              justifyContent: 'flex-end',
               gap: '4px',
               height: '34px',
               px: 1.25,
@@ -837,7 +840,8 @@ const GeofencesPage = () => {
               value={radius}
               onChange={(event) => setRadius(Number(event.target.value) || 25)}
               sx={{
-                width: '56px',
+                flex: '1 1 0',
+                minWidth: 0,
                 border: 'none',
                 outline: 'none',
                 background: 'transparent',
@@ -1108,7 +1112,7 @@ const GeofencesPage = () => {
             {`${activeZone?.name || 'This zone'} stops sending enter and exit alerts for every linked vehicle.`}
           </DialogContentText>
         </DialogContent>
-        <DialogActions sx={{ px: 2, pb: 1.5, gap: 1 }}>
+        <DialogActions sx={{ px: 3, pb: 2.5, pt: 0.5, gap: 1 }}>
           <Box
             component="button"
             type="button"

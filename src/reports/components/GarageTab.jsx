@@ -313,7 +313,7 @@ const GarageTab = ({ device, position }) => {
           py: 1.4,
         }}
       >
-        <Box sx={{ px: 1.5 }}>
+        <Box sx={{ px: 2 }}>
           <Typography
             sx={{
               fontSize: '0.64rem',
@@ -338,7 +338,7 @@ const GarageTab = ({ device, position }) => {
 
         <Box
           sx={{
-            px: 1.5,
+            px: 2,
             borderLeft: `${tok.lineWidth} solid ${tok.hairline}`,
           }}
         >
@@ -366,7 +366,7 @@ const GarageTab = ({ device, position }) => {
 
         <Box
           sx={{
-            px: 1.5,
+            px: 2,
             borderLeft: `${tok.lineWidth} solid ${tok.hairline}`,
           }}
         >
@@ -441,7 +441,7 @@ const GarageTab = ({ device, position }) => {
                 key={entry.id}
                 data-testid="garage-refuel-row"
                 sx={{
-                  px: 1.75,
+                  px: 2,
                   py: 1.35,
                   display: 'flex',
                   alignItems: 'center',
@@ -489,7 +489,7 @@ const GarageTab = ({ device, position }) => {
                   aria-label="Delete refuel entry"
                   disabled={busyId === entry.id}
                   onClick={() => handleDeleteEntry(entry.id)}
-                  sx={{ color: tok.text.secondary, ml: 0.25 }}
+                  sx={{ color: tok.text.secondary, ml: 0.25, mr: '-2px' }}
                 >
                   <DeleteOutlineRoundedIcon sx={{ fontSize: 17 }} />
                 </IconButton>

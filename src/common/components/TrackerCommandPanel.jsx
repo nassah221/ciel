@@ -1076,6 +1076,7 @@ const TrackerCommandPanel = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 1,
+              px: 1.75,
             }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -1354,7 +1355,7 @@ const TrackerCommandPanel = ({
               gap: 1.5,
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flex: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0, flex: 1 }}>
               <SettingsRemoteRoundedIcon
                 sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }}
               />

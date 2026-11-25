@@ -417,8 +417,9 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => {
     addressRow: {
       display: 'flex',
       alignItems: 'center',
-      gap: 8,
+      gap: 6,
       minWidth: 0,
+      width: '100%',
       minHeight: 24,
       paddingTop: 4,
       paddingBottom: 4,
@@ -2358,10 +2359,12 @@ const StatusCard = ({
                       inert={collapsed}
                       style={{
                         overflow: 'hidden',
+                        minWidth: 0,
+                        width: '100%',
                         pointerEvents: collapsed ? 'none' : 'auto',
                       }}
                     >
-                      <div ref={addressInnerRef}>
+                      <div ref={addressInnerRef} style={{ minWidth: 0, width: '100%' }}>
                         <div className={classes.addressRow}>
                           <span className={classes.addressDot} />
                           <div className={classes.addressText}>
@@ -2426,7 +2429,7 @@ const StatusCard = ({
                         sx={{
                           display: 'flex',
                           alignItems: 'center',
-                          gap: 0.5,
+                          gap: 0.75,
                           color: 'text.secondary',
                           minWidth: 0,
                           flex: 1,

@@ -172,12 +172,18 @@ const DevicesPage = () => {
         <TableFooter>
           <TableRow>
             <TableCell>
-              <Button onClick={handleExport} variant="text" disabled={items.length === 0}>
+              <Button
+                onClick={handleExport}
+                variant="text"
+                disabled={items.length === 0}
+                sx={{ px: 1, ml: -1 }}
+              >
                 {t('reportExport')}
               </Button>
             </TableCell>
             <TableCell colSpan={manager ? 9 : 8} align="right">
               <FormControlLabel
+                sx={{ mr: 0 }}
                 control={
                   <Switch
                     checked={showAll}
