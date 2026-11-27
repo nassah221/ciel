@@ -977,13 +977,28 @@ const GeofencesPage = () => {
         overflowY: 'auto',
       }
     : {
-        flexShrink: 0,
-        maxHeight: '58vh',
+        position: 'fixed',
+        left: 12,
+        right: 12,
+        bottom: (t) =>
+          `calc(${t.dimensions.floatingSheetBottom}px + env(safe-area-inset-bottom, 0px))`,
+        mx: 'auto',
+        maxWidth: (t) => t.dimensions.mobileFloatingMaxWidth,
+        maxHeight: '52dvh',
+        zIndex: 5,
         overflowY: 'auto',
-        backgroundColor: tok.surface.deck,
-        borderTopLeftRadius: '16px',
-        borderTopRightRadius: '16px',
-        boxShadow: isEditingZone ? tok.shadow.upwardSheetSelected : tok.shadow.upwardSheet,
+        paddingBottom: '16px',
+        backgroundColor: tok.surface.sheetGlass,
+        backgroundImage: 'none',
+        backdropFilter: 'blur(20px) saturate(160%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+        '@media (prefers-reduced-transparency: reduce)': {
+          backgroundColor: tok.surface.deck,
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+        },
+        borderRadius: '24px',
+        boxShadow: isEditingZone ? tok.shadow.cardSelected : tok.shadow.modal,
         transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
       };
 
@@ -1035,7 +1050,7 @@ const GeofencesPage = () => {
               ...HIT_44,
               position: 'absolute',
               right: '12px',
-              bottom: '48px',
+              ...(desktop ? { bottom: '48px' } : { top: '12px' }),
               height: '36px',
               px: 1.5,
               fontSize: '0.74rem',
@@ -1090,8 +1105,16 @@ const GeofencesPage = () => {
         slotProps={{
           paper: {
             sx: {
-              borderRadius: '16px',
-              backgroundColor: tok.surface.deck,
+              borderRadius: '24px',
+              backgroundColor: tok.surface.sheetGlass,
+              backgroundImage: 'none',
+              backdropFilter: 'blur(20px) saturate(160%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+              '@media (prefers-reduced-transparency: reduce)': {
+                backgroundColor: tok.surface.deck,
+                backdropFilter: 'none',
+                WebkitBackdropFilter: 'none',
+              },
               boxShadow: tok.shadow.modal,
             },
           },

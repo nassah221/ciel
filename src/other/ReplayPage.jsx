@@ -194,10 +194,13 @@ const useStyles = makeStyles()((theme) => {
         maxWidth: '94vw',
       },
       [theme.breakpoints.down('md')]: {
-        left: 0,
-        right: 0,
-        bottom: `calc(${theme.dimensions.bottomBarHeight}px + env(safe-area-inset-bottom, 0px))`,
-        width: '100%',
+        left: 12,
+        right: 12,
+        marginLeft: 'auto',
+        marginRight: 'auto',
+        maxWidth: theme.dimensions.mobileFloatingMaxWidth,
+        bottom: `calc(${theme.dimensions.floatingSheetBottom}px + env(safe-area-inset-bottom, 0px))`,
+        width: 'auto',
       },
     },
     dockCard: {
@@ -217,20 +220,21 @@ const useStyles = makeStyles()((theme) => {
         transform: 'translateY(16px)',
       },
       [theme.breakpoints.up('md')]: {
-        /* Law 1 — card/sheet tier of the radius ladder. The card shadow carries
-           its own ring, so no CSS border is added on top of it. */
-        borderRadius: 16,
-        boxShadow: tok.shadow.card,
+        /* Liquid Glass floating card — card/sheet tier. */
+        borderRadius: 24,
+        backgroundColor: tok.surface.sheetGlass,
+        backdropFilter: 'blur(20px) saturate(160%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+        '@media (prefers-reduced-transparency: reduce)': {
+          backgroundColor: surfaceBg,
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+        },
+        boxShadow: tok.shadow.modal,
       },
       [theme.breakpoints.down('md')]: {
-        /* Law 1 — sheet tier of the radius ladder. */
-        borderTopLeftRadius: 16,
-        borderTopRightRadius: 16,
-        borderBottomLeftRadius: 0,
-        borderBottomRightRadius: 0,
-        /* Bottom sheet flush to the viewport edge: elevation reads upward, and
-           the token already draws the top hairline as a negative-Y ring. */
-        boxShadow: tok.shadow.upwardSheet,
+        borderRadius: 24,
+        boxShadow: tok.shadow.modal,
       },
     },
     dockCardExpanded: {
@@ -238,7 +242,7 @@ const useStyles = makeStyles()((theme) => {
         boxShadow: tok.shadow.cardSelected,
       },
       [theme.breakpoints.down('md')]: {
-        boxShadow: tok.shadow.upwardSheetSelected,
+        boxShadow: tok.shadow.cardSelected,
       },
     },
     sheetHandleWrap: {
@@ -270,9 +274,10 @@ const useStyles = makeStyles()((theme) => {
     },
     headerRow: {
       display: 'flex',
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 8,
+      gap: '6px 8px',
       minWidth: 0,
       width: '100%',
       boxSizing: 'border-box',
@@ -285,7 +290,7 @@ const useStyles = makeStyles()((theme) => {
       alignItems: 'center',
       gap: 4,
       minWidth: 0,
-      flex: '1 1 auto',
+      flex: '1 1 115px',
     },
     iconBtnSmall: {
       width: 32,
@@ -321,24 +326,32 @@ const useStyles = makeStyles()((theme) => {
     },
     deviceTitleBtn: {
       cursor: 'pointer',
+      position: 'relative',
       display: 'inline-flex',
       alignItems: 'center',
-      /* WCAG 2.5.5 — the label is a single ~18px line: pad the button to 44px
-         and cancel it with a negative margin so the layout does not move.
-         (A pseudo-element would be clipped by this button's `overflow: hidden`.) */
-      padding: '13px 0',
-      margin: '-13px 0',
+      padding: 0,
+      margin: 0,
+      minHeight: 32,
       border: 'none',
       background: 'transparent',
       fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
       fontWeight: 800,
       fontSize: 'clamp(0.92rem, 4.1cqi, 1.05rem)',
+      lineHeight: 1.2,
       letterSpacing: '-0.02em',
       color: theme.palette.text.primary,
-      /* Law 5 — the vehicle title wraps cleanly; it never truncates. */
-      whiteSpace: 'normal',
-      overflowWrap: 'break-word',
+      textAlign: 'left',
       minWidth: 0,
+      flex: 1,
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: '50%',
+        transform: 'translateY(-50%)',
+        height: 44,
+      },
       transition: `transform ${durFast}ms ${easing}, opacity ${durFast}ms ${easing}`,
       '@media (hover: hover) and (pointer: fine)': {
         '&:hover': {
@@ -355,6 +368,7 @@ const useStyles = makeStyles()((theme) => {
       justifyContent: 'flex-end',
       gap: 8,
       flexShrink: 0,
+      marginLeft: 'auto',
     },
     /* Discoverable 1-Tap Date Stepper + Native Date Picker [ ‹ | Today · Oct 19 | › ] */
     dateStepperWrap: {
@@ -463,7 +477,11 @@ const useStyles = makeStyles()((theme) => {
       minWidth: 0,
     },
     deviceTitleLabel: {
-      overflowWrap: 'break-word',
+      display: '-webkit-box',
+      WebkitLineClamp: 2,
+      WebkitBoxOrient: 'vertical',
+      overflow: 'hidden',
+      overflowWrap: 'anywhere',
       minWidth: 0,
     },
     /* Clean, Less-Dense Telemetry + Chapter Row (Unboxed status on left, Next: Drive pill on right) */
@@ -495,7 +513,9 @@ const useStyles = makeStyles()((theme) => {
       fontWeight: 700,
       color: theme.palette.text.primary,
       whiteSpace: 'nowrap',
-      flexShrink: 0,
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      minWidth: 0,
     },
     stateSeparator: {
       fontSize: '0.72rem',
@@ -516,6 +536,9 @@ const useStyles = makeStyles()((theme) => {
       display: 'inline-flex',
       alignItems: 'center',
       gap: 4,
+      maxWidth: '56%',
+      minWidth: 0,
+      overflow: 'hidden',
       height: 28,
       padding: '0 8px',
       borderRadius: 999,
@@ -528,6 +551,7 @@ const useStyles = makeStyles()((theme) => {
       fontSize: '0.7rem',
       fontWeight: 700,
       fontVariantNumeric: 'tabular-nums',
+      whiteSpace: 'nowrap',
       flexShrink: 0,
       position: 'relative',
       transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
@@ -642,7 +666,7 @@ const useStyles = makeStyles()((theme) => {
       gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
     },
     instrumentCell: {
-      padding: 'clamp(7px, 2.8cqi, 12px) clamp(9px, 3.2cqi, 14px)',
+      padding: 'clamp(7px, 2.8cqi, 12px) clamp(7px, 3cqi, 14px)',
       minWidth: 0,
       display: 'flex',
       flexDirection: 'column',
@@ -672,19 +696,21 @@ const useStyles = makeStyles()((theme) => {
     },
     cellPrimary: {
       fontVariantNumeric: 'tabular-nums',
-      fontSize: 'clamp(0.88rem, 3.9cqi, 1rem)',
+      fontSize: 'clamp(0.76rem, 3.8cqi, 1rem)',
       fontWeight: 800,
       color: theme.palette.text.primary,
       whiteSpace: 'nowrap',
       overflow: 'hidden',
       textOverflow: 'ellipsis',
+      minWidth: 0,
     },
     cellBadge: {
-      fontSize: 'clamp(0.66rem, 2.5cqi, 0.66rem)',
+      fontSize: 'clamp(0.62rem, 2.4cqi, 0.66rem)',
       fontWeight: 700,
       fontVariantNumeric: 'tabular-nums',
-      padding: '4px 8px',
+      padding: '3px clamp(5px, 2cqi, 8px)',
       borderRadius: 999,
+      whiteSpace: 'nowrap',
       flexShrink: 0,
       backgroundColor: tok.neutral.soft,
       color: theme.palette.text.secondary,
@@ -778,11 +804,15 @@ const useStyles = makeStyles()((theme) => {
     /* Bottom Transport Row — Non-Tappable Counter Pill on Left | M3 Stadium Play Pill | 1x Cycle Pill on Right */
     controlsRow: {
       display: 'grid',
-      gridTemplateColumns: '1fr auto 1fr',
+      gridTemplateColumns: 'auto 1fr auto',
       alignItems: 'center',
-      gap: 8,
+      gap: 6,
       paddingTop: 4,
       paddingBottom: 2,
+      minWidth: 0,
+      '@container (max-width: 345px)': {
+        gap: 4,
+      },
     },
     controlsLeftSlot: {
       display: 'flex',
@@ -801,8 +831,7 @@ const useStyles = makeStyles()((theme) => {
       alignItems: 'center',
       justifyContent: 'center',
       height: 34,
-      minWidth: 58,
-      padding: '0 10px',
+      padding: '0 8px',
       borderRadius: 999,
       flexShrink: 0,
       border: 'none',
@@ -811,22 +840,38 @@ const useStyles = makeStyles()((theme) => {
       fontSize: '0.7rem',
       fontWeight: 700,
       fontVariantNumeric: 'tabular-nums',
+      whiteSpace: 'nowrap',
       userSelect: 'none',
+      '@container (max-width: 345px)': {
+        height: 30,
+        padding: '0 6px',
+        fontSize: '0.64rem',
+      },
     },
     transportGroup: {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 6,
-      /* The 44px hit padding of the small circles needs 10px between them so the
-         padded targets never overlap; the stadium play pill only needs 6px. */
-      '& > *:nth-child(2), & > *:nth-child(5)': {
-        marginLeft: 4,
+      gap: 5,
+      minWidth: 0,
+      '@container (max-width: 365px)': {
+        gap: 3,
+      },
+      '@container (max-width: 345px)': {
+        gap: 2,
       },
     },
     circleControlBtn: {
       width: 34,
       height: 34,
+      '@container (max-width: 365px)': {
+        width: 31,
+        height: 31,
+      },
+      '@container (max-width: 345px)': {
+        width: 28,
+        height: 28,
+      },
       padding: 0,
       borderRadius: 999,
       color: theme.palette.text.primary,
@@ -863,6 +908,14 @@ const useStyles = makeStyles()((theme) => {
     playBtn: {
       width: 56,
       height: 36,
+      '@container (max-width: 365px)': {
+        width: 48,
+        height: 34,
+      },
+      '@container (max-width: 345px)': {
+        width: 42,
+        height: 32,
+      },
       padding: 0,
       borderRadius: 999,
       '--omp-btn-rest-bg': tok.accent.solid,
@@ -902,8 +955,14 @@ const useStyles = makeStyles()((theme) => {
       alignItems: 'center',
       justifyContent: 'center',
       height: 34,
-      minWidth: 58,
-      padding: '0 10px',
+      minWidth: 38,
+      padding: '0 8px',
+      '@container (max-width: 345px)': {
+        height: 30,
+        minWidth: 32,
+        padding: '0 7px',
+        fontSize: '0.7rem',
+      },
       borderRadius: 999,
       border: 'none',
       backgroundColor: tok.accent.soft,
@@ -1414,7 +1473,9 @@ const ReplayPage = () => {
                 onClick={() => loaded && setShowCard((s) => !s)}
                 title={deviceName || t('reportReplay')}
               >
-                <span className={classes.deviceTitleLabel}>{deviceName || t('reportReplay')}</span>
+                <span dir="auto" className={classes.deviceTitleLabel}>
+                  {deviceName || t('reportReplay')}
+                </span>
               </button>
             </div>
 
@@ -1542,7 +1603,7 @@ const ReplayPage = () => {
                         <div className={classes.instrumentCell}>
                           <div className={classes.cellLabel}>Speed</div>
                           <div className={classes.cellValueRow}>
-                            <span className={classes.cellPrimary} style={{ flexShrink: 0 }}>
+                            <span className={classes.cellPrimary}>
                               {isCurrentlyAtRest ? 'Stationary' : `${speedNumeric} ${speedUnitStr}`}
                             </span>
                             {!isCurrentlyAtRest && (
@@ -1652,12 +1713,19 @@ const ReplayPage = () => {
                       className={classes.chapterNextJumpBtn}
                       onClick={() => setIndex(nextChapter.startIdx)}
                     >
-                      <span>
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
                         {nextChapter.type === 'parked'
                           ? `Next: Parked ${formatDurationShort(nextChapter.durationMs)}`
                           : `Next: Drive ${dayjs(nextChapter.startTime).format('h:mm A')}`}
                       </span>
-                      <FastForwardRoundedIcon sx={{ fontSize: 16 }} />
+                      <FastForwardRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
                     </button>
                   )}
                 </div>
@@ -1769,6 +1837,7 @@ const ReplayPage = () => {
                   </IconButton>
                   <IconButton
                     className={classes.circleControlBtn}
+                    sx={{ ml: 0.25 }}
                     data-testid="replay-prev-chapter-btn"
                     onClick={stepPrevChapterOrPoint}
                     disabled={clampedIndex <= 0}
@@ -1802,6 +1871,7 @@ const ReplayPage = () => {
                   </IconButton>
                   <IconButton
                     className={classes.circleControlBtn}
+                    sx={{ ml: 0.25 }}
                     data-testid="replay-seek-fwd-5s"
                     onClick={() => seekBy(1)}
                     disabled={atEnd}

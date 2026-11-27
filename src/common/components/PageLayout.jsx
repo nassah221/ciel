@@ -55,7 +55,24 @@ const useStyles = makeStyles()((theme, { miniVariant }) => ({
     },
   },
   mobileDrawer: {
-    width: theme.dimensions.drawerWidthTablet,
+    top: 12,
+    left: 12,
+    bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+    height: 'auto',
+    width: `min(${theme.dimensions.drawerWidthTablet}, calc(100vw - 24px))`,
+    borderRadius: 24,
+    backgroundColor: theme.tokens.surface.sheetGlass,
+    backgroundImage: 'none',
+    backdropFilter: 'blur(24px) saturate(180%)',
+    WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+    '@media (prefers-reduced-transparency: reduce)': {
+      backgroundColor: theme.tokens.surface.deck,
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
+    },
+    boxShadow: theme.tokens.shadow.modal,
+    border: 'none',
+    overflow: 'hidden',
     '@media print': {
       display: 'none',
     },
@@ -76,6 +93,9 @@ const useStyles = makeStyles()((theme, { miniVariant }) => ({
     flexDirection: 'column',
     overflowY: 'auto',
     overflowX: 'hidden',
+    '&:has(> * > .page-scroll-shell)': {
+      overflowY: 'hidden',
+    },
   },
 }));
 

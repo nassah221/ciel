@@ -397,6 +397,7 @@ phase('geofencing / Saved Zones & Park Watch');
 // ---------------------------------------------------------------------------
 phase('bottom sheet & navbar safe-area-inset-bottom parity');
 {
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');
   const bottomMenuSrc = fs.readFileSync(
     path.join(ROOT, 'src/common/components/BottomMenu.jsx'),
     'utf8',
@@ -408,7 +409,10 @@ phase('bottom sheet & navbar safe-area-inset-bottom parity');
   const replaySrc = fs.readFileSync(path.join(ROOT, 'src/other/ReplayPage.jsx'), 'utf8');
   const mainPageSrc = fs.readFileSync(path.join(ROOT, 'src/main/MainPage.jsx'), 'utf8');
 
-  if (bottomMenuSrc.includes('env(safe-area-inset-bottom)')) {
+  if (
+    bottomMenuSrc.includes('env(safe-area-inset-bottom') ||
+    appSrc.includes('env(safe-area-inset-bottom')
+  ) {
     for (const [label, src] of [
       ['StatusCard.jsx', statusCardSrc],
       ['ReplayPage.jsx', replaySrc],

@@ -199,21 +199,30 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
       fullWidth
       maxWidth="xs"
       transitionDuration={{ enter: 220, exit: 160 }}
-      PaperProps={{
-        'data-testid': 'fuel-log-sheet',
-        sx: {
-          borderRadius: '16px',
-          backgroundColor: tok.surface.deck,
-          backgroundImage: 'none',
-          boxShadow: tok.shadow.modal,
-          border: 'none',
-          m: 2,
-          p: 0,
-          width: 'min(400px, calc(100vw - 32px))',
-          maxWidth: 'min(400px, calc(100vw - 32px))',
-          overflow: 'hidden',
-          boxSizing: 'border-box',
-          fontVariantNumeric: 'tabular-nums',
+      slotProps={{
+        paper: {
+          'data-testid': 'fuel-log-sheet',
+          sx: {
+            borderRadius: '24px',
+            backgroundColor: tok.surface.sheetGlass,
+            backgroundImage: 'none',
+            backdropFilter: 'blur(20px) saturate(160%)',
+            WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+            '@media (prefers-reduced-transparency: reduce)': {
+              backgroundColor: tok.surface.deck,
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+            },
+            boxShadow: tok.shadow.modal,
+            border: 'none',
+            m: 2,
+            p: 0,
+            width: 'min(400px, calc(100vw - 32px))',
+            maxWidth: 'min(400px, calc(100vw - 32px))',
+            overflow: 'hidden',
+            boxSizing: 'border-box',
+            fontVariantNumeric: 'tabular-nums',
+          },
         },
       }}
     >
@@ -546,7 +555,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
           <Switch
             checked={fullTank}
             onChange={(e) => setFullTank(e.target.checked)}
-            inputProps={{ 'aria-label': 'Full tank' }}
+            slotProps={{ input: { 'aria-label': 'Full tank' } }}
           />
         </Box>
 

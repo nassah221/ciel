@@ -206,6 +206,12 @@ export const buildTokens = (darkMode) => {
       input: darkMode ? '#151E2D' : '#EFF3F8',
       inputFocus: darkMode ? '#1B2638' : '#E6ECF4',
       glass: darkMode ? 'rgba(17, 23, 34, 0.95)' : 'rgba(255, 255, 255, 0.96)',
+      navGlass: darkMode ? 'rgba(15, 22, 35, 0.64)' : 'rgba(255, 255, 255, 0.72)',
+      navPill: darkMode ? 'rgba(255, 255, 255, 0.11)' : 'rgba(11, 17, 30, 0.075)',
+      sheetGlass: darkMode ? 'rgba(17, 23, 34, 0.90)' : 'rgba(255, 255, 255, 0.94)',
+      edgeFade: darkMode
+        ? 'linear-gradient(to top, rgba(11, 15, 23, 0.72) 0%, rgba(11, 15, 23, 0.28) 55%, transparent 100%)'
+        : 'linear-gradient(to top, rgba(244, 246, 251, 0.78) 0%, rgba(244, 246, 251, 0.30) 55%, transparent 100%)',
       overlay: 'rgba(17, 23, 34, 0.85)',
       onOverlay: paper,
       scrim: darkMode ? 'rgba(2, 6, 23, 0.76)' : `rgba(${shadowInk}, 0.32)`,
@@ -247,6 +253,12 @@ export const buildTokens = (darkMode) => {
       raised: shadowModal,
       upwardSheet: shadowUpwardSheet,
       upwardSheetSelected: shadowUpwardSheetSelected,
+      floatingNav: darkMode
+        ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.18), inset 0 0 0 0.5px rgba(255, 255, 255, 0.10), 0 10px 28px -6px rgba(0, 0, 0, 0.58), 0 2px 6px 0 rgba(0, 0, 0, 0.32)'
+        : `inset 0 1px 0 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.60), 0 0 0 0.5px rgba(${shadowInk}, 0.07), 0 12px 30px -6px rgba(${shadowInk}, 0.15), 0 2px 6px 0 rgba(${shadowInk}, 0.06)`,
+      navPill: darkMode
+        ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.16)'
+        : 'inset 0 1px 0 0 rgba(255, 255, 255, 0.75)',
       // Switch thumb & compact tactile marks — crisp ring + tight neutral drop.
       control: darkMode
         ? '0 0 0 0.5px rgba(15, 23, 42, 0.28), 0 1px 2px 0 rgba(0, 0, 0, 0.52)'

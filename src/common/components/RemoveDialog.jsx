@@ -28,15 +28,23 @@ const RemoveDialog = ({ open, endpoint, itemId, onResult }) => {
       anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       sx={{
         bottom: {
-          xs: `calc(${theme.dimensions.bottomBarHeight}px + 8px + env(safe-area-inset-bottom, 0px))`,
+          xs: `calc(${theme.dimensions.floatingNavClearance + 10}px + env(safe-area-inset-bottom, 0px))`,
           md: 24,
         },
       }}
     >
       <Box
         sx={{
-          borderRadius: '16px',
-          backgroundColor: tok.surface.deck,
+          borderRadius: '20px',
+          backgroundColor: tok.surface.sheetGlass,
+          backgroundImage: 'none',
+          backdropFilter: 'blur(20px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+          '@media (prefers-reduced-transparency: reduce)': {
+            backgroundColor: tok.surface.deck,
+            backdropFilter: 'none',
+            WebkitBackdropFilter: 'none',
+          },
           border: 'none',
           boxShadow: tok.shadow.modal,
           p: '6px 6px 6px 8px',

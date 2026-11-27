@@ -17,8 +17,6 @@ import { nativePostMessage } from './NativeInterface';
 import { cleanupCurrentSessionOnLogout } from '../util/linkedSessions';
 import { getTotalPendingCount } from '../util/fuelLedger';
 
-const ICON_STYLE = { width: 24, height: 24, display: 'block', fill: 'currentColor' };
-
 const scrollActivePageToTop = () => {
   const reduced =
     typeof window !== 'undefined' &&
@@ -33,16 +31,21 @@ const scrollActivePageToTop = () => {
   }
 };
 
-// Material 3 Expressive ShortNavigationBar:
-// 64px height, 56x32 center-out blooming tonal indicator (expressiveFast spring),
-// and 24px Material Symbols Rounded transitioning outlined (FILL=0) -> filled (FILL=1).
-const BottomMenu = ({ floating = false }) => {
+// Material 3 Expressive NavigationBar:
+// - 'docked': 64px edge-to-edge bar inside the desktop expanded sidebar
+// - 'floating-pill': 64px centered mobile stadium capsule (vertical icon + label)
+// - 'floating-horizontal': 52px compact desktop capsule (horizontal icon + label)
+const BottomMenu = ({ floating = false, variant }) => {
   const theme = useTheme();
   const tok = theme.tokens;
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
   const t = useTranslation();
+
+  const resolvedVariant = variant || (floating ? 'floating-horizontal' : 'docked');
+  const isDocked = resolvedVariant === 'docked';
+  const isHorizontal = resolvedVariant === 'floating-horizontal';
 
   const readonly = useRestriction('readonly');
   const disableReports = useRestriction('disableReports');
@@ -161,41 +164,225 @@ const BottomMenu = ({ floating = false }) => {
     }
   };
 
-  const badgeRingColor = floating ? tok.surface.raised : tok.surface.deck;
+  const badgeRingColor = isDocked ? tok.surface.deck : tok.surface.raised;
+  const isFloatingPill = resolvedVariant === 'floating-pill';
+  const iconSize = isHorizontal ? 20 : isFloatingPill ? 22 : 24;
+  const iconGlyphStyle = {
+    width: iconSize,
+    height: iconSize,
+    display: 'block',
+    fill: 'currentColor',
+  };
+
+  const glassSurfaceSx = {
+    pointerEvents: 'auto',
+    borderRadius: '999px',
+    backgroundColor: tok.surface.navGlass,
+    backdropFilter: 'blur(28px) saturate(190%)',
+    WebkitBackdropFilter: 'blur(28px) saturate(190%)',
+    border: 'none',
+    boxShadow: tok.shadow.floatingNav,
+    overflow: 'hidden',
+    padding: '4px',
+    '@media (prefers-reduced-transparency: reduce)': {
+      backgroundColor: tok.surface.deck,
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
+      boxShadow: tok.shadow.modal,
+    },
+  };
+
+  const paperSxByVariant = {
+    docked: {
+      backgroundColor: tok.surface.deck,
+      boxShadow: `inset 0 ${tok.lineWidth} 0 0 ${tok.hairline}`,
+      paddingBottom: 'env(safe-area-inset-bottom)',
+    },
+    'floating-pill': {
+      ...glassSurfaceSx,
+      width: `min(calc(100vw - 24px), ${theme.dimensions.mobileFloatingMaxWidth}px)`,
+    },
+    'floating-horizontal': {
+      ...glassSurfaceSx,
+      width: 'fit-content',
+    },
+  };
+
+  const activeIndex = tabs.findIndex((tab) => tab.value === selection);
+  const pillTransition = `transform ${tok.motion.duration.base}ms ${tok.motion.easing}`;
+  const springPillTransition = `transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`;
 
   return (
     <Paper
       component="nav"
       aria-label="Main navigation"
-      square={!floating}
+      square={isDocked}
       elevation={0}
-      sx={
-        floating
-          ? {
-              borderRadius: '16px',
-              backgroundColor: tok.surface.glass,
-              backdropFilter: 'blur(12px)',
-              border: 'none',
-              boxShadow: tok.shadow.card,
-              overflow: 'hidden',
-            }
-          : {
-              backgroundColor: tok.surface.deck,
-              boxShadow: `inset 0 ${tok.lineWidth} 0 0 ${tok.hairline}`,
-              paddingBottom: 'env(safe-area-inset-bottom)',
-            }
-      }
+      sx={paperSxByVariant[resolvedVariant]}
     >
       <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`,
-          height: theme.dimensions.bottomBarHeight,
-          alignItems: 'stretch',
-        }}
+        sx={
+          isHorizontal
+            ? {
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                height: theme.dimensions.desktopFloatingNavHeight - 8,
+              }
+            : {
+                position: 'relative',
+                display: 'grid',
+                gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`,
+                height: isFloatingPill
+                  ? theme.dimensions.floatingNavHeight - 8
+                  : theme.dimensions.bottomBarHeight,
+                alignItems: 'stretch',
+              }
+        }
       >
+        {isFloatingPill && activeIndex >= 0 && (
+          <Box
+            aria-hidden="true"
+            className="m3-nav-sliding-pill"
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              width: `calc(100% / ${tabs.length})`,
+              borderRadius: '999px',
+              backgroundColor: tok.surface.navPill,
+              boxShadow: tok.shadow.navPill,
+              pointerEvents: 'none',
+              transform: `translateX(${activeIndex * 100}%)`,
+              transition: pillTransition,
+              '@supports (transition-timing-function: linear(0, 1))': {
+                transition: springPillTransition,
+              },
+              '@media (prefers-reduced-motion: reduce)': {
+                transition: 'none',
+              },
+            }}
+          />
+        )}
         {tabs.map(({ value, label, OutlinedIcon, FilledIcon, dot }) => {
           const active = selection === value;
+          const hoverScrimEl = (
+            <Box
+              aria-hidden="true"
+              className="m3-nav-hover-scrim"
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: '999px',
+                backgroundColor: tok.surface.hoverSoft,
+                opacity: 0,
+                pointerEvents: 'none',
+                transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+              }}
+            />
+          );
+          const activePillEl = (
+            <Box
+              aria-hidden="true"
+              className="m3-nav-pill"
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: '999px',
+                backgroundColor: isHorizontal ? tok.surface.navPill : tok.accent.soft,
+                ...(isHorizontal && active ? { boxShadow: tok.shadow.navPill } : {}),
+                pointerEvents: 'none',
+                opacity: active ? 1 : 0,
+                transform: active ? 'scaleX(1)' : 'scaleX(0.35)',
+                transition: active
+                  ? `transform ${tok.motion.duration.base}ms ${tok.motion.easing}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`
+                  : `transform ${tok.motion.duration.exit}ms ${tok.motion.easing}, opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}`,
+                ...(active && {
+                  '@supports (transition-timing-function: linear(0, 1))': {
+                    transition: `transform ${tok.motion.spring.expressiveFastDuration}ms ${tok.motion.spring.expressiveFast}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                  },
+                }),
+              }}
+            />
+          );
+          const iconSlotEl = (
+            <Box
+              className="m3-nav-icon-slot"
+              sx={{
+                position: 'relative',
+                width: iconSize,
+                height: iconSize,
+                color: active ? tok.accent.text : tok.text.secondary,
+                transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                flexShrink: 0,
+              }}
+            >
+              <Box
+                component="span"
+                className="m3-nav-icon-out"
+                sx={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: active ? 0 : 1,
+                  transform: active ? 'scale(0.92)' : 'scale(1)',
+                  transition: `opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                  '@media (prefers-reduced-motion: reduce)': {
+                    transform: 'none',
+                  },
+                }}
+              >
+                <OutlinedIcon aria-hidden="true" style={iconGlyphStyle} />
+              </Box>
+              <Box
+                component="span"
+                className="m3-nav-icon-fill"
+                sx={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: active ? 1 : 0,
+                  transform: active ? 'scale(1)' : 'scale(0.84)',
+                  transition: active
+                    ? `opacity 160ms ${tok.motion.easing}, transform ${tok.motion.duration.base}ms ${tok.motion.easing}`
+                    : `opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                  ...(active && {
+                    '@supports (transition-timing-function: linear(0, 1))': {
+                      transition: `opacity 160ms ${tok.motion.easing}, transform ${tok.motion.spring.expressiveFastDuration}ms ${tok.motion.spring.expressiveFast}`,
+                    },
+                  }),
+                  '@media (prefers-reduced-motion: reduce)': {
+                    transform: 'none',
+                  },
+                }}
+              >
+                <FilledIcon aria-hidden="true" style={iconGlyphStyle} />
+              </Box>
+              {dot && (
+                <Box
+                  component="span"
+                  data-testid={dot.testId}
+                  aria-hidden="true"
+                  sx={{
+                    position: 'absolute',
+                    top: -1,
+                    right: -3,
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    backgroundColor: dot.color,
+                    boxShadow: `0 0 0 2px ${badgeRingColor}`,
+                    pointerEvents: 'none',
+                  }}
+                />
+              )}
+            </Box>
+          );
+
           return (
             <Box
               key={value}
@@ -208,12 +395,14 @@ const BottomMenu = ({ floating = false }) => {
               sx={{
                 appearance: 'none',
                 position: 'relative',
-                height: '100%',
+                zIndex: 1,
+                height: isHorizontal ? theme.dimensions.desktopFloatingNavHeight - 8 : '100%',
                 minWidth: 0,
                 border: 'none',
+                borderRadius: isDocked ? 0 : '999px',
                 background: 'transparent',
                 cursor: 'pointer',
-                padding: '6px 0',
+                padding: isHorizontal ? '0 16px' : isFloatingPill ? 0 : '6px 0',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -236,144 +425,49 @@ const BottomMenu = ({ floating = false }) => {
                 },
               }}
             >
+              {(isHorizontal || isFloatingPill) && hoverScrimEl}
+              {isHorizontal && activePillEl}
               <Box
                 className="m3-nav-inner"
                 sx={{
+                  position: 'relative',
                   display: 'flex',
-                  flexDirection: 'column',
+                  flexDirection: isHorizontal ? 'row' : 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '4px',
-                  width: '100%',
+                  gap: isHorizontal ? '8px' : isFloatingPill ? '2px' : '4px',
+                  width: isHorizontal ? 'auto' : '100%',
                   transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                 }}
               >
-                {/* 56x32 M3 Expressive Active Indicator + 24px Icon Slot */}
-                <Box
-                  sx={{
-                    position: 'relative',
-                    width: 56,
-                    height: 32,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  {/* Pointer-hover tint on inactive items */}
+                {isHorizontal || isFloatingPill ? (
+                  iconSlotEl
+                ) : (
                   <Box
-                    aria-hidden="true"
-                    className="m3-nav-hover-scrim"
-                    sx={{
-                      position: 'absolute',
-                      inset: 0,
-                      borderRadius: '999px',
-                      backgroundColor: tok.surface.hoverSoft,
-                      opacity: 0,
-                      pointerEvents: 'none',
-                      transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                    }}
-                  />
-                  {/* Center-out blooming active capsule */}
-                  <Box
-                    aria-hidden="true"
-                    className="m3-nav-pill"
-                    sx={{
-                      position: 'absolute',
-                      inset: 0,
-                      borderRadius: '999px',
-                      backgroundColor: tok.accent.soft,
-                      pointerEvents: 'none',
-                      opacity: active ? 1 : 0,
-                      transform: active ? 'scaleX(1)' : 'scaleX(0.35)',
-                      transition: active
-                        ? `transform ${tok.motion.duration.base}ms ${tok.motion.easing}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`
-                        : `transform ${tok.motion.duration.exit}ms ${tok.motion.easing}, opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}`,
-                      ...(active && {
-                        '@supports (transition-timing-function: linear(0, 1))': {
-                          transition: `transform ${tok.motion.spring.expressiveFastDuration}ms ${tok.motion.spring.expressiveFast}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                        },
-                      }),
-                    }}
-                  />
-                  <Box
-                    className="m3-nav-icon-slot"
                     sx={{
                       position: 'relative',
-                      width: 24,
-                      height: 24,
-                      color: active ? tok.accent.text : tok.text.secondary,
-                      transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                      width: 56,
+                      height: 32,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
                     }}
                   >
-                    <Box
-                      component="span"
-                      className="m3-nav-icon-out"
-                      sx={{
-                        position: 'absolute',
-                        inset: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        opacity: active ? 0 : 1,
-                        transform: active ? 'scale(0.92)' : 'scale(1)',
-                        transition: `opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                      }}
-                    >
-                      <OutlinedIcon aria-hidden="true" style={ICON_STYLE} />
-                    </Box>
-                    <Box
-                      component="span"
-                      className="m3-nav-icon-fill"
-                      sx={{
-                        position: 'absolute',
-                        inset: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        opacity: active ? 1 : 0,
-                        transform: active ? 'scale(1)' : 'scale(0.84)',
-                        transition: active
-                          ? `opacity 160ms ${tok.motion.easing}, transform ${tok.motion.duration.base}ms ${tok.motion.easing}`
-                          : `opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                        ...(active && {
-                          '@supports (transition-timing-function: linear(0, 1))': {
-                            transition: `opacity 160ms ${tok.motion.easing}, transform ${tok.motion.spring.expressiveFastDuration}ms ${tok.motion.spring.expressiveFast}`,
-                          },
-                        }),
-                      }}
-                    >
-                      <FilledIcon aria-hidden="true" style={ICON_STYLE} />
-                    </Box>
-                    {dot && (
-                      <Box
-                        component="span"
-                        data-testid={dot.testId}
-                        aria-hidden="true"
-                        sx={{
-                          position: 'absolute',
-                          top: -1,
-                          right: -3,
-                          width: 7,
-                          height: 7,
-                          borderRadius: '50%',
-                          backgroundColor: dot.color,
-                          boxShadow: `0 0 0 2px ${badgeRingColor}`,
-                          pointerEvents: 'none',
-                        }}
-                      />
-                    )}
+                    {hoverScrimEl}
+                    {activePillEl}
+                    {iconSlotEl}
                   </Box>
-                </Box>
+                )}
 
                 <Box
                   component="span"
                   className="m3-nav-label"
                   sx={{
-                    fontSize: '0.75rem',
-                    lineHeight: '16px',
-                    letterSpacing: '0.01em',
-                    fontWeight: active ? 700 : 500,
+                    fontSize: isHorizontal ? '0.8125rem' : isFloatingPill ? '0.6875rem' : '0.75rem',
+                    lineHeight: isHorizontal ? '18px' : isFloatingPill ? '13px' : '16px',
+                    letterSpacing: isFloatingPill ? '0.02em' : '0.01em',
+                    fontWeight: active ? (isFloatingPill ? 650 : 700) : 500,
                     color: active ? tok.accent.text : tok.text.secondary,
                     whiteSpace: 'nowrap',
                     transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,

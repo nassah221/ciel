@@ -166,11 +166,12 @@ const DeviceRow = ({ devices, index, style }) => {
         selected={selectedDeviceId === item.id}
         className={cx(classes.row, selectedDeviceId === item.id && classes.selected)}
       >
-        <ListItemAvatar>
+        <ListItemAvatar sx={{ minWidth: 0, mr: 1.5, flexShrink: 0 }}>
           <Avatar
             sx={{
               width: 42,
               height: 42,
+              flexShrink: 0,
               backgroundColor: avatarBg,
               borderRadius: '12px',
             }}
@@ -188,6 +189,7 @@ const DeviceRow = ({ devices, index, style }) => {
           slotProps={{
             primary: {
               noWrap: true,
+              dir: 'auto',
               sx: {
                 fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
                 fontWeight: 700,
@@ -197,12 +199,13 @@ const DeviceRow = ({ devices, index, style }) => {
             },
             secondary: {
               noWrap: true,
+              dir: 'auto',
               sx: { fontSize: '0.78rem', mt: 0.25, fontVariantNumeric: 'tabular-nums' },
             },
           }}
         />
         {position && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
             {position.attributes.hasOwnProperty('alarm') && (
               <Tooltip title={`${t('eventAlarm')}: ${formatAlarm(position.attributes.alarm, t)}`}>
                 <Box
@@ -241,6 +244,8 @@ const DeviceRow = ({ devices, index, style }) => {
                   fontVariantNumeric: 'tabular-nums',
                   fontWeight: 700,
                   fontSize: '0.73rem',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
                 }}
               >
                 <BoltRoundedIcon sx={{ fontSize: 16 }} />

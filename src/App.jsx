@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useMediaQuery, useTheme } from '@mui/material';
@@ -22,14 +22,39 @@ import {
   registerCurrentSession,
 } from './common/util/linkedSessions';
 
-const useStyles = makeStyles()(() => ({
+const DevDataModeToggle =
+  import.meta.env.VITE_MOCK_API === '1'
+    ? lazy(() => import('./common/components/DevDataModeToggle'))
+    : null;
+
+const useStyles = makeStyles()((theme) => ({
   page: {
     flexGrow: 1,
     overflow: 'auto',
   },
   menu: {
+    position: 'fixed',
+    left: 0,
+    right: 0,
+    bottom: `calc(${theme.dimensions.floatingNavMarginBottom}px + env(safe-area-inset-bottom, 0px))`,
     zIndex: 10,
-    position: 'relative',
+    display: 'flex',
+    justifyContent: 'center',
+    pointerEvents: 'none',
+    padding: '0 12px',
+    '@media print': {
+      display: 'none',
+    },
+  },
+  edgeFade: {
+    position: 'fixed',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 'calc(56px + env(safe-area-inset-bottom, 0px))',
+    background: theme.tokens.surface.edgeFade,
+    pointerEvents: 'none',
+    zIndex: 4,
     '@media print': {
       display: 'none',
     },
@@ -142,10 +167,18 @@ const App = () => {
       >
         <Outlet />
       </div>
+      {DevDataModeToggle && (
+        <Suspense fallback={null}>
+          <DevDataModeToggle />
+        </Suspense>
+      )}
       {!desktop && !features.disableTabs && (
-        <div className={classes.menu}>
-          <BottomMenu />
-        </div>
+        <>
+          <div className={classes.edgeFade} aria-hidden="true" />
+          <div className={classes.menu}>
+            <BottomMenu variant="floating-pill" />
+          </div>
+        </>
       )}
     </>
   );

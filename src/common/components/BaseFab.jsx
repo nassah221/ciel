@@ -7,7 +7,7 @@ const useStyles = makeStyles()((theme) => ({
     bottom: theme.spacing(2),
     right: theme.spacing(2),
     [theme.breakpoints.down('md')]: {
-      bottom: `calc(${theme.dimensions.bottomBarHeight}px + ${theme.spacing(2)} + env(safe-area-inset-bottom, 0px))`,
+      bottom: `calc(${theme.dimensions.floatingNavClearance + 14}px + env(safe-area-inset-bottom, 0px))`,
     },
   },
 }));
