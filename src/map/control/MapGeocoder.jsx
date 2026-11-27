@@ -122,6 +122,31 @@ const MapGeocoder = () => {
       onClose={() => setAnchorEl(null)}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+      slotProps={{
+        paper: {
+          sx: {
+            mt: 1,
+            borderRadius: '20px',
+            backgroundColor: theme.tokens.surface.sheetGlass,
+            backgroundImage: 'none',
+            backdropFilter: theme.tokens.glass.sheetFilter,
+            WebkitBackdropFilter: theme.tokens.glass.sheetFilter,
+            '@media (prefers-reduced-transparency: reduce)': {
+              backgroundColor: theme.tokens.surface.deck,
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+            },
+            '@media (prefers-contrast: more)': {
+              backgroundColor: theme.tokens.surface.deck,
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+              border: theme.tokens.glass.contrastBorder,
+            },
+            boxShadow: theme.tokens.shadow.glassSheet,
+            border: 'none',
+          },
+        },
+      }}
     >
       <Box className={classes.panel}>
         <Box className={classes.input}>

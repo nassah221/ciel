@@ -220,6 +220,10 @@ export const buildTokens = (darkMode) => {
       glassControl: darkMode ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.64)',
       glassControlHover: darkMode ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.82)',
       glassDivider: darkMode ? 'rgba(255, 255, 255, 0.11)' : 'rgba(11, 17, 30, 0.09)',
+      headerGlass: darkMode ? 'rgba(11, 15, 23, 0.72)' : 'rgba(244, 246, 251, 0.78)',
+      headerEdgeFade: darkMode
+        ? 'linear-gradient(to bottom, rgba(11, 15, 23, 0.72) 0%, rgba(11, 15, 23, 0.24) 55%, transparent 100%)'
+        : 'linear-gradient(to bottom, rgba(244, 246, 251, 0.78) 0%, rgba(244, 246, 251, 0.26) 55%, transparent 100%)',
       edgeFade: darkMode
         ? 'linear-gradient(to top, rgba(11, 15, 23, 0.72) 0%, rgba(11, 15, 23, 0.28) 55%, transparent 100%)'
         : 'linear-gradient(to top, rgba(244, 246, 251, 0.78) 0%, rgba(244, 246, 251, 0.30) 55%, transparent 100%)',
@@ -301,8 +305,8 @@ export const buildTokens = (darkMode) => {
     },
 
     glass: {
-      sheetFilter: 'blur(30px) saturate(195%)',
-      chromeFilter: 'blur(28px) saturate(190%)',
+      sheetFilter: 'blur(18px) saturate(185%)',
+      chromeFilter: 'blur(18px) saturate(180%)',
       contrastBorder: darkMode
         ? '1px solid rgba(255, 255, 255, 0.34)'
         : '1px solid rgba(11, 17, 30, 0.30)',

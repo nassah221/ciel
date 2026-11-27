@@ -105,20 +105,37 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       height: 50,
       padding: '0 7px',
       borderRadius: 999,
-      backgroundColor: devicesOpen ? tok.surface.raised : tok.surface.glass,
+      backgroundColor: devicesOpen ? tok.surface.raised : tok.surface.navGlass,
       border: 'none',
-      boxShadow: tok.shadow.card,
-      backdropFilter: 'blur(12px)',
+      boxShadow: devicesOpen ? tok.shadow.card : tok.shadow.floatingNav,
+      backdropFilter: devicesOpen ? 'none' : tok.glass.chromeFilter,
+      WebkitBackdropFilter: devicesOpen ? 'none' : tok.glass.chromeFilter,
       gap: 4,
       transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
       '@media (max-width: 360px)': {
         gap: 2,
         padding: '0 4px',
       },
+      ...(!devicesOpen
+        ? {
+            '@media (prefers-reduced-transparency: reduce)': {
+              backgroundColor: tok.surface.deck,
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+              boxShadow: tok.shadow.card,
+            },
+            '@media (prefers-contrast: more)': {
+              backgroundColor: tok.surface.deck,
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+              border: tok.glass.contrastBorder,
+            },
+          }
+        : {}),
       // Focus reads as a tonal accent ring only when the search input itself is focused,
       // not when clicking toolbar icon buttons.
       '&:has(input:focus)': {
-        boxShadow: `0 0 0 2px ${tok.focusRing}, ${tok.shadow.card}`,
+        boxShadow: `0 0 0 2px ${tok.focusRing}, ${devicesOpen ? tok.shadow.card : tok.shadow.floatingNav}`,
       },
     },
     singleCarRow: {
@@ -137,9 +154,23 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       height: 44,
       padding: 0,
       borderRadius: 999,
-      backgroundColor: tok.surface.glass,
-      boxShadow: tok.shadow.card,
-      backdropFilter: 'blur(12px)',
+      backgroundColor: tok.surface.navGlass,
+      border: 'none',
+      boxShadow: tok.shadow.floatingNav,
+      backdropFilter: tok.glass.chromeFilter,
+      WebkitBackdropFilter: tok.glass.chromeFilter,
+      '@media (prefers-reduced-transparency: reduce)': {
+        backgroundColor: tok.surface.deck,
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+        boxShadow: tok.shadow.card,
+      },
+      '@media (prefers-contrast: more)': {
+        backgroundColor: tok.surface.deck,
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+        border: tok.glass.contrastBorder,
+      },
       color: tok.text.primary,
       fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
       maxWidth: '100%',
@@ -237,15 +268,21 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       maxWidth: 'calc(100vw - 24px)',
       backgroundColor: tok.surface.sheetGlass,
       backgroundImage: 'none',
-      backdropFilter: 'blur(20px) saturate(160%)',
-      WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+      backdropFilter: tok.glass.sheetFilter,
+      WebkitBackdropFilter: tok.glass.sheetFilter,
       '@media (prefers-reduced-transparency: reduce)': {
         backgroundColor: tok.surface.raised,
         backdropFilter: 'none',
         WebkitBackdropFilter: 'none',
       },
+      '@media (prefers-contrast: more)': {
+        backgroundColor: tok.surface.deck,
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+        border: tok.glass.contrastBorder,
+      },
       border: 'none',
-      boxShadow: tok.shadow.menu,
+      boxShadow: tok.shadow.glassSheet,
       overflow: 'hidden',
       // MUI focuses the popover root/paper on open; Safari then paints a 1px
       // UA focus ring that flashes as a bright line under the search pill.
@@ -628,8 +665,9 @@ const MainToolbar = ({
                       width: 32,
                       height: 32,
                       backgroundColor: `${ringColor}28`,
-                      border: `2px solid ${ringColor}`,
-                      transition: `border-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                      border: 'none',
+                      boxShadow: tok.shadow.glassControl,
+                      transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                     }}
                   >
                     <img
@@ -690,7 +728,7 @@ const MainToolbar = ({
                 aria-hidden="true"
                 sx={{
                   fontSize: 18,
-                  color: tok.text.secondary,
+                  color: tok.text.onGlassSecondary,
                   ml: -0.25,
                   flexShrink: 0,
                   transform: menuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
@@ -723,7 +761,7 @@ const MainToolbar = ({
             }}
           >
             <ListItemIcon>
-              <MyLocationRoundedIcon fontSize="small" sx={{ color: tok.accent.text }} />
+              <MyLocationRoundedIcon fontSize="small" sx={{ color: tok.accent.onGlassText }} />
             </ListItemIcon>
             <ListItemText primary={`Center on ${selectedDevice.name}`} />
           </MenuItem>
@@ -915,8 +953,9 @@ const MainToolbar = ({
                     width: 34,
                     height: 34,
                     backgroundColor: `${ringColor}28`,
-                    border: `2px solid ${ringColor}`,
-                    transition: `border-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                    border: 'none',
+                    boxShadow: tok.shadow.glassControl,
+                    transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                   }}
                 >
                   <img

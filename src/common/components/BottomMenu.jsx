@@ -17,8 +17,34 @@ import { useRestriction } from '../util/permissions';
 import { nativePostMessage } from './NativeInterface';
 import { cleanupCurrentSessionOnLogout } from '../util/linkedSessions';
 import { getTotalPendingCount } from '../util/fuelLedger';
-import { animateSpring, prefersReducedMotion, project, rubberband } from '../util/fluidPhysics';
+import {
+  animateSpringWAAPI,
+  prefersReducedMotion,
+  project,
+  readTranslateX,
+  rubberband,
+} from '../util/fluidPhysics';
 import { triggerHaptic } from '../util/haptics';
+
+const readScaleX = (element) => {
+  if (!element || typeof getComputedStyle !== 'function') return 1;
+  try {
+    const transform = getComputedStyle(element).transform;
+    if (!transform || transform === 'none') return 1;
+    if (typeof DOMMatrixReadOnly !== 'undefined') {
+      const matrix = new DOMMatrixReadOnly(transform);
+      return Number.isFinite(matrix.a) && matrix.a > 0 ? matrix.a : 1;
+    }
+    const match = transform.match(/^matrix(?:3d)?\(([^)]+)\)$/);
+    if (match) {
+      const first = Number.parseFloat(match[1].split(',')[0]);
+      return Number.isFinite(first) && first > 0 ? first : 1;
+    }
+  } catch {
+    return 1;
+  }
+  return 1;
+};
 
 const getSlotCenter = (slot) => slot.left + slot.width / 2;
 
@@ -160,6 +186,8 @@ const BottomMenu = ({ floating = false, variant }) => {
   const lensRef = useRef(null);
   const tabsRef = useRef([]);
   const slotsRef = useRef([]);
+  const baseWidthRef = useRef(0);
+  const prevLayoutKeyRef = useRef('');
   const currentLensRef = useRef({ left: 0, width: 0 });
   const hasPositionedRef = useRef(false);
   const cancelSpringRef = useRef(null);
@@ -183,15 +211,30 @@ const BottomMenu = ({ floating = false, variant }) => {
   const prevActiveIndexRef = useRef(activeIndex);
   const displayActiveIndex = previewIndex ?? activeIndex;
 
-  const applyLens = useCallback((left, width, { scale = 1, opacity = 1 } = {}) => {
-    const lens = lensRef.current;
-    if (!lens) return;
-    currentLensRef.current = { left, width };
-    lens.style.width = `${width}px`;
-    lens.style.transform =
-      scale === 1 ? `translate3d(${left}px, 0, 0)` : `translate3d(${left}px, 0, 0) scale(${scale})`;
-    lens.style.opacity = String(opacity);
+  const buildLensTransform = useCallback((left, width, scale = 1) => {
+    const baseW = baseWidthRef.current || width;
+    const sx = baseW > 0 ? width / baseW : 1;
+    const parts = [`translate3d(${left.toFixed(2)}px, 0, 0)`];
+    if (Math.abs(sx - 1) >= 0.001) {
+      parts.push(`scaleX(${sx.toFixed(4)})`);
+    }
+    if (scale !== 1) {
+      parts.push(`scale(${scale})`);
+    }
+    return parts.join(' ');
   }, []);
+
+  const applyLens = useCallback(
+    (left, width, { scale = 1, opacity = 1, willChange = 'auto' } = {}) => {
+      const lens = lensRef.current;
+      if (!lens) return;
+      currentLensRef.current = { left, width };
+      lens.style.transform = buildLensTransform(left, width, scale);
+      lens.style.opacity = String(opacity);
+      lens.style.willChange = willChange;
+    },
+    [buildLensTransform],
+  );
 
   const measureSlots = useCallback(() => {
     const next = [];
@@ -211,40 +254,68 @@ const BottomMenu = ({ floating = false, variant }) => {
       toWidth,
       { velocity = 0, dampingRatio = 0.88, response = 0.28, targetIdx = null } = {},
     ) => {
+      const wasAnimating = Boolean(cancelSpringRef.current);
       cancelSpringRef.current?.();
       cancelSpringRef.current = null;
       springTargetIdxRef.current = targetIdx;
 
-      const fromLeft = currentLensRef.current.left;
-      const fromWidth = currentLensRef.current.width || toWidth;
+      const lens = lensRef.current;
+      const baseW = baseWidthRef.current || toWidth;
+      const hasComputed =
+        lens &&
+        typeof getComputedStyle === 'function' &&
+        getComputedStyle(lens).transform &&
+        getComputedStyle(lens).transform !== 'none';
+      const fromLeft =
+        wasAnimating && lens
+          ? readTranslateX(lens)
+          : hasComputed
+            ? readTranslateX(lens)
+            : currentLensRef.current.left;
+      const fromWidth =
+        wasAnimating && lens && baseW > 0
+          ? baseW * readScaleX(lens)
+          : currentLensRef.current.width || toWidth;
 
       if (
         prefersReducedMotion() ||
+        !lens ||
         currentLensRef.current.width <= 0 ||
         (Math.abs(fromLeft - toLeft) < 0.5 &&
           Math.abs(fromWidth - toWidth) < 0.5 &&
           Math.abs(velocity) < 10)
       ) {
-        applyLens(toLeft, toWidth, { scale: 1, opacity: 1 });
+        applyLens(toLeft, toWidth, { scale: 1, opacity: 1, willChange: 'auto' });
         springTargetIdxRef.current = null;
         return;
       }
 
+      lens.style.opacity = '1';
+      lens.style.willChange = 'transform';
+      currentLensRef.current = { left: toLeft, width: toWidth };
+
       const deltaLeft = toLeft - fromLeft;
-      cancelSpringRef.current = animateSpring({
+      const fromScaleX = baseW > 0 ? fromWidth / baseW : 1;
+      const toScaleX = baseW > 0 ? toWidth / baseW : 1;
+      const needsScaleX = Math.abs(fromScaleX - 1) >= 0.001 || Math.abs(toScaleX - 1) >= 0.001;
+      const buildTransform = (x) => {
+        const progress =
+          Math.abs(deltaLeft) > 0.5 ? Math.max(0, Math.min(1, (x - fromLeft) / deltaLeft)) : 1;
+        const sx = fromScaleX + (toScaleX - fromScaleX) * progress;
+        return needsScaleX
+          ? `translate3d(${x.toFixed(2)}px, 0, 0) scaleX(${sx.toFixed(4)})`
+          : `translate3d(${x.toFixed(2)}px, 0, 0)`;
+      };
+
+      cancelSpringRef.current = animateSpringWAAPI(lens, {
         from: fromLeft,
         to: toLeft,
         velocity,
         dampingRatio,
         response,
-        onUpdate: (x) => {
-          const t =
-            Math.abs(deltaLeft) > 0.5 ? Math.max(0, Math.min(1, (x - fromLeft) / deltaLeft)) : 1;
-          const w = fromWidth + (toWidth - fromWidth) * t;
-          applyLens(x, w, { scale: 1, opacity: 1 });
-        },
+        buildTransform,
         onComplete: () => {
-          applyLens(toLeft, toWidth, { scale: 1, opacity: 1 });
+          applyLens(toLeft, toWidth, { scale: 1, opacity: 1, willChange: 'auto' });
           cancelSpringRef.current = null;
           springTargetIdxRef.current = null;
         },
@@ -256,13 +327,30 @@ const BottomMenu = ({ floating = false, variant }) => {
   useLayoutEffect(() => {
     if (isDocked) {
       hasPositionedRef.current = false;
+      baseWidthRef.current = 0;
+      prevLayoutKeyRef.current = '';
       prevActiveIndexRef.current = activeIndex;
       return undefined;
     }
 
+    const layoutKey = `${resolvedVariant}:${tabs.length}`;
     const syncToActive = (allowSpring) => {
       const slots = measureSlots();
       if (dragRef.current.active) return;
+
+      const needsBaseWidth =
+        !allowSpring || baseWidthRef.current <= 0 || prevLayoutKeyRef.current !== layoutKey;
+      if (needsBaseWidth && slots.length) {
+        const baseIdx = activeIndex >= 0 && slots[activeIndex] ? activeIndex : 0;
+        const nextBaseW = slots[baseIdx]?.width || 0;
+        if (nextBaseW > 0) {
+          baseWidthRef.current = nextBaseW;
+          if (lensRef.current) {
+            lensRef.current.style.width = `${nextBaseW}px`;
+          }
+        }
+        prevLayoutKeyRef.current = layoutKey;
+      }
 
       if (activeIndex < 0 || !slots[activeIndex]) {
         cancelSpringRef.current?.();
@@ -270,6 +358,7 @@ const BottomMenu = ({ floating = false, variant }) => {
         springTargetIdxRef.current = null;
         if (lensRef.current) {
           lensRef.current.style.opacity = '0';
+          lensRef.current.style.willChange = 'auto';
         }
         prevActiveIndexRef.current = activeIndex;
         return;
@@ -277,8 +366,10 @@ const BottomMenu = ({ floating = false, variant }) => {
 
       const targetSlot = slots[activeIndex];
       if (springTargetIdxRef.current === activeIndex && cancelSpringRef.current) {
-        prevActiveIndexRef.current = activeIndex;
-        return;
+        if (allowSpring || Math.abs(targetSlot.width - baseWidthRef.current) < 0.5) {
+          prevActiveIndexRef.current = activeIndex;
+          return;
+        }
       }
 
       const shouldSnap =
@@ -291,7 +382,11 @@ const BottomMenu = ({ floating = false, variant }) => {
         cancelSpringRef.current?.();
         cancelSpringRef.current = null;
         springTargetIdxRef.current = null;
-        applyLens(targetSlot.left, targetSlot.width, { scale: 1, opacity: 1 });
+        applyLens(targetSlot.left, targetSlot.width, {
+          scale: 1,
+          opacity: 1,
+          willChange: 'auto',
+        });
         hasPositionedRef.current = true;
       } else if (prevActiveIndexRef.current !== activeIndex) {
         startLensSpring(targetSlot.left, targetSlot.width, {
@@ -399,6 +494,7 @@ const BottomMenu = ({ floating = false, variant }) => {
     const slots = slotsRef.current.length ? slotsRef.current : measureSlots();
     if (!slots.length) return;
 
+    const wasAnimating = Boolean(cancelSpringRef.current);
     cancelSpringRef.current?.();
     cancelSpringRef.current = null;
     springTargetIdxRef.current = null;
@@ -407,10 +503,26 @@ const BottomMenu = ({ floating = false, variant }) => {
     let startWidth;
     let initialIdx;
     if (activeIndex >= 0 && slots[activeIndex]) {
+      const lens = lensRef.current;
+      const baseW = baseWidthRef.current || slots[activeIndex].width;
+      const hasComputed =
+        lens &&
+        typeof getComputedStyle === 'function' &&
+        getComputedStyle(lens).transform &&
+        getComputedStyle(lens).transform !== 'none';
       startLeft =
-        currentLensRef.current.width > 0 ? currentLensRef.current.left : slots[activeIndex].left;
+        currentLensRef.current.width > 0
+          ? hasComputed
+            ? readTranslateX(lens)
+            : currentLensRef.current.left
+          : slots[activeIndex].left;
       startWidth =
-        currentLensRef.current.width > 0 ? currentLensRef.current.width : slots[activeIndex].width;
+        wasAnimating && lens && baseW > 0
+          ? baseW * readScaleX(lens)
+          : currentLensRef.current.width > 0
+            ? currentLensRef.current.width
+            : slots[activeIndex].width;
+      currentLensRef.current = { left: startLeft, width: startWidth };
       initialIdx = activeIndex;
     } else {
       const relX = e.clientX - e.currentTarget.getBoundingClientRect().left;
@@ -469,7 +581,7 @@ const BottomMenu = ({ floating = false, variant }) => {
 
     st.currentLeft = clampedLeft;
     st.currentWidth = lensWidth;
-    applyLens(clampedLeft, lensWidth, { scale: 1.035, opacity: 1 });
+    applyLens(clampedLeft, lensWidth, { scale: 1.035, opacity: 1, willChange: 'transform' });
 
     const slotIdx = findNearestSlotIndex(slots, clampedLeft + lensWidth / 2);
     if (slotIdx >= 0 && slotIdx !== st.lastPreviewIdx) {
@@ -489,6 +601,9 @@ const BottomMenu = ({ floating = false, variant }) => {
     }
 
     if (!st.moved) {
+      if (lensRef.current) {
+        lensRef.current.style.willChange = 'auto';
+      }
       setPreviewIndex(null);
       return;
     }
@@ -634,7 +749,7 @@ const BottomMenu = ({ floating = false, variant }) => {
               boxShadow: tok.shadow.navPill,
               pointerEvents: 'none',
               opacity: 0,
-              willChange: 'transform, width',
+              transformOrigin: 'left center',
               transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
               '@media (prefers-contrast: more)': {
                 backgroundColor: tok.accent.soft,

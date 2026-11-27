@@ -16,11 +16,25 @@ const useStyles = makeStyles()((theme) => ({
   // MapLibre ships `.maplibregl-ctrl-scale` with a hardcoded #333 border and a
   // translucent white fill; the token system owns both.
   container: {
-    backgroundColor: theme.tokens.surface.glass,
-    border: `1px solid ${theme.tokens.hairline}`,
-    borderRadius: '12px',
-    padding: '6px 8px',
-    color: theme.tokens.text.secondary,
+    backgroundColor: theme.tokens.surface.navGlass,
+    backdropFilter: theme.tokens.glass.chromeFilter,
+    WebkitBackdropFilter: theme.tokens.glass.chromeFilter,
+    '@media (prefers-reduced-transparency: reduce)': {
+      backgroundColor: theme.tokens.surface.deck,
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
+    },
+    '@media (prefers-contrast: more)': {
+      backgroundColor: theme.tokens.surface.deck,
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
+      border: theme.tokens.glass.contrastBorder,
+    },
+    border: 'none',
+    boxShadow: theme.tokens.shadow.floatingNav,
+    borderRadius: '16px',
+    padding: '6px 10px',
+    color: theme.tokens.text.onGlassSecondary,
     fontSize: '0.68rem',
   },
   colorBar: {
@@ -31,7 +45,7 @@ const useStyles = makeStyles()((theme) => ({
   label: {
     display: 'block',
     marginTop: 2,
-    color: theme.tokens.text.secondary,
+    color: theme.tokens.text.onGlassSecondary,
     fontFamily: '"Inter", sans-serif',
     fontSize: '0.68rem',
     fontWeight: 600,

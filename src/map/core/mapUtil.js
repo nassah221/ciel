@@ -134,6 +134,48 @@ const drawCenteredGlyph = (context, icon, glyphHex, center, maxRadius) => {
   );
 };
 
+const drawSpecularDome = (context, center, radius, dpr) => {
+  context.save();
+  context.beginPath();
+  context.arc(center, center, radius, 0, 2 * Math.PI);
+  context.clip();
+
+  // 1. Upper-hemisphere glass sheen: keeps lower half rich and saturated for white glyph contrast.
+  const sheen = context.createLinearGradient(
+    center,
+    center - radius,
+    center,
+    center + radius * 0.25,
+  );
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.36)');
+  sheen.addColorStop(0.68, 'rgba(255, 255, 255, 0.09)');
+  sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  context.fillStyle = sheen;
+  context.fillRect(center - radius, center - radius, radius * 2, radius * 1.25);
+
+  // 2. Top-arc specular catchlight.
+  const catchlight = context.createLinearGradient(center - radius, center, center + radius, center);
+  catchlight.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  catchlight.addColorStop(0.5, 'rgba(255, 255, 255, 0.86)');
+  catchlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  context.beginPath();
+  context.arc(center, center, radius - 0.85 * dpr, -Math.PI * 0.82, -Math.PI * 0.18);
+  context.lineWidth = 1.3 * dpr;
+  context.lineCap = 'round';
+  context.strokeStyle = catchlight;
+  context.stroke();
+
+  // 3. Subtle lower bounce rim.
+  context.beginPath();
+  context.arc(center, center, radius - 0.85 * dpr, Math.PI * 0.24, Math.PI * 0.76);
+  context.lineWidth = 0.85 * dpr;
+  context.lineCap = 'round';
+  context.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  context.stroke();
+
+  context.restore();
+};
+
 const renderMedallion = (icon, fillHex, ringHex, glyphHex, size, radius, ringWidth) => {
   const dpr = devicePixelRatio;
   const canvas = document.createElement('canvas');
@@ -170,6 +212,8 @@ const renderMedallion = (icon, fillHex, ringHex, glyphHex, size, radius, ringWid
   context.lineWidth = ring;
   context.strokeStyle = ringHex;
   context.stroke();
+
+  drawSpecularDome(context, center, r - ring / 2, dpr);
 
   if (icon) {
     drawCenteredGlyph(context, icon, glyphHex, center, (size / MEDALLION_SIZE) * 11.0 * dpr);
@@ -222,13 +266,21 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
   const innerR = 14.0 * dpr;
 
   context.save();
-  context.shadowColor = 'rgba(15, 23, 42, 0.35)';
-  context.shadowBlur = 4 * dpr;
-  context.shadowOffsetY = 1.5 * dpr;
+  context.shadowColor = 'rgba(11, 17, 30, 0.42)';
+  context.shadowBlur = 5 * dpr;
+  context.shadowOffsetY = 1.6 * dpr;
   traceTeardrop(context, center, r, tipDist, tipR);
   context.fillStyle = fillHex;
   context.fill();
   context.restore();
+
+  // Rotation-invariant radial depth vignette inside the teardrop before stroking the ring.
+  const vignette = context.createRadialGradient(center, center, 0, center, center, tipDist + tipR);
+  vignette.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+  vignette.addColorStop(1, 'rgba(11, 17, 30, 0.18)');
+  traceTeardrop(context, center, r, tipDist, tipR);
+  context.fillStyle = vignette;
+  context.fill();
 
   context.lineJoin = 'round';
   traceTeardrop(context, center, r + ring / 2 + 0.4 * dpr, tipDist, tipR + ring / 2 + 0.4 * dpr);
@@ -245,10 +297,10 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
   // so the gap between outer bulb and inner ring is mathematically invariant under any rotation.
   context.beginPath();
   context.arc(center, center, innerR, 0, 2 * Math.PI);
-  context.fillStyle = 'rgba(15, 23, 42, 0.18)';
+  context.fillStyle = 'rgba(15, 23, 42, 0.16)';
   context.fill();
   context.lineWidth = 1.15 * dpr;
-  context.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  context.strokeStyle = 'rgba(255, 255, 255, 0.48)';
   context.stroke();
 
   return context.getImageData(0, 0, canvas.width, canvas.height);
@@ -264,6 +316,8 @@ export const prepareGlyphOverlay = (icon, glyphHex = '#FFFFFF') => {
   canvas.style.height = `${size}px`;
   const context = canvas.getContext('2d');
   const center = canvas.width / 2;
+
+  drawSpecularDome(context, center, 13.4 * dpr, dpr);
 
   if (icon) {
     drawCenteredGlyph(context, icon, glyphHex, center, 11.0 * dpr);
