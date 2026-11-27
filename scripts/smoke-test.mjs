@@ -441,13 +441,13 @@ phase('bottom sheet & navbar safe-area-inset-bottom parity');
 
   const mapRulerSrc = fs.readFileSync(path.join(ROOT, 'src/map/control/MapRuler.jsx'), 'utf8');
   if (
-    mapRulerSrc.includes('syncAnchorPosition') &&
+    mapRulerSrc.includes('traccar-toggle-ruler') &&
     mapRulerSrc.includes('traccar-collapse-sheet') &&
     mapRulerSrc.includes('hudClosing')
   ) {
-    ok('MapRuler HUD anchors to trigger rail button, animates exit, and ducks StatusCard');
+    ok('MapRuler HUD listens for menu trigger, animates exit, and ducks StatusCard');
   } else {
-    bad('MapRuler HUD choreography', 'missing rail origin anchor, exit transition, or sheet duck');
+    bad('MapRuler HUD choreography', 'missing menu trigger event, exit transition, or sheet duck');
   }
 }
 

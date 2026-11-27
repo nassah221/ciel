@@ -8,8 +8,6 @@ import ReportsOutlinedIcon from '@material-symbols/svg-600/rounded/description.s
 import ReportsFilledIcon from '@material-symbols/svg-600/rounded/description-fill.svg?react';
 import SettingsOutlinedIcon from '@material-symbols/svg-600/rounded/settings.svg?react';
 import SettingsFilledIcon from '@material-symbols/svg-600/rounded/settings-fill.svg?react';
-import AccountOutlinedIcon from '@material-symbols/svg-600/rounded/person.svg?react';
-import AccountFilledIcon from '@material-symbols/svg-600/rounded/person-fill.svg?react';
 import LogoutIcon from '@material-symbols/svg-600/rounded/logout.svg?react';
 
 import { sessionActions } from '../../store';
@@ -55,9 +53,6 @@ const BottomMenu = ({ floating = false }) => {
   const totalPendingCount = getTotalPendingCount(devices);
 
   const currentSelection = () => {
-    if (user && location.pathname === `/settings/user/${user.id}`) {
-      return 'account';
-    }
     if (location.pathname.startsWith('/settings')) {
       return 'settings';
     }
@@ -114,13 +109,6 @@ const BottomMenu = ({ floating = false }) => {
             FilledIcon: SettingsFilledIcon,
             dot: null,
           },
-          {
-            value: 'account',
-            label: t('settingsUser'),
-            OutlinedIcon: AccountOutlinedIcon,
-            FilledIcon: AccountFilledIcon,
-            dot: null,
-          },
         ]),
   ];
 
@@ -164,11 +152,6 @@ const BottomMenu = ({ floating = false }) => {
       }
       case 'settings':
         navigate('/settings/preferences');
-        break;
-      case 'account':
-        if (user) {
-          navigate(`/settings/user/${user.id}`);
-        }
         break;
       case 'logout':
         handleLogout();

@@ -9,7 +9,7 @@ const CommandDevicePage = () => {
   const theme = useTheme();
 
   return (
-    <PageLayout menu={<SettingsMenu />} breadcrumbs={['settingsTitle', 'deviceCommand']}>
+    <PageLayout menu={<SettingsMenu />} breadcrumbs={['settingsTitle', 'Tracker Control']}>
       <Box
         className="page-scroll-shell"
         sx={{

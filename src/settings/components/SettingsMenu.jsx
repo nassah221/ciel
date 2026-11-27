@@ -2,7 +2,7 @@ import { Divider, List } from '@mui/material';
 import TuneIcon from '@mui/icons-material/Tune';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import RouterRoundedIcon from '@mui/icons-material/RouterRounded';
-import DnsIcon from '@mui/icons-material/Dns';
+import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
 import PersonIcon from '@mui/icons-material/Person';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import SettingsIcon from '@mui/icons-material/Settings';
@@ -26,7 +26,7 @@ const SettingsMenu = () => {
     <>
       <List>
         <MenuItem
-          title={t('sharedPreferences')}
+          title="General"
           link="/settings/preferences"
           icon={<TuneIcon />}
           selected={location.pathname === '/settings/preferences'}
@@ -44,7 +44,7 @@ const SettingsMenu = () => {
         )}
         {!readonly && (
           <MenuItem
-            title={t('sharedNotifications')}
+            title="Alerts"
             link="/settings/notifications"
             icon={<NotificationsIcon />}
             selected={location.pathname.startsWith('/settings/notification')}
@@ -65,8 +65,11 @@ const SettingsMenu = () => {
           <MenuItem
             title="Vehicles"
             link="/settings/devices"
-            icon={<DnsIcon />}
-            selected={location.pathname.startsWith('/settings/device')}
+            icon={<DirectionsCarRoundedIcon />}
+            selected={
+              location.pathname.startsWith('/settings/device') &&
+              !location.pathname.endsWith('/command')
+            }
           />
         )}
         {!readonly && (

@@ -4,7 +4,13 @@ import { map } from './MapView';
 const emptyFeatureCollection = { type: 'FeatureCollection', features: [] };
 
 // Bottom -> top stacking order for map layers.
-const GROUP_ORDER = { 'route-line': 1, 'route-points': 2, markers: 3, vehicle: 4 };
+const GROUP_ORDER = {
+  buildings: 0,
+  'route-line': 1,
+  'route-points': 2,
+  markers: 3,
+  vehicle: 4,
+};
 
 const findBeforeId = (layerGroup) => {
   // Insert beneath the first layer that belongs above this group.

@@ -6,11 +6,14 @@ import { Protocol } from 'pmtiles';
 import { useRef, useLayoutEffect, useEffect, useState, useMemo } from 'react';
 import { useTheme } from '@mui/material';
 import MapSwitcher from '../control/MapSwitcher';
+import Map3DBuildings from '../Map3DBuildings';
 import { useAttributePreference, usePreference } from '../../common/util/preferences';
 import usePersistedState from '../../common/util/usePersistedState';
 import { mapImages } from './preloadImages';
 import useMapStyles, { resolveDarkStyle } from './useMapStyles';
 import { useAsyncTask } from '../../reactHelper';
+
+const CURATED_STYLE_IDS = ['googleRoad', 'googleHybrid', 'googleTerrain', 'custom'];
 
 const element = document.createElement('div');
 element.style.width = '100%';
@@ -75,31 +78,28 @@ const MapView = ({ children }) => {
 
   const mapReady = useMapReady();
 
-  const mapStyles = useMapStyles();
-  const activeMapStyles = useAttributePreference(
-    'activeMapStyles',
-    'openFreeMap,locationIqStreets,locationIqDark',
-  );
+  const [trafficEnabled, setTrafficEnabled] = usePersistedState('mapTraffic', false);
+  const [buildings3d, setBuildings3d] = usePersistedState('map3dBuildings', false);
 
-  // Dark map: when the app is in dark mode, use the dark counterpart of the
-  // chosen style instead of a blazing white road map. Opt-out via the
-  // `mapDark` user preference (Settings → Preferences → Map).
+  const mapStyles = useMapStyles({ traffic: trafficEnabled });
+
+  // Dark map: when the app is in dark mode, Google Road & Terrain use server-side
+  // Night Mode tiles instead of a blazing white road map.
   const themeDark = theme.palette.mode === 'dark';
   const mapDarkEnabled = useAttributePreference('mapDark', true);
 
-  // The user's explicit pick (null = follow the default for the current theme).
+  // The user's explicit pick (null = follow Google Road default).
   const [explicitStyleId, setExplicitStyleId] = usePersistedState('selectedMapStyle', null);
-  const defaultStyleId = usePreference('map', 'openFreeMap');
+  const defaultStyleId = usePreference('map', 'googleRoad');
   const maxZoom = useAttributePreference('web.maxZoom');
 
-  const styles = useMemo(() => {
-    const activeIds = activeMapStyles
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const filtered = mapStyles.filter((s) => s.available && activeIds.includes(s.id));
-    return filtered.length ? filtered : mapStyles.filter((s) => s.id === 'osm');
-  }, [mapStyles, activeMapStyles]);
+  const styles = useMemo(
+    () =>
+      CURATED_STYLE_IDS.map((id) => mapStyles.find((s) => s.id === id)).filter(
+        (s) => s && s.available,
+      ),
+    [mapStyles],
+  );
 
   const selectedStyleId = useMemo(() => {
     const base =
@@ -107,7 +107,7 @@ const MapView = ({ children }) => {
         ? explicitStyleId
         : styles.some((s) => s.id === defaultStyleId)
           ? defaultStyleId
-          : styles[0]?.id || defaultStyleId;
+          : styles[0]?.id || 'googleRoad';
     const candidate = themeDark && mapDarkEnabled ? resolveDarkStyle(base).styleId : base;
     return styles.some((s) => s.id === candidate) ? candidate : base;
   }, [explicitStyleId, defaultStyleId, themeDark, mapDarkEnabled, styles]);
@@ -120,9 +120,7 @@ const MapView = ({ children }) => {
 
   useEffect(() => {
     const attribution = new maplibregl.AttributionControl({ compact: true });
-    const navigation = new maplibregl.NavigationControl();
     map.addControl(attribution, theme.direction === 'rtl' ? 'bottom-left' : 'bottom-right');
-    map.addControl(navigation, theme.direction === 'rtl' ? 'top-left' : 'top-right');
     const collapseIfNarrowDesktop = () => {
       const el = attribution._container;
       if (el && window.innerWidth >= 900 && window.innerWidth < 1200) {
@@ -134,7 +132,6 @@ const MapView = ({ children }) => {
     map.once('styledata', collapseIfNarrowDesktop);
     return () => {
       map.off('styledata', collapseIfNarrowDesktop);
-      map.removeControl(navigation);
       map.removeControl(attribution);
     };
   }, [theme.direction]);
@@ -178,8 +175,21 @@ const MapView = ({ children }) => {
 
   return (
     <div style={{ width: '100%', height: '100%' }} ref={containerRef}>
-      <MapSwitcher styles={styles} selectedId={selectedStyleId} onSelect={setExplicitStyleId} />
-      {mapReady && children}
+      <MapSwitcher
+        styles={styles}
+        selectedId={selectedStyleId}
+        onSelect={setExplicitStyleId}
+        trafficEnabled={trafficEnabled}
+        onToggleTraffic={() => setTrafficEnabled((prev) => !prev)}
+        buildings3d={buildings3d}
+        onToggleBuildings3d={() => setBuildings3d((prev) => !prev)}
+      />
+      {mapReady && (
+        <>
+          <Map3DBuildings enabled={buildings3d} />
+          {children}
+        </>
+      )}
     </div>
   );
 };

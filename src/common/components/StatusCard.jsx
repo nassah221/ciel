@@ -26,19 +26,19 @@ import { makeStyles } from 'tss-react/mui';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import RouteRoundedIcon from '@mui/icons-material/RouteRounded';
-import SendRoundedIcon from '@mui/icons-material/SendRounded';
-import EditRoundedIcon from '@mui/icons-material/EditRounded';
+import SettingsRemoteRoundedIcon from '@mui/icons-material/SettingsRemoteRounded';
 import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
-import NearMeRoundedIcon from '@mui/icons-material/NearMeRounded';
+import DirectionsRoundedIcon from '@mui/icons-material/DirectionsRounded';
+import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
 import PowerSettingsNewRoundedIcon from '@mui/icons-material/PowerSettingsNewRounded';
 import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
+import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
+import StraightenRoundedIcon from '@mui/icons-material/StraightenRounded';
 import LockRoundedIcon from '@mui/icons-material/LockRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import ShareRoundedIcon from '@mui/icons-material/ShareRounded';
-import MapRoundedIcon from '@mui/icons-material/MapRounded';
 import StreetviewRoundedIcon from '@mui/icons-material/StreetviewRounded';
-import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
 import AddLocationAltRoundedIcon from '@mui/icons-material/AddLocationAltRounded';
 import LocalGasStationRoundedIcon from '@mui/icons-material/LocalGasStationRounded';
@@ -61,8 +61,9 @@ import {
   speedUnitString,
 } from '../util/converter';
 import { map } from '../../map/core/MapView';
-import { toMapCoordinates } from '../../map/core/mapUtil';
+import { distanceMeters, toMapCoordinates } from '../../map/core/mapUtil';
 import { followZoom } from '../../map/core/mapZoom';
+import useUserLocation from '../util/useUserLocation';
 import fetchOrThrow from '../util/fetchOrThrow';
 import { recordDispatchedCommand } from '../util/commandAuditLog';
 import { coalesceTripsAndStops, computeContinuousIgnitionTiming } from '../util/reportCache';
@@ -294,6 +295,9 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       containerType: 'inline-size',
       touchAction: 'none',
       userSelect: 'none',
+      '& button, & a': {
+        touchAction: 'none',
+      },
       transition: `box-shadow ${motion.fast}ms ${motion.easing}`,
       backgroundColor: t.surface.deck,
       [theme.breakpoints.up('md')]: {
@@ -306,7 +310,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       [theme.breakpoints.down('md')]: {
         width: '100%',
         maxHeight: 'calc(100dvh - 148px)',
-        overflowY: 'auto',
+        overflow: 'visible',
         borderTopLeftRadius: 16,
         borderTopRightRadius: 16,
         borderBottomLeftRadius: 0,
@@ -316,16 +320,28 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       },
     },
     sheetHandleWrap: {
+      position: 'relative',
+      zIndex: 2,
       appearance: 'none',
       border: 'none',
       background: 'transparent',
       width: '100%',
+      minHeight: 28,
       display: 'flex',
+      alignItems: 'center',
       justifyContent: 'center',
-      paddingTop: 8,
-      paddingBottom: 8,
+      paddingTop: 11,
+      paddingBottom: 11,
       touchAction: 'none',
       cursor: 'grab',
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: -14,
+        bottom: -4,
+      },
       '&:active': {
         cursor: 'grabbing',
       },
@@ -348,12 +364,44 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
     floatingCenterFab: {
       pointerEvents: 'auto',
       position: 'absolute',
-      left: theme.spacing(1.75),
+      right: theme.spacing(1.75),
       top: -48,
       width: 40,
       height: 40,
       borderRadius: 12,
       // 44px touch target without enlarging the visual chip
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: 'max(100%, 44px)',
+        height: 'max(100%, 44px)',
+      },
+      backgroundColor: t.surface.glass,
+      '--omp-btn-rest-bg': t.surface.glass,
+      border: 'none',
+      boxShadow: t.shadow.card,
+      backdropFilter: 'blur(10px)',
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
+      '@media (hover: hover)': {
+        '&:hover': {
+          backgroundColor: t.surface.hover,
+        },
+      },
+      '&:active:not(:disabled):not(.Mui-disabled)': {
+        transform: t.press.icon,
+      },
+    },
+    floatingMyLocationFab: {
+      pointerEvents: 'auto',
+      position: 'absolute',
+      right: theme.spacing(1.75),
+      top: -96,
+      width: 40,
+      height: 40,
+      borderRadius: 12,
       '&::after': {
         content: '""',
         position: 'absolute',
@@ -388,6 +436,8 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       justifyContent: 'flex-end',
     },
     header: {
+      position: 'relative',
+      zIndex: 1,
       display: 'flex',
       flexDirection: 'column',
       gap: 'clamp(4px, 1.5cqi, 8px)',
@@ -724,8 +774,6 @@ const StatusCard = ({
     'speed,power,ignition,dailyDistance,address',
   );
 
-  const navigationAppLink = useAttributePreference('navigationAppLink');
-  const navigationAppTitle = useAttributePreference('navigationAppTitle');
   const speedUnit = useAttributePreference('speedUnit', 'kmh');
   const distanceUnit = useAttributePreference('distanceUnit', 'km');
   const [addressCopied, setAddressCopied] = useState(false);
@@ -738,7 +786,10 @@ const StatusCard = ({
   const [entered, setEntered] = useState(false);
   const [closing, setClosing] = useState(false);
   const [followMode, setFollowMode] = useState(true);
+  const [userLocFocused, setUserLocFocused] = useState(false);
+  const { coords: userCoords, status: userLocStatus, requestLocation } = useUserLocation();
   const sheetWrapRef = useRef(null);
+  const cardRef = useRef(null);
   const addressWrapRef = useRef(null);
   const addressInnerRef = useRef(null);
   const bodyWrapRef = useRef(null);
@@ -746,6 +797,8 @@ const StatusCard = ({
   const extraWrapRef = useRef(null);
   const extraInnerRef = useRef(null);
   const settleTimerRef = useRef(null);
+  const dismissTimerRef = useRef(null);
+  const closingRef = useRef(false);
   const prevDeviceIdRef = useRef(null);
   const detentRef = useRef({ collapsed: false, expandedFull: false });
   detentRef.current = { collapsed, expandedFull };
@@ -934,6 +987,7 @@ const StatusCard = ({
   useEffect(
     () => () => {
       clearTimeout(settleTimerRef.current);
+      clearTimeout(dismissTimerRef.current);
     },
     [],
   );
@@ -942,6 +996,9 @@ const StatusCard = ({
   useLayoutEffect(() => {
     const wasOpen = Boolean(prevDeviceIdRef.current);
     prevDeviceIdRef.current = deviceId;
+    clearTimeout(dismissTimerRef.current);
+    dismissTimerRef.current = null;
+    closingRef.current = false;
     setClosing(false);
     setCollapsed(false);
     setExpandedFull(false);
@@ -1097,6 +1154,9 @@ const StatusCard = ({
   // Listen for car marker or search-avatar click to slide sheet back up into default 4-cell view
   useEffect(() => {
     const onExpandSheet = () => {
+      clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = null;
+      closingRef.current = false;
       if (sheetWrapRef.current) {
         sheetWrapRef.current.style.transition = '';
         sheetWrapRef.current.style.transform = '';
@@ -1147,6 +1207,11 @@ const StatusCard = ({
   }, [followMode, position, collapsed]);
 
   const triggerAnimatedDismiss = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = null;
+    clearTimeout(dismissTimerRef.current);
     setAnchorEl(null);
     if (sheetWrapRef.current) {
       sheetWrapRef.current.style.willChange = 'transform';
@@ -1154,7 +1219,8 @@ const StatusCard = ({
       sheetWrapRef.current.style.transform = `translateY(calc(100% + ${theme.dimensions.bottomBarHeight}px + env(safe-area-inset-bottom, 0px)))`;
     }
     setClosing(true);
-    setTimeout(() => {
+    dismissTimerRef.current = setTimeout(() => {
+      dismissTimerRef.current = null;
       onClose();
     }, fast);
   }, [ease, fast, onClose, theme.dimensions.bottomBarHeight]);
@@ -1162,7 +1228,8 @@ const StatusCard = ({
   // Whole-card pointer physics with 6px vertical drag-slop disambiguation
   // Scrubs sheet height 1:1 via DOM refs at 120fps while keeping bottom 100% anchored to navbar.
   const beginPointerTrack = (clientX, clientY, target, touchId = null) => {
-    if (target?.closest?.('button, a, input, [role="button"], .no-drag')) return false;
+    if (closingRef.current) return false;
+    if (target?.closest?.('input, textarea, select, [data-no-drag]')) return false;
     clearTimeout(settleTimerRef.current);
     settleTimerRef.current = null;
     const { coreFullH, extraFullH, addressFullH } = measureSheetHeights();
@@ -1378,7 +1445,10 @@ const StatusCard = ({
     const vy = (endY - anchor.y) / Math.max(1, now - anchor.t);
 
     if (!wasLocked) {
-      if (collapsed && !target?.closest?.('button, a, .no-drag')) {
+      if (
+        collapsed &&
+        !target?.closest?.('button, a, input, [role="button"], [data-sheet-handle]')
+      ) {
         setCollapsed(false);
         setExpandedFull(false);
         applyDetentStyles(false, false, true);
@@ -1405,7 +1475,7 @@ const StatusCard = ({
       nextExpandedFull = false;
       const liveBodyH = Math.max(0, Math.min(st.coreFullH, st.startBodyH - dy));
       if (collapsed) {
-        if (dy > 32 || vy > 0.14) {
+        if (dy > 24 || vy > 0.12) {
           triggerAnimatedDismiss();
           return;
         }
@@ -1498,6 +1568,19 @@ const StatusCard = ({
     }
   };
 
+  const hasDeviceCard = Boolean(device);
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return undefined;
+    const onTouchMove = (e) => {
+      if (dragRef.current.locked) {
+        e.preventDefault();
+      }
+    };
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => el.removeEventListener('touchmove', onTouchMove);
+  }, [hasDeviceCard]);
+
   // A cancelled gesture (system gesture, window blur, touchcancel) must drop
   // the drag without leaving the sheet frozen between detents.
   const cancelDragRef = useRef(null);
@@ -1514,6 +1597,7 @@ const StatusCard = ({
 
   const handleCenterOnCar = () => {
     setCollapsed(false);
+    setUserLocFocused(false);
     applyDetentStyles(false, expandedFull, true);
     if (position && map) {
       map.easeTo({
@@ -1526,14 +1610,34 @@ const StatusCard = ({
     }
   };
 
+  const handleCenterOnUser = async () => {
+    try {
+      const loc = await requestLocation();
+      setFollowMode(false);
+      setUserLocFocused(true);
+      if (map) {
+        map.easeTo({
+          center: toMapCoordinates(loc.longitude, loc.latitude),
+          zoom: Math.max(map.getZoom(), 15),
+          offset: sheetCameraOffset(detentRef.current.collapsed),
+          duration: 650,
+        });
+      }
+    } catch (err) {
+      dispatch(
+        messagesActions.push({
+          message: err?.message || 'Could not get your location',
+          severity: 'warning',
+        }),
+      );
+    }
+  };
+
   // Saved Zones + 1-Tap Park Watch live from the Traccar geofence store.
   const containingZones = position
     ? findContainingSavedZones(geofences, position.latitude, position.longitude)
     : [];
   const currentZone = containingZones[0] || null;
-  const currentZoneRadius = currentZone
-    ? formatRadiusLabel(parseCircleArea(currentZone.area)?.radius || DEFAULT_PARK_WATCH_RADIUS_M)
-    : null;
   const activeParkWatch = findParkWatchForDevice(geofences, deviceId);
   const hasParkWatch = Boolean(activeParkWatch);
   const hasCurrentZone = Boolean(currentZone);
@@ -1603,7 +1707,7 @@ const StatusCard = ({
   // Re-measure the sheet when a geofence surface appears/disappears so the
   // resting detents stay exact (no phantom gap under the action row).
   useEffect(() => {
-    if (dragRef.current.active) return;
+    if (dragRef.current.active || closingRef.current) return;
     applyDetentStyles(detentRef.current.collapsed, detentRef.current.expandedFull, true);
   }, [hasParkWatch, hasCurrentZone, isMoving, applyDetentStyles]);
 
@@ -1784,6 +1888,20 @@ const StatusCard = ({
     ? Math.max(0, Math.round(msSince(position.fixTime) / 1000))
     : 0;
   const isFreshFix = device?.status !== 'offline' && fixAgeSec < 300;
+  const userDistanceAway = (() => {
+    if (!userCoords || !position) return null;
+    const meters = distanceMeters(
+      userCoords.latitude,
+      userCoords.longitude,
+      position.latitude,
+      position.longitude,
+    );
+    if (!Number.isFinite(meters)) return null;
+    if (meters < 1000 && distanceUnit === 'km') {
+      return `${Math.round(meters)} m away`;
+    }
+    return `${distanceFromMeters(meters, distanceUnit).toFixed(1)} ${distanceUnitString(distanceUnit, t)} away`;
+  })();
 
   const renderInstrumentCell = (key, idx, total) => {
     const spanFull = total % 2 === 1 && idx === total - 1 && total > 1;
@@ -2120,9 +2238,6 @@ const StatusCard = ({
     }
   };
 
-  const showParkWatchBar =
-    !activeParkWatch && !isMoving && Boolean(position) && !readonly && !deviceReadonly;
-
   return (
     <>
       <div className={classes.root}>
@@ -2152,13 +2267,33 @@ const StatusCard = ({
                       : undefined,
                   }}
                 >
-                  <PlaceRoundedIcon sx={{ fontSize: 20 }} />
+                  <DirectionsCarRoundedIcon sx={{ fontSize: 20 }} />
                 </IconButton>
               </Tooltip>
             )}
+            <Tooltip title="My location">
+              <IconButton
+                className={classes.floatingMyLocationFab}
+                aria-label="Center map on my location"
+                onClick={handleCenterOnUser}
+                sx={{
+                  color:
+                    userLocFocused && userLocStatus === 'active'
+                      ? tok.accent.text
+                      : tok.text.secondary,
+                  boxShadow:
+                    userLocFocused && userLocStatus === 'active'
+                      ? `0 0 0 2px ${tok.accent.soft}, ${tok.shadow.card}`
+                      : undefined,
+                }}
+              >
+                <MyLocationRoundedIcon sx={{ fontSize: 20 }} />
+              </IconButton>
+            </Tooltip>
 
-            {/* Entire Card surface is draggable with 7px vertical drag-slop disambiguation */}
+            {/* Entire Card surface is draggable with 6px vertical drag-slop disambiguation */}
             <Card
+              ref={cardRef}
               elevation={0}
               className={classes.card}
               onTouchStart={handleTouchStart}
@@ -2170,7 +2305,8 @@ const StatusCard = ({
             >
               <button
                 type="button"
-                className={cx(classes.sheetHandleWrap, 'no-drag')}
+                data-sheet-handle="true"
+                className={classes.sheetHandleWrap}
                 aria-expanded={!collapsed}
                 onClick={handleCycleSheetDetent}
                 aria-label={
@@ -2398,11 +2534,16 @@ const StatusCard = ({
                                   backgroundColor: tok.accent.solid,
                                 }}
                               />
-                              Parked since
+                              {isMoving ? 'Driving since' : 'Parked since'}
                             </span>
                             <span className={classes.stateDetailValue}>
                               {isMoving
-                                ? 'Currently active'
+                                ? `${formatTimestampNice(
+                                    activityInfo?.movingSince ||
+                                      activityInfo?.engineOnSince ||
+                                      position?.fixTime,
+                                    userTimezone,
+                                  )}${durationText ? ` (${durationText})` : ''}`
                                 : `${formatTimestampNice(activeSinceTime, userTimezone)}${
                                     durationText ? ` (${durationText})` : ''
                                   }`}
@@ -2624,6 +2765,7 @@ const StatusCard = ({
                         >
                           {collapsed
                             ? [
+                                userDistanceAway,
                                 Number(speedVal) > 0 ? `${speedVal} ${speedUnitStr}` : null,
                                 voltage != null ? `${voltage.toFixed(1)} V` : null,
                                 currentZone ? currentZone.name : null,
@@ -2634,7 +2776,7 @@ const StatusCard = ({
                                 .join(' · ')
                             : `${isFreshFix ? 'Live' : 'Updated'} · ${formatAgeShort(
                                 position.fixTime,
-                              )}`}
+                              )}${userDistanceAway ? ` · ${userDistanceAway}` : ''}`}
                         </Typography>
                       </Box>
 
@@ -2990,7 +3132,7 @@ const StatusCard = ({
                                     textOverflow: 'ellipsis',
                                   }}
                                 >
-                                  {`${currentZone.name} · ${currentZoneRadius}`}
+                                  Edit Zone
                                 </span>
                               </Box>
                             ) : (
@@ -3091,27 +3233,24 @@ const StatusCard = ({
                       <PowerSettingsNewRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
                       <span>{isFuelCut ? 'Restore' : 'Cut Fuel'}</span>
                     </button>
-                    <button
-                      type="button"
-                      className={classes.tonalActionBtn}
-                      onClick={() => navigate(`/position/${position?.id}`)}
-                      disabled={!position}
-                    >
-                      <InfoRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
-                      <span>Details</span>
-                    </button>
                     <a
                       className={classes.primaryActionBtn}
+                      draggable={false}
                       target="_blank"
                       rel="noreferrer"
+                      aria-label="Get directions to vehicle in Google Maps"
+                      aria-disabled={!position}
+                      onClick={(e) => {
+                        if (!position) e.preventDefault();
+                      }}
                       href={
                         position
                           ? `https://www.google.com/maps/dir/?api=1&destination=${position.latitude}%2C${position.longitude}`
                           : '#'
                       }
                     >
-                      <NearMeRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
-                      <span>Navigate</span>
+                      <DirectionsRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
+                      <span>Directions</span>
                     </a>
                   </div>
                 </div>
@@ -3136,95 +3275,6 @@ const StatusCard = ({
           },
         }}
       >
-        {!deviceReadonly && (
-          <MenuItem
-            onClick={() => {
-              if (Date.now() - menuOpenedAtRef.current < 200) return;
-              setAnchorEl(null);
-              navigate(`/settings/device/${deviceId}/command`);
-            }}
-          >
-            <SendRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-            Tracker commands
-          </MenuItem>
-        )}
-        {!deviceReadonly && (
-          <MenuItem
-            onClick={() => {
-              if (Date.now() - menuOpenedAtRef.current < 200) return;
-              setAnchorEl(null);
-              navigate(`/settings/device/${deviceId}`);
-            }}
-          >
-            <EditRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-            Edit vehicle
-          </MenuItem>
-        )}
-        {!deviceReadonly && !showParkWatchBar && (
-          <MenuItem
-            onClick={() => {
-              if (Date.now() - menuOpenedAtRef.current < 200) return;
-              setAnchorEl(null);
-              navigate(`/geofences?deviceId=${deviceId}`);
-            }}
-          >
-            <ShieldRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-            Saved Zones
-          </MenuItem>
-        )}
-        <MenuItem
-          onClick={() => {
-            if (Date.now() - menuOpenedAtRef.current < 200) return;
-            setAnchorEl(null);
-            navigate('/settings/preferences');
-          }}
-        >
-          <TuneRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-          Card metrics
-        </MenuItem>
-        {(position || (!shareDisabled && !user.temporary)) && <Divider sx={{ my: 0.5 }} />}
-        {position && (
-          <MenuItem
-            component="a"
-            target="_blank"
-            href={`https://www.google.com/maps/search/?api=1&query=${position.latitude}%2C${position.longitude}`}
-          >
-            <MapRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-            {t('linkGoogleMaps')}
-          </MenuItem>
-        )}
-        {position && (
-          <MenuItem
-            component="a"
-            target="_blank"
-            href={`http://maps.apple.com/?ll=${position.latitude},${position.longitude}`}
-          >
-            <NearMeRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-            {t('linkAppleMaps')}
-          </MenuItem>
-        )}
-        {position && (
-          <MenuItem
-            component="a"
-            target="_blank"
-            href={`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${position.latitude}%2C${position.longitude}&heading=${position.course}`}
-          >
-            <StreetviewRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-            {t('linkStreetView')}
-          </MenuItem>
-        )}
-        {position && navigationAppTitle && navigationAppLink && (
-          <MenuItem
-            component="a"
-            target="_blank"
-            href={navigationAppLink
-              .replace('{latitude}', position.latitude)
-              .replace('{longitude}', position.longitude)}
-          >
-            <NearMeRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-            {navigationAppTitle}
-          </MenuItem>
-        )}
         {!shareDisabled && !user.temporary && (
           <MenuItem
             onClick={() => {
@@ -3235,6 +3285,53 @@ const StatusCard = ({
           >
             <ShareRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
             Share location
+          </MenuItem>
+        )}
+        {position && (
+          <MenuItem
+            component="a"
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => setAnchorEl(null)}
+            href={`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${position.latitude}%2C${position.longitude}&heading=${position.course}`}
+          >
+            <StreetviewRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            {t('linkStreetView')}
+          </MenuItem>
+        )}
+        <MenuItem
+          onClick={() => {
+            if (Date.now() - menuOpenedAtRef.current < 200) return;
+            setAnchorEl(null);
+            window.dispatchEvent(new CustomEvent('traccar-toggle-ruler'));
+          }}
+        >
+          <StraightenRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+          Measure distance
+        </MenuItem>
+        {((!deviceReadonly && !limitCommands) || position) && <Divider sx={{ my: 0.5 }} />}
+        {!deviceReadonly && !limitCommands && (
+          <MenuItem
+            onClick={() => {
+              if (Date.now() - menuOpenedAtRef.current < 200) return;
+              setAnchorEl(null);
+              navigate(`/settings/device/${deviceId}/command`);
+            }}
+          >
+            <SettingsRemoteRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            Tracker control
+          </MenuItem>
+        )}
+        {position && (
+          <MenuItem
+            onClick={() => {
+              if (Date.now() - menuOpenedAtRef.current < 200) return;
+              setAnchorEl(null);
+              navigate(`/position/${position.id}`);
+            }}
+          >
+            <InfoRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            Diagnostics
           </MenuItem>
         )}
       </Menu>

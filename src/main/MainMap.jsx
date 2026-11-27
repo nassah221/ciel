@@ -12,8 +12,8 @@ import { devicesActions } from '../store';
 import MapDefaultCamera from '../map/main/MapDefaultCamera';
 import MapLiveRoutes from '../map/main/MapLiveRoutes';
 import MapPositionMarkers from '../map/MapPositionMarkers';
+import MapUserLocation from '../map/MapUserLocation';
 import MapOverlay from '../map/overlay/MapOverlay';
-import MapScale from '../map/MapScale';
 import MapRuler from '../map/control/MapRuler';
 import MapNotification from '../map/control/MapNotification';
 import useFeatures from '../common/util/useFeatures';
@@ -55,12 +55,12 @@ const MainMap = ({ filteredPositions, selectedPosition, onEventsClick, devicesOp
         />
         <MapDefaultCamera filteredPositions={filteredPositions} />
         <MapSelectedDevice />
+        <MapUserLocation />
         <MapRuler positions={filteredPositions} onActiveChange={setRulerActive} />
         {!features.disableEvents && (
           <MapNotification enabled={eventsAvailable} onClick={onEventsClick} />
         )}
       </MapView>
-      <MapScale />
       {desktop && devicesOpen && !features.disableDeviceList && (
         <MapPadding
           start={
