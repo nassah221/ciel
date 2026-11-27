@@ -964,7 +964,6 @@ const GeofencesPage = () => {
     </Box>
   );
 
-  const isEditingZone = mode !== 'list';
   const contentSx = desktop
     ? {
         width: 380,
@@ -972,7 +971,7 @@ const GeofencesPage = () => {
         display: 'flex',
         flexDirection: 'column',
         backgroundColor: tok.surface.deck,
-        boxShadow: isEditingZone ? tok.shadow.cardSelected : tok.shadow.card,
+        boxShadow: tok.shadow.card,
         zIndex: 2,
         overflowY: 'auto',
       }
@@ -989,15 +988,21 @@ const GeofencesPage = () => {
         paddingBottom: '16px',
         backgroundColor: tok.surface.sheetGlass,
         backgroundImage: 'none',
-        backdropFilter: 'blur(20px) saturate(160%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+        backdropFilter: tok.glass.sheetFilter,
+        WebkitBackdropFilter: tok.glass.sheetFilter,
         '@media (prefers-reduced-transparency: reduce)': {
           backgroundColor: tok.surface.deck,
           backdropFilter: 'none',
           WebkitBackdropFilter: 'none',
         },
+        '@media (prefers-contrast: more)': {
+          backgroundColor: tok.surface.deck,
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+          border: tok.glass.contrastBorder,
+        },
         borderRadius: '24px',
-        boxShadow: isEditingZone ? tok.shadow.cardSelected : tok.shadow.modal,
+        boxShadow: tok.shadow.glassSheet,
         transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
       };
 
@@ -1107,14 +1112,20 @@ const GeofencesPage = () => {
               borderRadius: '24px',
               backgroundColor: tok.surface.sheetGlass,
               backgroundImage: 'none',
-              backdropFilter: 'blur(20px) saturate(160%)',
-              WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+              backdropFilter: tok.glass.sheetFilter,
+              WebkitBackdropFilter: tok.glass.sheetFilter,
               '@media (prefers-reduced-transparency: reduce)': {
                 backgroundColor: tok.surface.deck,
                 backdropFilter: 'none',
                 WebkitBackdropFilter: 'none',
               },
-              boxShadow: tok.shadow.modal,
+              '@media (prefers-contrast: more)': {
+                backgroundColor: tok.surface.deck,
+                backdropFilter: 'none',
+                WebkitBackdropFilter: 'none',
+                border: tok.glass.contrastBorder,
+              },
+              boxShadow: tok.shadow.glassSheet,
             },
           },
         }}

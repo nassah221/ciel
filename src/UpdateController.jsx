@@ -65,9 +65,11 @@ const UpdateController = () => {
       <Box
         sx={{
           borderRadius: '12px',
-          backgroundColor: tok.surface.deck,
-          border: `1px solid ${tok.accent.border}`,
-          boxShadow: tok.elevation.card,
+          backgroundColor: tok.surface.sheetGlass,
+          backdropFilter: tok.glass.sheetFilter,
+          WebkitBackdropFilter: tok.glass.sheetFilter,
+          border: 'none',
+          boxShadow: tok.shadow.glassSheet,
           p: '6px 10px 6px 6px',
           display: 'flex',
           alignItems: 'center',

@@ -32,16 +32,19 @@ export default (server, darkMode, direction) =>
           fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
           fontWeight: 700,
           letterSpacing: '-0.02em',
+          fontOpticalSizing: 'auto',
         },
         h6: {
           fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
           fontWeight: 700,
           letterSpacing: '-0.02em',
+          fontOpticalSizing: 'auto',
         },
         subtitle1: {
           fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
           fontWeight: 700,
           letterSpacing: '-0.015em',
+          fontOpticalSizing: 'auto',
         },
         subtitle2: {
           fontWeight: 600,
@@ -64,6 +67,7 @@ export default (server, darkMode, direction) =>
               // and `text-transform` are inherited CSS properties, so setting them
               // on the body reaches every readout without a per-call-site opt-in.
               fontVariantNumeric: 'tabular-nums',
+              fontOpticalSizing: 'auto',
               // Pass 5 — sentence case everywhere; never auto-uppercased labels.
               textTransform: 'none',
             },

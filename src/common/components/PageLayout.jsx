@@ -20,6 +20,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from './LocalizationProvider';
 import BackIcon from './BackIcon';
 import { useRestriction } from '../util/permissions';
+import LiquidSegmentedBar from './LiquidSegmentedBar';
 
 // WCAG 2.5.5 / Material: minimum touch target.
 const MIN_TAP_SIZE = 44;
@@ -274,107 +275,15 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                 borderBottom: `${tok.lineWidth} solid ${tok.hairline}`,
               }}
             >
-              <Box
-                role="tablist"
-                aria-label="Settings sections"
-                sx={{
-                  position: 'relative',
-                  display: 'grid',
-                  gridTemplateColumns: `repeat(${settingsSubtabs.length}, minmax(0, 1fr))`,
-                  alignItems: 'center',
-                  p: '4px',
-                  borderRadius: '14px',
-                  backgroundColor: tok.surface.well,
-                }}
-              >
-                <Box
-                  aria-hidden="true"
-                  sx={{
-                    position: 'absolute',
-                    top: 4,
-                    bottom: 4,
-                    left: 4,
-                    width: `calc((100% - 8px) / ${settingsSubtabs.length})`,
-                    borderRadius: '10px',
-                    backgroundColor: tok.accent.soft,
-                    boxShadow: tok.shadow.badge,
-                    opacity: activeSubIndex < 0 ? 0 : 1,
-                    transform: `translateX(${Math.max(activeSubIndex, 0) * 100}%)`,
-                    transition: `transform ${tok.motion.duration.base}ms ${tok.motion.easing}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                    '@supports (transition-timing-function: linear(0, 1))': {
-                      transition: `transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                    },
-                    pointerEvents: 'none',
-                  }}
-                />
-                {settingsSubtabs.map((tab) => {
-                  const active = tab.match(location.pathname);
-                  return (
-                    <Box
-                      key={tab.path}
-                      component="button"
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      data-active={active ? 'true' : 'false'}
-                      aria-current={active ? 'page' : undefined}
-                      aria-label={tab.label}
-                      title={tab.label}
-                      onClick={() => navigate(tab.path)}
-                      sx={{
-                        appearance: 'none',
-                        cursor: 'pointer',
-                        position: 'relative',
-                        zIndex: 1,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        height: 34,
-                        px: 0.5,
-                        minWidth: 0,
-                        borderRadius: '10px',
-                        border: 'none',
-                        backgroundColor: 'transparent',
-                        color: active ? tok.accent.text : tok.text.secondary,
-                        fontFamily: 'inherit',
-                        fontSize: '0.74rem',
-                        fontWeight: active ? 800 : 600,
-                        textAlign: 'center',
-                        whiteSpace: 'nowrap',
-                        transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                        '@media (hover: hover) and (pointer: fine)': {
-                          '&:hover': {
-                            color: active ? tok.accent.text : tok.text.primary,
-                          },
-                        },
-                        '&::after': {
-                          content: '""',
-                          position: 'absolute',
-                          left: 0,
-                          right: 0,
-                          top: '50%',
-                          transform: 'translateY(-50%)',
-                          height: MIN_TAP_SIZE,
-                        },
-                        '&:active': { transform: tok.press.button },
-                      }}
-                    >
-                      <Box
-                        component="span"
-                        sx={{
-                          display: 'block',
-                          minWidth: 0,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {tab.shortLabel}
-                      </Box>
-                    </Box>
-                  );
-                })}
-              </Box>
+              <LiquidSegmentedBar
+                items={settingsSubtabs}
+                activeIndex={activeSubIndex}
+                onSelect={(tab) => navigate(tab.path)}
+                ariaLabel="Settings sections"
+                height={34}
+                fontSize="0.74rem"
+                isNav
+              />
             </Box>
           )}
         </AppBar>

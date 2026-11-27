@@ -17,6 +17,7 @@ import SpeedRoundedIcon from '@mui/icons-material/SpeedRounded';
 import TrendingUpRoundedIcon from '@mui/icons-material/TrendingUpRounded';
 
 import PageLayout from '../common/components/PageLayout';
+import LiquidSegmentedBar from '../common/components/LiquidSegmentedBar';
 import M3DatePickerModal from '../common/components/M3DatePickerModal';
 import ReportsMenu from './components/ReportsMenu';
 import GarageTab from './components/GarageTab';
@@ -1737,130 +1738,32 @@ const CombinedReportPage = () => {
             </Box>
           </Box>
 
-          {/* ROW 4: 4 On-Screen Segmented Tabs with Sliding Active Indicator Pill */}
-          <Box
-            role="tablist"
-            sx={{
-              position: 'relative',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
-              p: '4px',
-              // Concentric curvature: the track is 14px, the sliding indicator
-              // and the tabs inside it are 14 − 4 = 10px. Equal radii do NOT
-              // nest — they leave pinched wedges in the corners.
-              borderRadius: '14px',
-              backgroundColor: wellBg,
-              border: 'none',
-              boxShadow: 'none',
-            }}
-          >
-            {/* Sliding Active Indicator — 10px radius so it sits concentric
-                inside the 14px track with the 4px padding as the gap. */}
-            <Box
-              aria-hidden="true"
-              sx={{
-                position: 'absolute',
-                top: 4,
-                bottom: 4,
-                left: 4,
-                width: 'calc((100% - 8px) / 5)',
-                borderRadius: '10px',
-                backgroundColor: tok.accent.soft,
-                border: 'none',
-                boxShadow: tok.shadow.badge,
-                transform: `translateX(${tabIndex * 100}%)`,
-                // Legacy curve first; the M3 Standard spring overrides it only
-                // where the browser can parse `linear()`. (An sx array would be
-                // read as breakpoints, so the swap goes through @supports.)
-                transition: `transform ${tok.motion.duration.base}ms ${tok.motion.easing}`,
-                '@supports (transition-timing-function: linear(0, 1))': {
-                  transition: `transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`,
-                },
-                pointerEvents: 'none',
-              }}
-            />
-            {[
+          {/* ROW 4: 5 On-Screen Segmented Tabs with Shared Liquid Pill Sliding Lens */}
+          <LiquidSegmentedBar
+            items={[
               { id: 'trips', label: 'Trips' },
               { id: 'daily', label: 'Daily' },
               { id: 'stops', label: 'Stops' },
               { id: 'events', label: 'Events' },
-              { id: 'garage', label: 'Garage', dot: activePendingRefuels.length > 0 },
-            ].map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <Box
-                  key={tab.id}
-                  component="button"
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setOpenMapKey(null);
-                    setActiveTab(tab.id);
-                    const next = new URLSearchParams(searchParams);
-                    next.set('tab', tab.id);
-                    setSearchParams(next, { replace: true });
-                  }}
-                  sx={{
-                    ...hitArea,
-                    position: 'relative',
-                    zIndex: 1,
-                    appearance: 'none',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minWidth: 0,
-                    minHeight: 36,
-                    height: 36,
-                    px: 0.5,
-                    borderRadius: '10px',
-                    border: 'none',
-                    backgroundColor: 'transparent',
-                    color: active ? tok.accent.text : 'text.secondary',
-                    fontFamily: 'inherit',
-                    fontSize: '0.76rem',
-                    gap: '4px',
-                    fontWeight: active ? 800 : 600,
-                    whiteSpace: 'nowrap',
-                    fontVariantNumeric: 'tabular-nums',
-                    transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                    '&:active': {
-                      transform: tok.press.button,
-                    },
-                  }}
-                  title={tab.label}
-                >
-                  <Box
-                    component="span"
-                    sx={{
-                      display: 'block',
-                      minWidth: 0,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {tab.label}
-                  </Box>
-                  {tab.dot && (
-                    <Box
-                      component="span"
-                      data-testid="garage-tab-pending-dot"
-                      aria-hidden="true"
-                      sx={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: '50%',
-                        backgroundColor: tok.amber.solid,
-                        flexShrink: 0,
-                      }}
-                    />
-                  )}
-                </Box>
-              );
-            })}
-          </Box>
+              {
+                id: 'garage',
+                label: 'Garage',
+                dot: activePendingRefuels.length > 0,
+                dotTestId: 'garage-tab-pending-dot',
+              },
+            ]}
+            activeIndex={tabIndex}
+            onSelect={(tab) => {
+              setOpenMapKey(null);
+              setActiveTab(tab.id);
+              const next = new URLSearchParams(searchParams);
+              next.set('tab', tab.id);
+              setSearchParams(next, { replace: true });
+            }}
+            ariaLabel="Report sections"
+            height={36}
+            fontSize="0.76rem"
+          />
           {loading && (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
               <CircularProgress size={26} />

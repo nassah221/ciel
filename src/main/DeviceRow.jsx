@@ -59,7 +59,7 @@ const useStyles = makeStyles()((theme) => ({
   },
   selected: {
     backgroundColor: theme.tokens.accent.soft,
-    boxShadow: `inset 0 0 0 1.5px ${theme.tokens.accent.border}`,
+    boxShadow: 'none',
   },
 }));
 

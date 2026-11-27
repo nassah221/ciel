@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Paper, Box, useTheme } from '@mui/material';
@@ -16,6 +17,45 @@ import { useRestriction } from '../util/permissions';
 import { nativePostMessage } from './NativeInterface';
 import { cleanupCurrentSessionOnLogout } from '../util/linkedSessions';
 import { getTotalPendingCount } from '../util/fuelLedger';
+import { animateSpring, prefersReducedMotion, project, rubberband } from '../util/fluidPhysics';
+import { triggerHaptic } from '../util/haptics';
+
+const getSlotCenter = (slot) => slot.left + slot.width / 2;
+
+const findNearestSlotIndex = (slots, centerX) => {
+  if (!slots.length) return -1;
+  let bestIdx = 0;
+  let bestDist = Math.abs(getSlotCenter(slots[0]) - centerX);
+  for (let i = 1; i < slots.length; i += 1) {
+    const dist = Math.abs(getSlotCenter(slots[i]) - centerX);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+};
+
+const interpolateSlotWidth = (slots, centerX) => {
+  if (!slots.length) return 0;
+  if (slots.length === 1 || centerX <= getSlotCenter(slots[0])) {
+    return slots[0].width;
+  }
+  const last = slots.length - 1;
+  if (centerX >= getSlotCenter(slots[last])) {
+    return slots[last].width;
+  }
+  for (let i = 0; i < last; i += 1) {
+    const c0 = getSlotCenter(slots[i]);
+    const c1 = getSlotCenter(slots[i + 1]);
+    if (centerX >= c0 && centerX <= c1) {
+      const span = c1 - c0;
+      const t = span > 0 ? (centerX - c0) / span : 0;
+      return slots[i].width + (slots[i + 1].width - slots[i].width) * t;
+    }
+  }
+  return slots[last].width;
+};
 
 const scrollActivePageToTop = () => {
   const reduced =
@@ -115,7 +155,183 @@ const BottomMenu = ({ floating = false, variant }) => {
         ]),
   ];
 
+  const [previewIndex, setPreviewIndex] = useState(null);
+  const containerRef = useRef(null);
+  const lensRef = useRef(null);
+  const tabsRef = useRef([]);
+  const slotsRef = useRef([]);
+  const currentLensRef = useRef({ left: 0, width: 0 });
+  const hasPositionedRef = useRef(false);
+  const cancelSpringRef = useRef(null);
+  const springTargetIdxRef = useRef(null);
+  const suppressClickUntilRef = useRef(0);
+  const dragRef = useRef({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startLeft: 0,
+    startWidth: 0,
+    currentLeft: 0,
+    currentWidth: 0,
+    moved: false,
+    samples: [],
+    lastPreviewIdx: -1,
+  });
+
   const selection = currentSelection();
+  const activeIndex = tabs.findIndex((tab) => tab.value === selection);
+  const prevActiveIndexRef = useRef(activeIndex);
+  const displayActiveIndex = previewIndex ?? activeIndex;
+
+  const applyLens = useCallback((left, width, { scale = 1, opacity = 1 } = {}) => {
+    const lens = lensRef.current;
+    if (!lens) return;
+    currentLensRef.current = { left, width };
+    lens.style.width = `${width}px`;
+    lens.style.transform =
+      scale === 1 ? `translate3d(${left}px, 0, 0)` : `translate3d(${left}px, 0, 0) scale(${scale})`;
+    lens.style.opacity = String(opacity);
+  }, []);
+
+  const measureSlots = useCallback(() => {
+    const next = [];
+    for (let i = 0; i < tabs.length; i += 1) {
+      const el = tabsRef.current[i];
+      if (el) {
+        next.push({ left: el.offsetLeft, width: el.offsetWidth });
+      }
+    }
+    slotsRef.current = next;
+    return next;
+  }, [tabs.length]);
+
+  const startLensSpring = useCallback(
+    (
+      toLeft,
+      toWidth,
+      { velocity = 0, dampingRatio = 0.88, response = 0.28, targetIdx = null } = {},
+    ) => {
+      cancelSpringRef.current?.();
+      cancelSpringRef.current = null;
+      springTargetIdxRef.current = targetIdx;
+
+      const fromLeft = currentLensRef.current.left;
+      const fromWidth = currentLensRef.current.width || toWidth;
+
+      if (
+        prefersReducedMotion() ||
+        currentLensRef.current.width <= 0 ||
+        (Math.abs(fromLeft - toLeft) < 0.5 &&
+          Math.abs(fromWidth - toWidth) < 0.5 &&
+          Math.abs(velocity) < 10)
+      ) {
+        applyLens(toLeft, toWidth, { scale: 1, opacity: 1 });
+        springTargetIdxRef.current = null;
+        return;
+      }
+
+      const deltaLeft = toLeft - fromLeft;
+      cancelSpringRef.current = animateSpring({
+        from: fromLeft,
+        to: toLeft,
+        velocity,
+        dampingRatio,
+        response,
+        onUpdate: (x) => {
+          const t =
+            Math.abs(deltaLeft) > 0.5 ? Math.max(0, Math.min(1, (x - fromLeft) / deltaLeft)) : 1;
+          const w = fromWidth + (toWidth - fromWidth) * t;
+          applyLens(x, w, { scale: 1, opacity: 1 });
+        },
+        onComplete: () => {
+          applyLens(toLeft, toWidth, { scale: 1, opacity: 1 });
+          cancelSpringRef.current = null;
+          springTargetIdxRef.current = null;
+        },
+      });
+    },
+    [applyLens],
+  );
+
+  useLayoutEffect(() => {
+    if (isDocked) {
+      hasPositionedRef.current = false;
+      prevActiveIndexRef.current = activeIndex;
+      return undefined;
+    }
+
+    const syncToActive = (allowSpring) => {
+      const slots = measureSlots();
+      if (dragRef.current.active) return;
+
+      if (activeIndex < 0 || !slots[activeIndex]) {
+        cancelSpringRef.current?.();
+        cancelSpringRef.current = null;
+        springTargetIdxRef.current = null;
+        if (lensRef.current) {
+          lensRef.current.style.opacity = '0';
+        }
+        prevActiveIndexRef.current = activeIndex;
+        return;
+      }
+
+      const targetSlot = slots[activeIndex];
+      if (springTargetIdxRef.current === activeIndex && cancelSpringRef.current) {
+        prevActiveIndexRef.current = activeIndex;
+        return;
+      }
+
+      const shouldSnap =
+        !allowSpring ||
+        !hasPositionedRef.current ||
+        prevActiveIndexRef.current < 0 ||
+        prefersReducedMotion();
+
+      if (shouldSnap) {
+        cancelSpringRef.current?.();
+        cancelSpringRef.current = null;
+        springTargetIdxRef.current = null;
+        applyLens(targetSlot.left, targetSlot.width, { scale: 1, opacity: 1 });
+        hasPositionedRef.current = true;
+      } else if (prevActiveIndexRef.current !== activeIndex) {
+        startLensSpring(targetSlot.left, targetSlot.width, {
+          velocity: 0,
+          dampingRatio: 0.88,
+          response: 0.28,
+          targetIdx: activeIndex,
+        });
+      }
+      prevActiveIndexRef.current = activeIndex;
+    };
+
+    syncToActive(true);
+
+    const containerEl = containerRef.current;
+    if (!containerEl || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const ro = new ResizeObserver(() => {
+      syncToActive(false);
+    });
+    ro.observe(containerEl);
+    return () => ro.disconnect();
+  }, [
+    isDocked,
+    activeIndex,
+    resolvedVariant,
+    tabs.length,
+    measureSlots,
+    applyLens,
+    startLensSpring,
+  ]);
+
+  useEffect(
+    () => () => {
+      cancelSpringRef.current?.();
+      cancelSpringRef.current = null;
+    },
+    [],
+  );
 
   const handleLogout = async () => {
     await cleanupCurrentSessionOnLogout(user).catch(() => {});
@@ -126,7 +342,20 @@ const BottomMenu = ({ floating = false, variant }) => {
     dispatch(sessionActions.updateUser(null));
   };
 
-  const handleSelection = (value) => {
+  const handleSelection = (value, skipSpring = false) => {
+    if (!isDocked && !skipSpring) {
+      const nextIdx = tabs.findIndex((tab) => tab.value === value);
+      const nextSlot = nextIdx >= 0 ? slotsRef.current[nextIdx] : null;
+      if (nextSlot && activeIndex >= 0 && nextIdx !== activeIndex) {
+        startLensSpring(nextSlot.left, nextSlot.width, {
+          velocity: 0,
+          dampingRatio: 0.88,
+          response: 0.28,
+          targetIdx: nextIdx,
+        });
+      }
+    }
+
     if (value === selection) {
       if (value === 'map') {
         window.dispatchEvent(new CustomEvent('traccar-nav-retap-map'));
@@ -164,6 +393,144 @@ const BottomMenu = ({ floating = false, variant }) => {
     }
   };
 
+  const handleTrackPointerDown = (e) => {
+    if (isDocked) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const slots = slotsRef.current.length ? slotsRef.current : measureSlots();
+    if (!slots.length) return;
+
+    cancelSpringRef.current?.();
+    cancelSpringRef.current = null;
+    springTargetIdxRef.current = null;
+
+    let startLeft;
+    let startWidth;
+    let initialIdx;
+    if (activeIndex >= 0 && slots[activeIndex]) {
+      startLeft =
+        currentLensRef.current.width > 0 ? currentLensRef.current.left : slots[activeIndex].left;
+      startWidth =
+        currentLensRef.current.width > 0 ? currentLensRef.current.width : slots[activeIndex].width;
+      initialIdx = activeIndex;
+    } else {
+      const relX = e.clientX - e.currentTarget.getBoundingClientRect().left;
+      const nearIdx = Math.max(0, findNearestSlotIndex(slots, relX));
+      startLeft = slots[nearIdx].left;
+      startWidth = slots[nearIdx].width;
+      initialIdx = nearIdx;
+    }
+
+    dragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startLeft,
+      startWidth,
+      currentLeft: startLeft,
+      currentWidth: startWidth,
+      moved: false,
+      samples: [{ x: e.clientX, t: performance.now() }],
+      lastPreviewIdx: initialIdx,
+    };
+  };
+
+  const handleTrackPointerMove = (e) => {
+    const st = dragRef.current;
+    if (!st.active || e.pointerId !== st.pointerId) return;
+
+    const dx = e.clientX - st.startX;
+    if (!st.moved) {
+      if (Math.abs(dx) <= 5) return;
+      st.moved = true;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
+
+    const now = performance.now();
+    st.samples.push({ x: e.clientX, t: now });
+    while (st.samples.length > 2 && now - st.samples[0].t > 90) {
+      st.samples.shift();
+    }
+
+    const slots = slotsRef.current;
+    const trackWidth = containerRef.current?.clientWidth ?? 0;
+    const rawLeft = st.startLeft + dx;
+    const rawCenter = rawLeft + st.currentWidth / 2;
+    const lensWidth = interpolateSlotWidth(slots, rawCenter) || st.currentWidth;
+    const minLeft = slots[0]?.left ?? 0;
+    const maxLeft = Math.max(minLeft, trackWidth - lensWidth);
+    const rubberDimension = Math.max(80, trackWidth * 0.35);
+
+    let clampedLeft = rawLeft;
+    if (rawLeft < minLeft) {
+      clampedLeft = minLeft + rubberband(rawLeft - minLeft, rubberDimension);
+    } else if (rawLeft > maxLeft) {
+      clampedLeft = maxLeft + rubberband(rawLeft - maxLeft, rubberDimension);
+    }
+
+    st.currentLeft = clampedLeft;
+    st.currentWidth = lensWidth;
+    applyLens(clampedLeft, lensWidth, { scale: 1.035, opacity: 1 });
+
+    const slotIdx = findNearestSlotIndex(slots, clampedLeft + lensWidth / 2);
+    if (slotIdx >= 0 && slotIdx !== st.lastPreviewIdx) {
+      st.lastPreviewIdx = slotIdx;
+      setPreviewIndex(slotIdx);
+      triggerHaptic('selection');
+    }
+  };
+
+  const handleTrackPointerEnd = (e) => {
+    const st = dragRef.current;
+    if (!st.active || e.pointerId !== st.pointerId) return;
+    st.active = false;
+
+    if (st.moved && e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    if (!st.moved) {
+      setPreviewIndex(null);
+      return;
+    }
+
+    suppressClickUntilRef.current = performance.now() + 260;
+
+    let vxPxPerSec = 0;
+    if (e.type !== 'pointercancel' && st.samples.length >= 2) {
+      const first = st.samples[0];
+      const last = st.samples[st.samples.length - 1];
+      const dtMs = last.t - first.t;
+      if (dtMs > 8) {
+        vxPxPerSec = ((last.x - first.x) / dtMs) * 1000;
+      }
+    }
+
+    const slots = slotsRef.current;
+    const currentCenter = st.currentLeft + st.currentWidth / 2;
+    const projectedCenter = currentCenter + project(vxPxPerSec, 0.996);
+    const destIdx = findNearestSlotIndex(slots, projectedCenter);
+
+    setPreviewIndex(null);
+
+    if (destIdx >= 0 && slots[destIdx]) {
+      triggerHaptic('snap');
+      startLensSpring(slots[destIdx].left, slots[destIdx].width, {
+        velocity: vxPxPerSec,
+        dampingRatio: 0.84,
+        response: 0.28,
+        targetIdx: destIdx,
+      });
+      handleSelection(tabs[destIdx].value, true);
+    }
+  };
+
+  const handleTrackClickCapture = (e) => {
+    if (performance.now() < suppressClickUntilRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
   const badgeRingColor = isDocked ? tok.surface.deck : tok.surface.raised;
   const isFloatingPill = resolvedVariant === 'floating-pill';
   const iconSize = isHorizontal ? 20 : isFloatingPill ? 22 : 24;
@@ -178,8 +545,8 @@ const BottomMenu = ({ floating = false, variant }) => {
     pointerEvents: 'auto',
     borderRadius: '999px',
     backgroundColor: tok.surface.navGlass,
-    backdropFilter: 'blur(28px) saturate(190%)',
-    WebkitBackdropFilter: 'blur(28px) saturate(190%)',
+    backdropFilter: tok.glass.chromeFilter,
+    WebkitBackdropFilter: tok.glass.chromeFilter,
     border: 'none',
     boxShadow: tok.shadow.floatingNav,
     overflow: 'hidden',
@@ -189,6 +556,12 @@ const BottomMenu = ({ floating = false, variant }) => {
       backdropFilter: 'none',
       WebkitBackdropFilter: 'none',
       boxShadow: tok.shadow.modal,
+    },
+    '@media (prefers-contrast: more)': {
+      backgroundColor: tok.surface.deck,
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
+      border: tok.glass.contrastBorder,
     },
   };
 
@@ -208,10 +581,6 @@ const BottomMenu = ({ floating = false, variant }) => {
     },
   };
 
-  const activeIndex = tabs.findIndex((tab) => tab.value === selection);
-  const pillTransition = `transform ${tok.motion.duration.base}ms ${tok.motion.easing}`;
-  const springPillTransition = `transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`;
-
   return (
     <Paper
       component="nav"
@@ -221,6 +590,12 @@ const BottomMenu = ({ floating = false, variant }) => {
       sx={paperSxByVariant[resolvedVariant]}
     >
       <Box
+        ref={containerRef}
+        onPointerDown={!isDocked ? handleTrackPointerDown : undefined}
+        onPointerMove={!isDocked ? handleTrackPointerMove : undefined}
+        onPointerUp={!isDocked ? handleTrackPointerEnd : undefined}
+        onPointerCancel={!isDocked ? handleTrackPointerEnd : undefined}
+        onClickCapture={!isDocked ? handleTrackClickCapture : undefined}
         sx={
           isHorizontal
             ? {
@@ -229,6 +604,7 @@ const BottomMenu = ({ floating = false, variant }) => {
                 alignItems: 'center',
                 gap: '4px',
                 height: theme.dimensions.desktopFloatingNavHeight - 8,
+                touchAction: 'none',
               }
             : {
                 position: 'relative',
@@ -238,34 +614,38 @@ const BottomMenu = ({ floating = false, variant }) => {
                   ? theme.dimensions.floatingNavHeight - 8
                   : theme.dimensions.bottomBarHeight,
                 alignItems: 'stretch',
+                ...(isFloatingPill ? { touchAction: 'none' } : {}),
               }
         }
       >
-        {isFloatingPill && activeIndex >= 0 && (
+        {!isDocked && (
           <Box
+            ref={lensRef}
             aria-hidden="true"
             className="m3-nav-sliding-pill"
             sx={{
               position: 'absolute',
-              inset: 0,
-              width: `calc(100% / ${tabs.length})`,
+              top: 0,
+              bottom: 0,
+              left: 0,
+              width: 0,
               borderRadius: '999px',
               backgroundColor: tok.surface.navPill,
               boxShadow: tok.shadow.navPill,
               pointerEvents: 'none',
-              transform: `translateX(${activeIndex * 100}%)`,
-              transition: pillTransition,
-              '@supports (transition-timing-function: linear(0, 1))': {
-                transition: springPillTransition,
-              },
-              '@media (prefers-reduced-motion: reduce)': {
-                transition: 'none',
+              opacity: 0,
+              willChange: 'transform, width',
+              transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+              '@media (prefers-contrast: more)': {
+                backgroundColor: tok.accent.soft,
+                border: tok.glass.contrastBorder,
               },
             }}
           />
         )}
-        {tabs.map(({ value, label, OutlinedIcon, FilledIcon, dot }) => {
-          const active = selection === value;
+        {tabs.map(({ value, label, OutlinedIcon, FilledIcon, dot }, idx) => {
+          const committedActive = selection === value;
+          const active = isDocked ? committedActive : idx === displayActiveIndex;
           const hoverScrimEl = (
             <Box
               aria-hidden="true"
@@ -281,7 +661,7 @@ const BottomMenu = ({ floating = false, variant }) => {
               }}
             />
           );
-          const activePillEl = (
+          const activePillEl = isDocked ? (
             <Box
               aria-hidden="true"
               className="m3-nav-pill"
@@ -289,8 +669,7 @@ const BottomMenu = ({ floating = false, variant }) => {
                 position: 'absolute',
                 inset: 0,
                 borderRadius: '999px',
-                backgroundColor: isHorizontal ? tok.surface.navPill : tok.accent.soft,
-                ...(isHorizontal && active ? { boxShadow: tok.shadow.navPill } : {}),
+                backgroundColor: tok.accent.soft,
                 pointerEvents: 'none',
                 opacity: active ? 1 : 0,
                 transform: active ? 'scaleX(1)' : 'scaleX(0.35)',
@@ -304,7 +683,7 @@ const BottomMenu = ({ floating = false, variant }) => {
                 }),
               }}
             />
-          );
+          ) : null;
           const iconSlotEl = (
             <Box
               className="m3-nav-icon-slot"
@@ -312,7 +691,13 @@ const BottomMenu = ({ floating = false, variant }) => {
                 position: 'relative',
                 width: iconSize,
                 height: iconSize,
-                color: active ? tok.accent.text : tok.text.secondary,
+                color: active
+                  ? !isDocked
+                    ? tok.accent.onGlassText
+                    : tok.accent.text
+                  : !isDocked
+                    ? tok.text.onGlassSecondary
+                    : tok.text.secondary,
                 transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                 flexShrink: 0,
               }}
@@ -386,11 +771,14 @@ const BottomMenu = ({ floating = false, variant }) => {
           return (
             <Box
               key={value}
+              ref={(el) => {
+                tabsRef.current[idx] = el;
+              }}
               component="button"
               type="button"
               className="m3-nav-item"
-              data-active={active ? 'true' : 'false'}
-              aria-current={active ? 'page' : undefined}
+              data-active={committedActive ? 'true' : 'false'}
+              aria-current={committedActive ? 'page' : undefined}
               onClick={() => handleSelection(value)}
               sx={{
                 appearance: 'none',
@@ -408,7 +796,7 @@ const BottomMenu = ({ floating = false, variant }) => {
                 justifyContent: 'center',
                 fontFamily: 'inherit',
                 WebkitTapHighlightColor: 'transparent',
-                touchAction: 'manipulation',
+                touchAction: isDocked ? 'manipulation' : 'none',
                 '&:active .m3-nav-inner': {
                   transform: tok.press.button,
                 },
@@ -417,16 +805,23 @@ const BottomMenu = ({ floating = false, variant }) => {
                     opacity: active ? 0 : 1,
                   },
                   '&:hover .m3-nav-label': {
-                    color: active ? tok.accent.text : tok.text.primary,
+                    color: active
+                      ? !isDocked
+                        ? tok.accent.onGlassText
+                        : tok.accent.text
+                      : tok.text.primary,
                   },
                   '&:hover .m3-nav-icon-slot': {
-                    color: active ? tok.accent.text : tok.text.primary,
+                    color: active
+                      ? !isDocked
+                        ? tok.accent.onGlassText
+                        : tok.accent.text
+                      : tok.text.primary,
                   },
                 },
               }}
             >
-              {(isHorizontal || isFloatingPill) && hoverScrimEl}
-              {isHorizontal && activePillEl}
+              {!isDocked && hoverScrimEl}
               <Box
                 className="m3-nav-inner"
                 sx={{
@@ -440,7 +835,7 @@ const BottomMenu = ({ floating = false, variant }) => {
                   transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                 }}
               >
-                {isHorizontal || isFloatingPill ? (
+                {!isDocked ? (
                   iconSlotEl
                 ) : (
                   <Box
@@ -468,7 +863,13 @@ const BottomMenu = ({ floating = false, variant }) => {
                     lineHeight: isHorizontal ? '18px' : isFloatingPill ? '13px' : '16px',
                     letterSpacing: isFloatingPill ? '0.02em' : '0.01em',
                     fontWeight: active ? (isFloatingPill ? 650 : 700) : 500,
-                    color: active ? tok.accent.text : tok.text.secondary,
+                    color: active
+                      ? !isDocked
+                        ? tok.accent.onGlassText
+                        : tok.accent.text
+                      : !isDocked
+                        ? tok.text.onGlassSecondary
+                        : tok.text.secondary,
                     whiteSpace: 'nowrap',
                     transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                   }}
