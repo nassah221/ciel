@@ -33,7 +33,7 @@ echo "==> 1. Verifying DNS resolution for $TRACCAR_DOMAIN..."
 if command -v getent >/dev/null 2>&1; then
   RESOLVED_IP="$(getent ahosts "$TRACCAR_DOMAIN" | awk 'NR==1{print $1}')"
 else
-  RESOLVED_IP="$(dig +short A "$TRACCAR_DOMAIN" | head -n 1 || true)"
+  RESOLVED_IP="$(dig +short A "$TRACCAR_DOMAIN" | grep -E '^[0-9.]+$' | head -n 1 || true)"
 fi
 if [ -z "${RESOLVED_IP:-}" ]; then
   echo "ERROR: $TRACCAR_DOMAIN does not resolve to an A record yet. Point it to your VPS first." >&2
@@ -86,13 +86,14 @@ ufw allow 443/udp comment 'Caddy HTTP/3'
 ufw allow 5013/tcp comment 'SinoTrack ST-906L H02'
 ufw allow 5055/tcp comment 'OsmAnd GPS protocol'
 ufw delete allow 8082/tcp >/dev/null 2>&1 || true
+ufw route delete allow proto tcp to any port 8082 >/dev/null 2>&1 || true
 ufw --force enable
 ufw status verbose
 REMOTE_EOF
 
 echo "==> 5. Waiting for Caddy TLS handshake on https://$TRACCAR_DOMAIN/api/server..."
 for i in $(seq 1 30); do
-  if curl -sf "https://$TRACCAR_DOMAIN/api/server" >/dev/null 2>&1; then
+  if curl -sf --max-time 5 "https://$TRACCAR_DOMAIN/api/server" >/dev/null 2>&1; then
     echo "    HTTPS verified (HTTP 200 OK)!"
     exit 0
   fi

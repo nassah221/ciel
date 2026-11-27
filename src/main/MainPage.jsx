@@ -134,7 +134,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
         : `opacity 150ms ${EASE}, transform 160ms ${EASE}, visibility 0ms linear 160ms`,
       [theme.breakpoints.down('md')]: {
         paddingTop: 0,
-        paddingBottom: 'calc(92px + env(safe-area-inset-bottom, 0px))',
+        paddingBottom: `calc(82px + ${theme.dimensions.floatingNavBottomCss})`,
       },
     },
   };
@@ -404,7 +404,7 @@ const MainPage = () => {
                 right: theme.spacing(1.75),
                 bottom: desktop
                   ? 72
-                  : `calc(${theme.dimensions.floatingNavClearance + 62}px + env(safe-area-inset-bottom, 0px))`,
+                  : `calc(${theme.dimensions.floatingNavHeight + 62}px + ${theme.dimensions.floatingNavBottomCss})`,
                 zIndex: 5,
                 width: 40,
                 height: 40,
@@ -454,7 +454,7 @@ const MainPage = () => {
                   right: theme.spacing(1.75),
                   bottom: desktop
                     ? 24
-                    : `calc(${theme.dimensions.floatingNavClearance + 14}px + env(safe-area-inset-bottom, 0px))`,
+                    : `calc(${theme.dimensions.floatingNavHeight + 14}px + ${theme.dimensions.floatingNavBottomCss})`,
                   zIndex: 5,
                   width: 40,
                   height: 40,

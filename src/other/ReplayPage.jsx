@@ -199,7 +199,7 @@ const useStyles = makeStyles()((theme) => {
         marginLeft: 'auto',
         marginRight: 'auto',
         maxWidth: theme.dimensions.mobileFloatingMaxWidth,
-        bottom: `calc(${theme.dimensions.floatingSheetBottom}px + env(safe-area-inset-bottom, 0px))`,
+        bottom: theme.dimensions.floatingSheetBottomCss,
         width: 'auto',
       },
     },

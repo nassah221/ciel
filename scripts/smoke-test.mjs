@@ -398,6 +398,7 @@ phase('geofencing / Saved Zones & Park Watch');
 phase('bottom sheet & navbar safe-area-inset-bottom parity');
 {
   const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');
+  const dimensionsSrc = fs.readFileSync(path.join(ROOT, 'src/common/theme/dimensions.js'), 'utf8');
   const bottomMenuSrc = fs.readFileSync(
     path.join(ROOT, 'src/common/components/BottomMenu.jsx'),
     'utf8',
@@ -409,21 +410,36 @@ phase('bottom sheet & navbar safe-area-inset-bottom parity');
   const replaySrc = fs.readFileSync(path.join(ROOT, 'src/other/ReplayPage.jsx'), 'utf8');
   const mainPageSrc = fs.readFileSync(path.join(ROOT, 'src/main/MainPage.jsx'), 'utf8');
 
+  if (dimensionsSrc.includes('env(safe-area-inset-bottom')) {
+    ok('dimensions.js defines floatingNavBottomCss with env(safe-area-inset-bottom)');
+  } else {
+    bad(
+      'dimensions.js: missing env(safe-area-inset-bottom)',
+      'Floating bottom offset tokens must incorporate env(safe-area-inset-bottom)',
+    );
+  }
+
   if (
     bottomMenuSrc.includes('env(safe-area-inset-bottom') ||
-    appSrc.includes('env(safe-area-inset-bottom')
+    appSrc.includes('env(safe-area-inset-bottom') ||
+    appSrc.includes('floatingNavBottomCss')
   ) {
     for (const [label, src] of [
+      ['App.jsx', appSrc],
       ['StatusCard.jsx', statusCardSrc],
       ['ReplayPage.jsx', replaySrc],
       ['MainPage.jsx', mainPageSrc],
     ]) {
-      if (src.includes('env(safe-area-inset-bottom')) {
+      if (
+        src.includes('env(safe-area-inset-bottom') ||
+        src.includes('floatingSheetBottomCss') ||
+        src.includes('floatingNavBottomCss')
+      ) {
         ok(`${label} anchors above BottomMenu safe-area-inset-bottom`);
       } else {
         bad(
-          `${label}: missing env(safe-area-inset-bottom)`,
-          'BottomMenu includes safe-area-inset-bottom padding, so bottom sheets/FABs must offset by it',
+          `${label}: missing safe-area bottom offset`,
+          'BottomMenu includes floatingNavBottomCss safe-area offset, so bottom sheets/FABs must offset by it',
         );
       }
     }

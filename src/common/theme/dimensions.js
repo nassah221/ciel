@@ -1,3 +1,8 @@
+const FLOATING_NAV_HEIGHT = 58;
+const FLOATING_NAV_MARGIN_BOTTOM = 8;
+const FLOATING_NAV_SHEET_GAP = 10;
+const FLOATING_NAV_BOTTOM_CSS = 'max(8px, calc(env(safe-area-inset-bottom, 0px) - 12px))';
+
 export default {
   sidebarWidth: '28%',
   sidebarWidthTablet: '52px',
@@ -7,11 +12,13 @@ export default {
   filterFormWidth: '160px',
   eventsDrawerWidth: '320px',
   bottomBarHeight: 64,
-  floatingNavHeight: 58,
-  floatingNavMarginBottom: 14,
-  floatingNavSheetGap: 10,
-  floatingNavClearance: 72,
-  floatingSheetBottom: 82,
+  floatingNavHeight: FLOATING_NAV_HEIGHT,
+  floatingNavMarginBottom: FLOATING_NAV_MARGIN_BOTTOM,
+  floatingNavSheetGap: FLOATING_NAV_SHEET_GAP,
+  floatingNavClearance: FLOATING_NAV_HEIGHT + FLOATING_NAV_MARGIN_BOTTOM,
+  floatingSheetBottom: FLOATING_NAV_HEIGHT + FLOATING_NAV_MARGIN_BOTTOM + FLOATING_NAV_SHEET_GAP,
+  floatingNavBottomCss: FLOATING_NAV_BOTTOM_CSS,
+  floatingSheetBottomCss: `calc(${FLOATING_NAV_HEIGHT + FLOATING_NAV_SHEET_GAP}px + ${FLOATING_NAV_BOTTOM_CSS})`,
   mobileFloatingMaxWidth: 420,
   desktopFloatingNavHeight: 52,
   desktopFloatingNavWidth: 300,

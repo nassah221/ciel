@@ -227,7 +227,7 @@ Every non-map page (`CombinedReportPage`, `PreferencesPage`, `CommandDevicePage`
 | `--page-max-width`  | `680px`           | `680px`             | Centered column max width                       |
 | `--page-pad-x`      | `14px`            | `20px`              | Left/right outer padding                        |
 | `--page-pad-top`    | `14px`            | `14px`              | Top padding below sub-nav                       |
-| `--page-pad-bottom` | `24px`            | `24px`              | Breathing room above bottom nav                 |
+| `--page-pad-bottom` | `calc(82px + max(8px, calc(env(safe-area-inset-bottom, 0px) - 12px)))` | `24px` | Breathing room above floating bottom nav (`8px` at `env=0`; `22px` on `34px` Face ID safe-area matching iOS 26's `21pt` pill) |
 | `--card-gap`        | `12px`            | `12px`              | Uniform vertical gap between every sibling card |
 | `--card-radius`     | `16px`            | `16px`              | Rounded card & `MuiAccordion` corner radius     |
 
