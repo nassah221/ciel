@@ -289,7 +289,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         marginLeft: 'auto',
         marginRight: 'auto',
         maxWidth: theme.dimensions.mobileFloatingMaxWidth,
-        bottom: `calc(${theme.dimensions.floatingSheetBottom}px + env(safe-area-inset-bottom, 0px))`,
+        bottom: theme.dimensions.floatingSheetBottomCss,
         width: 'auto',
       },
     },
@@ -1237,14 +1237,14 @@ const StatusCard = ({
     if (sheetWrapRef.current) {
       sheetWrapRef.current.style.willChange = 'transform';
       sheetWrapRef.current.style.transition = `transform ${fast}ms ${ease}`;
-      sheetWrapRef.current.style.transform = `translateY(calc(100% + ${theme.dimensions.floatingSheetBottom + 16}px + env(safe-area-inset-bottom, 0px)))`;
+      sheetWrapRef.current.style.transform = `translateY(calc(100% + 84px + ${theme.dimensions.floatingNavBottomCss}))`;
     }
     setClosing(true);
     dismissTimerRef.current = setTimeout(() => {
       dismissTimerRef.current = null;
       onClose();
     }, fast);
-  }, [ease, fast, onClose, theme.dimensions.floatingSheetBottom]);
+  }, [ease, fast, onClose, theme.dimensions.floatingNavBottomCss]);
 
   // Whole-card pointer physics with 6px vertical drag-slop disambiguation
   // Scrubs sheet height 1:1 via DOM refs at 120fps while keeping bottom 100% anchored to navbar.
@@ -2196,7 +2196,7 @@ const StatusCard = ({
   // Only entrance, close dismissal, and mobile list-open duck translate the outer container.
   const sheetTranslateY =
     !entered || closing || hidden
-      ? `calc(100% + ${theme.dimensions.floatingSheetBottom + 16}px + env(safe-area-inset-bottom, 0px))`
+      ? `calc(100% + 84px + ${theme.dimensions.floatingNavBottomCss})`
       : '0px';
   const sheetMotion =
     closing || hidden

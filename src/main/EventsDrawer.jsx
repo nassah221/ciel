@@ -102,7 +102,7 @@ const EventsDrawer = ({ open, onClose }) => {
           sx: {
             top: 12,
             right: 12,
-            bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+            bottom: theme.dimensions.floatingNavBottomCss,
             height: 'auto',
             width: `min(${theme.dimensions.eventsDrawerWidth}, calc(100vw - 24px))`,
             borderRadius: '24px',

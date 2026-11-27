@@ -611,7 +611,7 @@ export default {
       root: ({ theme }) => ({
         [`&.${snackbarClasses.anchorOriginBottomCenter}`]: {
           [theme.breakpoints.down('md')]: {
-            bottom: `calc(${theme.dimensions.floatingNavClearance + 12}px + env(safe-area-inset-bottom, 0px))`,
+            bottom: `calc(${theme.dimensions.floatingNavHeight + 12}px + ${theme.dimensions.floatingNavBottomCss})`,
           },
         },
       }),

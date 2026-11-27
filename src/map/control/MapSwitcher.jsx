@@ -471,7 +471,7 @@ const MapSwitcher = ({
           sx: (t) => ({
             left: 12,
             right: 12,
-            bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+            bottom: t.dimensions.floatingNavBottomCss,
             mx: 'auto',
             width: 'auto',
             maxWidth: t.dimensions.mobileFloatingMaxWidth,

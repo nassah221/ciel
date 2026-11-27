@@ -980,8 +980,7 @@ const GeofencesPage = () => {
         position: 'fixed',
         left: 12,
         right: 12,
-        bottom: (t) =>
-          `calc(${t.dimensions.floatingSheetBottom}px + env(safe-area-inset-bottom, 0px))`,
+        bottom: (t) => t.dimensions.floatingSheetBottomCss,
         mx: 'auto',
         maxWidth: (t) => t.dimensions.mobileFloatingMaxWidth,
         maxHeight: '52dvh',

@@ -57,7 +57,7 @@ const useStyles = makeStyles()((theme, { miniVariant }) => ({
   mobileDrawer: {
     top: 12,
     left: 12,
-    bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+    bottom: theme.dimensions.floatingNavBottomCss,
     height: 'auto',
     width: `min(${theme.dimensions.drawerWidthTablet}, calc(100vw - 24px))`,
     borderRadius: 24,
