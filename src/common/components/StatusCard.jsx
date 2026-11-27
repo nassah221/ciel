@@ -24,7 +24,6 @@ import {
 } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import RouteRoundedIcon from '@mui/icons-material/RouteRounded';
 import SettingsRemoteRoundedIcon from '@mui/icons-material/SettingsRemoteRounded';
 import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
@@ -78,12 +77,11 @@ import {
   parseCircleArea,
 } from '../util/geofenceTypes';
 import { messagesActions } from '../../store';
+import { animateSpring, project, rubberband } from '../util/fluidPhysics';
+import { triggerHaptic } from '../util/haptics';
 
 /** Milliseconds elapsed since an ISO timestamp (Infinity when missing). */
 const msSince = (time) => (time ? Date.now() - new Date(time).getTime() : Infinity);
-
-/** Sub-linear rubber-band friction past natural sheet detent bounds. */
-const rubberBand = (overshoot) => (overshoot > 0 ? Math.pow(overshoot, 0.7) : 0);
 
 /** Vertical camera offset so the vehicle stays centered above the card on mobile & desktop. */
 const sheetCameraOffset = (isCollapsed) =>
@@ -212,7 +210,6 @@ const formatTimestampNice = (time, timeZone = 'Asia/Karachi') => {
 
 const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
   const t = theme.tokens;
-  const hairline = t.hairline;
   const desktopCardWidth = 'clamp(368px, 32vw, 424px)';
   // One easing curve + one duration set for the whole card (docs §2).
   const motion = {
@@ -302,21 +299,28 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         touchAction: 'none',
       },
       transition: `box-shadow ${motion.fast}ms ${motion.easing}`,
-      backgroundColor: t.surface.deck,
+      backgroundColor: t.surface.sheetGlass,
       [theme.breakpoints.up('md')]: {
         width: desktopCardWidth,
         maxWidth: '94vw',
         borderRadius: 24,
         backgroundColor: t.surface.sheetGlass,
-        backdropFilter: 'blur(20px) saturate(160%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+        backdropFilter: t.glass.sheetFilter,
+        WebkitBackdropFilter: t.glass.sheetFilter,
+        border: 'none',
+        boxShadow: t.shadow.glassSheet,
         '@media (prefers-reduced-transparency: reduce)': {
           backgroundColor: t.surface.deck,
           backdropFilter: 'none',
           WebkitBackdropFilter: 'none',
+          boxShadow: t.shadow.modal,
         },
-        border: 'none',
-        boxShadow: t.shadow.modal,
+        '@media (prefers-contrast: more)': {
+          backgroundColor: t.surface.deck,
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+          border: t.glass.contrastBorder,
+        },
       },
       [theme.breakpoints.down('md')]: {
         width: '100%',
@@ -324,14 +328,21 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         overflow: 'visible',
         borderRadius: 24,
         backgroundColor: t.surface.sheetGlass,
-        backdropFilter: 'blur(20px) saturate(160%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+        backdropFilter: t.glass.sheetFilter,
+        WebkitBackdropFilter: t.glass.sheetFilter,
         border: 'none',
-        boxShadow: t.shadow.modal,
+        boxShadow: t.shadow.glassSheet,
         '@media (prefers-reduced-transparency: reduce)': {
           backgroundColor: t.surface.deck,
           backdropFilter: 'none',
           WebkitBackdropFilter: 'none',
+          boxShadow: t.shadow.modal,
+        },
+        '@media (prefers-contrast: more)': {
+          backgroundColor: t.surface.deck,
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+          border: t.glass.contrastBorder,
         },
       },
     },
@@ -387,7 +398,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       top: -48,
       width: 40,
       height: 40,
-      borderRadius: 12,
+      borderRadius: 999,
       // 44px touch target without enlarging the visual chip
       '&::after': {
         content: '""',
@@ -398,11 +409,24 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         width: 'max(100%, 44px)',
         height: 'max(100%, 44px)',
       },
-      backgroundColor: t.surface.glass,
-      '--omp-btn-rest-bg': t.surface.glass,
+      backgroundColor: t.surface.navGlass,
+      '--omp-btn-rest-bg': t.surface.navGlass,
       border: 'none',
-      boxShadow: t.shadow.card,
-      backdropFilter: 'blur(10px)',
+      boxShadow: t.shadow.floatingNav,
+      backdropFilter: t.glass.chromeFilter,
+      WebkitBackdropFilter: t.glass.chromeFilter,
+      '@media (prefers-reduced-transparency: reduce)': {
+        backgroundColor: t.surface.deck,
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+        boxShadow: t.shadow.card,
+      },
+      '@media (prefers-contrast: more)': {
+        backgroundColor: t.surface.deck,
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+        border: t.glass.contrastBorder,
+      },
       transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
@@ -423,7 +447,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       top: -96,
       width: 40,
       height: 40,
-      borderRadius: 12,
+      borderRadius: 999,
       '&::after': {
         content: '""',
         position: 'absolute',
@@ -433,11 +457,24 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         width: 'max(100%, 44px)',
         height: 'max(100%, 44px)',
       },
-      backgroundColor: t.surface.glass,
-      '--omp-btn-rest-bg': t.surface.glass,
+      backgroundColor: t.surface.navGlass,
+      '--omp-btn-rest-bg': t.surface.navGlass,
       border: 'none',
-      boxShadow: t.shadow.card,
-      backdropFilter: 'blur(10px)',
+      boxShadow: t.shadow.floatingNav,
+      backdropFilter: t.glass.chromeFilter,
+      WebkitBackdropFilter: t.glass.chromeFilter,
+      '@media (prefers-reduced-transparency: reduce)': {
+        backgroundColor: t.surface.deck,
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+        boxShadow: t.shadow.card,
+      },
+      '@media (prefers-contrast: more)': {
+        backgroundColor: t.surface.deck,
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+        border: t.glass.contrastBorder,
+      },
       transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
@@ -489,14 +526,15 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         height: 'max(100%, 44px)',
       },
       border: 'none',
-      backgroundColor: t.surface.glass,
+      color: t.text.onGlassSecondary,
+      backgroundColor: t.surface.glassControl,
       // keep resting fill on touch hover so the chip never goes see-through
-      '--omp-btn-rest-bg': t.surface.glass,
-      boxShadow: t.shadow.button,
+      '--omp-btn-rest-bg': t.surface.glassControl,
+      boxShadow: t.shadow.glassControl,
       transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
-          backgroundColor: t.surface.hover,
+          backgroundColor: t.surface.glassControlHover,
         },
       },
       '&:active:not(:disabled):not(.Mui-disabled)': {
@@ -548,8 +586,10 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       marginTop: 4,
       marginBottom: 8,
       padding: theme.spacing(1, 1.5),
-      borderRadius: 8,
-      backgroundColor: t.surface.well,
+      borderRadius: 12,
+      backgroundColor: t.surface.glassWell,
+      boxShadow: t.shadow.glassWell,
+      border: 'none',
       display: 'flex',
       flexDirection: 'column',
       gap: 4,
@@ -563,7 +603,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       lineHeight: 1.3,
     },
     stateDetailLabel: {
-      color: t.text.secondary,
+      color: t.text.onGlassSecondary,
       fontWeight: 600,
       display: 'inline-flex',
       alignItems: 'center',
@@ -580,10 +620,10 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       whiteSpace: 'nowrap',
     },
     instrumentWell: {
-      borderRadius: 8,
-      backgroundColor: t.surface.well,
+      borderRadius: 12,
+      backgroundColor: t.surface.glassWell,
       border: 'none',
-      boxShadow: 'none',
+      boxShadow: t.shadow.glassWell,
       overflow: 'hidden',
     },
     instrumentGrid: {
@@ -599,7 +639,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       opacity: 0,
     },
     extraGridWrap: {
-      borderTop: `${t.lineWidth} solid ${t.hairline}`,
+      borderTop: `${t.lineWidth} solid ${t.surface.glassDivider}`,
       maxHeight: '34vh',
       overflowY: 'auto',
       touchAction: 'pan-y',
@@ -615,15 +655,15 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       position: 'relative',
     },
     cellBorderRight: {
-      borderRight: `${t.lineWidth} solid ${hairline}`,
+      borderRight: `${t.lineWidth} solid ${t.surface.glassDivider}`,
     },
     cellBorderTop: {
-      borderTop: `${t.lineWidth} solid ${hairline}`,
+      borderTop: `${t.lineWidth} solid ${t.surface.glassDivider}`,
     },
     metricLabel: {
       fontSize: 'clamp(0.66rem, 2.8cqi, 0.74rem)',
       fontWeight: 600,
-      color: t.text.secondary,
+      color: t.text.onGlassSecondary,
       letterSpacing: '0.01em',
       lineHeight: 1.15,
       marginBottom: 'clamp(1px, 0.4cqi, 3px)',
@@ -655,7 +695,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       fontFamily: theme.typography.fontFamily,
       fontSize: 'clamp(0.69rem, 2.9cqi, 0.8rem)',
       fontWeight: 600,
-      color: t.text.secondary,
+      color: t.text.onGlassSecondary,
       // The literal space before the unit span is the whole gap (Law 8).
       marginLeft: 0,
       letterSpacing: 0,
@@ -683,7 +723,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       marginTop: 'clamp(4px, 1.5cqi, 7px)',
       fontSize: 'clamp(0.69rem, 2.65cqi, 0.72rem)',
       fontWeight: 500,
-      color: t.text.secondary,
+      color: t.text.onGlassSecondary,
       opacity: 0.86,
       fontVariantNumeric: 'tabular-nums',
       lineHeight: 1.25,
@@ -699,13 +739,13 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
     },
     tonalActionBtn: {
       ...actionBtnBase,
-      backgroundColor: t.control.fill,
-      boxShadow: t.shadow.button,
+      backgroundColor: t.surface.glassControl,
+      boxShadow: t.shadow.glassControl,
       color: t.text.primary,
       fontWeight: 600,
       '@media (hover: hover)': {
         '&:hover': {
-          backgroundColor: t.control.fillHover,
+          backgroundColor: t.surface.glassControlHover,
         },
       },
     },
@@ -766,15 +806,6 @@ const StatusCard = ({
   const ease = tok.motion.easing;
   const fast = tok.motion.duration.fast;
   const base = tok.motion.duration.base;
-  const supportsLinearEasing =
-    typeof CSS !== 'undefined' && typeof CSS.supports === 'function'
-      ? CSS.supports('transition-timing-function', 'linear(0, 1)')
-      : false;
-  // Hero detent spring for imperative DOM writes (single declaration, so probe it):
-  // legacy curve when `linear()` is unsupported, M3 Expressive spring otherwise.
-  const sheetSpring = supportsLinearEasing
-    ? `transform ${tok.motion.spring.expressiveDuration}ms ${tok.motion.spring.expressive}`
-    : `transform ${base}ms ${ease}`;
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const t = useTranslation();
@@ -818,6 +849,7 @@ const StatusCard = ({
   const extraWrapRef = useRef(null);
   const extraInnerRef = useRef(null);
   const settleTimerRef = useRef(null);
+  const cancelSpringRef = useRef(null);
   const dismissTimerRef = useRef(null);
   const closingRef = useRef(false);
   const prevDeviceIdRef = useRef(null);
@@ -838,6 +870,7 @@ const StatusCard = ({
     addressFullH: 0,
     startBodyH: 210,
     startExtraH: 0,
+    startTranslateY: 0,
   });
   const suppressClickUntilRef = useRef(0);
   const moveRafRef = useRef(0);
@@ -876,141 +909,285 @@ const StatusCard = ({
     return { coreFullH, extraFullH, addressFullH };
   }, [hasExtraMetrics]);
 
-  const applyDetentStyles = useCallback(
-    (nextCollapsed, nextExpandedFull, animate = true) => {
-      clearTimeout(settleTimerRef.current);
-      settleTimerRef.current = null;
-      const { coreFullH, extraFullH, addressFullH } = measureSheetHeights();
-      const targetExtraH = !nextCollapsed && nextExpandedFull && hasExtraMetrics ? extraFullH : 0;
-      const detentEase = `${base}ms ${ease}`;
+  const cancelActiveSpring = useCallback(() => {
+    if (cancelSpringRef.current) {
+      cancelSpringRef.current();
+      cancelSpringRef.current = null;
+    }
+  }, []);
 
-      if (!animate && sheetWrapRef.current) {
-        sheetWrapRef.current.style.transition = '';
-        sheetWrapRef.current.style.transform = '';
-        sheetWrapRef.current.style.willChange = 'auto';
-      }
-
-      // --- Phase 1: reads only. One layout flush, batched before any write. ---
-      const targetAddrH = nextCollapsed ? 0 : addressFullH;
-      const curAddrH = addressWrapRef.current?.offsetHeight ?? 0;
-      const curExtraH = extraWrapRef.current?.offsetHeight ?? 0;
-      const currentH = bodyWrapRef.current?.offsetHeight ?? 0;
-      const isBodyHeightChanging =
-        nextCollapsed || currentH < coreFullH - 2 || (!hasExtraMetrics && currentH > coreFullH + 2);
-      const targetBodyH = nextCollapsed ? 0 : coreFullH + targetExtraH;
-
-      const animateAddr = animate && !!addressWrapRef.current && curAddrH !== targetAddrH;
-      const animateExtra = animate && !!extraWrapRef.current && curExtraH !== targetExtraH;
-      const animateBody = animate && !!bodyWrapRef.current && isBodyHeightChanging;
-      const needsSettle = animateAddr || animateExtra || animateBody;
-
-      // --- Phase 2: pin start heights, all writes, no reads. ---
-      if (animateAddr) {
-        addressWrapRef.current.style.willChange = 'height, opacity';
-        addressWrapRef.current.style.transition = 'none';
-        addressWrapRef.current.style.height = `${curAddrH}px`;
-      } else if (addressWrapRef.current && !animate) {
-        addressWrapRef.current.style.transition = 'none';
-        addressWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
-        addressWrapRef.current.style.opacity = nextCollapsed ? '0' : '1';
-        addressWrapRef.current.style.willChange = 'auto';
-      }
-
-      if (extraWrapRef.current) {
-        if (animateExtra) {
-          extraWrapRef.current.style.willChange = 'height, opacity';
+  const animateSheetSpring = useCallback(
+    ({
+      nextCollapsed,
+      velocityPxPerSec = 0,
+      extraFullH,
+      addressFullH,
+      targetExtraH,
+      targetAddrH,
+      targetBodyH,
+      curAddrH,
+      curExtraH,
+      curBodyWrapH,
+      curTranslateY,
+      isBodyHeightChanging,
+    }) => {
+      const finalizeDetentStyles = () => {
+        if (dragRef.current.locked) return;
+        if (addressWrapRef.current) {
+          addressWrapRef.current.style.transition = 'none';
+          addressWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
+          addressWrapRef.current.style.opacity = nextCollapsed ? '0' : '1';
+          addressWrapRef.current.style.willChange = 'auto';
+        }
+        if (extraWrapRef.current) {
           extraWrapRef.current.style.transition = 'none';
-          extraWrapRef.current.style.height = `${curExtraH}px`;
-        } else if (!animate) {
-          extraWrapRef.current.style.transition = 'none';
+          extraWrapRef.current.style.height = `${targetExtraH}px`;
+          extraWrapRef.current.style.opacity = targetExtraH > 0 ? '1' : '0';
           extraWrapRef.current.style.willChange = 'auto';
         }
-      }
-
-      if (bodyWrapRef.current) {
-        if (!isBodyHeightChanging) {
-          // Between Half Expand and Full Expand: keep bodyWrap height: auto so the bottom
-          // button row stays 100% locked to the bottom of the card without ever jumping!
-          bodyWrapRef.current.style.transition = 'none';
-          bodyWrapRef.current.style.height = 'auto';
-          bodyWrapRef.current.style.willChange = 'auto';
-        } else if (animateBody) {
-          bodyWrapRef.current.style.willChange = 'height';
-          bodyWrapRef.current.style.transition = 'none';
-          bodyWrapRef.current.style.height = `${currentH}px`;
-        } else if (!animate) {
+        if (bodyWrapRef.current) {
           bodyWrapRef.current.style.transition = 'none';
           bodyWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
           bodyWrapRef.current.style.willChange = 'auto';
         }
-      }
-
-      // --- Phase 3: a single forced reflow commits every pinned start height. ---
-      if (needsSettle) {
-        void (sheetWrapRef.current?.offsetHeight ?? bodyWrapRef.current?.offsetHeight);
-      }
-
-      // --- Phase 4: target heights + transitions, still no reads. ---
-      if (animateAddr) {
-        addressWrapRef.current.style.transition = `height ${detentEase}, opacity ${nextCollapsed ? fast : base}ms ${ease}`;
-        addressWrapRef.current.style.height = `${targetAddrH}px`;
-        addressWrapRef.current.style.opacity = nextCollapsed ? '0' : '1';
-      }
-
-      if (extraWrapRef.current) {
-        if (animateExtra) {
-          extraWrapRef.current.style.transition = `height ${detentEase}, opacity ${fast}ms ${ease}`;
+        if (sheetWrapRef.current) {
+          sheetWrapRef.current.style.transition = '';
+          sheetWrapRef.current.style.transform = '';
+          sheetWrapRef.current.style.willChange = 'auto';
         }
-        extraWrapRef.current.style.height = `${targetExtraH}px`;
-        extraWrapRef.current.style.opacity = targetExtraH > 0 ? '1' : '0';
+      };
+
+      const bodyFrom = curBodyWrapH - curTranslateY;
+      let springMode = null;
+      let from = 0;
+      let to = 0;
+
+      if (isBodyHeightChanging && Math.abs(bodyFrom - targetBodyH) >= 0.5) {
+        springMode = 'body';
+        from = bodyFrom;
+        to = targetBodyH;
+      } else if (Math.abs(curExtraH - targetExtraH) >= 0.5) {
+        springMode = 'extra';
+        from = curExtraH;
+        to = targetExtraH;
+      } else if (Math.abs(curAddrH - targetAddrH) >= 0.5) {
+        springMode = 'addr';
+        from = curAddrH;
+        to = targetAddrH;
+      } else if (Math.abs(curTranslateY) >= 0.5) {
+        springMode = 'translate';
+        from = -curTranslateY;
+        to = 0;
       }
 
-      if (animateBody) {
-        bodyWrapRef.current.style.transition = `height ${detentEase}`;
-        bodyWrapRef.current.style.height = `${targetBodyH}px`;
+      if (!springMode) {
+        finalizeDetentStyles();
+        return;
       }
 
-      const hasTransformSnap = Boolean(sheetWrapRef.current?.style.transform);
-      if (animate && (needsSettle || hasTransformSnap)) {
-        const settleDelay = hasTransformSnap
-          ? Math.max(base, tok.motion.spring.expressiveDuration) + 20
-          : base + 20;
-        settleTimerRef.current = setTimeout(() => {
-          if (dragRef.current.locked) return;
-          if (addressWrapRef.current) {
-            addressWrapRef.current.style.willChange = 'auto';
-            if (!nextCollapsed) {
-              addressWrapRef.current.style.transition = 'none';
-              addressWrapRef.current.style.height = 'auto';
+      if (addressWrapRef.current) addressWrapRef.current.style.transition = 'none';
+      if (extraWrapRef.current) extraWrapRef.current.style.transition = 'none';
+      if (bodyWrapRef.current) bodyWrapRef.current.style.transition = 'none';
+      if (sheetWrapRef.current) sheetWrapRef.current.style.transition = 'none';
+
+      if (springMode === 'body') {
+        if (bodyWrapRef.current) bodyWrapRef.current.style.willChange = 'height';
+        if (addressWrapRef.current) addressWrapRef.current.style.willChange = 'height, opacity';
+        if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'transform';
+        if (extraWrapRef.current && curExtraH !== targetExtraH) {
+          extraWrapRef.current.style.willChange = 'height, opacity';
+        }
+      } else if (springMode === 'extra') {
+        if (extraWrapRef.current) extraWrapRef.current.style.willChange = 'height, opacity';
+        if (bodyWrapRef.current) {
+          bodyWrapRef.current.style.height = 'auto';
+          bodyWrapRef.current.style.willChange = 'auto';
+        }
+        if (curTranslateY !== 0 && sheetWrapRef.current) {
+          sheetWrapRef.current.style.willChange = 'transform';
+        }
+      } else if (springMode === 'addr') {
+        if (addressWrapRef.current) addressWrapRef.current.style.willChange = 'height, opacity';
+        if (bodyWrapRef.current && !nextCollapsed) {
+          bodyWrapRef.current.style.height = 'auto';
+          bodyWrapRef.current.style.willChange = 'auto';
+        }
+      } else if (springMode === 'translate') {
+        if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'transform';
+      }
+
+      const span = to - from;
+      const hasMomentum = Math.abs(velocityPxPerSec) > 40;
+      let settled = false;
+
+      const cancel = animateSpring({
+        from,
+        to,
+        velocity: -velocityPxPerSec,
+        dampingRatio: hasMomentum ? 0.84 : 1.0,
+        response: 0.34,
+        onUpdate: (x) => {
+          const progress = span !== 0 ? (x - from) / span : 1;
+          if (springMode === 'body') {
+            if (x < 0) {
+              if (bodyWrapRef.current) bodyWrapRef.current.style.height = '0px';
+              if (addressWrapRef.current) {
+                addressWrapRef.current.style.height = '0px';
+                addressWrapRef.current.style.opacity = '0';
+              }
+              if (extraWrapRef.current) {
+                extraWrapRef.current.style.height = '0px';
+                extraWrapRef.current.style.opacity = '0';
+              }
+              if (sheetWrapRef.current) {
+                sheetWrapRef.current.style.transform = `translateY(${(-x).toFixed(2)}px)`;
+              }
+            } else {
+              if (sheetWrapRef.current) {
+                sheetWrapRef.current.style.transform = 'translateY(0px)';
+              }
+              if (bodyWrapRef.current) {
+                bodyWrapRef.current.style.height = `${x.toFixed(2)}px`;
+              }
+              if (addressWrapRef.current) {
+                const nextAddrH = Math.max(0, curAddrH + (targetAddrH - curAddrH) * progress);
+                const addrOpacity =
+                  addressFullH > 0
+                    ? Math.max(0, Math.min(1, (nextAddrH / addressFullH) * 1.4))
+                    : nextCollapsed
+                      ? 0
+                      : 1;
+                addressWrapRef.current.style.height = `${nextAddrH.toFixed(2)}px`;
+                addressWrapRef.current.style.opacity = `${addrOpacity.toFixed(3)}`;
+              }
+              if (extraWrapRef.current && curExtraH !== targetExtraH) {
+                const nextExtraH = Math.max(0, curExtraH + (targetExtraH - curExtraH) * progress);
+                const extraOpacity =
+                  extraFullH > 0
+                    ? Math.max(0, Math.min(1, nextExtraH / Math.max(1, extraFullH * 0.65)))
+                    : 0;
+                extraWrapRef.current.style.height = `${nextExtraH.toFixed(2)}px`;
+                extraWrapRef.current.style.opacity = `${extraOpacity.toFixed(3)}`;
+              }
+            }
+          } else if (springMode === 'extra') {
+            const clampedExtraH = Math.max(0, x);
+            if (extraWrapRef.current) {
+              extraWrapRef.current.style.height = `${clampedExtraH.toFixed(2)}px`;
+              extraWrapRef.current.style.opacity =
+                extraFullH > 0
+                  ? `${Math.min(1, clampedExtraH / Math.max(1, extraFullH * 0.65)).toFixed(3)}`
+                  : '0';
+            }
+            if (curTranslateY !== 0 && sheetWrapRef.current) {
+              const p = Math.min(1, Math.max(0, progress));
+              sheetWrapRef.current.style.transform = `translateY(${(curTranslateY * (1 - p)).toFixed(2)}px)`;
+            }
+          } else if (springMode === 'addr') {
+            const clampedAddrH = Math.max(0, x);
+            if (addressWrapRef.current) {
+              addressWrapRef.current.style.height = `${clampedAddrH.toFixed(2)}px`;
+              addressWrapRef.current.style.opacity =
+                addressFullH > 0
+                  ? `${Math.min(1, (clampedAddrH / addressFullH) * 1.4).toFixed(3)}`
+                  : nextCollapsed
+                    ? '0'
+                    : '1';
+            }
+          } else if (springMode === 'translate') {
+            if (sheetWrapRef.current) {
+              sheetWrapRef.current.style.transform = `translateY(${(-x).toFixed(2)}px)`;
             }
           }
-          if (bodyWrapRef.current) {
-            bodyWrapRef.current.style.willChange = 'auto';
-            if (!nextCollapsed) {
-              bodyWrapRef.current.style.transition = 'none';
-              bodyWrapRef.current.style.height = 'auto';
-            }
-          }
-          if (extraWrapRef.current) {
-            extraWrapRef.current.style.willChange = 'auto';
-          }
-          if (sheetWrapRef.current) {
-            sheetWrapRef.current.style.transition = '';
-            sheetWrapRef.current.style.transform = '';
-            sheetWrapRef.current.style.willChange = 'auto';
-          }
-        }, settleDelay);
+        },
+        onComplete: () => {
+          settled = true;
+          cancelSpringRef.current = null;
+          finalizeDetentStyles();
+        },
+      });
+
+      if (!settled) {
+        cancelSpringRef.current = cancel;
       }
     },
-    [measureSheetHeights, hasExtraMetrics, base, ease, fast, tok.motion.spring.expressiveDuration],
+    [],
+  );
+
+  const applyDetentStyles = useCallback(
+    (nextCollapsed, nextExpandedFull, animate = true, velocityPxPerSec = 0) => {
+      cancelActiveSpring();
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+      const { coreFullH, extraFullH, addressFullH } = measureSheetHeights();
+      const targetExtraH = !nextCollapsed && nextExpandedFull && hasExtraMetrics ? extraFullH : 0;
+      const targetAddrH = nextCollapsed ? 0 : addressFullH;
+      const targetBodyH = nextCollapsed ? 0 : coreFullH + targetExtraH;
+
+      if (!animate) {
+        if (sheetWrapRef.current) {
+          sheetWrapRef.current.style.transition = '';
+          sheetWrapRef.current.style.transform = '';
+          sheetWrapRef.current.style.willChange = 'auto';
+        }
+        if (addressWrapRef.current) {
+          addressWrapRef.current.style.transition = 'none';
+          addressWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
+          addressWrapRef.current.style.opacity = nextCollapsed ? '0' : '1';
+          addressWrapRef.current.style.willChange = 'auto';
+        }
+        if (extraWrapRef.current) {
+          extraWrapRef.current.style.transition = 'none';
+          extraWrapRef.current.style.height = `${targetExtraH}px`;
+          extraWrapRef.current.style.opacity = targetExtraH > 0 ? '1' : '0';
+          extraWrapRef.current.style.willChange = 'auto';
+        }
+        if (bodyWrapRef.current) {
+          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
+          bodyWrapRef.current.style.willChange = 'auto';
+        }
+        return;
+      }
+
+      const curAddrH = addressWrapRef.current?.offsetHeight ?? 0;
+      const curExtraH = extraWrapRef.current?.offsetHeight ?? 0;
+      const curBodyWrapH = bodyWrapRef.current?.offsetHeight ?? 0;
+      let curTranslateY = 0;
+      if (sheetWrapRef.current?.style.transform) {
+        const match = sheetWrapRef.current.style.transform.match(/translateY\(([-\d.]+)px\)/);
+        if (match) curTranslateY = Number(match[1]) || 0;
+      }
+      const isBodyHeightChanging =
+        nextCollapsed ||
+        curBodyWrapH < coreFullH - 2 ||
+        (!hasExtraMetrics && curBodyWrapH > coreFullH + 2);
+
+      animateSheetSpring({
+        nextCollapsed,
+        velocityPxPerSec,
+        extraFullH,
+        addressFullH,
+        targetExtraH,
+        targetAddrH,
+        targetBodyH,
+        curAddrH,
+        curExtraH,
+        curBodyWrapH,
+        curTranslateY,
+        isBodyHeightChanging,
+      });
+    },
+    [cancelActiveSpring, measureSheetHeights, hasExtraMetrics, animateSheetSpring],
   );
 
   useEffect(
     () => () => {
+      cancelActiveSpring();
       clearTimeout(settleTimerRef.current);
       clearTimeout(dismissTimerRef.current);
     },
-    [],
+    [cancelActiveSpring],
   );
   // Initialize and slide-up entrance animation only when opening from closed; switching
   // directly between vehicles keeps the sheet docked without dropping off-screen.
@@ -1230,6 +1407,7 @@ const StatusCard = ({
   const triggerAnimatedDismiss = useCallback(() => {
     if (closingRef.current) return;
     closingRef.current = true;
+    cancelActiveSpring();
     clearTimeout(settleTimerRef.current);
     settleTimerRef.current = null;
     clearTimeout(dismissTimerRef.current);
@@ -1244,13 +1422,14 @@ const StatusCard = ({
       dismissTimerRef.current = null;
       onClose();
     }, fast);
-  }, [ease, fast, onClose, theme.dimensions.floatingNavBottomCss]);
+  }, [cancelActiveSpring, ease, fast, onClose, theme.dimensions.floatingNavBottomCss]);
 
   // Whole-card pointer physics with 6px vertical drag-slop disambiguation
   // Scrubs sheet height 1:1 via DOM refs at 120fps while keeping bottom 100% anchored to navbar.
   const beginPointerTrack = (clientX, clientY, target, touchId = null) => {
     if (closingRef.current) return false;
     if (target?.closest?.('input, textarea, select, [data-no-drag]')) return false;
+    cancelActiveSpring();
     clearTimeout(settleTimerRef.current);
     settleTimerRef.current = null;
     const { coreFullH, extraFullH, addressFullH } = measureSheetHeights();
@@ -1266,9 +1445,14 @@ const StatusCard = ({
       : collapsed
         ? 0
         : addressFullH;
+    let startTranslateY = 0;
+    if (sheetWrapRef.current?.style.transform) {
+      const match = sheetWrapRef.current.style.transform.match(/translateY\(([-\d.]+)px\)/);
+      if (match) startTranslateY = Number(match[1]) || 0;
+    }
 
     // Interruptibility rule (/gestures): if the user catches the sheet mid-transition,
-    // freeze in-flight CSS height transitions at their live computed pixel heights so
+    // freeze in-flight transitions at their live computed pixel heights so
     // the card never jumps or continues animating under the finger.
     if (addressWrapRef.current && addressWrapRef.current.style.transition) {
       addressWrapRef.current.style.transition = 'none';
@@ -1304,6 +1488,7 @@ const StatusCard = ({
       addressFullH,
       startBodyH,
       startExtraH,
+      startTranslateY,
     };
     return true;
   };
@@ -1367,7 +1552,7 @@ const StatusCard = ({
         const rawExtra = st.startExtraH - dy;
         const liveExtraH =
           rawExtra > st.extraFullH
-            ? st.extraFullH + rubberBand(rawExtra - st.extraFullH) * 0.45
+            ? st.extraFullH + rubberband(rawExtra - st.extraFullH, 180, 0.5)
             : Math.max(0, rawExtra);
         extraWrapRef.current.style.transition = 'none';
         extraWrapRef.current.style.height = `${liveExtraH}px`;
@@ -1379,7 +1564,7 @@ const StatusCard = ({
         // No extra configured metrics: rubber-band upward overshoot past Default 4-Cell.
         const upwardOvershoot = Math.max(0, -dy);
         bodyWrapRef.current.style.transition = 'none';
-        bodyWrapRef.current.style.height = `${st.coreFullH + rubberBand(upwardOvershoot) * 0.45}px`;
+        bodyWrapRef.current.style.height = `${st.coreFullH + rubberband(upwardOvershoot, 180, 0.5)}px`;
       }
     } else {
       // Half Expand <-> Collapsed (Mini Peek): extraWrapRef stays 0, bodyWrapRef + addressWrapRef scrub 0..full
@@ -1388,7 +1573,7 @@ const StatusCard = ({
         extraWrapRef.current.style.height = '0px';
         extraWrapRef.current.style.opacity = '0';
       }
-      const rawBody = st.startBodyH - dy;
+      const rawBody = st.startBodyH - st.startTranslateY - dy;
       if (addressWrapRef.current) {
         const addrProgress =
           st.coreFullH > 0 ? Math.max(0, Math.min(1, rawBody / st.coreFullH)) : 1;
@@ -1402,7 +1587,7 @@ const StatusCard = ({
           bodyWrapRef.current.style.height = '0px';
         }
         if (sheetWrapRef.current) {
-          const pullDown = collapsed ? -rawBody : rubberBand(-rawBody) * 0.5;
+          const pullDown = collapsed ? -rawBody : rubberband(-rawBody, 180, 0.5);
           sheetWrapRef.current.style.transition = 'none';
           sheetWrapRef.current.style.transform = `translateY(${pullDown}px)`;
         }
@@ -1414,7 +1599,7 @@ const StatusCard = ({
         if (bodyWrapRef.current) {
           const liveBodyH =
             rawBody > st.coreFullH
-              ? st.coreFullH + rubberBand(rawBody - st.coreFullH) * 0.45
+              ? st.coreFullH + rubberband(rawBody - st.coreFullH, 180, 0.5)
               : rawBody;
           bodyWrapRef.current.style.transition = 'none';
           bodyWrapRef.current.style.height = `${liveBodyH}px`;
@@ -1463,7 +1648,8 @@ const StatusCard = ({
     st.samples.push({ y: endY, t: now });
     const windowSamples = st.samples.filter((s) => now - s.t <= 100);
     const anchor = windowSamples.length ? windowSamples[0] : { y: endY, t: now };
-    const vy = (endY - anchor.y) / Math.max(1, now - anchor.t);
+    const vyPxPerSec = (endY - anchor.y) / Math.max(0.012, (now - anchor.t) / 1000);
+    const projectedDeltaH = project(-vyPxPerSec, 0.996);
 
     if (!wasLocked) {
       if (
@@ -1486,37 +1672,44 @@ const StatusCard = ({
     if (mode === 'extra') {
       nextCollapsed = false;
       const liveExtraH = Math.max(0, Math.min(st.extraFullH, st.startExtraH - dy));
+      const projectedExtraH = liveExtraH + projectedDeltaH;
       if (expandedFull) {
-        nextExpandedFull = !(dy > 16 || vy > 0.11 || liveExtraH < st.extraFullH * 0.65);
+        nextExpandedFull = !(dy > 16 || vyPxPerSec > 110 || projectedExtraH < st.extraFullH * 0.65);
       } else {
         nextExpandedFull =
-          hasExtraMetrics && (dy < -16 || vy < -0.11 || liveExtraH > st.extraFullH * 0.25);
+          hasExtraMetrics &&
+          (dy < -16 || vyPxPerSec < -110 || projectedExtraH > st.extraFullH * 0.25);
       }
     } else {
       nextExpandedFull = false;
-      const liveBodyH = Math.max(0, Math.min(st.coreFullH, st.startBodyH - dy));
+      const liveBodyH = Math.max(
+        0,
+        Math.min(st.coreFullH, st.startBodyH - st.startTranslateY - dy),
+      );
+      const projectedBodyH = liveBodyH + projectedDeltaH;
       if (collapsed) {
-        if (dy > 24 || vy > 0.12) {
+        if (dy > 24 || vyPxPerSec > 120) {
           triggerAnimatedDismiss();
           return;
         }
-        nextCollapsed = !(dy < -14 || vy < -0.14 || liveBodyH > st.coreFullH * 0.25);
+        nextCollapsed = !(dy < -14 || vyPxPerSec < -140 || projectedBodyH > st.coreFullH * 0.25);
       } else {
-        nextCollapsed = Boolean(dy > 18 || vy > 0.14 || liveBodyH < st.coreFullH * 0.75);
+        nextCollapsed = Boolean(
+          dy > 18 || vyPxPerSec > 140 || projectedBodyH < st.coreFullH * 0.75,
+        );
         if (nextCollapsed) {
           setStatusExpanded(false);
         }
       }
     }
 
-    if (sheetWrapRef.current && sheetWrapRef.current.style.transform) {
-      sheetWrapRef.current.style.transition = sheetSpring;
-      sheetWrapRef.current.style.transform = 'translateY(0px)';
+    if (nextCollapsed !== collapsed || nextExpandedFull !== expandedFull) {
+      triggerHaptic('snap');
     }
 
     setCollapsed(nextCollapsed);
     setExpandedFull(nextExpandedFull);
-    applyDetentStyles(nextCollapsed, nextExpandedFull, true);
+    applyDetentStyles(nextCollapsed, nextExpandedFull, true, vyPxPerSec);
   };
 
   const handleTouchStart = (e) => {
@@ -1560,10 +1753,6 @@ const StatusCard = ({
     st.mode = null;
     st.samples = [];
     if (wasLocked) {
-      if (sheetWrapRef.current && sheetWrapRef.current.style.transform) {
-        sheetWrapRef.current.style.transition = sheetSpring;
-        sheetWrapRef.current.style.transform = 'translateY(0px)';
-      }
       applyDetentStyles(detentRef.current.collapsed, detentRef.current.expandedFull, true);
     }
   };
@@ -1848,7 +2037,7 @@ const StatusCard = ({
           : {
               label: 'Parked',
               duration: durationText,
-              fg: tok.accent.text,
+              fg: tok.accent.onGlassText,
               bg: tok.accent.soft,
             };
 
@@ -1899,13 +2088,13 @@ const StatusCard = ({
     }
     if (voltage >= 12.4) {
       return {
-        fg: tok.accent.text,
+        fg: tok.accent.onGlassText,
         tag: 'Healthy',
         sub: `~${estSoc}% charge`,
       };
     }
     return {
-      fg: tok.accent.text,
+      fg: tok.accent.onGlassText,
       tag: 'Fair',
       sub: `~${estSoc}% charge`,
     };
@@ -2290,10 +2479,7 @@ const StatusCard = ({
                   aria-label="Center map on selected vehicle"
                   onClick={handleCenterOnCar}
                   sx={{
-                    color: followMode ? tok.accent.text : tok.text.secondary,
-                    boxShadow: followMode
-                      ? `0 0 0 2px ${tok.accent.soft}, ${tok.shadow.card}`
-                      : undefined,
+                    color: followMode ? tok.accent.onGlassText : tok.text.secondary,
                   }}
                 >
                   <DirectionsCarRoundedIcon sx={{ fontSize: 20 }} />
@@ -2308,12 +2494,8 @@ const StatusCard = ({
                 sx={{
                   color:
                     userLocFocused && userLocStatus === 'active'
-                      ? tok.accent.text
+                      ? tok.accent.onGlassText
                       : tok.text.secondary,
-                  boxShadow:
-                    userLocFocused && userLocStatus === 'active'
-                      ? `0 0 0 2px ${tok.accent.soft}, ${tok.shadow.card}`
-                      : undefined,
                 }}
               >
                 <MyLocationRoundedIcon sx={{ fontSize: 20 }} />
@@ -2519,19 +2701,6 @@ const StatusCard = ({
                           }}
                         />
                       </IconButton>
-
-                      <IconButton
-                        size="small"
-                        className={classes.headerIconBtn}
-                        aria-label="Close"
-                        color="inherit"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          triggerAnimatedDismiss();
-                        }}
-                      >
-                        <CloseRoundedIcon sx={{ fontSize: 20 }} />
-                      </IconButton>
                     </Box>
                   </Box>
 
@@ -2734,7 +2903,7 @@ const StatusCard = ({
                                 borderRadius: '999px',
                                 border: 'none',
                                 backgroundColor: tok.accent.soft,
-                                color: tok.accent.text,
+                                color: tok.accent.onGlassText,
                                 boxShadow: tok.shadow.badge,
                                 fontSize: '0.68rem',
                                 fontWeight: 700,
@@ -2786,7 +2955,7 @@ const StatusCard = ({
                           display: 'flex',
                           alignItems: 'center',
                           gap: 0.75,
-                          color: 'text.secondary',
+                          color: tok.text.onGlassSecondary,
                           minWidth: 0,
                           flex: 1,
                         }}
@@ -2802,8 +2971,8 @@ const StatusCard = ({
                         />
                         <Typography
                           variant="caption"
-                          color="text.secondary"
                           sx={{
+                            color: tok.text.onGlassSecondary,
                             fontSize: 'clamp(0.68rem, 2.95cqi, 0.76rem)',
                             fontWeight: 600,
                             fontVariantNumeric: 'tabular-nums',
@@ -2835,8 +3004,8 @@ const StatusCard = ({
                       {!collapsed && linkParts.length > 0 && (
                         <Typography
                           variant="caption"
-                          color="text.secondary"
                           sx={{
+                            color: tok.text.onGlassSecondary,
                             fontSize: 'clamp(0.68rem, 2.95cqi, 0.76rem)',
                             fontWeight: 600,
                             fontVariantNumeric: 'tabular-nums',
@@ -2924,7 +3093,7 @@ const StatusCard = ({
                                 fontWeight: 600,
                                 lineHeight: 1.25,
                                 mt: '2px',
-                                color: 'text.secondary',
+                                color: tok.text.onGlassSecondary,
                               }}
                             >
                               {parkWatchBreached
@@ -2944,9 +3113,9 @@ const StatusCard = ({
                               px: 1.5,
                               borderRadius: '999px',
                               border: 'none',
-                              backgroundColor: tok.control.fill,
+                              backgroundColor: tok.surface.glassControl,
                               color: tok.text.primary,
-                              boxShadow: tok.shadow.button,
+                              boxShadow: tok.shadow.glassControl,
                               fontFamily: 'inherit',
                               fontSize: '0.72rem',
                               fontWeight: 700,
@@ -2964,7 +3133,7 @@ const StatusCard = ({
                               },
                               '@media (hover: hover) and (pointer: fine)': {
                                 '&:hover:not(:disabled)': {
-                                  backgroundColor: tok.control.fillHover,
+                                  backgroundColor: tok.surface.glassControlHover,
                                 },
                               },
                               '&:active:not(:disabled)': { transform: tok.press.button },
@@ -3035,7 +3204,7 @@ const StatusCard = ({
                                 fontWeight: 600,
                                 lineHeight: 1.25,
                                 mt: '2px',
-                                color: tok.amber.text,
+                                color: tok.text.onGlassSecondary,
                                 fontVariantNumeric: 'tabular-nums',
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',
@@ -3063,9 +3232,9 @@ const StatusCard = ({
                               px: 1.5,
                               borderRadius: '999px',
                               border: 'none',
-                              backgroundColor: tok.control.fill,
+                              backgroundColor: tok.surface.glassControl,
                               color: tok.text.primary,
-                              boxShadow: tok.shadow.button,
+                              boxShadow: tok.shadow.glassControl,
                               fontFamily: 'inherit',
                               fontSize: '0.72rem',
                               fontWeight: 700,
@@ -3083,7 +3252,7 @@ const StatusCard = ({
                               },
                               '@media (hover: hover) and (pointer: fine)': {
                                 '&:hover': {
-                                  backgroundColor: tok.control.fillHover,
+                                  backgroundColor: tok.surface.glassControlHover,
                                 },
                               },
                               '&:active': { transform: tok.press.button },
@@ -3121,9 +3290,9 @@ const StatusCard = ({
                                 px: 1.25,
                                 borderRadius: '999px',
                                 border: 'none',
-                                backgroundColor: tok.control.fill,
+                                backgroundColor: tok.surface.glassControl,
                                 color: tok.text.primary,
-                                boxShadow: tok.shadow.button,
+                                boxShadow: tok.shadow.glassControl,
                                 fontFamily: 'inherit',
                                 fontSize: '0.73rem',
                                 fontWeight: 700,
@@ -3141,7 +3310,7 @@ const StatusCard = ({
                                 },
                                 '@media (hover: hover) and (pointer: fine)': {
                                   '&:hover:not(:disabled)': {
-                                    backgroundColor: tok.control.fillHover,
+                                    backgroundColor: tok.surface.glassControlHover,
                                   },
                                 },
                                 '&:active:not(:disabled)': { transform: tok.press.button },
@@ -3172,7 +3341,7 @@ const StatusCard = ({
                                   borderRadius: '999px',
                                   border: 'none',
                                   backgroundColor: tok.accent.soft,
-                                  color: tok.accent.text,
+                                  color: tok.accent.onGlassText,
                                   boxShadow: tok.shadow.badge,
                                   fontFamily: 'inherit',
                                   fontSize: '0.73rem',
@@ -3223,9 +3392,9 @@ const StatusCard = ({
                                   px: 1.25,
                                   borderRadius: '999px',
                                   border: 'none',
-                                  backgroundColor: tok.control.fill,
+                                  backgroundColor: tok.surface.glassControl,
                                   color: tok.text.primary,
-                                  boxShadow: tok.shadow.button,
+                                  boxShadow: tok.shadow.glassControl,
                                   fontFamily: 'inherit',
                                   fontSize: '0.73rem',
                                   fontWeight: 700,
@@ -3242,7 +3411,7 @@ const StatusCard = ({
                                     height: 'max(100%, 44px)',
                                   },
                                   '@media (hover: hover) and (pointer: fine)': {
-                                    '&:hover': { backgroundColor: tok.control.fillHover },
+                                    '&:hover': { backgroundColor: tok.surface.glassControlHover },
                                   },
                                   '&:active:not(:disabled)': { transform: tok.press.button },
                                 }}

@@ -29,6 +29,7 @@ const sky = {
   400: '#38BDF8',
   600: '#0284C7',
   700: '#0369A1',
+  800: '#075985',
 };
 
 const ink = '#0B111E'; // text on a solid brand fill & light shadow-ink
@@ -42,6 +43,7 @@ export const buildTokens = (darkMode) => {
         onSolid: ink,
         fill: sky[400],
         text: sky[400],
+        onGlassText: sky[400],
         control: sky[600],
         onControl: paper,
         soft: 'rgba(56, 189, 248, 0.15)',
@@ -53,6 +55,7 @@ export const buildTokens = (darkMode) => {
         onSolid: ink,
         fill: sky[600],
         text: sky[700],
+        onGlassText: sky[800],
         control: sky[700],
         onControl: paper,
         soft: 'rgba(2, 132, 199, 0.10)',
@@ -143,14 +146,16 @@ export const buildTokens = (darkMode) => {
     : `0 0 0 1px rgba(${shadowInk}, 0.08), 0 1px 2px 0 rgba(${shadowInk}, 0.12)`;
 
   const shadowPrimary = darkMode
-    ? '0 0 0 0.5px rgba(56, 189, 248, 0.55), 0 1px 2px 0 rgba(0, 0, 0, 0.52)'
-    : `0 0 0 1px rgba(${shadowInk}, 0.06), 0 1px 2px 0 rgba(${shadowInk}, 0.14)`;
+    ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.40), 0 1px 2px 0 rgba(0, 0, 0, 0.52)'
+    : `inset 0 1px 0 0 rgba(255, 255, 255, 0.55), 0 1px 2px 0 rgba(${shadowInk}, 0.14)`;
 
   const shadowCard = darkMode
     ? '0 0 0 0.5px #283548, 0 1px 2px 0 rgba(0, 0, 0, 0.52), 0 3px 4px -2px rgba(0, 0, 0, 0.42)'
     : `0 0 0 1px rgba(${shadowInk}, 0.07), 0 1px 2px 0 rgba(${shadowInk}, 0.11), 0 3px 4px -2px rgba(${shadowInk}, 0.08)`;
 
-  const shadowCardSelected = `0 0 0 1.5px ${accent.border}, ${shadowCard}`;
+  const shadowCardSelected = darkMode
+    ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.20), 0 0 0 0.5px rgba(255, 255, 255, 0.22), 0 6px 18px -4px rgba(0, 0, 0, 0.58), 0 2px 6px 0 rgba(0, 0, 0, 0.36)'
+    : `inset 0 1px 0 0 rgba(255, 255, 255, 0.96), 0 0 0 1px rgba(${shadowInk}, 0.16), 0 6px 18px -4px rgba(${shadowInk}, 0.14), 0 2px 6px 0 rgba(${shadowInk}, 0.08)`;
 
   const shadowMenu = darkMode
     ? '0 0 0 0.5px #384963, 0 1px 2px 0 rgba(0, 0, 0, 0.55), 0 4px 8px -4px rgba(0, 0, 0, 0.50)'
@@ -161,13 +166,15 @@ export const buildTokens = (darkMode) => {
     : `0 0 0 1px rgba(${shadowInk}, 0.07), 0 1px 2px 0 rgba(${shadowInk}, 0.14), 0 6px 8px -4px rgba(${shadowInk}, 0.14)`;
 
   const shadowBadge = darkMode
-    ? '0 0 0 0.5px color-mix(in srgb, currentColor 36%, #000000), 0 1px 2px 0 rgba(0, 0, 0, 0.48)'
-    : '0 0 0 1px color-mix(in srgb, currentColor 16%, transparent), 0 1px 2px 0 color-mix(in srgb, currentColor 14%, transparent)';
+    ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.14), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08)'
+    : `inset 0 1px 0 0 rgba(255, 255, 255, 0.85), 0 0 0 1px rgba(${shadowInk}, 0.06)`;
 
   const shadowUpwardSheet = darkMode
     ? '0 0 0 0.5px #283548, 0 -4px 10px -4px rgba(0, 0, 0, 0.52)'
     : `0 0 0 1px rgba(${shadowInk}, 0.08), 0 -4px 10px -4px rgba(${shadowInk}, 0.12)`;
-  const shadowUpwardSheetSelected = `0 0 0 1.5px ${accent.border}, ${shadowUpwardSheet}`;
+  const shadowUpwardSheetSelected = darkMode
+    ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.20), 0 0 0 0.5px rgba(255, 255, 255, 0.20), 0 -6px 16px -4px rgba(0, 0, 0, 0.56)'
+    : `inset 0 1px 0 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(${shadowInk}, 0.14), 0 -6px 16px -4px rgba(${shadowInk}, 0.14)`;
 
   return {
     accent,
@@ -208,7 +215,11 @@ export const buildTokens = (darkMode) => {
       glass: darkMode ? 'rgba(17, 23, 34, 0.95)' : 'rgba(255, 255, 255, 0.96)',
       navGlass: darkMode ? 'rgba(15, 22, 35, 0.64)' : 'rgba(255, 255, 255, 0.72)',
       navPill: darkMode ? 'rgba(255, 255, 255, 0.11)' : 'rgba(11, 17, 30, 0.075)',
-      sheetGlass: darkMode ? 'rgba(17, 23, 34, 0.90)' : 'rgba(255, 255, 255, 0.94)',
+      sheetGlass: darkMode ? 'rgba(15, 22, 35, 0.68)' : 'rgba(255, 255, 255, 0.74)',
+      glassWell: darkMode ? 'rgba(255, 255, 255, 0.065)' : 'rgba(11, 17, 30, 0.055)',
+      glassControl: darkMode ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.64)',
+      glassControlHover: darkMode ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.82)',
+      glassDivider: darkMode ? 'rgba(255, 255, 255, 0.11)' : 'rgba(11, 17, 30, 0.09)',
       edgeFade: darkMode
         ? 'linear-gradient(to top, rgba(11, 15, 23, 0.72) 0%, rgba(11, 15, 23, 0.28) 55%, transparent 100%)'
         : 'linear-gradient(to top, rgba(244, 246, 251, 0.78) 0%, rgba(244, 246, 251, 0.30) 55%, transparent 100%)',
@@ -224,11 +235,12 @@ export const buildTokens = (darkMode) => {
     lineWidth: darkMode ? '0.5px' : '1px',
     hairline: darkMode ? '#243042' : `rgba(${shadowInk}, 0.09)`,
     hairlineStrong: darkMode ? '#33435C' : `rgba(${shadowInk}, 0.14)`,
-    focusRing: darkMode ? sky[400] : sky[600],
+    focusRing: darkMode ? 'rgba(255, 255, 255, 0.42)' : `rgba(${shadowInk}, 0.42)`,
 
     text: {
       primary: darkMode ? '#F8FAFC' : ink,
       secondary: darkMode ? '#94A3B8' : '#526075',
+      onGlassSecondary: darkMode ? '#CBD5E1' : '#334155',
       onBrand: ink,
     },
 
@@ -259,6 +271,15 @@ export const buildTokens = (darkMode) => {
       navPill: darkMode
         ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.16)'
         : 'inset 0 1px 0 0 rgba(255, 255, 255, 0.75)',
+      glassSheet: darkMode
+        ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.22), inset 0 0 0 0.5px rgba(255, 255, 255, 0.13), 0 14px 34px -8px rgba(0, 0, 0, 0.62), 0 2px 6px 0 rgba(0, 0, 0, 0.34)'
+        : `inset 0 1px 0 0 rgba(255, 255, 255, 0.98), inset 0 0 0 1px rgba(255, 255, 255, 0.65), 0 0 0 0.5px rgba(${shadowInk}, 0.08), 0 14px 34px -8px rgba(${shadowInk}, 0.16), 0 2px 6px 0 rgba(${shadowInk}, 0.06)`,
+      glassWell: darkMode
+        ? 'inset 0 0 0 0.5px rgba(255, 255, 255, 0.10)'
+        : `inset 0 0 0 1px rgba(${shadowInk}, 0.06)`,
+      glassControl: darkMode
+        ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.18), inset 0 0 0 0.5px rgba(255, 255, 255, 0.11)'
+        : `inset 0 1px 0 0 rgba(255, 255, 255, 0.92), 0 0 0 1px rgba(${shadowInk}, 0.07), 0 1px 2px 0 rgba(${shadowInk}, 0.05)`,
       // Switch thumb & compact tactile marks — crisp ring + tight neutral drop.
       control: darkMode
         ? '0 0 0 0.5px rgba(15, 23, 42, 0.28), 0 1px 2px 0 rgba(0, 0, 0, 0.52)'
@@ -277,6 +298,14 @@ export const buildTokens = (darkMode) => {
       card: 'scale(0.99)',
       button: 'scale(0.97)',
       icon: 'scale(0.94)',
+    },
+
+    glass: {
+      sheetFilter: 'blur(30px) saturate(195%)',
+      chromeFilter: 'blur(28px) saturate(190%)',
+      contrastBorder: darkMode
+        ? '1px solid rgba(255, 255, 255, 0.34)'
+        : '1px solid rgba(11, 17, 30, 0.30)',
     },
 
     layout: {

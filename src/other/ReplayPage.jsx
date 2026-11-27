@@ -206,7 +206,23 @@ const useStyles = makeStyles()((theme) => {
     dockCard: {
       pointerEvents: 'auto',
       containerType: 'inline-size',
-      backgroundColor: surfaceBg,
+      backgroundColor: tok.surface.sheetGlass,
+      backgroundImage: 'none',
+      backdropFilter: tok.glass.sheetFilter,
+      WebkitBackdropFilter: tok.glass.sheetFilter,
+      '@media (prefers-reduced-transparency: reduce)': {
+        backgroundColor: surfaceBg,
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+      },
+      '@media (prefers-contrast: more)': {
+        backgroundColor: surfaceBg,
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+        border: tok.glass.contrastBorder,
+      },
+      borderRadius: 24,
+      boxShadow: tok.shadow.glassSheet,
       padding: '8px clamp(14px, 4.2cqi, 18px) 16px',
       boxSizing: 'border-box',
       display: 'flex',
@@ -219,31 +235,9 @@ const useStyles = makeStyles()((theme) => {
         opacity: 0,
         transform: 'translateY(16px)',
       },
-      [theme.breakpoints.up('md')]: {
-        /* Liquid Glass floating card — card/sheet tier. */
-        borderRadius: 24,
-        backgroundColor: tok.surface.sheetGlass,
-        backdropFilter: 'blur(20px) saturate(160%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-        '@media (prefers-reduced-transparency: reduce)': {
-          backgroundColor: surfaceBg,
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-        },
-        boxShadow: tok.shadow.modal,
-      },
-      [theme.breakpoints.down('md')]: {
-        borderRadius: 24,
-        boxShadow: tok.shadow.modal,
-      },
     },
     dockCardExpanded: {
-      [theme.breakpoints.up('md')]: {
-        boxShadow: tok.shadow.cardSelected,
-      },
-      [theme.breakpoints.down('md')]: {
-        boxShadow: tok.shadow.cardSelected,
-      },
+      boxShadow: tok.shadow.glassSheet,
     },
     sheetHandleWrap: {
       position: 'relative',

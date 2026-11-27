@@ -40,6 +40,6 @@ export default {
    *   and scale pills).
    */
   mapControlSize: '44px',
-  mapControlRadius: '12px',
+  mapControlRadius: '999px',
   mapControlPillRadius: '999px',
 };
