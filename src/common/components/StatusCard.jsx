@@ -298,7 +298,6 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       '& button, & a': {
         touchAction: 'none',
       },
-      transition: `box-shadow ${motion.fast}ms ${motion.easing}`,
       backgroundColor: t.surface.sheetGlass,
       [theme.breakpoints.up('md')]: {
         width: desktopCardWidth,
@@ -560,12 +559,9 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
     },
     addressText: {
       fontSize: 'clamp(0.68rem, 3.4cqi, 0.88rem)',
-      lineHeight: 1.3,
+      lineHeight: 1.35,
       fontWeight: 600,
       color: t.text.primary,
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap',
       minWidth: 0,
       flex: 1,
     },
@@ -850,6 +846,8 @@ const StatusCard = ({
   const extraInnerRef = useRef(null);
   const settleTimerRef = useRef(null);
   const cancelSpringRef = useRef(null);
+  const cancelAddrExpandSpringRef = useRef(null);
+  const pendingAddrFromHRef = useRef(null);
   const dismissTimerRef = useRef(null);
   const closingRef = useRef(false);
   const prevDeviceIdRef = useRef(null);
@@ -861,6 +859,7 @@ const StatusCard = ({
     touchId: null,
     mode: null,
     inExtraScroll: false,
+    interruptedSpring: false,
     startX: 0,
     startY: 0,
     lastY: 0,
@@ -910,10 +909,18 @@ const StatusCard = ({
   }, [hasExtraMetrics]);
 
   const cancelActiveSpring = useCallback(() => {
+    let hadActive = false;
     if (cancelSpringRef.current) {
       cancelSpringRef.current();
       cancelSpringRef.current = null;
+      hadActive = true;
     }
+    if (cancelAddrExpandSpringRef.current) {
+      cancelAddrExpandSpringRef.current();
+      cancelAddrExpandSpringRef.current = null;
+      hadActive = true;
+    }
+    return hadActive;
   }, []);
 
   const animateSheetSpring = useCallback(
@@ -934,21 +941,18 @@ const StatusCard = ({
       const finalizeDetentStyles = () => {
         if (dragRef.current.locked) return;
         if (addressWrapRef.current) {
-          addressWrapRef.current.style.transition = 'none';
+          addressWrapRef.current.style.transition = '';
           addressWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
           addressWrapRef.current.style.opacity = nextCollapsed ? '0' : '1';
-          addressWrapRef.current.style.willChange = 'auto';
         }
         if (extraWrapRef.current) {
-          extraWrapRef.current.style.transition = 'none';
+          extraWrapRef.current.style.transition = '';
           extraWrapRef.current.style.height = `${targetExtraH}px`;
           extraWrapRef.current.style.opacity = targetExtraH > 0 ? '1' : '0';
-          extraWrapRef.current.style.willChange = 'auto';
         }
         if (bodyWrapRef.current) {
-          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.transition = '';
           bodyWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
-          bodyWrapRef.current.style.willChange = 'auto';
         }
         if (sheetWrapRef.current) {
           sheetWrapRef.current.style.transition = '';
@@ -991,26 +995,17 @@ const StatusCard = ({
       if (sheetWrapRef.current) sheetWrapRef.current.style.transition = 'none';
 
       if (springMode === 'body') {
-        if (bodyWrapRef.current) bodyWrapRef.current.style.willChange = 'height';
-        if (addressWrapRef.current) addressWrapRef.current.style.willChange = 'height, opacity';
         if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'transform';
-        if (extraWrapRef.current && curExtraH !== targetExtraH) {
-          extraWrapRef.current.style.willChange = 'height, opacity';
-        }
       } else if (springMode === 'extra') {
-        if (extraWrapRef.current) extraWrapRef.current.style.willChange = 'height, opacity';
         if (bodyWrapRef.current) {
           bodyWrapRef.current.style.height = 'auto';
-          bodyWrapRef.current.style.willChange = 'auto';
         }
         if (curTranslateY !== 0 && sheetWrapRef.current) {
           sheetWrapRef.current.style.willChange = 'transform';
         }
       } else if (springMode === 'addr') {
-        if (addressWrapRef.current) addressWrapRef.current.style.willChange = 'height, opacity';
         if (bodyWrapRef.current && !nextCollapsed) {
           bodyWrapRef.current.style.height = 'auto';
-          bodyWrapRef.current.style.willChange = 'auto';
         }
       } else if (springMode === 'translate') {
         if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'transform';
@@ -1131,21 +1126,18 @@ const StatusCard = ({
           sheetWrapRef.current.style.willChange = 'auto';
         }
         if (addressWrapRef.current) {
-          addressWrapRef.current.style.transition = 'none';
+          addressWrapRef.current.style.transition = '';
           addressWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
           addressWrapRef.current.style.opacity = nextCollapsed ? '0' : '1';
-          addressWrapRef.current.style.willChange = 'auto';
         }
         if (extraWrapRef.current) {
-          extraWrapRef.current.style.transition = 'none';
+          extraWrapRef.current.style.transition = '';
           extraWrapRef.current.style.height = `${targetExtraH}px`;
           extraWrapRef.current.style.opacity = targetExtraH > 0 ? '1' : '0';
-          extraWrapRef.current.style.willChange = 'auto';
         }
         if (bodyWrapRef.current) {
-          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.transition = '';
           bodyWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
-          bodyWrapRef.current.style.willChange = 'auto';
         }
         return;
       }
@@ -1201,6 +1193,7 @@ const StatusCard = ({
     setCollapsed(false);
     setExpandedFull(false);
     setStatusExpanded(false);
+    setAddressExpanded(false);
     setFollowMode(true);
     if (sheetWrapRef.current) {
       sheetWrapRef.current.style.transition = '';
@@ -1376,6 +1369,7 @@ const StatusCard = ({
     const collapseToPeek = () => {
       setFollowMode(false);
       setStatusExpanded(false);
+      setAddressExpanded(false);
       setExpandedFull(false);
       setCollapsed(true);
       applyDetentStyles(true, false, true);
@@ -1429,7 +1423,7 @@ const StatusCard = ({
   const beginPointerTrack = (clientX, clientY, target, touchId = null) => {
     if (closingRef.current) return false;
     if (target?.closest?.('input, textarea, select, [data-no-drag]')) return false;
-    cancelActiveSpring();
+    const interruptedSpring = cancelActiveSpring();
     clearTimeout(settleTimerRef.current);
     settleTimerRef.current = null;
     const { coreFullH, extraFullH, addressFullH } = measureSheetHeights();
@@ -1454,16 +1448,21 @@ const StatusCard = ({
     // Interruptibility rule (/gestures): if the user catches the sheet mid-transition,
     // freeze in-flight transitions at their live computed pixel heights so
     // the card never jumps or continues animating under the finger.
-    if (addressWrapRef.current && addressWrapRef.current.style.transition) {
-      addressWrapRef.current.style.transition = 'none';
+    const hasInlineTransition = (el) =>
+      Boolean(el && el.style.transition && el.style.transition !== 'none');
+    if (
+      addressWrapRef.current &&
+      (interruptedSpring || hasInlineTransition(addressWrapRef.current))
+    ) {
+      addressWrapRef.current.style.transition = '';
       addressWrapRef.current.style.height = `${startAddrH}px`;
     }
-    if (extraWrapRef.current && extraWrapRef.current.style.transition) {
-      extraWrapRef.current.style.transition = 'none';
+    if (extraWrapRef.current && (interruptedSpring || hasInlineTransition(extraWrapRef.current))) {
+      extraWrapRef.current.style.transition = '';
       extraWrapRef.current.style.height = `${startExtraH}px`;
     }
-    if (bodyWrapRef.current && bodyWrapRef.current.style.transition) {
-      bodyWrapRef.current.style.transition = 'none';
+    if (bodyWrapRef.current && (interruptedSpring || hasInlineTransition(bodyWrapRef.current))) {
+      bodyWrapRef.current.style.transition = '';
       bodyWrapRef.current.style.height = startExtraH > 2 ? 'auto' : `${startBodyH}px`;
     }
 
@@ -1479,6 +1478,7 @@ const StatusCard = ({
       touchId,
       mode: null,
       inExtraScroll,
+      interruptedSpring,
       startX: clientX,
       startY: clientY,
       lastY: clientY,
@@ -1520,9 +1520,6 @@ const StatusCard = ({
           }
         }
         st.locked = true;
-        if (bodyWrapRef.current) bodyWrapRef.current.style.willChange = 'height';
-        if (addressWrapRef.current) addressWrapRef.current.style.willChange = 'height, opacity';
-        if (extraWrapRef.current) extraWrapRef.current.style.willChange = 'height, opacity';
         if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'transform';
         if (expandedFull || st.startExtraH > 2) {
           st.mode = 'extra';
@@ -1638,8 +1635,10 @@ const StatusCard = ({
     st.active = false;
     st.touchId = null;
     const wasLocked = st.locked;
+    const interruptedSpring = st.interruptedSpring;
     const mode = st.mode;
     st.locked = false;
+    st.interruptedSpring = false;
     st.mode = null;
 
     const endY = clientY ?? st.lastY;
@@ -1659,6 +1658,8 @@ const StatusCard = ({
         setCollapsed(false);
         setExpandedFull(false);
         applyDetentStyles(false, false, true);
+      } else if (interruptedSpring) {
+        applyDetentStyles(detentRef.current.collapsed, detentRef.current.expandedFull, true);
       }
       return;
     }
@@ -1699,6 +1700,7 @@ const StatusCard = ({
         );
         if (nextCollapsed) {
           setStatusExpanded(false);
+          setAddressExpanded(false);
         }
       }
     }
@@ -2435,14 +2437,67 @@ const StatusCard = ({
       setCollapsed(true);
       setExpandedFull(false);
       setStatusExpanded(false);
+      setAddressExpanded(false);
       applyDetentStyles(true, false, true);
     }
   };
+
+  useLayoutEffect(() => {
+    if (pendingAddrFromHRef.current == null) return undefined;
+    const fromH = pendingAddrFromHRef.current;
+    pendingAddrFromHRef.current = null;
+    const wrap = addressWrapRef.current;
+    const inner = addressInnerRef.current;
+    if (collapsed || dragRef.current.active || !wrap || !inner) {
+      if (wrap) {
+        wrap.style.height = collapsed ? '0px' : 'auto';
+      }
+      return undefined;
+    }
+    if (cancelAddrExpandSpringRef.current) {
+      cancelAddrExpandSpringRef.current();
+      cancelAddrExpandSpringRef.current = null;
+    }
+    wrap.style.transition = '';
+    wrap.style.height = 'auto';
+    const toH = inner.offsetHeight;
+    if (Math.abs(toH - fromH) < 1) {
+      return undefined;
+    }
+    wrap.style.height = `${fromH}px`;
+    let settled = false;
+    const cancel = animateSpring({
+      from: fromH,
+      to: toH,
+      dampingRatio: 0.92,
+      response: 0.3,
+      onUpdate: (h) => {
+        if (addressWrapRef.current) {
+          addressWrapRef.current.style.height = `${Math.max(0, h).toFixed(2)}px`;
+        }
+      },
+      onComplete: () => {
+        settled = true;
+        cancelAddrExpandSpringRef.current = null;
+        if (addressWrapRef.current && !dragRef.current.locked && !detentRef.current.collapsed) {
+          addressWrapRef.current.style.height = 'auto';
+        }
+      },
+    });
+    if (!settled) {
+      cancelAddrExpandSpringRef.current = cancel;
+    }
+    return undefined;
+  }, [addressExpanded, collapsed]);
 
   const handleAddressTap = () => {
     if (typeof window !== 'undefined' && window.getSelection?.()?.toString()) {
       return;
     }
+    if (!detentRef.current.collapsed && addressWrapRef.current) {
+      pendingAddrFromHRef.current = addressWrapRef.current.offsetHeight;
+    }
+    triggerHaptic('selection');
     setAddressExpanded((prev) => !prev);
     const hasCoords =
       position && Number.isFinite(position.latitude) && Number.isFinite(position.longitude);
@@ -2802,8 +2857,14 @@ const StatusCard = ({
                       }}
                     >
                       <div ref={addressInnerRef} style={{ minWidth: 0, width: '100%' }}>
-                        <div className={classes.addressRow}>
-                          <span className={classes.addressDot} />
+                        <div
+                          className={classes.addressRow}
+                          style={{ alignItems: addressExpanded ? 'flex-start' : 'center' }}
+                        >
+                          <span
+                            className={classes.addressDot}
+                            style={{ marginTop: addressExpanded ? '0.45em' : 0 }}
+                          />
                           <Box
                             component="button"
                             type="button"
@@ -2824,11 +2885,16 @@ const StatusCard = ({
                               textAlign: 'left',
                               fontFamily: 'inherit',
                               fontSize: 'inherit',
+                              lineHeight: 'inherit',
                               color: 'inherit',
                               cursor: 'pointer',
                               userSelect: 'text',
-                              display: 'inline-flex',
-                              alignItems: 'center',
+                              display: 'flex',
+                              alignItems: addressExpanded ? 'flex-start' : 'center',
+                              flex: '1 1 0%',
+                              minWidth: 0,
+                              maxWidth: '100%',
+                              overflow: 'visible',
                               gap: 0.75,
                               whiteSpace: addressExpanded ? 'normal' : 'nowrap',
                               '&::after': {
@@ -2847,10 +2913,15 @@ const StatusCard = ({
                               style={{
                                 position: 'relative',
                                 zIndex: 1,
+                                display: 'block',
+                                flex: '1 1 auto',
                                 minWidth: 0,
+                                maxWidth: '100%',
                                 overflow: addressExpanded ? 'visible' : 'hidden',
                                 textOverflow: addressExpanded ? 'clip' : 'ellipsis',
                                 whiteSpace: addressExpanded ? 'normal' : 'nowrap',
+                                overflowWrap: 'anywhere',
+                                wordBreak: 'break-word',
                               }}
                             >
                               <AddressValue
@@ -2861,7 +2932,12 @@ const StatusCard = ({
                             </span>
                             {addressCopied && (
                               <CheckRoundedIcon
-                                sx={{ fontSize: 14, color: tok.emerald.text, flexShrink: 0 }}
+                                sx={{
+                                  fontSize: 14,
+                                  color: tok.emerald.text,
+                                  flexShrink: 0,
+                                  mt: addressExpanded ? '2px' : 0,
+                                }}
                               />
                             )}
                           </Box>
@@ -2894,6 +2970,7 @@ const StatusCard = ({
                                 position: 'relative',
                                 display: 'inline-flex',
                                 alignItems: 'center',
+                                alignSelf: addressExpanded ? 'flex-start' : 'center',
                                 maxWidth: '45%',
                                 minWidth: 0,
                                 overflow: 'hidden',

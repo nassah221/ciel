@@ -1,9 +1,35 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Box, useTheme } from '@mui/material';
-import { animateSpring, prefersReducedMotion, project, rubberband } from '../util/fluidPhysics';
+import {
+  animateSpringWAAPI,
+  prefersReducedMotion,
+  project,
+  readTranslateX,
+  rubberband,
+} from '../util/fluidPhysics';
 import { triggerHaptic } from '../util/haptics';
 
 const MIN_TAP_SIZE = 44;
+
+const readScaleX = (element) => {
+  if (!element || typeof getComputedStyle !== 'function') return 1;
+  try {
+    const transform = getComputedStyle(element).transform;
+    if (!transform || transform === 'none') return 1;
+    if (typeof DOMMatrixReadOnly !== 'undefined') {
+      const matrix = new DOMMatrixReadOnly(transform);
+      return Number.isFinite(matrix.a) && matrix.a > 0 ? matrix.a : 1;
+    }
+    const match = transform.match(/^matrix(?:3d)?\(([^)]+)\)$/);
+    if (match) {
+      const first = Number.parseFloat(match[1].split(',')[0]);
+      return Number.isFinite(first) && first > 0 ? first : 1;
+    }
+  } catch {
+    return 1;
+  }
+  return 1;
+};
 
 /**
  * Shared Liquid Pill sliding segmented bar.
@@ -31,14 +57,18 @@ const LiquidSegmentedBar = ({
   const lensRef = useRef(null);
   const tabsRef = useRef([]);
   const slotsRef = useRef([]);
+  const baseWidthRef = useRef(0);
+  const prevItemsLenRef = useRef(items.length);
   const lensStateRef = useRef({ left: 0, width: 0, initialized: false });
   const cancelSpringRef = useRef(null);
+  const springTargetIdxRef = useRef(null);
   const suppressClickUntilRef = useRef(0);
   const prevCommittedRef = useRef(activeIndex);
   const dragRef = useRef({
     active: false,
     pointerId: null,
     startX: 0,
+    startY: 0,
     startLeft: 0,
     currentLeft: 0,
     currentWidth: 0,
@@ -64,56 +94,103 @@ const LiquidSegmentedBar = ({
     return slots;
   }, [items]);
 
-  const applyLensFrame = useCallback((left, width, scale = 1, visible = true) => {
-    const el = lensRef.current;
-    if (!el) return;
-    el.style.width = `${Math.max(0, width)}px`;
-    el.style.transform =
-      scale !== 1 ? `translate3d(${left}px, 0, 0) scale(${scale})` : `translate3d(${left}px, 0, 0)`;
-    el.style.opacity = visible ? '1' : '0';
-    lensStateRef.current = { left, width, initialized: visible };
+  const buildLensTransform = useCallback((left, width, scale = 1) => {
+    const baseW = baseWidthRef.current || width;
+    const sx = baseW > 0 ? width / baseW : 1;
+    const parts = [`translate3d(${left.toFixed(2)}px, 0, 0)`];
+    if (Math.abs(sx - 1) >= 0.001) {
+      parts.push(`scaleX(${sx.toFixed(4)})`);
+    }
+    if (scale !== 1) {
+      parts.push(`scale(${scale})`);
+    }
+    return parts.join(' ');
   }, []);
+
+  const applyLensFrame = useCallback(
+    (left, width, scale = 1, visible = true, willChange = 'auto') => {
+      const el = lensRef.current;
+      if (!el) return;
+      el.style.transform = buildLensTransform(left, width, scale);
+      el.style.opacity = visible ? '1' : '0';
+      el.style.willChange = willChange;
+      lensStateRef.current = { left, width, initialized: visible };
+    },
+    [buildLensTransform],
+  );
 
   const animateLensToSlot = useCallback(
     (targetIdx, velocityPxPerSec = 0) => {
       const slots = slotsRef.current.length ? slotsRef.current : measureSlots();
       const target = slots[targetIdx];
       if (!target) {
-        applyLensFrame(0, 0, 1, false);
-        return;
-      }
-
-      const cur = lensStateRef.current;
-      if (prefersReducedMotion() || !cur.initialized) {
         cancelSpringRef.current?.();
-        applyLensFrame(target.left, target.width, 1, true);
+        cancelSpringRef.current = null;
+        springTargetIdxRef.current = null;
+        applyLensFrame(0, 0, 1, false, 'auto');
         return;
       }
 
-      if (Math.abs(cur.left - target.left) < 0.5 && Math.abs(cur.width - target.width) < 0.5) {
-        applyLensFrame(target.left, target.width, 1, true);
-        return;
-      }
-
+      const wasAnimating = Boolean(cancelSpringRef.current);
       cancelSpringRef.current?.();
-      const startLeft = cur.left;
-      const startWidth = cur.width || target.width;
-      const totalDist = target.left - startLeft;
+      cancelSpringRef.current = null;
+      springTargetIdxRef.current = targetIdx;
 
-      cancelSpringRef.current = animateSpring({
+      const el = lensRef.current;
+      const cur = lensStateRef.current;
+      if (prefersReducedMotion() || !cur.initialized || !el) {
+        applyLensFrame(target.left, target.width, 1, true, 'auto');
+        springTargetIdxRef.current = null;
+        return;
+      }
+
+      const baseW = baseWidthRef.current || target.width;
+      const hasComputed =
+        typeof getComputedStyle === 'function' &&
+        getComputedStyle(el).transform &&
+        getComputedStyle(el).transform !== 'none';
+      const startLeft = wasAnimating || hasComputed ? readTranslateX(el) : cur.left;
+      const startWidth =
+        wasAnimating && baseW > 0 ? baseW * readScaleX(el) : cur.width || target.width;
+
+      if (
+        Math.abs(startLeft - target.left) < 0.5 &&
+        Math.abs(startWidth - target.width) < 0.5 &&
+        Math.abs(velocityPxPerSec) < 10
+      ) {
+        applyLensFrame(target.left, target.width, 1, true, 'auto');
+        springTargetIdxRef.current = null;
+        return;
+      }
+
+      el.style.opacity = '1';
+      el.style.willChange = 'transform';
+      lensStateRef.current = { left: target.left, width: target.width, initialized: true };
+
+      const totalDist = target.left - startLeft;
+      const fromScaleX = baseW > 0 ? startWidth / baseW : 1;
+      const toScaleX = baseW > 0 ? target.width / baseW : 1;
+      const needsScaleX = Math.abs(fromScaleX - 1) >= 0.001 || Math.abs(toScaleX - 1) >= 0.001;
+      const buildTransform = (x) => {
+        const progress =
+          Math.abs(totalDist) > 1 ? Math.max(0, Math.min(1, (x - startLeft) / totalDist)) : 1;
+        const sx = fromScaleX + (toScaleX - fromScaleX) * progress;
+        return needsScaleX
+          ? `translate3d(${x.toFixed(2)}px, 0, 0) scaleX(${sx.toFixed(4)})`
+          : `translate3d(${x.toFixed(2)}px, 0, 0)`;
+      };
+
+      cancelSpringRef.current = animateSpringWAAPI(el, {
         from: startLeft,
         to: target.left,
         velocity: velocityPxPerSec,
         dampingRatio: Math.abs(velocityPxPerSec) > 40 ? 0.84 : 0.88,
         response: 0.28,
-        onUpdate: (x) => {
-          const progress =
-            Math.abs(totalDist) > 1 ? Math.max(0, Math.min(1, (x - startLeft) / totalDist)) : 1;
-          const w = startWidth + (target.width - startWidth) * progress;
-          applyLensFrame(x, w, 1, true);
-        },
+        buildTransform,
         onComplete: () => {
-          applyLensFrame(target.left, target.width, 1, true);
+          applyLensFrame(target.left, target.width, 1, true, 'auto');
+          cancelSpringRef.current = null;
+          springTargetIdxRef.current = null;
         },
       });
     },
@@ -124,15 +201,32 @@ const LiquidSegmentedBar = ({
     const syncLayout = () => {
       const slots = measureSlots();
       if (dragRef.current.active) return;
+
+      if (baseWidthRef.current <= 0 || prevItemsLenRef.current !== items.length) {
+        const baseSlot = (activeIndex >= 0 ? slots[activeIndex] : null) || slots[0];
+        if (baseSlot && lensRef.current) {
+          baseWidthRef.current = baseSlot.width;
+          lensRef.current.style.width = `${Math.max(0, baseSlot.width)}px`;
+        }
+        prevItemsLenRef.current = items.length;
+      }
+
       if (activeIndex >= 0 && slots[activeIndex]) {
+        if (springTargetIdxRef.current === activeIndex && cancelSpringRef.current) {
+          prevCommittedRef.current = activeIndex;
+          return;
+        }
         const prevIdx = prevCommittedRef.current;
         if (prevIdx !== activeIndex && prevIdx >= 0 && lensStateRef.current.initialized) {
           animateLensToSlot(activeIndex, 0);
         } else {
-          applyLensFrame(slots[activeIndex].left, slots[activeIndex].width, 1, true);
+          applyLensFrame(slots[activeIndex].left, slots[activeIndex].width, 1, true, 'auto');
         }
       } else {
-        applyLensFrame(0, 0, 1, false);
+        cancelSpringRef.current?.();
+        cancelSpringRef.current = null;
+        springTargetIdxRef.current = null;
+        applyLensFrame(0, 0, 1, false, 'auto');
       }
       prevCommittedRef.current = activeIndex;
     };
@@ -144,17 +238,34 @@ const LiquidSegmentedBar = ({
     const observer = new ResizeObserver(() => {
       if (dragRef.current.active) return;
       const slots = measureSlots();
-      if (activeIndex >= 0 && slots[activeIndex]) {
-        applyLensFrame(slots[activeIndex].left, slots[activeIndex].width, 1, true);
+      const target = activeIndex >= 0 ? slots[activeIndex] : slots[0];
+      if (!target) return;
+      if (
+        Math.abs(target.width - baseWidthRef.current) < 0.5 &&
+        springTargetIdxRef.current === activeIndex &&
+        cancelSpringRef.current
+      ) {
+        return;
+      }
+      cancelSpringRef.current?.();
+      cancelSpringRef.current = null;
+      springTargetIdxRef.current = null;
+      baseWidthRef.current = target.width;
+      if (lensRef.current) {
+        lensRef.current.style.width = `${Math.max(0, target.width)}px`;
+      }
+      if (activeIndex >= 0) {
+        applyLensFrame(target.left, target.width, 1, true, 'auto');
       }
     });
     observer.observe(container);
     return () => observer.disconnect();
-  }, [activeIndex, animateLensToSlot, applyLensFrame, measureSlots]);
+  }, [activeIndex, animateLensToSlot, applyLensFrame, items.length, measureSlots]);
 
   useLayoutEffect(
     () => () => {
       cancelSpringRef.current?.();
+      cancelSpringRef.current = null;
     },
     [],
   );
@@ -181,15 +292,38 @@ const LiquidSegmentedBar = ({
     const baseSlot = slots[baseIdx] || slots[0];
     if (!baseSlot) return;
 
+    const wasAnimating = Boolean(cancelSpringRef.current);
     cancelSpringRef.current?.();
+    cancelSpringRef.current = null;
+    springTargetIdxRef.current = null;
+    const el = lensRef.current;
     const cur = lensStateRef.current;
-    const startLeft = cur.initialized ? cur.left : baseSlot.left;
-    const startWidth = cur.initialized && cur.width > 0 ? cur.width : baseSlot.width;
+    const baseW = baseWidthRef.current || baseSlot.width;
+    const hasComputed =
+      el &&
+      typeof getComputedStyle === 'function' &&
+      getComputedStyle(el).transform &&
+      getComputedStyle(el).transform !== 'none';
+    const startLeft = cur.initialized
+      ? wasAnimating || hasComputed
+        ? readTranslateX(el)
+        : cur.left
+      : baseSlot.left;
+    const startWidth =
+      wasAnimating && el && baseW > 0
+        ? baseW * readScaleX(el)
+        : cur.initialized && cur.width > 0
+          ? cur.width
+          : baseSlot.width;
+    if (cur.initialized) {
+      lensStateRef.current = { left: startLeft, width: startWidth, initialized: true };
+    }
 
     dragRef.current = {
       active: true,
       pointerId: e.pointerId,
       startX: e.clientX,
+      startY: e.clientY,
       startLeft,
       currentLeft: startLeft,
       currentWidth: startWidth,
@@ -203,12 +337,18 @@ const LiquidSegmentedBar = ({
     const st = dragRef.current;
     if (!st.active || st.pointerId !== e.pointerId) return;
     const dx = e.clientX - st.startX;
-    if (!st.moved && Math.abs(dx) <= 5) return;
-
+    const dy = e.clientY - st.startY;
     if (!st.moved) {
+      if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+        st.active = false;
+        st.pointerId = null;
+        return;
+      }
+      if (Math.abs(dx) <= 5) return;
       st.moved = true;
       e.currentTarget.setPointerCapture?.(e.pointerId);
     }
+    e.stopPropagation();
 
     const now = performance.now();
     st.samples.push({ x: e.clientX, t: now });
@@ -237,7 +377,7 @@ const LiquidSegmentedBar = ({
 
     st.currentLeft = clampedLeft;
     st.currentWidth = targetW;
-    applyLensFrame(clampedLeft, targetW, 1.03, true);
+    applyLensFrame(clampedLeft, targetW, 1.03, true, 'transform');
 
     if (nearestIdx !== st.lastPreviewIdx) {
       st.lastPreviewIdx = nearestIdx;
@@ -253,10 +393,14 @@ const LiquidSegmentedBar = ({
     st.pointerId = null;
 
     if (!st.moved) {
+      if (lensRef.current) {
+        lensRef.current.style.willChange = 'auto';
+      }
       setPreviewIndex(null);
       return;
     }
 
+    e.stopPropagation();
     suppressClickUntilRef.current = performance.now() + 260;
 
     const now = performance.now();
@@ -335,7 +479,7 @@ const LiquidSegmentedBar = ({
           boxShadow: isDark ? tok.shadow.navPill : tok.shadow.button,
           pointerEvents: 'none',
           opacity: 0,
-          willChange: 'transform, width',
+          transformOrigin: 'left center',
         }}
       />
 
@@ -367,7 +511,7 @@ const LiquidSegmentedBar = ({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '4px',
+              gap: item.icon ? '5px' : '4px',
               minHeight: height,
               height,
               px: 0.5,
@@ -403,6 +547,7 @@ const LiquidSegmentedBar = ({
               },
             }}
           >
+            {item.icon}
             <Box
               component="span"
               sx={{

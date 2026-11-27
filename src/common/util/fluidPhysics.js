@@ -1,15 +1,49 @@
 /**
  * Apple Designing Fluid Interfaces physics utilities for web gesture surfaces.
  *
- * Provides momentum projection, asymptotic rubber-banding, and an interruptible
- * damped-harmonic spring solver driven by requestAnimationFrame so gestures hand
- * off live pointer velocity seamlessly with zero jump.
+ * Provides momentum projection, asymptotic rubber-banding, an interruptible
+ * damped-harmonic spring solver driven by requestAnimationFrame, and a WAAPI
+ * compositor-thread spring driver for busy main-thread transitions.
  */
 
 export const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Read the live computed translateX offset (in px) from an element's transform
+ * matrix so mid-flight WAAPI animations can be interrupted with zero jump.
+ */
+export const readTranslateX = (element) => {
+  if (!element || typeof getComputedStyle !== 'function') return 0;
+  try {
+    const transform = getComputedStyle(element).transform;
+    if (!transform || transform === 'none') return 0;
+    if (typeof DOMMatrixReadOnly !== 'undefined') {
+      const matrix = new DOMMatrixReadOnly(transform);
+      return Number.isFinite(matrix.m41) ? matrix.m41 : 0;
+    }
+    const matrix3dMatch = transform.match(/^matrix3d\(([^)]+)\)$/);
+    if (matrix3dMatch) {
+      const parts = matrix3dMatch[1].split(',').map((s) => Number.parseFloat(s.trim()));
+      return Number.isFinite(parts[12]) ? parts[12] : 0;
+    }
+    const matrixMatch = transform.match(/^matrix\(([^)]+)\)$/);
+    if (matrixMatch) {
+      const parts = matrixMatch[1].split(',').map((s) => Number.parseFloat(s.trim()));
+      return Number.isFinite(parts[4]) ? parts[4] : 0;
+    }
+    const translateMatch = transform.match(/translate(?:3d|X)\(\s*([-\d.]+)px/);
+    if (translateMatch) {
+      const val = Number.parseFloat(translateMatch[1]);
+      return Number.isFinite(val) ? val : 0;
+    }
+  } catch {
+    return 0;
+  }
+  return 0;
+};
 
 /**
  * Exponential-decay momentum projection (Apple WWDC Designing Fluid Interfaces).
@@ -95,6 +129,120 @@ export const animateSpring = ({
     cancelled = true;
     if (rafId && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(rafId);
+    }
+  };
+};
+
+/**
+ * Off-main-thread WAAPI spring driver.
+ * Pre-simulates the exact damped-harmonic spring curve into ~28 evenly spaced
+ * transform keyframes and runs on the compositor thread so transitions stay
+ * 60/120fps even while React mounts heavy routes.
+ */
+export const animateSpringWAAPI = (
+  element,
+  {
+    from,
+    to,
+    velocity = 0,
+    dampingRatio = 1.0,
+    response = 0.34,
+    buildTransform = (x) => `translate3d(${x}px, 0, 0)`,
+    onComplete,
+  } = {},
+) => {
+  if (
+    prefersReducedMotion() ||
+    !element ||
+    typeof element.animate !== 'function' ||
+    !Number.isFinite(from) ||
+    !Number.isFinite(to) ||
+    response <= 0 ||
+    (Math.abs(to - from) < 0.25 && Math.abs(velocity) < 5)
+  ) {
+    if (element) {
+      element.style.transform = buildTransform(to);
+    }
+    onComplete?.();
+    return () => {};
+  }
+
+  const omega = (2 * Math.PI) / response;
+  const stepSec = 1 / 120;
+  const maxSteps = Math.round(0.75 / stepSec);
+  let x = from;
+  let v = Number.isFinite(velocity) ? velocity : 0;
+  const samples = [x];
+
+  for (let s = 0; s < maxSteps; s += 1) {
+    // 2 substeps per 1/120s step keep high-stiffness springs unconditionally stable.
+    const h = stepSec / 2;
+    for (let i = 0; i < 2; i += 1) {
+      const displacement = x - to;
+      const acceleration = -omega * omega * displacement - 2 * dampingRatio * omega * v;
+      v += acceleration * h;
+      x += v * h;
+    }
+    samples.push(x);
+    if (Math.abs(x - to) < 0.35 && Math.abs(v) < 4) {
+      break;
+    }
+  }
+
+  const totalMs = Math.max(16, Math.round((samples.length - 1) * stepSec * 1000));
+  const targetKeyframes = 28;
+  const count = samples.length <= 2 ? 2 : Math.min(targetKeyframes, samples.length);
+  const keyframes = [];
+  for (let k = 0; k < count; k += 1) {
+    if (k === count - 1) {
+      keyframes.push({ transform: buildTransform(to) });
+    } else if (k === 0) {
+      keyframes.push({ transform: buildTransform(from) });
+    } else {
+      const idx = Math.round((k / (count - 1)) * (samples.length - 1));
+      keyframes.push({ transform: buildTransform(samples[idx]) });
+    }
+  }
+
+  const anim = element.animate(keyframes, {
+    duration: totalMs,
+    easing: 'linear',
+    fill: 'forwards',
+  });
+
+  let cancelled = false;
+  let finished = false;
+
+  Promise.resolve(anim?.finished).then(
+    () => {
+      if (cancelled) return;
+      finished = true;
+      element.style.transform = buildTransform(to);
+      try {
+        anim.cancel();
+      } catch {
+        // Ignore if animation is already cancelled
+      }
+      onComplete?.();
+    },
+    () => {},
+  );
+
+  return () => {
+    if (cancelled || finished) return;
+    cancelled = true;
+    try {
+      const computed = getComputedStyle(element).transform;
+      if (computed && computed !== 'none') {
+        element.style.transform = computed;
+      }
+    } catch {
+      // Ignore if element is detached
+    }
+    try {
+      anim.cancel();
+    } catch {
+      // Ignore if animation is already cancelled
     }
   };
 };

@@ -27,7 +27,8 @@
   overflow-x: hidden;
   overscroll-behavior: none;
   box-sizing: border-box;
-  padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);
+  padding: calc(var(--page-pad-top) + var(--page-header-inset, 0px)) var(--page-pad-x)
+    var(--page-pad-bottom);
 }
 
 .page-card-stack,
@@ -116,8 +117,8 @@ body {
     0 10px 26px -6px rgba(11, 17, 30, 0.16),
     0 2px 6px 0 rgba(11, 17, 30, 0.06) !important;
   background: rgba(255, 255, 255, 0.72) !important;
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
 }
 
 .maplibregl-ctrl-group button:not(.active) {

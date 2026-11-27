@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -27,6 +27,7 @@ const MIN_TAP_SIZE = 44;
 
 const useStyles = makeStyles()((theme, { miniVariant }) => ({
   root: {
+    position: 'relative',
     height: '100%',
     width: '100%',
     maxWidth: '100vw',
@@ -64,22 +65,49 @@ const useStyles = makeStyles()((theme, { miniVariant }) => ({
     borderRadius: 24,
     backgroundColor: theme.tokens.surface.sheetGlass,
     backgroundImage: 'none',
-    backdropFilter: 'blur(24px) saturate(180%)',
-    WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+    backdropFilter: theme.tokens.glass.sheetFilter,
+    WebkitBackdropFilter: theme.tokens.glass.sheetFilter,
+    boxShadow: theme.tokens.shadow.glassSheet,
+    border: 'none',
+    overflow: 'hidden',
     '@media (prefers-reduced-transparency: reduce)': {
       backgroundColor: theme.tokens.surface.deck,
       backdropFilter: 'none',
       WebkitBackdropFilter: 'none',
     },
-    boxShadow: theme.tokens.shadow.modal,
-    border: 'none',
-    overflow: 'hidden',
+    '@media (prefers-contrast: more)': {
+      backgroundColor: theme.tokens.surface.deck,
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
+      border: theme.tokens.glass.contrastBorder,
+    },
     '@media print': {
       display: 'none',
     },
   },
   mobileToolbar: {
-    zIndex: 1,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 8,
+    backgroundColor: theme.tokens.surface.headerGlass,
+    backgroundImage: 'none',
+    backdropFilter: theme.tokens.glass.chromeFilter,
+    WebkitBackdropFilter: theme.tokens.glass.chromeFilter,
+    boxShadow: 'none',
+    border: 'none',
+    '@media (prefers-reduced-transparency: reduce)': {
+      backgroundColor: theme.tokens.surface.deck,
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
+    },
+    '@media (prefers-contrast: more)': {
+      backgroundColor: theme.tokens.surface.deck,
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
+      borderBottom: theme.tokens.glass.contrastBorder,
+    },
     '@media print': {
       display: 'none',
     },
@@ -96,6 +124,9 @@ const useStyles = makeStyles()((theme, { miniVariant }) => ({
     overflowX: 'hidden',
     '&:has(> * > .page-scroll-shell)': {
       overflowY: 'hidden',
+    },
+    '&:not(:has(> * > .page-scroll-shell))': {
+      paddingTop: 'var(--page-header-inset, 0px)',
     },
   },
 }));
@@ -186,6 +217,23 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
 
   const [openDrawer, setOpenDrawer] = useState(!desktop && searchParams.has('menu'));
   const contentRef = useRef(null);
+  const headerRef = useRef(null);
+  const [headerHeight, setHeaderHeight] = useState(() => (isSettingsSection ? 108 : 56));
+
+  useLayoutEffect(() => {
+    if (desktop) {
+      setHeaderHeight(0);
+      return undefined;
+    }
+    const el = headerRef.current;
+    if (!el) return undefined;
+    const measure = () => setHeaderHeight(el.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [desktop, isSettingsSection]);
 
   useEffect(() => {
     contentRef.current?.scrollTo(0, 0);
@@ -197,7 +245,10 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
   // A fixed five-column grid keeps every pill inside the mobile viewport;
   // there is nothing to scroll, so no edge-fade tracking is needed.
   return (
-    <div className={classes.root}>
+    <div
+      className={classes.root}
+      style={{ '--page-header-inset': !desktop ? `${headerHeight}px` : '0px' }}
+    >
       {desktop ? (
         <Drawer
           variant="permanent"
@@ -252,7 +303,13 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
         </Drawer>
       )}
       {!desktop && (
-        <AppBar className={classes.mobileToolbar} position="static" color="inherit">
+        <AppBar
+          ref={headerRef}
+          className={classes.mobileToolbar}
+          position="absolute"
+          color="inherit"
+          elevation={0}
+        >
           <Toolbar>
             <IconButton
               color="inherit"
@@ -271,8 +328,8 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
               data-testid="settings-subtabs"
               sx={{
                 px: 'var(--page-pad-x, 14px)',
-                py: 1,
-                borderBottom: `${tok.lineWidth} solid ${tok.hairline}`,
+                pt: 0.25,
+                pb: 1.25,
               }}
             >
               <LiquidSegmentedBar
@@ -286,6 +343,18 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
               />
             </Box>
           )}
+          <Box
+            aria-hidden="true"
+            sx={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: -14,
+              height: 14,
+              background: tok.surface.headerEdgeFade,
+              pointerEvents: 'none',
+            }}
+          />
         </AppBar>
       )}
       <div ref={contentRef} className={classes.content} data-scroll-container="page">

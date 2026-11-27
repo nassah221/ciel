@@ -1,19 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import {
-  useTheme,
-  useMediaQuery,
-  Box,
-  Drawer,
-  Popover,
-  IconButton,
-  Typography,
-  Divider,
-} from '@mui/material';
+import { useTheme, useMediaQuery, Box, Drawer, Popover, Typography } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import { createRoot } from 'react-dom/client';
 import LayersIcon from '@mui/icons-material/LayersRounded';
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import MapRoundedIcon from '@mui/icons-material/MapRounded';
 import SatelliteAltRoundedIcon from '@mui/icons-material/SatelliteAltRounded';
 import TerrainRoundedIcon from '@mui/icons-material/TerrainRounded';
@@ -29,6 +19,9 @@ import { useTranslation } from '../../common/components/LocalizationProvider';
 import { useCatch } from '../../reactHelper';
 import { sessionActions } from '../../store';
 import fetchOrThrow from '../../common/util/fetchOrThrow';
+import { animateSpringWAAPI, project, rubberband } from '../../common/util/fluidPhysics';
+import { triggerHaptic } from '../../common/util/haptics';
+import LiquidSegmentedBar from '../../common/components/LiquidSegmentedBar';
 
 const MAP_TYPE_META = {
   googleRoad: { label: 'Default', Icon: MapRoundedIcon },
@@ -198,6 +191,124 @@ const MapSwitcher = ({
   const fast = tok.motion.duration.fast;
   const ease = tok.motion.easing;
 
+  const sheetPaperRef = useRef(null);
+  const cancelSpringRef = useRef(null);
+  const suppressClickUntilRef = useRef(0);
+  const dragRef = useRef({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    locked: false,
+    currentY: 0,
+    samples: [],
+  });
+
+  useEffect(() => {
+    if (!open && sheetPaperRef.current) {
+      cancelSpringRef.current?.();
+      sheetPaperRef.current.style.transform = '';
+      sheetPaperRef.current.style.willChange = 'auto';
+    }
+    return () => {
+      cancelSpringRef.current?.();
+    };
+  }, [open]);
+
+  const handleSheetPointerDown = (e) => {
+    if (desktop || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    cancelSpringRef.current?.();
+    dragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      locked: false,
+      currentY: 0,
+      samples: [{ y: e.clientY, t: performance.now() }],
+    };
+  };
+
+  const handleSheetPointerMove = (e) => {
+    const st = dragRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    if (!st.locked) {
+      if (Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        st.active = false;
+        st.pointerId = null;
+        return;
+      }
+      if (Math.abs(dy) < 6) return;
+      st.locked = true;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      if (sheetPaperRef.current) {
+        sheetPaperRef.current.style.willChange = 'transform';
+      }
+    }
+
+    const now = performance.now();
+    st.samples.push({ y: e.clientY, t: now });
+    while (st.samples.length > 1 && now - st.samples[0].t > 90) st.samples.shift();
+
+    const offsetY = dy >= 0 ? dy : -rubberband(-dy, 140, 0.45);
+    st.currentY = offsetY;
+    if (sheetPaperRef.current) {
+      sheetPaperRef.current.style.transform = `translate3d(0, ${offsetY.toFixed(1)}px, 0)`;
+    }
+  };
+
+  const handleSheetPointerEnd = (e) => {
+    const st = dragRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    st.active = false;
+    st.pointerId = null;
+    if (!st.locked) return;
+
+    suppressClickUntilRef.current = performance.now() + 260;
+
+    const now = performance.now();
+    const recent = st.samples.filter((s) => now - s.t <= 90);
+    const anchor = recent[0] || { y: e.clientY, t: now };
+    const dt = Math.max(0.012, (now - anchor.t) / 1000);
+    const vyPxPerSec = (e.clientY - anchor.y) / dt;
+    const projectedY = st.currentY + project(vyPxPerSec, 0.996);
+
+    if (projectedY > 70 || vyPxPerSec > 420) {
+      triggerHaptic('snap');
+      if (sheetPaperRef.current) {
+        sheetPaperRef.current.style.willChange = 'auto';
+      }
+      close();
+      return;
+    }
+
+    const paper = sheetPaperRef.current;
+    if (!paper) return;
+    cancelSpringRef.current = animateSpringWAAPI(paper, {
+      from: st.currentY,
+      to: 0,
+      velocity: vyPxPerSec,
+      dampingRatio: 0.86,
+      response: 0.28,
+      buildTransform: (y) => `translate3d(0, ${y}px, 0)`,
+      onComplete: () => {
+        if (sheetPaperRef.current) {
+          sheetPaperRef.current.style.transform = '';
+          sheetPaperRef.current.style.willChange = 'auto';
+        }
+      },
+    });
+  };
+
+  const handleSheetClickCapture = (e) => {
+    if (performance.now() < suppressClickUntilRef.current) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  };
+
   const detailItems = [
     {
       id: 'traffic',
@@ -229,16 +340,46 @@ const MapSwitcher = ({
     },
   ];
 
+  const mapTypeItems = styles.map((style) => {
+    const meta = MAP_TYPE_META[style.id] || {
+      label: style.title,
+      Icon: MapRoundedIcon,
+    };
+    const TypeIcon = meta.Icon;
+    return {
+      id: style.id,
+      label: meta.label,
+      icon: <TypeIcon sx={{ fontSize: 15, flexShrink: 0 }} />,
+    };
+  });
+  const activeStyleIndex = Math.max(
+    0,
+    styles.findIndex((style) => style.id === selectedId),
+  );
+  const activeStyleLabel = mapTypeItems[activeStyleIndex]?.label || '';
+  const activeDetailCount = detailItems.filter((item) => item.active).length;
+
+  const specularTopCatchlight =
+    theme.palette.mode === 'dark'
+      ? 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent)'
+      : 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.92), transparent)';
+
   const sheetBody = (
     <Box
       data-testid="map-layers-sheet"
+      onPointerDown={handleSheetPointerDown}
+      onPointerMove={handleSheetPointerMove}
+      onPointerUp={handleSheetPointerEnd}
+      onPointerCancel={handleSheetPointerEnd}
+      onClickCapture={handleSheetClickCapture}
       sx={{
         display: 'flex',
         flexDirection: 'column',
-        gap: 1.5,
+        gap: 1.25,
         px: 2,
-        pt: desktop ? 1.75 : 1.5,
+        pt: desktop ? 1.75 : 1.25,
         pb: 2,
+        touchAction: desktop ? 'manipulation' : 'none',
       }}
     >
       {!desktop && (
@@ -250,129 +391,85 @@ const MapSwitcher = ({
             borderRadius: 999,
             backgroundColor: tok.surface.handle,
             mx: 'auto',
-            mb: 0.25,
+            mb: 0.5,
           }}
         />
       )}
 
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-        <Typography sx={{ fontSize: '0.88rem', fontWeight: 800, color: tok.text.primary }}>
-          Map type
-        </Typography>
-        <IconButton
-          size="small"
-          aria-label="Close map layers"
-          onClick={close}
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 0.5 }}>
+        <Typography
           sx={{
-            position: 'relative',
-            width: 32,
-            height: 32,
-            mr: -0.75,
-            color: tok.text.secondary,
-            '&::after': {
-              content: '""',
-              position: 'absolute',
-              top: '50%',
-              left: '50%',
-              transform: 'translate(-50%, -50%)',
-              width: 44,
-              height: 44,
-            },
-            '@media (hover: hover)': {
-              '&:hover': { backgroundColor: tok.surface.hoverSoft },
-            },
-            '&:active': { transform: tok.press.icon },
+            fontSize: '0.69rem',
+            fontWeight: 700,
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+            color: tok.text.onGlassSecondary,
           }}
         >
-          <CloseRoundedIcon fontSize="small" />
-        </IconButton>
+          Map Type
+        </Typography>
+        <Typography
+          sx={{
+            fontSize: '0.72rem',
+            fontWeight: 700,
+            color: tok.accent.onGlassText,
+          }}
+        >
+          {activeStyleLabel}
+        </Typography>
       </Box>
+
+      <LiquidSegmentedBar
+        items={mapTypeItems}
+        activeIndex={activeStyleIndex}
+        onSelect={(item) => {
+          triggerHaptic('selection');
+          onSelect(item.id);
+        }}
+        ariaLabel="Map type"
+        testId="map-type-segmented"
+        height={40}
+        fontSize="0.78rem"
+        sx={{ backgroundColor: tok.surface.glassWell }}
+      />
 
       <Box
         sx={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${Math.min(3, Math.max(1, styles.length))}, minmax(0, 1fr))`,
-          gap: 1.25,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          px: 0.5,
+          mt: 0.5,
         }}
       >
-        {styles.map((style) => {
-          const active = style.id === selectedId;
-          const meta = MAP_TYPE_META[style.id] || {
-            label: style.title,
-            Icon: MapRoundedIcon,
-          };
-          const TypeIcon = meta.Icon;
-          return (
-            <Box
-              key={style.id}
-              component="button"
-              type="button"
-              aria-pressed={active}
-              onClick={() => onSelect(style.id)}
-              sx={{
-                appearance: 'none',
-                cursor: 'pointer',
-                fontFamily: 'inherit',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 0.75,
-                p: 1,
-                borderRadius: '12px',
-                border: 'none',
-                backgroundColor: active ? tok.accent.soft : tok.control.fill,
-                boxShadow: active ? tok.shadow.cardSelected : tok.shadow.button,
-                color: active ? tok.accent.text : tok.text.primary,
-                transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
-                '@media (hover: hover)': {
-                  '&:hover': {
-                    backgroundColor: active ? tok.accent.softHover : tok.control.fillHover,
-                  },
-                },
-                '&:active': { transform: tok.press.button },
-              }}
-            >
-              <Box
-                sx={{
-                  width: '100%',
-                  height: 44,
-                  borderRadius: '8px',
-                  backgroundColor: active ? tok.accent.soft : tok.surface.well,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: active ? tok.accent.text : tok.text.secondary,
-                }}
-              >
-                <TypeIcon sx={{ fontSize: 22 }} />
-              </Box>
-              <Typography
-                sx={{
-                  fontSize: '0.75rem',
-                  fontWeight: active ? 700 : 600,
-                  lineHeight: 1.2,
-                  color: 'inherit',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {meta.label}
-              </Typography>
-            </Box>
-          );
-        })}
+        <Typography
+          sx={{
+            fontSize: '0.69rem',
+            fontWeight: 700,
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+            color: tok.text.onGlassSecondary,
+          }}
+        >
+          Map Details
+        </Typography>
+        <Typography
+          sx={{
+            fontSize: '0.72rem',
+            fontWeight: 600,
+            color: tok.text.onGlassSecondary,
+          }}
+        >
+          {activeDetailCount === 0 ? 'None' : `${activeDetailCount} active`}
+        </Typography>
       </Box>
-
-      <Divider sx={{ borderColor: tok.hairline, borderBottomWidth: tok.lineWidth }} />
-
-      <Typography sx={{ fontSize: '0.88rem', fontWeight: 800, color: tok.text.primary }}>
-        Map details
-      </Typography>
 
       <Box
         sx={{
           display: 'grid',
           gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
           gap: 1,
+          pt: 0.25,
         }}
       >
         {detailItems.map(({ id, label, active, Icon, onClick }) => (
@@ -381,42 +478,59 @@ const MapSwitcher = ({
             component="button"
             type="button"
             aria-pressed={active}
-            onClick={onClick}
+            onClick={() => {
+              triggerHaptic('selection');
+              onClick();
+            }}
             sx={{
               appearance: 'none',
               cursor: 'pointer',
               fontFamily: 'inherit',
+              background: 'transparent',
+              border: 'none',
+              p: 0,
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'flex-start',
               gap: 0.75,
-              px: 0.5,
-              py: 1,
-              minHeight: 68,
-              borderRadius: '12px',
-              border: 'none',
-              backgroundColor: active ? tok.accent.soft : tok.control.fill,
-              boxShadow: active ? tok.shadow.cardSelected : tok.shadow.button,
-              color: active ? tok.accent.text : tok.text.secondary,
-              transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+              color: active ? tok.accent.onGlassText : tok.text.onGlassSecondary,
               '@media (hover: hover)': {
-                '&:hover': {
-                  backgroundColor: active ? tok.accent.softHover : tok.control.fillHover,
-                  color: active ? tok.accent.text : tok.text.primary,
+                '&:hover .map-detail-orb': {
+                  backgroundColor: active ? tok.accent.softHover : tok.surface.glassControlHover,
+                  color: active ? tok.accent.onGlassText : tok.text.primary,
                 },
               },
-              '&:active': { transform: tok.press.button },
+              '&:active .map-detail-orb': {
+                transform: tok.press.icon,
+              },
             }}
           >
-            <Icon sx={{ fontSize: 20, flexShrink: 0 }} />
+            <Box
+              className="map-detail-orb"
+              sx={{
+                width: 52,
+                height: 52,
+                borderRadius: '999px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: active ? tok.accent.soft : tok.surface.glassControl,
+                boxShadow: active ? tok.shadow.badge : tok.shadow.glassControl,
+                color: 'inherit',
+                transition: `background-color ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}`,
+              }}
+            >
+              <Icon sx={{ fontSize: 21 }} />
+            </Box>
             <Typography
               sx={{
                 fontSize: '0.69rem',
                 fontWeight: active ? 700 : 600,
                 lineHeight: 1.2,
                 textAlign: 'center',
-                color: active ? tok.accent.text : tok.text.primary,
+                color: active ? tok.accent.onGlassText : tok.text.onGlassSecondary,
+                transition: `color ${fast}ms ${ease}`,
               }}
             >
               {label}
@@ -439,19 +553,34 @@ const MapSwitcher = ({
           paper: {
             sx: {
               mt: 1,
-              width: 320,
-              borderRadius: '20px',
+              width: 332,
+              borderRadius: '28px',
+              overflow: 'hidden',
               backgroundColor: tok.surface.sheetGlass,
               backgroundImage: 'none',
-              backdropFilter: 'blur(20px) saturate(160%)',
-              WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+              backdropFilter: tok.glass.sheetFilter,
+              WebkitBackdropFilter: tok.glass.sheetFilter,
               '@media (prefers-reduced-transparency: reduce)': {
                 backgroundColor: tok.surface.deck,
                 backdropFilter: 'none',
                 WebkitBackdropFilter: 'none',
               },
-              boxShadow: tok.shadow.modal,
+              '@media (prefers-contrast: more)': {
+                backgroundColor: tok.surface.deck,
+                backdropFilter: 'none',
+                WebkitBackdropFilter: 'none',
+                border: tok.glass.contrastBorder,
+              },
+              boxShadow: tok.shadow.glassSheet,
               border: 'none',
+              '&::before': {
+                content: '""',
+                position: 'absolute',
+                inset: '0 18px auto 18px',
+                height: '1px',
+                pointerEvents: 'none',
+                background: specularTopCatchlight,
+              },
             },
           },
         }}
@@ -466,8 +595,13 @@ const MapSwitcher = ({
       anchor="bottom"
       open={open}
       onClose={close}
+      transitionDuration={{ enter: tok.motion.duration.modal, exit: tok.motion.duration.fast }}
       slotProps={{
+        backdrop: {
+          sx: { backdropFilter: 'none' },
+        },
         paper: {
+          ref: sheetPaperRef,
           sx: (t) => ({
             left: 12,
             right: 12,
@@ -475,19 +609,33 @@ const MapSwitcher = ({
             mx: 'auto',
             width: 'auto',
             maxWidth: t.dimensions.mobileFloatingMaxWidth,
-            borderRadius: '24px',
+            borderRadius: '28px',
             backgroundColor: tok.surface.sheetGlass,
             backgroundImage: 'none',
-            backdropFilter: 'blur(20px) saturate(160%)',
-            WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+            backdropFilter: tok.glass.sheetFilter,
+            WebkitBackdropFilter: tok.glass.sheetFilter,
             '@media (prefers-reduced-transparency: reduce)': {
               backgroundColor: tok.surface.deck,
               backdropFilter: 'none',
               WebkitBackdropFilter: 'none',
             },
-            boxShadow: tok.shadow.modal,
+            '@media (prefers-contrast: more)': {
+              backgroundColor: tok.surface.deck,
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+              border: tok.glass.contrastBorder,
+            },
+            boxShadow: tok.shadow.glassSheet,
             border: 'none',
             overflow: 'hidden',
+            '&::before': {
+              content: '""',
+              position: 'absolute',
+              inset: '0 18px auto 18px',
+              height: '1px',
+              pointerEvents: 'none',
+              background: specularTopCatchlight,
+            },
           }),
         },
       }}

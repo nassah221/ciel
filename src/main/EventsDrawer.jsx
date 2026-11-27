@@ -108,14 +108,20 @@ const EventsDrawer = ({ open, onClose }) => {
             borderRadius: '24px',
             backgroundColor: tok.surface.sheetGlass,
             backgroundImage: 'none',
-            backdropFilter: 'blur(24px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+            backdropFilter: tok.glass.sheetFilter,
+            WebkitBackdropFilter: tok.glass.sheetFilter,
             '@media (prefers-reduced-transparency: reduce)': {
               backgroundColor: tok.surface.deck,
               backdropFilter: 'none',
               WebkitBackdropFilter: 'none',
             },
-            boxShadow: tok.shadow.modal,
+            '@media (prefers-contrast: more)': {
+              backgroundColor: tok.surface.deck,
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+              border: tok.glass.contrastBorder,
+            },
+            boxShadow: tok.shadow.glassSheet,
             border: 'none',
             overflow: 'hidden',
           },
@@ -144,7 +150,7 @@ const EventsDrawer = ({ open, onClose }) => {
           gap: 1,
           px: 2,
           py: 1.5,
-          borderBottom: `${tok.lineWidth} solid ${tok.hairline}`,
+          borderBottom: `${tok.lineWidth} solid ${tok.surface.glassDivider}`,
           flexShrink: 0,
         }}
       >
@@ -241,11 +247,16 @@ const EventsDrawer = ({ open, onClose }) => {
                 p: '12px',
                 mb: 1,
                 borderRadius: '12px',
-                backgroundColor: tok.control.fill,
+                backgroundColor: tok.surface.glassControl,
                 border: 'none',
-                boxShadow: tok.shadow.button,
+                boxShadow: tok.shadow.glassControl,
                 alignItems: 'center',
-                transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                '@media (hover: hover) and (pointer: fine)': {
+                  '&:hover': {
+                    backgroundColor: tok.surface.glassControlHover,
+                  },
+                },
                 '&:active': { transform: tok.press.card },
                 '&.Mui-disabled': { opacity: 0.6, boxShadow: 'none' },
                 '&:last-of-type': { mb: 0 },
@@ -256,8 +267,9 @@ const EventsDrawer = ({ open, onClose }) => {
                   width: 32,
                   height: 32,
                   borderRadius: '8px',
-                  backgroundColor: tok.surface.well,
-                  color: tok.accent.text,
+                  backgroundColor: tok.surface.glassWell,
+                  boxShadow: tok.shadow.glassWell,
+                  color: tok.accent.onGlassText,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -271,7 +283,7 @@ const EventsDrawer = ({ open, onClose }) => {
                   sx={{
                     fontSize: '0.78rem',
                     fontWeight: 700,
-                    color: 'text.primary',
+                    color: tok.text.primary,
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -283,7 +295,7 @@ const EventsDrawer = ({ open, onClose }) => {
                   sx={{
                     fontSize: '0.68rem',
                     fontWeight: 600,
-                    color: 'text.secondary',
+                    color: tok.text.onGlassSecondary,
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
@@ -301,7 +313,7 @@ const EventsDrawer = ({ open, onClose }) => {
                   width: 28,
                   height: 28,
                   borderRadius: '8px',
-                  color: 'text.secondary',
+                  color: tok.text.onGlassSecondary,
                   '&:active': { transform: tok.press.icon },
                 }}
               >
