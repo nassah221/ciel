@@ -3,12 +3,11 @@ import { WebSocketServer } from 'ws';
 /**
  * Stateful in-memory Traccar API mock plugin for Vite (`VITE_MOCK_API=1`).
  *
- * Eliminates `502 Bad Gateway` errors when running local UI dev/QA without a
- * live Traccar backend on `localhost:8082`. Zero impact on production builds
- * or normal proxy mode when `VITE_MOCK_API` is unset.
+ * Supports `?data=demo|worst|empty` (via URL query / Referer and `POST /api/__mock_mode`)
+ * for local `/break-ui` adversarial stress testing. Zero impact on production builds.
  */
 
-const buildInitialState = () => {
+const buildDemoState = () => {
   const now = Date.now();
   const iso = (offsetMs) => new Date(now + offsetMs).toISOString();
 
@@ -134,7 +133,497 @@ const buildInitialState = () => {
         attributes: { kind: 'savedZone' },
       },
     ],
+    summary: [],
+    events: [],
+    trips: [],
+    stops: [],
+    replayPositions: [],
   };
+};
+
+const buildWorstCaseState = () => {
+  const now = Date.now();
+  const iso = (offsetMs) => new Date(now + offsetMs).toISOString();
+  const old12dMs = -(12 * 86400 + 4 * 3600 + 18 * 60) * 1000;
+  const parked7h52mMs = -(7 * 3600 + 52 * 60) * 1000;
+  const offline11moMs = -335 * 86400 * 1000;
+
+  return {
+    server: {
+      id: 1,
+      registration: false,
+      readonly: false,
+      deviceReadonly: false,
+      map: 'openFreeMap',
+      latitude: 24.95546,
+      longitude: 67.04731,
+      zoom: 16,
+      attributes: {
+        positionItems:
+          'speed,power,ignition,dailyDistance,totalDistance,sat,rssi,batteryLevel,hours,course,address',
+      },
+    },
+    user: {
+      id: 2,
+      name: 'Aleksandra Wiśniewska-Kowalczyk',
+      email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
+      administrator: true,
+      readonly: false,
+      deviceReadonly: false,
+      attributes: {
+        darkMode: true,
+        map: 'openFreeMap',
+      },
+    },
+    devices: [
+      {
+        id: 1,
+        name: 'My Passo X-Moda — Aleksandra Wiśniewska-Kowalczyk (North-Nazimabad Fleet Unit 01)',
+        uniqueId: '359710049284715',
+        status: 'online',
+        category: 'car',
+        phone: '+92-300-5550199',
+        model: 'SinoTrack ST-906L 4G LTE OBD/Hardwired Tracker (Rev 4.2)',
+        contact: 'aleksandra.wisniewska-kowalczyk@northwind-industries-holdings.example.com',
+        lastUpdate: iso(old12dMs),
+        positionId: 101,
+        attributes: {
+          timezone: 'Asia/Karachi',
+          fuelSchedule: { enabled: true, cutTime: '23:30', restoreTime: '06:00' },
+          fuelLedger: {
+            lastPricePerLiter: 275.5,
+            pending: [
+              {
+                id: 'pf_worst_1',
+                stationName:
+                  'PSO & Shell Flagship Service Complex — Shahrah-e-Faisal Block-6 Terminal',
+                lat: 24.95546,
+                lon: 67.04731,
+                detectedAt: iso(old12dMs),
+                stoppedDurationSec: 480,
+                gpsOdometerKm: 987654.3,
+                distanceSinceLastKm: 1284.7,
+                source: 'catalog',
+              },
+              {
+                id: 'pf_worst_2',
+                stationName: 'Total Parco North Nazimabad Block H',
+                lat: 24.9481,
+                lon: 67.0422,
+                detectedAt: iso(-1 * 86400 * 1000),
+                stoppedDurationSec: 210,
+                gpsOdometerKm: 986369.6,
+                distanceSinceLastKm: 312.4,
+                source: 'catalog',
+              },
+              {
+                id: 'pf_worst_3',
+                stationName: 'Attock Petroleum Sakhi Hasan',
+                lat: 24.9512,
+                lon: 67.0511,
+                detectedAt: iso(-2 * 86400 * 1000),
+                stoppedDurationSec: 185,
+                gpsOdometerKm: 986057.2,
+                distanceSinceLastKm: 275.0,
+                source: 'catalog',
+              },
+              {
+                id: 'pf_worst_4',
+                stationName: 'Hascol Service Station Gulshan',
+                lat: 24.9204,
+                lon: 67.0942,
+                detectedAt: iso(-3 * 86400 * 1000),
+                stoppedDurationSec: 240,
+                gpsOdometerKm: 985782.2,
+                distanceSinceLastKm: 290.5,
+                source: 'catalog',
+              },
+              {
+                id: 'pf_worst_5',
+                stationName: 'Caltex Karsaz Express',
+                lat: 24.8788,
+                lon: 67.0815,
+                detectedAt: iso(-4 * 86400 * 1000),
+                stoppedDurationSec: 195,
+                gpsOdometerKm: 985491.7,
+                distanceSinceLastKm: 260.1,
+                source: 'catalog',
+              },
+              {
+                id: 'pf_worst_6',
+                stationName: 'Shell Rashid Minhas Road',
+                lat: 24.9125,
+                lon: 67.1102,
+                detectedAt: iso(-5 * 86400 * 1000),
+                stoppedDurationSec: 170,
+                gpsOdometerKm: 985231.6,
+                distanceSinceLastKm: 244.8,
+                source: 'catalog',
+              },
+            ],
+            entries: [
+              {
+                id: 'fl_worst_1',
+                loggedAt: iso(-7 * 86400 * 1000),
+                stationName: 'Shell Shahrah-e-Faisal',
+                lat: 24.8615,
+                lon: 67.0694,
+                totalPkr: 15500,
+                liters: 56.26,
+                pricePerLiter: 275.5,
+                fullTank: true,
+                gpsOdometerKm: 986369.6,
+                distanceKm: 785.4,
+                dashOdometerKm: null,
+                kmPerLiter: 13.96,
+                costPerKm: 19.74,
+              },
+            ],
+            savedPumps: [{ name: 'PSO Clifton', lat: 24.8138, lon: 67.0301 }],
+            dismissedStops: [],
+          },
+        },
+      },
+      {
+        id: 2,
+        name: 'X',
+        uniqueId: '7026244942',
+        status: 'offline',
+        category: 'motorcycle',
+        lastUpdate: iso(offline11moMs),
+        positionId: 102,
+        attributes: {
+          timezone: 'Asia/Karachi',
+        },
+      },
+      {
+        id: 3,
+        name: '🚐 Đặng Thị Ngọc Hân — Delivery Sprinter',
+        uniqueId: '864290041239876',
+        status: 'online',
+        category: 'van',
+        phone: '+92-321-5550144',
+        model: 'SinoTrack-ST-906L-GPS-GPRS-4G-LTE-Vehicle-Tracker-Waterproof-Relay-Edition',
+        contact: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
+        lastUpdate: iso(parked7h52mMs),
+        positionId: 103,
+        attributes: {
+          timezone: 'Asia/Karachi',
+          fuelLedger: {
+            lastPricePerLiter: 275,
+            pending: [
+              {
+                id: 'pf_worst_7',
+                stationName: 'PSO Defence Phase VI',
+                lat: 24.8138,
+                lon: 67.0301,
+                detectedAt: iso(-8 * 3600 * 1000),
+                stoppedDurationSec: 200,
+                gpsOdometerKm: 41250.8,
+                distanceSinceLastKm: 318.2,
+                source: 'catalog',
+              },
+              {
+                id: 'pf_worst_8',
+                stationName: 'Total Gizri Boulevard',
+                lat: 24.8211,
+                lon: 67.0419,
+                detectedAt: iso(-2 * 86400 * 1000),
+                stoppedDurationSec: 165,
+                gpsOdometerKm: 40932.6,
+                distanceSinceLastKm: 289.4,
+                source: 'catalog',
+              },
+              {
+                id: 'pf_worst_9',
+                stationName: 'Shell Teen Talwar',
+                lat: 24.8321,
+                lon: 67.0329,
+                detectedAt: iso(-4 * 86400 * 1000),
+                stoppedDurationSec: 190,
+                gpsOdometerKm: 40643.2,
+                distanceSinceLastKm: 264.0,
+                source: 'catalog',
+              },
+            ],
+            entries: [],
+            savedPumps: [],
+            dismissedStops: [],
+          },
+        },
+      },
+      {
+        id: 4,
+        name: 'نور الهدى عبد الرحمن — <b>Fleet &amp; Ops</b>',
+        uniqueId: '7026244944',
+        status: 'online',
+        category: 'truck',
+        phone: '+92-333-5550188',
+        model: 'ST-906L',
+        contact: 'ops@sub.department.region.example.test',
+        lastUpdate: iso(parked7h52mMs),
+        positionId: 104,
+        attributes: {
+          timezone: 'Asia/Karachi',
+          fuelLedger: {
+            lastPricePerLiter: 275,
+            pending: [
+              {
+                id: 'pf_worst_10',
+                stationName: 'PSO Korangi Industrial Area Sector 15',
+                lat: 24.892,
+                lon: 67.081,
+                detectedAt: iso(-9 * 3600 * 1000),
+                stoppedDurationSec: 260,
+                gpsOdometerKm: 8500.0,
+                distanceSinceLastKm: 412.5,
+                source: 'catalog',
+              },
+              {
+                id: 'pf_worst_11',
+                stationName: 'Byco Landhi Crossing',
+                lat: 24.865,
+                lon: 67.152,
+                detectedAt: iso(-3 * 86400 * 1000),
+                stoppedDurationSec: 220,
+                gpsOdometerKm: 8087.5,
+                distanceSinceLastKm: 390.1,
+                source: 'catalog',
+              },
+              {
+                id: 'pf_worst_12',
+                stationName: 'Shell Baloch Colony',
+                lat: 24.859,
+                lon: 67.074,
+                detectedAt: iso(-6 * 86400 * 1000),
+                stoppedDurationSec: 180,
+                gpsOdometerKm: 7697.4,
+                distanceSinceLastKm: 355.0,
+                source: 'catalog',
+              },
+            ],
+            entries: [],
+            savedPumps: [],
+            dismissedStops: [],
+          },
+        },
+      },
+    ],
+    positions: [
+      {
+        id: 101,
+        deviceId: 1,
+        latitude: 24.95546,
+        longitude: 67.04731,
+        speed: 74.5,
+        course: 315,
+        address:
+          'شیل پمپ، بلاک جے نارتھ ناظم آباد — Highfly Shell Filling Station, C-181 Block J North Nazimabad, Karachi 74700',
+        fixTime: iso(old12dMs),
+        deviceTime: iso(old12dMs),
+        serverTime: iso(old12dMs),
+        geofenceIds: [10],
+        attributes: {
+          ignition: false,
+          power: 11.8,
+          batteryLevel: 22,
+          charge: false,
+          sat: 18,
+          rssi: 29,
+          alarm: 'lowPower,vibration',
+          totalDistance: 987654300,
+          distance: 1284700,
+          hours: 4622400000,
+          status: 4294967295,
+        },
+      },
+      {
+        id: 102,
+        deviceId: 2,
+        latitude: 24.8615,
+        longitude: 67.0694,
+        speed: 0,
+        course: 0,
+        address: null,
+        fixTime: iso(offline11moMs),
+        deviceTime: iso(offline11moMs),
+        serverTime: iso(offline11moMs),
+        attributes: {
+          totalDistance: 0,
+          status: 4294967295,
+        },
+      },
+      {
+        id: 103,
+        deviceId: 3,
+        latitude: 24.8138,
+        longitude: 67.0301,
+        speed: 0,
+        course: 180,
+        address: 'Plot 14-C, Khayaban-e-Ittehad, Phase VI Defence Housing Authority, Karachi',
+        fixTime: iso(parked7h52mMs),
+        deviceTime: iso(parked7h52mMs),
+        serverTime: iso(parked7h52mMs),
+        attributes: {
+          ignition: false,
+          power: 4.2,
+          batteryLevel: 58,
+          charge: true,
+          sat: 5,
+          rssi: 12,
+          totalDistance: 41250800,
+          distance: 0,
+          status: 4160749567,
+        },
+      },
+      {
+        id: 104,
+        deviceId: 4,
+        latitude: 24.892,
+        longitude: 67.081,
+        speed: 0,
+        course: 45,
+        address: 'کورنگی انڈسٹریل ایریا، سیکٹر 15 — <b>Korangi Sector 15</b> &amp; Depot',
+        fixTime: iso(parked7h52mMs),
+        deviceTime: iso(parked7h52mMs),
+        serverTime: iso(parked7h52mMs),
+        attributes: {
+          ignition: false,
+          power: 13.8,
+          batteryLevel: 95,
+          sat: 12,
+          rssi: 24,
+          totalDistance: 8500000,
+          distance: 0,
+          status: 4294967295,
+        },
+      },
+    ],
+    geofences: [
+      {
+        id: 10,
+        name: 'North Nazimabad Block-J & Highfly Shell Commercial Zone (<b>Main</b>)',
+        area: 'CIRCLE (24.95546 67.04731, 250)',
+        attributes: { kind: 'savedZone' },
+      },
+      {
+        id: 11,
+        name: 'Park Watch',
+        area: 'CIRCLE (24.88500 67.07500, 100)',
+        attributes: { kind: 'parkWatch', deviceId: 4, armedAt: iso(-3600 * 1000) },
+      },
+    ],
+    summary: [
+      {
+        deviceId: 1,
+        distance: 1284700,
+        endOdometer: 987654300,
+        maxSpeed: 74.5,
+        engineHours: 46224000,
+      },
+    ],
+    events: [
+      { id: 901, deviceId: 1, type: 'ignitionOn', eventTime: iso(-13 * 3600 * 1000) },
+      { id: 902, deviceId: 1, type: 'ignitionOff', eventTime: iso(parked7h52mMs) },
+    ],
+    trips: [
+      {
+        deviceId: 1,
+        startTime: iso(-13 * 3600 * 1000),
+        endTime: iso(parked7h52mMs),
+        distance: 1284700,
+        duration: 18480000,
+        maxSpeed: 74.5,
+      },
+    ],
+    stops: [
+      {
+        deviceId: 1,
+        startTime: iso(parked7h52mMs),
+        endTime: iso(0),
+        duration: Math.abs(parked7h52mMs),
+      },
+    ],
+    replayPositions: Array.from({ length: 1050 }, (_, idx) => {
+      const parkedChapter = idx < 450;
+      const tOffset = parkedChapter
+        ? parked7h52mMs + Math.round((idx / 449) * (7 * 3600 + 52 * 60) * 1000)
+        : -60 * 60 * 1000 + Math.round(((idx - 450) / 599) * 59 * 60 * 1000);
+      return {
+        id: 2000 + idx,
+        deviceId: 1,
+        latitude: 24.95546 + idx * 0.00005,
+        longitude: 67.04731 + idx * 0.00005,
+        speed: parkedChapter ? 0 : 74.5,
+        course: 315,
+        address:
+          'شیل پمپ، بلاک جے نارتھ ناظم آباد — Highfly Shell Filling Station, C-181 Block J North Nazimabad, Karachi 74700',
+        fixTime: iso(tOffset),
+        deviceTime: iso(tOffset),
+        serverTime: iso(tOffset),
+        attributes: {
+          ignition: !parkedChapter,
+          power: parkedChapter ? 12.1 : 14.2,
+          sat: 18,
+          status: 4294967295,
+        },
+      };
+    }),
+  };
+};
+
+const buildEmptyState = () => ({
+  server: {
+    id: 1,
+    registration: false,
+    readonly: false,
+    deviceReadonly: false,
+    map: 'openFreeMap',
+    latitude: 24.95546,
+    longitude: 67.04731,
+    zoom: 16,
+    attributes: {
+      positionItems: 'speed,power,ignition,dailyDistance,address',
+    },
+  },
+  user: {
+    id: 2,
+    name: 'Hassan',
+    email: 'hassan@traccar.local',
+    administrator: false,
+    readonly: false,
+    deviceReadonly: false,
+    attributes: {
+      darkMode: true,
+      map: 'openFreeMap',
+    },
+  },
+  devices: [],
+  positions: [],
+  geofences: [],
+  summary: [],
+  events: [],
+  trips: [],
+  stops: [],
+  replayPositions: [],
+});
+
+const buildStateForMode = (mode) => {
+  if (mode === 'worst') return buildWorstCaseState();
+  if (mode === 'empty') return buildEmptyState();
+  return buildDemoState();
+};
+
+const extractModeFromHeaderUrl = (raw) => {
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    const parsed = new URL(raw, 'http://127.0.0.1');
+    const val = parsed.searchParams.get('data');
+    if (val === 'demo' || val === 'worst' || val === 'empty') return val;
+  } catch {
+    // ignore malformed referer
+  }
+  return null;
 };
 
 const readBody = (req) =>
@@ -153,7 +642,15 @@ const sendJson = (res, payload, status = 200) => {
 };
 
 export default function viteMockTraccar() {
-  const state = buildInitialState();
+  let activeMode = 'demo';
+  let state = buildStateForMode(activeMode);
+
+  const syncMode = (nextMode) => {
+    if (!nextMode || nextMode === activeMode) return;
+    if (nextMode !== 'demo' && nextMode !== 'worst' && nextMode !== 'empty') return;
+    activeMode = nextMode;
+    state = buildStateForMode(activeMode);
+  };
 
   const attachMiddleware = (middlewares) => {
     middlewares.use(async (req, res, next) => {
@@ -164,8 +661,20 @@ export default function viteMockTraccar() {
         return;
       }
       const url = apiIdx >= 0 ? rawPath.slice(apiIdx) : rawPath;
-
       const method = (req.method || 'GET').toUpperCase();
+
+      if (url === '/api/__mock_mode') {
+        if (method === 'POST') {
+          const raw = await readBody(req);
+          const body = JSON.parse(raw || '{}');
+          if (body?.mode) syncMode(body.mode);
+          return sendJson(res, { mode: activeMode });
+        }
+        return sendJson(res, { mode: activeMode });
+      }
+
+      const refMode = extractModeFromHeaderUrl(req.headers.referer);
+      if (refMode) syncMode(refMode);
 
       if (url === '/api/server') return sendJson(res, state.server);
       if (url === '/api/session') return sendJson(res, state.user);
@@ -219,7 +728,12 @@ export default function viteMockTraccar() {
         return sendJson(res, state.user);
       }
 
-      // Reports, groups, drivers, notifications, commands, etc. -> clean empty arrays
+      if (url === '/api/reports/summary') return sendJson(res, state.summary);
+      if (url === '/api/reports/events') return sendJson(res, state.events);
+      if (url === '/api/reports/trips') return sendJson(res, state.trips);
+      if (url === '/api/reports/stops') return sendJson(res, state.stops);
+      if (url === '/api/reports/route') return sendJson(res, state.replayPositions);
+
       return sendJson(res, []);
     });
   };
@@ -230,6 +744,8 @@ export default function viteMockTraccar() {
     httpServer.on('upgrade', (req, socket, head) => {
       const path = (req.url || '').split('?')[0];
       if (!path.endsWith('/api/socket')) return;
+      const refMode = extractModeFromHeaderUrl(req.headers.referer);
+      if (refMode) syncMode(refMode);
       wss.handleUpgrade(req, socket, head, (ws) => {
         ws.send(JSON.stringify({ devices: state.devices, positions: state.positions }));
       });

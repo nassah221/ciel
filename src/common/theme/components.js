@@ -455,9 +455,17 @@ export default {
     },
     styleOverrides: {
       paper: ({ theme }) => ({
-        // Law 1 — dialog tier 16px; shadow.modal draws the 1px/0.5px ring + tight drop (no double border).
-        borderRadius: 16,
-        backgroundColor: theme.tokens.surface.raised,
+        // Liquid Glass floating card — 24px radius; shadow.modal draws the ring + tight drop (no double border).
+        borderRadius: 24,
+        backgroundColor: theme.tokens.surface.sheetGlass,
+        backgroundImage: 'none',
+        backdropFilter: 'blur(20px) saturate(160%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+        '@media (prefers-reduced-transparency: reduce)': {
+          backgroundColor: theme.tokens.surface.raised,
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+        },
         border: 'none',
         boxShadow: theme.tokens.shadow.modal,
         transform: 'scale(1)',
@@ -479,8 +487,16 @@ export default {
     },
     styleOverrides: {
       paper: ({ theme }) => ({
-        borderRadius: 16,
-        backgroundColor: theme.tokens.surface.raised,
+        borderRadius: 20,
+        backgroundColor: theme.tokens.surface.sheetGlass,
+        backgroundImage: 'none',
+        backdropFilter: 'blur(20px) saturate(160%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+        '@media (prefers-reduced-transparency: reduce)': {
+          backgroundColor: theme.tokens.surface.raised,
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+        },
         border: 'none',
         boxShadow: theme.tokens.shadow.menu,
       }),
@@ -595,7 +611,7 @@ export default {
       root: ({ theme }) => ({
         [`&.${snackbarClasses.anchorOriginBottomCenter}`]: {
           [theme.breakpoints.down('md')]: {
-            bottom: `calc(${theme.dimensions.bottomBarHeight + 12}px + env(safe-area-inset-bottom, 0px))`,
+            bottom: `calc(${theme.dimensions.floatingNavClearance + 12}px + env(safe-area-inset-bottom, 0px))`,
           },
         },
       }),

@@ -5,7 +5,8 @@ services:
     container_name: traccar
     restart: unless-stopped
     ports:
-      - "8082:8082"
+      # Web UI bound strictly to localhost; public TLS terminates in Caddy.
+      - "127.0.0.1:8082:8082"
       - "5013:5013"
       - "5055:5055"
     volumes:
@@ -14,4 +15,26 @@ services:
       - ./conf/traccar.xml:/opt/traccar/conf/traccar.xml:ro
       - ./templates/notifications/en:/opt/traccar/templates/notifications/en:ro
       - ./web:/opt/traccar/web:ro
+    security_opt:
+      - no-new-privileges:true
     mem_limit: 768m
+
+  caddy:
+    image: caddy:2.9-alpine
+    container_name: caddy
+    restart: unless-stopped
+    depends_on:
+      - traccar
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - TRACCAR_DOMAIN=${TRACCAR_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy-data:/data
+      - ./caddy-config:/config
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m

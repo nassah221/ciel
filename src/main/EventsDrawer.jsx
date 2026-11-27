@@ -100,9 +100,24 @@ const EventsDrawer = ({ open, onClose }) => {
         },
         paper: {
           sx: {
-            backgroundColor: tok.surface.page,
-            width: `min(${theme.dimensions.eventsDrawerWidth}, 88vw)`,
-            height: '100%',
+            top: 12,
+            right: 12,
+            bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+            height: 'auto',
+            width: `min(${theme.dimensions.eventsDrawerWidth}, calc(100vw - 24px))`,
+            borderRadius: '24px',
+            backgroundColor: tok.surface.sheetGlass,
+            backgroundImage: 'none',
+            backdropFilter: 'blur(24px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+            '@media (prefers-reduced-transparency: reduce)': {
+              backgroundColor: tok.surface.deck,
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+            },
+            boxShadow: tok.shadow.modal,
+            border: 'none',
+            overflow: 'hidden',
           },
         },
         // Promote only for the duration of the slide, then release the layer.

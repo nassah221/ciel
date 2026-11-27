@@ -88,7 +88,7 @@ const rubberBand = (overshoot) => (overshoot > 0 ? Math.pow(overshoot, 0.7) : 0)
 /** Vertical camera offset so the vehicle stays centered above the card on mobile & desktop. */
 const sheetCameraOffset = (isCollapsed) =>
   typeof window !== 'undefined' && window.innerWidth < 900
-    ? [0, isCollapsed ? -44 : -140]
+    ? [0, isCollapsed ? -44 : -152]
     : [0, isCollapsed ? -44 : -155];
 
 const formatDurationShort = (sinceTime) => {
@@ -284,10 +284,13 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         maxWidth: '96vw',
       },
       [theme.breakpoints.down('md')]: {
-        left: 0,
-        right: 0,
-        bottom: `calc(${theme.dimensions.bottomBarHeight}px + env(safe-area-inset-bottom, 0px))`,
-        width: '100%',
+        left: 12,
+        right: 12,
+        marginLeft: 'auto',
+        marginRight: 'auto',
+        maxWidth: theme.dimensions.mobileFloatingMaxWidth,
+        bottom: `calc(${theme.dimensions.floatingSheetBottom}px + env(safe-area-inset-bottom, 0px))`,
+        width: 'auto',
       },
     },
     card: {
@@ -303,20 +306,33 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       [theme.breakpoints.up('md')]: {
         width: desktopCardWidth,
         maxWidth: '94vw',
-        borderRadius: 16,
+        borderRadius: 24,
+        backgroundColor: t.surface.sheetGlass,
+        backdropFilter: 'blur(20px) saturate(160%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+        '@media (prefers-reduced-transparency: reduce)': {
+          backgroundColor: t.surface.deck,
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+        },
         border: 'none',
         boxShadow: t.shadow.modal,
       },
       [theme.breakpoints.down('md')]: {
         width: '100%',
-        maxHeight: 'calc(100dvh - 148px)',
+        maxHeight: 'calc(100dvh - 168px)',
         overflow: 'visible',
-        borderTopLeftRadius: 16,
-        borderTopRightRadius: 16,
-        borderBottomLeftRadius: 0,
-        borderBottomRightRadius: 0,
+        borderRadius: 24,
+        backgroundColor: t.surface.sheetGlass,
+        backdropFilter: 'blur(20px) saturate(160%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(160%)',
         border: 'none',
-        boxShadow: t.shadow.upwardSheet,
+        boxShadow: t.shadow.modal,
+        '@media (prefers-reduced-transparency: reduce)': {
+          backgroundColor: t.surface.deck,
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+        },
       },
     },
     sheetHandleWrap: {
@@ -365,6 +381,9 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       pointerEvents: 'auto',
       position: 'absolute',
       right: theme.spacing(1.75),
+      [theme.breakpoints.down('md')]: {
+        right: 2,
+      },
       top: -48,
       width: 40,
       height: 40,
@@ -398,6 +417,9 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       pointerEvents: 'auto',
       position: 'absolute',
       right: theme.spacing(1.75),
+      [theme.breakpoints.down('md')]: {
+        right: 2,
+      },
       top: -96,
       width: 40,
       height: 40,
@@ -618,7 +640,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
     },
     metricPrimary: {
       fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
-      fontSize: 'clamp(0.84rem, 4.7cqi, 1.32rem)',
+      fontSize: 'clamp(0.76rem, 4.3cqi, 1.32rem)',
       fontWeight: 800,
       fontVariantNumeric: 'tabular-nums',
       letterSpacing: '-0.025em',
@@ -664,10 +686,9 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       color: t.text.secondary,
       opacity: 0.86,
       fontVariantNumeric: 'tabular-nums',
-      lineHeight: 1.35,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
+      lineHeight: 1.25,
+      whiteSpace: 'normal',
+      overflowWrap: 'break-word',
     },
     actions: {
       display: 'flex',
@@ -1216,14 +1237,14 @@ const StatusCard = ({
     if (sheetWrapRef.current) {
       sheetWrapRef.current.style.willChange = 'transform';
       sheetWrapRef.current.style.transition = `transform ${fast}ms ${ease}`;
-      sheetWrapRef.current.style.transform = `translateY(calc(100% + ${theme.dimensions.bottomBarHeight}px + env(safe-area-inset-bottom, 0px)))`;
+      sheetWrapRef.current.style.transform = `translateY(calc(100% + ${theme.dimensions.floatingSheetBottom + 16}px + env(safe-area-inset-bottom, 0px)))`;
     }
     setClosing(true);
     dismissTimerRef.current = setTimeout(() => {
       dismissTimerRef.current = null;
       onClose();
     }, fast);
-  }, [ease, fast, onClose, theme.dimensions.bottomBarHeight]);
+  }, [ease, fast, onClose, theme.dimensions.floatingSheetBottom]);
 
   // Whole-card pointer physics with 6px vertical drag-slop disambiguation
   // Scrubs sheet height 1:1 via DOM refs at 120fps while keeping bottom 100% anchored to navbar.
@@ -1735,10 +1756,16 @@ const StatusCard = ({
   const speedNum = position ? speedFromKnots(position.speed || 0, speedUnit) : 0;
   const speedVal = String(Math.round(speedNum));
   const speedUnitStr = speedUnitString(speedUnit, t);
-  const distVal = distanceFromMeters(totalDist, distanceUnit).toFixed(1);
+  const distVal = Number(distanceFromMeters(totalDist, distanceUnit)).toLocaleString(undefined, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
   const rawDailyDist = distanceFromMeters(liveDailyMeters, distanceUnit);
   // One distance format across the card (Pass 5) — one decimal, always.
-  const dailyDistVal = rawDailyDist.toFixed(1);
+  const dailyDistVal = Number(rawDailyDist).toLocaleString(undefined, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
   const distUnitStr = distanceUnitString(distanceUnit, t);
   const signalPct = rssi != null ? Math.min(100, Math.round((rssi / 31) * 100)) : null;
 
@@ -1923,7 +1950,7 @@ const StatusCard = ({
           <div key={key} className={cellClasses} style={cellStyle}>
             <div className={classes.metricLabel}>Speed</div>
             <div className={classes.cellValueRow}>
-              <div className={classes.metricPrimary} style={{ flexShrink: 0 }}>
+              <div className={classes.metricPrimary}>
                 {speedVal} <span className={classes.metricUnit}>{speedUnitStr}</span>
               </div>
               {isMoving ? (
@@ -1983,7 +2010,7 @@ const StatusCard = ({
             <div className={classes.cellValueRow}>
               <div
                 className={classes.metricPrimary}
-                style={{ fontSize: 'clamp(0.74rem, 3.9cqi, 1.08rem)', flexShrink: 0 }}
+                style={{ fontSize: 'clamp(0.74rem, 3.9cqi, 1.08rem)' }}
               >
                 {ignition ? 'Engine On' : 'Engine Off'}
               </div>
@@ -2169,7 +2196,7 @@ const StatusCard = ({
   // Only entrance, close dismissal, and mobile list-open duck translate the outer container.
   const sheetTranslateY =
     !entered || closing || hidden
-      ? `calc(100% + ${theme.dimensions.bottomBarHeight}px + env(safe-area-inset-bottom, 0px))`
+      ? `calc(100% + ${theme.dimensions.floatingSheetBottom + 16}px + env(safe-area-inset-bottom, 0px))`
       : '0px';
   const sheetMotion =
     closing || hidden
@@ -2228,9 +2255,11 @@ const StatusCard = ({
       return;
     }
     setAddressExpanded((prev) => !prev);
+    const hasCoords =
+      position && Number.isFinite(position.latitude) && Number.isFinite(position.longitude);
     const textToCopy =
       position?.address ||
-      (position ? `${position.latitude.toFixed(6)}, ${position.longitude.toFixed(6)}` : '');
+      (hasCoords ? `${position.latitude.toFixed(6)}, ${position.longitude.toFixed(6)}` : '');
     if (textToCopy && navigator.clipboard?.writeText) {
       setAddressCopied(true);
       navigator.clipboard.writeText(textToCopy).catch(() => {});
@@ -2353,6 +2382,7 @@ const StatusCard = ({
                       <Typography
                         component="h1"
                         variant="subtitle1"
+                        dir="auto"
                         sx={{
                           margin: 0,
                           fontWeight: 800,
@@ -2406,6 +2436,7 @@ const StatusCard = ({
                           fontSize: 'clamp(0.66rem, 2.8cqi, 0.74rem)',
                           fontWeight: 700,
                           letterSpacing: '0.01em',
+                          whiteSpace: 'nowrap',
                           flexShrink: 0,
                           // 44px touch target without enlarging the visual pill
                           '&::after': {
@@ -2446,7 +2477,7 @@ const StatusCard = ({
 
                     <Box
                       className="no-drag"
-                      sx={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}
+                      sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}
                     >
                       <IconButton
                         size="small"
@@ -2570,16 +2601,17 @@ const StatusCard = ({
                                     userTimezone,
                                   )}${durationText ? ` (${durationText})` : ''}`
                                 : activityInfo?.lastTripStart
-                                  ? `${formatTimestampNice(activityInfo.lastTripStart, userTimezone)}${
-                                      activityInfo.lastTripEnd
-                                        ? ` – ${new Intl.DateTimeFormat('en-US', {
-                                            timeZone: userTimezone,
-                                            hour: 'numeric',
-                                            minute: '2-digit',
-                                            hour12: true,
-                                          }).format(new Date(activityInfo.lastTripEnd))}`
-                                        : ''
-                                    }`
+                                  ? `${formatTimestampNice(activityInfo.lastTripStart, userTimezone)}${(() => {
+                                      if (!activityInfo.lastTripEnd) return '';
+                                      const endDt = new Date(activityInfo.lastTripEnd);
+                                      if (Number.isNaN(endDt.getTime())) return '';
+                                      return ` – ${new Intl.DateTimeFormat('en-US', {
+                                        timeZone: userTimezone,
+                                        hour: 'numeric',
+                                        minute: '2-digit',
+                                        hour12: true,
+                                      }).format(endDt)}`;
+                                    })()}`
                                   : '—'}
                             </span>
                           </div>
@@ -2642,6 +2674,7 @@ const StatusCard = ({
                             }}
                           >
                             <span
+                              dir="auto"
                               style={{
                                 position: 'relative',
                                 zIndex: 1,
@@ -2686,11 +2719,15 @@ const StatusCard = ({
                               component="button"
                               type="button"
                               data-testid="current-zone-badge"
+                              title={currentZone.name}
                               onClick={() => navigate(`/geofences?id=${currentZone.id}`)}
                               sx={{
                                 position: 'relative',
                                 display: 'inline-flex',
                                 alignItems: 'center',
+                                maxWidth: '45%',
+                                minWidth: 0,
+                                overflow: 'hidden',
                                 minHeight: 24,
                                 px: '7px',
                                 py: '1px',
@@ -2702,7 +2739,7 @@ const StatusCard = ({
                                 fontSize: '0.68rem',
                                 fontWeight: 700,
                                 whiteSpace: 'nowrap',
-                                flexShrink: 0,
+                                flexShrink: 1,
                                 cursor: 'pointer',
                                 fontFamily: 'inherit',
                                 transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
@@ -2721,7 +2758,19 @@ const StatusCard = ({
                                 },
                               }}
                             >
-                              {currentZone.name}
+                              <Box
+                                component="span"
+                                dir="auto"
+                                sx={{
+                                  display: 'block',
+                                  minWidth: 0,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {currentZone.name}
+                              </Box>
                             </Box>
                           )}
                         </div>
@@ -2770,7 +2819,10 @@ const StatusCard = ({
                                 voltage != null ? `${voltage.toFixed(1)} V` : null,
                                 currentZone ? currentZone.name : null,
                                 position.address ||
-                                  `${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}`,
+                                  (Number.isFinite(position.latitude) &&
+                                  Number.isFinite(position.longitude)
+                                    ? `${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}`
+                                    : null),
                               ]
                                 .filter(Boolean)
                                 .join(' · ')
@@ -2950,17 +3002,32 @@ const StatusCard = ({
                           <Box sx={{ minWidth: 0, flex: 1 }}>
                             <Box
                               sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                minWidth: 0,
                                 fontSize: '0.76rem',
                                 fontWeight: 800,
                                 lineHeight: 1.2,
                                 color: tok.text.primary,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
                               }}
                             >
-                              {latestPendingRefuel.stationName || 'Fuel Stop'} ·{' '}
-                              {dayjs(latestPendingRefuel.detectedAt).format('h:mm A')}
+                              <Box
+                                component="span"
+                                dir="auto"
+                                title={latestPendingRefuel.stationName || 'Fuel Stop'}
+                                sx={{
+                                  minWidth: 0,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {latestPendingRefuel.stationName || 'Fuel Stop'}
+                              </Box>
+                              <Box component="span" sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+                                {` · ${dayjs(latestPendingRefuel.detectedAt).format('h:mm A')}`}
+                              </Box>
                             </Box>
                             <Box
                               sx={{
@@ -2970,12 +3037,15 @@ const StatusCard = ({
                                 mt: '2px',
                                 color: tok.amber.text,
                                 fontVariantNumeric: 'tabular-nums',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
                               }}
                             >
                               Unlogged refuel
                               {Number.isFinite(Number(latestPendingRefuel.distanceSinceLastKm)) &&
                               Number(latestPendingRefuel.distanceSinceLastKm) > 0
-                                ? ` · +${Number(latestPendingRefuel.distanceSinceLastKm).toFixed(0)} km`
+                                ? ` · +${Math.round(Number(latestPendingRefuel.distanceSinceLastKm)).toLocaleString()} km`
                                 : ''}
                               {pendingRefuels.length > 1
                                 ? ` (+${pendingRefuels.length - 1} more)`

@@ -20,7 +20,7 @@ elif [ -f "$REPO_ROOT/.env" ]; then
   set +a
 fi
 
-SSH_HOST="${TRACCAR_SSH_HOST:?Set TRACCAR_SSH_HOST (e.g. root@206.189.238.3) in .env or environment}"
+SSH_HOST="${TRACCAR_SSH_HOST:?Set TRACCAR_SSH_HOST (e.g. root@<VPS_HOST>) in .env or environment}"
 SSH_KEY="${TRACCAR_SSH_KEY:-$HOME/.ssh/abs}"
 REMOTE_DIR="${TRACCAR_REMOTE_DIR:-/root/traccar}"
 SSH_OPTS="-i $SSH_KEY -o BatchMode=yes"

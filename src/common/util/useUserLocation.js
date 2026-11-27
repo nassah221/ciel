@@ -1,18 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
+import { nativeEnvironment } from '../components/NativeInterface';
 
-const GEO_OPTIONS = {
+const HIGH_ACCURACY_OPTIONS = {
   enableHighAccuracy: true,
   maximumAge: 10000,
   timeout: 10000,
 };
 
+const COARSE_OPTIONS = {
+  enableHighAccuracy: false,
+  maximumAge: 60000,
+  timeout: 15000,
+};
+
 const store = {
   coords: null,
-  status: 'idle', // 'idle' | 'locating' | 'active' | 'denied' | 'unavailable'
+  status: 'idle', // 'idle' | 'locating' | 'active' | 'denied' | 'insecure' | 'unavailable'
   error: null,
 };
 
 let watchId = null;
+let watchGen = 0;
 let permissionChecked = false;
 const listeners = new Set();
 const pendingResolvers = [];
@@ -30,22 +38,43 @@ const flushPending = (err, coords) => {
   }
 };
 
-const startWatching = () => {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    store.status = 'unavailable';
-    store.error = 'Location is not supported by this browser';
-    notify();
-    const err = new Error(store.error);
-    flushPending(err);
+const clearActiveWatch = () => {
+  watchGen += 1;
+  if (watchId !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+    navigator.geolocation.clearWatch(watchId);
+  }
+  watchId = null;
+};
+
+const failWith = (status, message) => {
+  store.status = status;
+  store.error = message;
+  notify();
+  flushPending(new Error(message));
+};
+
+const startWatching = (useCoarse = false) => {
+  if (typeof window !== 'undefined' && window.isSecureContext === false) {
+    clearActiveWatch();
+    failWith('insecure', 'My Location requires HTTPS — switch this app to an https:// URL');
     return;
   }
 
-  if (watchId !== null) {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    clearActiveWatch();
+    failWith('unavailable', 'Location is not supported by this browser');
+    return;
+  }
+
+  if (watchId !== null && store.status === 'locating') {
     if (store.coords) {
       flushPending(null, store.coords);
     }
     return;
   }
+
+  clearActiveWatch();
+  const gen = watchGen;
 
   if (!store.coords) {
     store.status = 'locating';
@@ -53,8 +82,10 @@ const startWatching = () => {
     notify();
   }
 
-  watchId = navigator.geolocation.watchPosition(
+  const options = useCoarse ? COARSE_OPTIONS : HIGH_ACCURACY_OPTIONS;
+  const id = navigator.geolocation.watchPosition(
     (pos) => {
+      if (gen !== watchGen) return;
       store.coords = {
         latitude: pos.coords.latitude,
         longitude: pos.coords.longitude,
@@ -66,22 +97,42 @@ const startWatching = () => {
       flushPending(null, store.coords);
     },
     (err) => {
+      if (gen !== watchGen) return;
       if (err?.code === 1) {
-        store.status = 'denied';
-        store.error = 'Location permission denied';
-      } else {
-        store.status = 'unavailable';
-        store.error = 'Could not get your location';
+        clearActiveWatch();
+        if (/secure origin/i.test(err?.message || '')) {
+          failWith('insecure', 'My Location requires HTTPS — switch this app to an https:// URL');
+        } else if (nativeEnvironment) {
+          failWith(
+            'denied',
+            'Location was blocked by the Traccar Manager app — open the HTTPS web app in your browser or check app location settings',
+          );
+        } else {
+          failWith(
+            'denied',
+            'Location permission denied — allow location in browser site settings',
+          );
+        }
+        return;
       }
-      if (watchId !== null && err?.code === 1) {
-        navigator.geolocation.clearWatch(watchId);
-        watchId = null;
+
+      if (!useCoarse) {
+        clearActiveWatch();
+        startWatching(true);
+        return;
       }
-      notify();
-      flushPending(new Error(store.error));
+
+      clearActiveWatch();
+      failWith('unavailable', 'Could not lock onto your GPS — try again near a window or outdoors');
     },
-    GEO_OPTIONS,
+    options,
   );
+
+  if (gen === watchGen) {
+    watchId = id;
+  } else {
+    navigator.geolocation.clearWatch(id);
+  }
 };
 
 /**
@@ -95,13 +146,18 @@ const useUserLocation = () => {
     listeners.add(setState);
     setState({ ...store });
 
-    if (!permissionChecked && typeof navigator !== 'undefined' && navigator.geolocation) {
+    if (
+      !permissionChecked &&
+      typeof navigator !== 'undefined' &&
+      navigator.geolocation &&
+      (typeof window === 'undefined' || window.isSecureContext !== false)
+    ) {
       permissionChecked = true;
       navigator.permissions
         ?.query({ name: 'geolocation' })
         .then((result) => {
           if (result?.state === 'granted' && watchId === null) {
-            startWatching();
+            startWatching(false);
           }
         })
         .catch(() => {});
@@ -109,6 +165,9 @@ const useUserLocation = () => {
 
     return () => {
       listeners.delete(setState);
+      if (listeners.size === 0 && pendingResolvers.length === 0) {
+        clearActiveWatch();
+      }
     };
   }, []);
 
@@ -120,11 +179,9 @@ const useUserLocation = () => {
           return;
         }
         pendingResolvers.push({ resolve, reject });
-        if (watchId !== null && store.status === 'denied') {
-          navigator.geolocation.clearWatch(watchId);
-          watchId = null;
+        if (watchId === null || store.status !== 'locating') {
+          startWatching(false);
         }
-        startWatching();
       }),
     [],
   );

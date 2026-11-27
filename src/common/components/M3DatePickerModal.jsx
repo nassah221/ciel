@@ -265,10 +265,17 @@ const M3DatePickerModal = ({
             width: '100%',
             maxWidth: 344,
             m: 2,
-            /* Law 1 — dialog tier of the radius ladder. */
-            borderRadius: '16px',
-            backgroundColor: tok.surface.raised,
+            /* Liquid Glass floating card — dialog tier. */
+            borderRadius: '24px',
+            backgroundColor: tok.surface.sheetGlass,
             backgroundImage: 'none',
+            backdropFilter: 'blur(20px) saturate(160%)',
+            WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+            '@media (prefers-reduced-transparency: reduce)': {
+              backgroundColor: tok.surface.raised,
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+            },
             border: 'none',
             boxShadow: tok.shadow.modal,
             p: '16px',

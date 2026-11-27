@@ -134,6 +134,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
         : `opacity 150ms ${EASE}, transform 160ms ${EASE}, visibility 0ms linear 160ms`,
       [theme.breakpoints.down('md')]: {
         paddingTop: 0,
+        paddingBottom: 'calc(92px + env(safe-area-inset-bottom, 0px))',
       },
     },
   };
@@ -342,7 +343,7 @@ const MainPage = () => {
             position: 'fixed',
             left: theme.spacing(1.5),
             bottom: theme.spacing(1.5),
-            width: theme.dimensions.drawerWidthDesktop,
+            width: 'auto',
             zIndex: 4,
             opacity: 1,
             transform: 'translateY(0)',
@@ -353,7 +354,7 @@ const MainPage = () => {
             },
           }}
         >
-          <BottomMenu floating />
+          <BottomMenu variant="floating-horizontal" />
         </Box>
       )}
       <EventsDrawer open={eventsOpen} onClose={() => setEventsOpen(false)} />
@@ -368,7 +369,11 @@ const MainPage = () => {
           desktopMinLeft={
             features.disableTabs
               ? '0px'
-              : `calc(${theme.spacing(1.5)} + ${theme.dimensions.drawerWidthDesktop} + ${theme.spacing(2)})`
+              : `calc(${theme.spacing(1.5)} + ${
+                  devicesOpen
+                    ? theme.dimensions.drawerWidthDesktop
+                    : `${theme.dimensions.desktopFloatingNavWidth}px`
+                } + ${theme.spacing(2)})`
           }
           hidden={!desktop && devicesOpen}
         />
@@ -399,7 +404,7 @@ const MainPage = () => {
                 right: theme.spacing(1.75),
                 bottom: desktop
                   ? 72
-                  : `calc(${theme.dimensions.bottomBarHeight + 64}px + env(safe-area-inset-bottom, 0px))`,
+                  : `calc(${theme.dimensions.floatingNavClearance + 62}px + env(safe-area-inset-bottom, 0px))`,
                 zIndex: 5,
                 width: 40,
                 height: 40,
@@ -449,7 +454,7 @@ const MainPage = () => {
                   right: theme.spacing(1.75),
                   bottom: desktop
                     ? 24
-                    : `calc(${theme.dimensions.bottomBarHeight + 16}px + env(safe-area-inset-bottom, 0px))`,
+                    : `calc(${theme.dimensions.floatingNavClearance + 14}px + env(safe-area-inset-bottom, 0px))`,
                   zIndex: 5,
                   width: 40,
                   height: 40,

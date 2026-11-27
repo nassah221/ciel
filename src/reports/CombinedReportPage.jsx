@@ -1813,7 +1813,7 @@ const CombinedReportPage = () => {
                     minWidth: 0,
                     minHeight: 36,
                     height: 36,
-                    px: 1,
+                    px: 0.5,
                     borderRadius: '10px',
                     border: 'none',
                     backgroundColor: 'transparent',

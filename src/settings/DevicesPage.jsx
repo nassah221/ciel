@@ -174,6 +174,8 @@ const DevicesPage = () => {
                       fontSize: '0.66rem',
                       fontWeight: 700,
                       fontVariantNumeric: 'tabular-nums',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
                     }}
                   >
                     {items.length}
@@ -269,7 +271,14 @@ const DevicesPage = () => {
                 py: 3,
               }}
             >
-              <Typography sx={{ fontSize: '0.86rem', fontWeight: 700, color: tok.text.primary }}>
+              <Typography
+                sx={{
+                  fontSize: '0.86rem',
+                  fontWeight: 700,
+                  color: tok.text.primary,
+                  overflowWrap: 'anywhere',
+                }}
+              >
                 {searchKeyword ? `No vehicles match "${searchKeyword}"` : 'No vehicles yet'}
               </Typography>
               <Typography sx={{ fontSize: '0.75rem', color: tok.text.secondary, mt: 0.5 }}>
@@ -304,6 +313,7 @@ const DevicesPage = () => {
                 data-testid={`vehicle-card-${item.id}`}
                 sx={{
                   ...cardBase,
+                  overflow: 'hidden',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 0.75,
@@ -315,6 +325,9 @@ const DevicesPage = () => {
                     alignItems: 'center',
                     gap: 1.5,
                     minWidth: 0,
+                    '@media (max-width: 379px)': {
+                      flexWrap: 'wrap',
+                    },
                   }}
                 >
                   <Avatar
@@ -341,9 +354,10 @@ const DevicesPage = () => {
                     />
                   </Avatar>
 
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Box sx={{ flex: '1 1 160px', minWidth: 0 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                       <Typography
+                        dir="auto"
                         sx={{
                           fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
                           fontSize: '0.94rem',
@@ -378,7 +392,9 @@ const DevicesPage = () => {
 
                     {metaParts.length > 0 && (
                       <Typography
+                        dir="auto"
                         sx={{
+                          minWidth: 0,
                           fontSize: '0.73rem',
                           fontWeight: 500,
                           color: tok.text.secondary,
@@ -394,7 +410,15 @@ const DevicesPage = () => {
                     )}
                   </Box>
 
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 0.75,
+                      flexShrink: 0,
+                      ml: 'auto',
+                    }}
+                  >
                     {!deviceReadonly && (
                       <Box
                         component="button"
@@ -465,6 +489,7 @@ const DevicesPage = () => {
 
                 {pos && (
                   <Typography
+                    dir="auto"
                     sx={{
                       pl: '52px',
                       fontSize: '0.73rem',
@@ -490,6 +515,7 @@ const DevicesPage = () => {
             <Box
               sx={{
                 display: 'flex',
+                flexWrap: 'wrap',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: 1.5,
@@ -514,6 +540,8 @@ const DevicesPage = () => {
                   fontSize: '0.75rem',
                   fontWeight: 700,
                   textTransform: 'none',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
                   '@media (hover: hover) and (pointer: fine)': {
                     '&:hover:not(:disabled)': { backgroundColor: tok.control.fillHover },
                   },
@@ -560,7 +588,12 @@ const DevicesPage = () => {
                   }
                   label={
                     <Typography
-                      sx={{ fontSize: '0.75rem', fontWeight: 600, color: tok.text.secondary }}
+                      sx={{
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        color: tok.text.secondary,
+                        whiteSpace: 'nowrap',
+                      }}
                     >
                       Show all vehicles
                     </Typography>

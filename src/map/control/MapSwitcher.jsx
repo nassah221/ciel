@@ -237,8 +237,8 @@ const MapSwitcher = ({
         flexDirection: 'column',
         gap: 1.5,
         px: 2,
-        pt: desktop ? 1.75 : 0.75,
-        pb: desktop ? 2 : 'calc(18px + env(safe-area-inset-bottom, 0px))',
+        pt: desktop ? 1.75 : 1.5,
+        pb: 2,
       }}
     >
       {!desktop && (
@@ -440,8 +440,16 @@ const MapSwitcher = ({
             sx: {
               mt: 1,
               width: 320,
-              borderRadius: '16px',
-              backgroundColor: tok.surface.deck,
+              borderRadius: '20px',
+              backgroundColor: tok.surface.sheetGlass,
+              backgroundImage: 'none',
+              backdropFilter: 'blur(20px) saturate(160%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+              '@media (prefers-reduced-transparency: reduce)': {
+                backgroundColor: tok.surface.deck,
+                backdropFilter: 'none',
+                WebkitBackdropFilter: 'none',
+              },
               boxShadow: tok.shadow.modal,
               border: 'none',
             },
@@ -460,16 +468,27 @@ const MapSwitcher = ({
       onClose={close}
       slotProps={{
         paper: {
-          sx: {
-            borderTopLeftRadius: '16px',
-            borderTopRightRadius: '16px',
-            borderBottomLeftRadius: 0,
-            borderBottomRightRadius: 0,
-            backgroundColor: tok.surface.deck,
-            boxShadow: tok.shadow.upwardSheet,
+          sx: (t) => ({
+            left: 12,
+            right: 12,
+            bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+            mx: 'auto',
+            width: 'auto',
+            maxWidth: t.dimensions.mobileFloatingMaxWidth,
+            borderRadius: '24px',
+            backgroundColor: tok.surface.sheetGlass,
+            backgroundImage: 'none',
+            backdropFilter: 'blur(20px) saturate(160%)',
+            WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+            '@media (prefers-reduced-transparency: reduce)': {
+              backgroundColor: tok.surface.deck,
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+            },
+            boxShadow: tok.shadow.modal,
             border: 'none',
-            overflow: 'visible',
-          },
+            overflow: 'hidden',
+          }),
         },
       }}
     >

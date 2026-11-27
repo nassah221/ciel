@@ -59,9 +59,9 @@ const statusPillSx = (tok, tone, active) => ({
   position: 'relative',
   display: 'inline-flex',
   alignItems: 'center',
-  gap: 0.75,
-  height: 34,
-  px: '16px',
+  gap: '5px',
+  height: 32,
+  px: '10px',
   borderRadius: '999px',
   cursor: 'pointer',
   flexShrink: 0,
@@ -69,7 +69,8 @@ const statusPillSx = (tok, tone, active) => ({
   backgroundColor: active ? tone.soft : tok.control.fill,
   boxShadow: active ? tok.shadow.badge : tok.shadow.button,
   color: active ? tone.text : tok.text.secondary,
-  fontSize: '0.72rem',
+  fontSize: '0.69rem',
+  whiteSpace: 'nowrap',
   fontWeight: active ? 700 : 600,
   fontVariantNumeric: 'tabular-nums',
   transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
@@ -110,6 +111,10 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       backdropFilter: 'blur(12px)',
       gap: 4,
       transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+      '@media (max-width: 360px)': {
+        gap: 2,
+        padding: '0 4px',
+      },
       // Focus reads as a tonal accent ring only when the search input itself is focused,
       // not when clicking toolbar icon buttons.
       '&:has(input:focus)': {
@@ -170,6 +175,10 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       position: 'relative',
       width: 36,
       height: 36,
+      '@media (max-width: 360px)': {
+        width: 32,
+        height: 32,
+      },
       color: tok.text.primary,
       flexShrink: 0,
       transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
@@ -192,6 +201,7 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
     },
     searchInput: {
       flex: 1,
+      minWidth: 0,
       fontSize: '0.9rem',
       fontWeight: 500,
       padding: '0 6px',
@@ -217,13 +227,23 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       flexDirection: 'column',
       padding: theme.spacing(2),
       gap: theme.spacing(2),
-      width: theme.dimensions.drawerWidthTablet,
+      width: 'min(320px, calc(100vw - 24px))',
+      boxSizing: 'border-box',
     },
     dropdownPaper: {
-      borderRadius: 16,
+      borderRadius: 20,
       marginTop: 8,
       padding: theme.spacing(0.75, 0),
-      backgroundColor: tok.surface.deck,
+      maxWidth: 'calc(100vw - 24px)',
+      backgroundColor: tok.surface.sheetGlass,
+      backgroundImage: 'none',
+      backdropFilter: 'blur(20px) saturate(160%)',
+      WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+      '@media (prefers-reduced-transparency: reduce)': {
+        backgroundColor: tok.surface.raised,
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+      },
       border: 'none',
       boxShadow: tok.shadow.menu,
       overflow: 'hidden',
@@ -1048,14 +1068,11 @@ const MainToolbar = ({
         <Box
           sx={{
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
-            gap: 0.75,
-            px: '2px',
-            mx: '-2px',
+            gap: '6px',
             pt: 1,
-            pb: '6px',
-            mb: '-4px',
-            overflowX: 'auto',
+            pb: '2px',
           }}
         >
           <Box
