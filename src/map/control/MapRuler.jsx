@@ -1,9 +1,7 @@
 import * as maplibregl from 'maplibre-gl';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { createRoot } from 'react-dom/client';
+import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
-import StraightenIcon from '@mui/icons-material/StraightenRounded';
 import { map } from '../core/MapView';
 import { findFonts, toMapCoordinates } from '../core/mapUtil';
 import { useAttributePreference } from '../../common/util/preferences';
@@ -12,7 +10,6 @@ import { useTranslation } from '../../common/components/LocalizationProvider';
 
 const useStyles = makeStyles()((theme) => {
   const tok = theme.tokens;
-  const isRtl = theme.direction === 'rtl';
   return {
     button: {
       '&&': {
@@ -30,17 +27,16 @@ const useStyles = makeStyles()((theme) => {
         borderRadius: 'inherit',
       },
     },
-    // Option A — Origin-Anchored Rail Pill:
-    // Sits on the exact horizontal centerline of the 44×44 Ruler button in the
-    // MapLibre rail and unfurls outward from the trigger (`transformOrigin: 100% 50%`).
-    // Law 1: 12px control-shell tier − 4px padding = 8px inner button radius.
     hud: {
       position: 'fixed',
-      zIndex: 5,
+      top: 64,
+      left: 12,
+      zIndex: 7,
       display: 'flex',
       alignItems: 'center',
       gap: 4,
       minHeight: 40,
+      maxWidth: 'calc(100vw - 80px)',
       padding: '4px 4px 4px 12px',
       boxSizing: 'border-box',
       borderRadius: 12,
@@ -51,23 +47,37 @@ const useStyles = makeStyles()((theme) => {
       fontFamily: '"Inter", sans-serif',
       fontVariantNumeric: 'tabular-nums',
       whiteSpace: 'nowrap',
-      transformOrigin: isRtl ? '0% 50%' : '100% 50%',
+      transformOrigin: '0% 0%',
       opacity: 1,
-      transform: 'translateX(0) scale(1)',
+      transform: 'translateY(0) scale(1)',
       transition: `opacity ${tok.motion.duration.base}ms ${tok.motion.easing}, transform ${tok.motion.duration.base}ms ${tok.motion.easing}`,
       '@supports (transition-timing-function: linear(0, 1))': {
         transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`,
       },
       '@starting-style': {
         opacity: 0,
-        transform: `translateX(${isRtl ? -8 : 8}px) scale(0.95)`,
+        transform: 'translateY(-8px) scale(0.95)',
+      },
+      [theme.breakpoints.up('md')]: {
+        top: 16,
+        left: '50%',
+        maxWidth: 'calc(100vw - 24px)',
+        transformOrigin: '50% 0%',
+        transform: 'translateX(-50%) scale(1)',
+        '@starting-style': {
+          opacity: 0,
+          transform: 'translateX(-50%) translateY(-8px) scale(0.95)',
+        },
       },
     },
     hudClosing: {
       opacity: 0,
-      transform: `translateX(${isRtl ? -8 : 8}px) scale(0.95)`,
+      transform: 'translateY(-8px) scale(0.95)',
       pointerEvents: 'none',
       transition: `opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}, transform ${tok.motion.duration.exit}ms ${tok.motion.easing}`,
+      [theme.breakpoints.up('md')]: {
+        transform: 'translateX(-50%) translateY(-8px) scale(0.95)',
+      },
     },
     readout: {
       display: 'inline-flex',
@@ -160,12 +170,10 @@ const MapRuler = ({ positions, onActiveChange }) => {
   const t = useTranslation();
   const distanceUnit = useAttributePreference('distanceUnit');
   const { classes, cx } = useStyles();
-  const isRtl = theme.direction === 'rtl';
 
   const [active, setActive] = useState(false);
   const [closing, setClosing] = useState(false);
   const [stats, setStats] = useState({ count: 0, total: 0 });
-  const [anchorPos, setAnchorPos] = useState({ top: 274, sideOffset: 56 });
 
   const positionsRef = useRef(positions);
   positionsRef.current = positions;
@@ -175,24 +183,8 @@ const MapRuler = ({ positions, onActiveChange }) => {
 
   const pointsRef = useRef([]);
   const activeRef = useRef(false);
-  const buttonRef = useRef(null);
   const closeTimerRef = useRef(null);
   const actionsRef = useRef({});
-
-  const syncAnchorPosition = useCallback(() => {
-    const btn = buttonRef.current;
-    if (!btn || typeof window === 'undefined') return;
-    const rect = btn.getBoundingClientRect();
-    if (rect.width === 0 && rect.height === 0) return;
-    // Vertically center the 40px HUD with the 44px Ruler button
-    const top = Math.max(12, Math.round(rect.top + (rect.height - 40) / 2));
-    const sideOffset = isRtl
-      ? Math.round(rect.right + 8)
-      : Math.round(window.innerWidth - rect.left + 8);
-    setAnchorPos((prev) =>
-      prev.top === top && prev.sideOffset === sideOffset ? prev : { top, sideOffset },
-    );
-  }, [isRtl]);
 
   useEffect(
     () => () => {
@@ -209,7 +201,6 @@ const MapRuler = ({ positions, onActiveChange }) => {
     const color = theme.tokens.accent.solid;
     const exitDuration = theme.tokens.motion.duration.exit;
     const points = pointsRef.current;
-    let button;
 
     map.addSource('ruler', {
       type: 'geojson',
@@ -313,7 +304,6 @@ const MapRuler = ({ positions, onActiveChange }) => {
       render();
       activeRef.current = false;
       map.off('click', onClick);
-      button?.classList.remove('active');
       onActiveChangeRef.current(false);
       setClosing(true);
       closeTimerRef.current = setTimeout(() => {
@@ -328,10 +318,8 @@ const MapRuler = ({ positions, onActiveChange }) => {
       } else {
         clearTimeout(closeTimerRef.current);
         activeRef.current = true;
-        syncAnchorPosition();
         setClosing(false);
         setActive(true);
-        button?.classList.add('active');
         map.on('click', onClick);
         render();
         onActiveChangeRef.current(true);
@@ -340,7 +328,7 @@ const MapRuler = ({ positions, onActiveChange }) => {
       }
     };
 
-    actionsRef.current = { undo, clear, exit };
+    actionsRef.current = { undo, clear, exit, toggle };
 
     // The effect rebuilds on theme/locale change; keep a live measure session
     // wired to the fresh handlers and repopulate the recreated source.
@@ -349,38 +337,12 @@ const MapRuler = ({ positions, onActiveChange }) => {
       render();
     }
 
-    let container;
-    let root;
-    const control = {
-      onAdd: () => {
-        container = document.createElement('div');
-        container.className = 'maplibregl-ctrl maplibregl-ctrl-group';
-        button = document.createElement('button');
-        button.type = 'button';
-        button.title = t('sharedDistance');
-        button.setAttribute('aria-label', t('sharedDistance'));
-        button.className = cx('maplibregl-ctrl-icon', classes.button);
-        if (activeRef.current) {
-          button.classList.add('active');
-        }
-        button.onclick = toggle;
-        buttonRef.current = button;
-        container.appendChild(button);
-        root = createRoot(button);
-        root.render(<StraightenIcon fontSize="small" />);
-        return container;
-      },
-      onRemove: () => {
-        buttonRef.current = null;
-        queueMicrotask(() => root.unmount());
-        container.remove();
-      },
-    };
-    map.addControl(control, isRtl ? 'top-left' : 'top-right');
+    const onToggleEvent = () => toggle();
+    window.addEventListener('traccar-toggle-ruler', onToggleEvent);
 
     return () => {
+      window.removeEventListener('traccar-toggle-ruler', onToggleEvent);
       map.off('click', onClick);
-      map.removeControl(control);
       ['ruler-label', 'ruler-point', 'ruler-line'].forEach((id) => {
         if (map.getLayer(id)) {
           map.removeLayer(id);
@@ -390,13 +352,12 @@ const MapRuler = ({ positions, onActiveChange }) => {
         map.removeSource('ruler');
       }
     };
-  }, [theme, t, distanceUnit, classes.button, cx, isRtl, syncAnchorPosition]);
+  }, [theme, t, distanceUnit]);
 
   useEffect(() => {
     if (!active) {
       return undefined;
     }
-    syncAnchorPosition();
     const onKeyDown = (event) => {
       if (isEditable(event.target)) {
         return;
@@ -413,33 +374,18 @@ const MapRuler = ({ positions, onActiveChange }) => {
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('resize', syncAnchorPosition);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('resize', syncAnchorPosition);
     };
-  }, [active, syncAnchorPosition]);
+  }, [active]);
 
   if (!active && !closing) {
     return null;
   }
 
-  const posStyle = isRtl
-    ? {
-        top: anchorPos.top,
-        left: anchorPos.sideOffset,
-        maxWidth: `calc(100vw - ${anchorPos.sideOffset + 12}px)`,
-      }
-    : {
-        top: anchorPos.top,
-        right: anchorPos.sideOffset,
-        maxWidth: `calc(100vw - ${anchorPos.sideOffset + 12}px)`,
-      };
-
   return (
     <div
       className={cx(classes.hud, closing && classes.hudClosing)}
-      style={posStyle}
       role="status"
       data-testid="map-ruler-hud"
     >

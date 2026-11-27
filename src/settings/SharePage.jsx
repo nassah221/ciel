@@ -61,7 +61,7 @@ const SharePage = () => {
       <Container maxWidth="xs" className={classes.container}>
         <Accordion defaultExpanded>
           <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-            <Typography variant="subtitle1">{t('sharedRequired')}</Typography>
+            <Typography variant="subtitle1">Share Vehicle Location</Typography>
           </AccordionSummary>
           <AccordionDetails className={classes.details}>
             <TextField
@@ -76,7 +76,7 @@ const SharePage = () => {
               onChange={(e) => setExpiration(e.target.value)}
             />
             <Button variant="outlined" color="primary" onClick={handleShare}>
-              {t('reportShow')}
+              Generate Link
             </Button>
             <TextField
               value={link || ''}

@@ -13,7 +13,6 @@ import {
   OutlinedInput,
   TextField,
   Button,
-  Switch,
   Box,
   useTheme,
 } from '@mui/material';
@@ -28,7 +27,6 @@ import CodeRoundedIcon from '@mui/icons-material/CodeRounded';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import PageLayout from '../common/components/PageLayout';
 import SettingsMenu from './components/SettingsMenu';
-import useMapStyles from '../map/core/useMapStyles';
 import { loadImage, prepareMedallionIcon } from '../map/core/mapUtil';
 import { MARKER_PALETTE, mapIcons, mapIconKey } from '../map/core/preloadImages';
 import { useCatch } from '../reactHelper';
@@ -40,16 +38,13 @@ import fetchOrThrow from '../common/util/fetchOrThrow';
 // WCAG 2.5.5 / Material: minimum touch target.
 const MIN_TAP_SIZE = 44;
 
-const DEFAULT_ACTIVE_MAP_STYLES = ['locationIqStreets', 'locationIqDark', 'openFreeMap'];
-const EXCLUDED_REGIONAL_STYLES = new Set([
-  'yandexMap',
-  'yandexSat',
-  'autoNavi',
-  'autoNaviSatellite',
-  'tencentMap',
-  'ordnanceSurvey',
-]);
 const DEFAULT_POSITION_ITEMS = ['speed', 'power', 'ignition', 'dailyDistance', 'address'];
+
+const APPEARANCE_OPTIONS = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+];
 
 const VEHICLE_ICON_OPTIONS = [
   { id: 'car', label: 'Car' },
@@ -79,10 +74,10 @@ const POSITION_ITEMS = [
   { id: 'speed', label: 'Speed' },
   { id: 'power', label: 'Voltage' },
   { id: 'ignition', label: 'Ignition' },
-  { id: 'dailyDistance', label: 'Today km' },
+  { id: 'dailyDistance', label: "Today's drive" },
   { id: 'address', label: 'Address' },
   { id: 'totalDistance', label: 'Odometer' },
-  { id: 'satVisible', label: 'Satellites' },
+  { id: 'sat', label: 'Satellites' },
   { id: 'rssi', label: 'Signal' },
 ];
 
@@ -95,34 +90,12 @@ const ROUTE_TRAIL_OPTIONS = [
 const DIRECTION_OPTIONS = [
   { id: 'none', label: 'Off' },
   { id: 'selected', label: 'Selected' },
-  { id: 'all', label: 'Always' },
+  { id: 'all', label: 'All' },
 ];
 const Subtitle = ({ children }) => (
   <Typography variant="caption" sx={{ display: 'block', lineHeight: 1.3, color: 'text.secondary' }}>
     {children}
   </Typography>
-);
-
-const SettingRow = ({ title, subtitle, control }) => (
-  <Box
-    component="label"
-    sx={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 1.5,
-      minHeight: 48,
-      cursor: control ? 'pointer' : 'default',
-    }}
-  >
-    <Box sx={{ minWidth: 0 }}>
-      <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-        {title}
-      </Typography>
-      {subtitle && <Subtitle>{subtitle}</Subtitle>}
-    </Box>
-    {control}
-  </Box>
 );
 
 const Pill = ({ selected, onClick, children, sx }) => {
@@ -243,8 +216,6 @@ const PreferencesPage = () => {
     dayjs().add(1, 'week').locale('en').format('YYYY-MM-DD'),
   );
 
-  const mapStyles = useMapStyles();
-
   useEffect(() => {
     if (!copiedToken) return undefined;
     const timer = setTimeout(() => setCopiedToken(false), 1200);
@@ -260,8 +231,14 @@ const PreferencesPage = () => {
   // Every control applies immediately: local state + Redux first (the map and
   // the UI react in the same frame), the PUTs follow in the background.
   const persist = useCatch(async (changes, nextDevice) => {
-    const nextUser = { ...user, attributes: { ...attributes, ...changes } };
-    setAttributes(nextUser.attributes);
+    const nextAttributes = { ...attributes, ...changes };
+    Object.keys(nextAttributes).forEach((k) => {
+      if (nextAttributes[k] === undefined) {
+        delete nextAttributes[k];
+      }
+    });
+    const nextUser = { ...user, attributes: nextAttributes };
+    setAttributes(nextAttributes);
     dispatch(sessionActions.updateUser(nextUser));
     const response = await fetchOrThrow(`api/users/${user.id}`, {
       method: 'PUT',
@@ -289,14 +266,16 @@ const PreferencesPage = () => {
     setToken(await response.text());
   });
 
-  const activeMapStyles = (
-    attributes.activeMapStyles?.split(',') || DEFAULT_ACTIVE_MAP_STYLES
-  ).filter(Boolean);
-  const toggleMapStyle = (id) => {
-    const next = activeMapStyles.includes(id)
-      ? activeMapStyles.filter((style) => style !== id)
-      : [...activeMapStyles, id];
-    persist({ activeMapStyles: next.join(',') });
+  const appearanceValue =
+    attributes.darkMode === true ? 'dark' : attributes.darkMode === false ? 'light' : 'auto';
+  const handleAppearanceChange = (mode) => {
+    if (mode === 'auto') {
+      persist({ darkMode: undefined, mapDark: true });
+    } else if (mode === 'light') {
+      persist({ darkMode: false, mapDark: true });
+    } else {
+      persist({ darkMode: true, mapDark: true });
+    }
   };
 
   const rawIcon = attributes.vehicleIcon || device?.category || 'car';
@@ -315,7 +294,7 @@ const PreferencesPage = () => {
   };
 
   return (
-    <PageLayout menu={<SettingsMenu />} breadcrumbs={['settingsTitle', 'sharedPreferences']}>
+    <PageLayout menu={<SettingsMenu />} breadcrumbs={['settingsTitle', 'General']}>
       <Container maxWidth="xs" className={classes.container}>
         <div
           style={{
@@ -333,7 +312,7 @@ const PreferencesPage = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
             <DisplaySettingsRoundedIcon style={{ fontSize: 17, color: tok.accent.text }} />
             <span style={{ fontSize: '0.82rem', fontWeight: 800, color: tok.text.primary }}>
-              Interface
+              App Cache
             </span>
             <Typography
               variant="caption"
@@ -396,7 +375,7 @@ const PreferencesPage = () => {
                 window.location.replace(`/?v=${Date.now()}`);
               }}
             >
-              Reload UI
+              Refresh App
             </Button>
           </div>
         </div>
@@ -412,36 +391,23 @@ const PreferencesPage = () => {
                 </Box>
               </AccordionSummary>
               <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
-                <SettingRow
-                  title="Auto Night Map"
-                  control={
-                    <Switch
-                      checked={attributes.hasOwnProperty('mapDark') ? attributes.mapDark : true}
-                      onChange={(e) => persist({ mapDark: e.target.checked })}
-                      slotProps={{ input: { 'aria-label': 'Auto Night Map' } }}
-                    />
-                  }
-                />
                 <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                    Styles
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                    Appearance
                   </Typography>
+                  <Box sx={{ mb: 1 }}>
+                    <Subtitle>Applies to both the app and map</Subtitle>
+                  </Box>
                   <PillGroup
-                    value={null}
-                    onChange={toggleMapStyle}
-                    columns={2}
-                    options={mapStyles
-                      .filter((style) => style.available && !EXCLUDED_REGIONAL_STYLES.has(style.id))
-                      .map((style) => ({
-                        id: style.id,
-                        label: style.title,
-                        selected: activeMapStyles.includes(style.id),
-                      }))}
+                    value={appearanceValue}
+                    onChange={handleAppearanceChange}
+                    columns={3}
+                    options={APPEARANCE_OPTIONS}
                   />
                 </Box>
                 <Box>
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                    Trail
+                    Route trail
                   </Typography>
                   <PillGroup
                     value={attributes.mapLiveRoutes || 'none'}
@@ -451,7 +417,7 @@ const PreferencesPage = () => {
                 </Box>
                 <Box>
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                    Heading
+                    Direction arrows
                   </Typography>
                   <PillGroup
                     value={attributes.mapDirection || 'selected'}
@@ -473,6 +439,9 @@ const PreferencesPage = () => {
                 </Box>
               </AccordionSummary>
               <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  Map icon
+                </Typography>
                 <Box
                   sx={{
                     display: 'grid',
@@ -538,63 +507,68 @@ const PreferencesPage = () => {
                     );
                   })}
                 </Box>
-                <Box
-                  role="radiogroup"
-                  aria-label="Vehicle pointer color"
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    py: 0.5,
-                  }}
-                >
-                  {VEHICLE_COLOR_OPTIONS.map((option) => {
-                    const selected = currentColor === option.id;
-                    return (
-                      <Box
-                        key={option.id}
-                        component="button"
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        aria-label={option.label}
-                        title={option.label}
-                        onClick={() =>
-                          persist(
-                            { vehicleColor: option.id },
-                            device && {
-                              ...device,
-                              attributes: { ...device.attributes, iconColor: option.id },
+                <Box>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                    Accent color
+                  </Typography>
+                  <Box
+                    role="radiogroup"
+                    aria-label="Vehicle pointer color"
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      py: 0.5,
+                    }}
+                  >
+                    {VEHICLE_COLOR_OPTIONS.map((option) => {
+                      const selected = currentColor === option.id;
+                      return (
+                        <Box
+                          key={option.id}
+                          component="button"
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          aria-label={option.label}
+                          title={option.label}
+                          onClick={() =>
+                            persist(
+                              { vehicleColor: option.id },
+                              device && {
+                                ...device,
+                                attributes: { ...device.attributes, iconColor: option.id },
+                              },
+                            )
+                          }
+                          sx={{
+                            position: 'relative',
+                            appearance: 'none',
+                            cursor: 'pointer',
+                            width: 30,
+                            height: 30,
+                            p: 0,
+                            borderRadius: '50%',
+                            background: option.background,
+                            boxShadow: selected
+                              ? `0 0 0 2.5px ${tok.accent.solid}, ${tok.shadow.deck}`
+                              : `0 0 0 1px ${tok.hairlineStrong}`,
+                            transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                            '&:active': { transform: tok.press.icon },
+                            '&::after': {
+                              content: '""',
+                              position: 'absolute',
+                              inset: -7,
                             },
-                          )
-                        }
-                        sx={{
-                          position: 'relative',
-                          appearance: 'none',
-                          cursor: 'pointer',
-                          width: 30,
-                          height: 30,
-                          p: 0,
-                          borderRadius: '50%',
-                          background: option.background,
-                          boxShadow: selected
-                            ? `0 0 0 2.5px ${tok.accent.solid}, ${tok.shadow.deck}`
-                            : `0 0 0 1px ${tok.hairlineStrong}`,
-                          transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                          '&:active': { transform: tok.press.icon },
-                          '&::after': {
-                            content: '""',
-                            position: 'absolute',
-                            inset: -7,
-                          },
-                        }}
-                      />
-                    );
-                  })}
+                          }}
+                        />
+                      );
+                    })}
+                  </Box>
                 </Box>
                 <Box>
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                    Telemetry
+                    Status card
                   </Typography>
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                     {POSITION_ITEMS.map((item) => (
@@ -617,13 +591,13 @@ const PreferencesPage = () => {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
               <CodeRoundedIcon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
               <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
-                Developer
+                API Access
               </Typography>
             </Box>
           </AccordionSummary>
           <AccordionDetails className={classes.details} sx={{ px: '16px', pb: '16px' }}>
             <TextField
-              label={t('userExpirationTime')}
+              label="Token expiry"
               type="date"
               value={tokenExpiration}
               onChange={(e) => {
@@ -643,6 +617,8 @@ const PreferencesPage = () => {
                 rows={6}
                 readOnly
                 type="text"
+                placeholder="Tap refresh to generate an access token"
+                inputProps={{ 'aria-label': 'Access token' }}
                 value={token || ''}
                 endAdornment={
                   <InputAdornment position="end">

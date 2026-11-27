@@ -23,7 +23,6 @@ import FileInput from '../common/components/FileInput';
 import EditItemView from './components/EditItemView';
 import EditAttributesAccordion from './components/EditAttributesAccordion';
 import SelectField from '../common/components/SelectField';
-import deviceCategories from '../common/util/deviceCategories';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import useDeviceAttributes from '../common/attributes/useDeviceAttributes';
 import { useManager } from '../common/util/permissions';
@@ -130,7 +129,7 @@ const DevicePage = () => {
                   sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }}
                 />
                 <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
-                  {t('sharedRequired')}
+                  Vehicle Details
                 </Typography>
               </Box>
             </AccordionSummary>
@@ -143,7 +142,7 @@ const DevicePage = () => {
               <TextField
                 value={item.uniqueId || ''}
                 onChange={(event) => setItem({ ...item, uniqueId: event.target.value })}
-                label={t('deviceIdentifier')}
+                label="Tracker ID (IMEI)"
                 helperText={t('deviceIdentifierHelp')}
                 disabled={Boolean(uniqueId)}
               />
@@ -282,7 +281,7 @@ const DevicePage = () => {
               <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                 <TuneRoundedIcon sx={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
                 <Typography variant="subtitle1" sx={{ fontSize: '0.82rem', fontWeight: 800 }}>
-                  {t('sharedExtra')}
+                  More Options
                 </Typography>
               </Box>
             </AccordionSummary>
@@ -307,18 +306,6 @@ const DevicePage = () => {
                 value={item.contact || ''}
                 onChange={(event) => setItem({ ...item, contact: event.target.value })}
                 label={t('deviceContact')}
-              />
-              <SelectField
-                value={item.category || 'car'}
-                onChange={(event) => setItem({ ...item, category: event.target.value })}
-                data={deviceCategories
-                  .map((category) => ({
-                    id: category,
-                    name:
-                      t(`category${category.replace(/^\w/, (c) => c.toUpperCase())}`) || category,
-                  }))
-                  .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))}
-                label={t('deviceCategory')}
               />
               <SelectField
                 value={item.calendarId}

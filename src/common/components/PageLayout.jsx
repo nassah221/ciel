@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -88,7 +88,7 @@ const PageTitle = ({ breadcrumbs }) => {
   if (desktop) {
     return (
       <Typography variant="h6" noWrap>
-        {t(breadcrumbs[0])}
+        {t(breadcrumbs[0]) || breadcrumbs[0]}
       </Typography>
     );
   }
@@ -96,11 +96,11 @@ const PageTitle = ({ breadcrumbs }) => {
     <Breadcrumbs>
       {breadcrumbs.slice(0, -1).map((breadcrumb) => (
         <Typography variant="h6" color="inherit" key={breadcrumb}>
-          {t(breadcrumb)}
+          {t(breadcrumb) || breadcrumb}
         </Typography>
       ))}
       <Typography variant="h6" color="textPrimary">
-        {t(breadcrumbs[breadcrumbs.length - 1])}
+        {t(breadcrumbs[breadcrumbs.length - 1]) || breadcrumbs[breadcrumbs.length - 1]}
       </Typography>
     </Breadcrumbs>
   );
@@ -120,8 +120,8 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
 
   const settingsSubtabs = [
     {
-      label: 'Preferences',
-      shortLabel: 'Prefs',
+      label: 'General',
+      shortLabel: 'General',
       path: '/settings/preferences',
       match: (p) => p === '/settings/preferences',
     },
@@ -129,14 +129,14 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
       ? [
           {
             label: 'Tracker Control',
-            shortLabel: 'Control',
+            shortLabel: 'Tracker',
             path: '/settings/tracker-control',
             match: (p) => p === '/settings/tracker-control' || p.endsWith('/command'),
           },
         ]
       : []),
     {
-      label: 'Notifications',
+      label: 'Alerts',
       shortLabel: 'Alerts',
       path: '/settings/notifications',
       match: (p) => p.startsWith('/settings/notification'),
@@ -164,6 +164,11 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
   const [searchParams] = useSearchParams();
 
   const [openDrawer, setOpenDrawer] = useState(!desktop && searchParams.has('menu'));
+  const contentRef = useRef(null);
+
+  useEffect(() => {
+    contentRef.current?.scrollTo(0, 0);
+  }, [location.pathname]);
 
   const toggleDrawer = () => setMiniVariant(!miniVariant);
 
@@ -354,7 +359,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
           )}
         </AppBar>
       )}
-      <div className={classes.content} data-scroll-container="page">
+      <div ref={contentRef} className={classes.content} data-scroll-container="page">
         <Box
           key={location.pathname}
           sx={{

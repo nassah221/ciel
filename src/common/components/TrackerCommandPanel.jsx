@@ -1183,7 +1183,7 @@ const TrackerCommandPanel = ({
                         lineHeight: 1.3,
                       }}
                     >
-                      {hwOff ? 'Hardware control disabled' : item.desc}
+                      {hwOff ? 'Enable in Tracker Control' : item.desc}
                     </Typography>
                   </Box>
 
@@ -1369,7 +1369,7 @@ const TrackerCommandPanel = ({
                 }}
               >
                 <Typography sx={{ fontWeight: 800, fontSize: '0.82rem', lineHeight: 1.2 }}>
-                  Tracker Sync
+                  Sync from Tracker
                 </Typography>
                 <Box
                   sx={{
@@ -1843,7 +1843,7 @@ const TrackerCommandPanel = ({
               <TimerRoundedIcon sx={{ fontSize: 17, color: tok.accent.text }} />
               <Box>
                 <Typography sx={{ fontWeight: 800, fontSize: '0.82rem' }}>
-                  Upload Cadence
+                  Update Interval
                 </Typography>
               </Box>
             </Box>
@@ -2012,11 +2012,11 @@ const TrackerCommandPanel = ({
                   }}
                 >
                   {[
-                    { sec: 30, label: '30s' },
-                    { sec: 60, label: '60s' },
-                    { sec: 120, label: '120s' },
-                    { sec: 300, label: '300s' },
-                    { sec: 600, label: '600s' },
+                    { sec: 30, label: '30 s' },
+                    { sec: 60, label: '60 s' },
+                    { sec: 120, label: '120 s' },
+                    { sec: 300, label: '300 s' },
+                    { sec: 600, label: '600 s' },
                   ].map((preset) => {
                     const active = activeTime2Num === preset.sec;
                     return (
@@ -2423,7 +2423,7 @@ const TrackerCommandPanel = ({
                 }}
               >
                 <CellTowerRoundedIcon sx={{ fontSize: 16 }} />
-                <span>GPRS Mode</span>
+                <span>Cellular Data Mode</span>
               </Box>
 
               <Box

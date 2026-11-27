@@ -8,7 +8,7 @@ const NotificationsPage = () => {
   const theme = useTheme();
 
   return (
-    <PageLayout menu={<SettingsMenu />} breadcrumbs={['settingsTitle', 'sharedNotifications']}>
+    <PageLayout menu={<SettingsMenu />} breadcrumbs={['settingsTitle', 'Alerts']}>
       <Box
         className="page-scroll-shell"
         sx={{

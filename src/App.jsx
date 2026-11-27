@@ -51,19 +51,24 @@ const App = () => {
   const termsUrl = useSelector((state) => state.session.server.attributes.termsUrl);
   const user = useSelector((state) => state.session.user);
 
-  const topTab =
-    user && location.pathname === `/settings/user/${user.id}`
-      ? 'account'
-      : location.pathname.startsWith('/settings')
-        ? 'settings'
-        : location.pathname.startsWith('/reports')
-          ? 'reports'
-          : location.pathname === '/'
-            ? 'map'
-            : 'other';
+  const topTab = location.pathname.startsWith('/settings')
+    ? 'settings'
+    : location.pathname.startsWith('/reports')
+      ? 'reports'
+      : location.pathname === '/'
+        ? 'map'
+        : 'other';
 
+  const pageRef = useRef(null);
   const prevTabRef = useRef(null);
   const [mapFadeActive, setMapFadeActive] = useState(false);
+
+  useEffect(() => {
+    pageRef.current?.scrollTo(0, 0);
+    if (typeof window !== 'undefined') {
+      window.scrollTo(0, 0);
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     if (prevTabRef.current !== null && prevTabRef.current !== 'map' && topTab === 'map') {
@@ -126,6 +131,7 @@ const App = () => {
       <UpdateController />
       <MotionController />
       <div
+        ref={pageRef}
         className={classes.page}
         style={
           mapFadeActive

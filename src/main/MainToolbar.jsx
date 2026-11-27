@@ -95,8 +95,10 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
   return {
     wrapper: {
       padding: singleVehicleMode ? theme.spacing(1.5) : theme.spacing(1, 1.5),
+      pointerEvents: devicesOpen ? 'auto' : 'none',
     },
     searchPill: {
+      pointerEvents: 'auto',
       display: 'flex',
       alignItems: 'center',
       height: 50,

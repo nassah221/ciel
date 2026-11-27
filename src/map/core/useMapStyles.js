@@ -83,6 +83,7 @@ const NATURALLY_DARK = new Set([
   'googleRoad',
   'googleSatellite',
   'googleHybrid',
+  'googleTerrain',
   'bingAerial',
   'mapboxSatellite',
 ]);
@@ -98,9 +99,10 @@ export const resolveDarkStyle = (styleId) => ({
   inverted: false,
 });
 
-export default () => {
+export default (options = {}) => {
   const theme = useTheme();
   const t = useTranslation();
+  const traffic = Boolean(options?.traffic);
 
   const mapDarkEnabled = useAttributePreference('mapDark', true);
   const useGoogleNight = theme.palette.mode === 'dark' && mapDarkEnabled;
@@ -163,11 +165,13 @@ export default () => {
         title: t('mapGoogleRoad'),
         style: styleCustom({
           tiles:
-            googleKey && !useGoogleNight
+            googleKey && !useGoogleNight && !traffic
               ? [`google://roadmap/{z}/{x}/{y}?key=${googleKey}`]
               : [0, 1, 2, 3].map(
                   (i) =>
-                    `https://mt${i}.google.com/vt/lyrs=m&hl=en&x={x}&y={y}&z={z}&scale=2&s=Ga${
+                    `https://mt${i}.google.com/vt/lyrs=${
+                      traffic ? 'm,traffic' : 'm'
+                    }&hl=en&x={x}&y={y}&z={z}&scale=2&s=Ga${
                       useGoogleNight ? `&apistyle=${GOOGLE_NIGHT_APISTYLE}` : ''
                     }`,
                 ),
@@ -196,16 +200,37 @@ export default () => {
         id: 'googleHybrid',
         title: t('mapGoogleHybrid'),
         style: styleCustom({
-          tiles: googleKey
-            ? [`google://satellite/{z}/{x}/{y}?key=${googleKey}&layerType=layerRoadmap`]
-            : [0, 1, 2, 3].map(
-                (i) => `https://mt${i}.google.com/vt/lyrs=y&hl=en&x={x}&y={y}&z={z}&s=Ga`,
-              ),
+          tiles:
+            googleKey && !traffic
+              ? [`google://satellite/{z}/{x}/{y}?key=${googleKey}&layerType=layerRoadmap`]
+              : [0, 1, 2, 3].map(
+                  (i) =>
+                    `https://mt${i}.google.com/vt/lyrs=${
+                      traffic ? 'y,traffic' : 'y'
+                    }&hl=en&x={x}&y={y}&z={z}&s=Ga`,
+                ),
           maxZoom: 20,
           attribution: '© Google',
         }),
         available: true,
         attribute: 'googleKey',
+      },
+      {
+        id: 'googleTerrain',
+        title: 'Terrain',
+        style: styleCustom({
+          tiles: [0, 1, 2, 3].map(
+            (i) =>
+              `https://mt${i}.google.com/vt/lyrs=${
+                traffic ? 'p,traffic' : 'p'
+              }&hl=en&x={x}&y={y}&z={z}&scale=2&s=Ga${
+                useGoogleNight ? `&apistyle=${GOOGLE_NIGHT_APISTYLE}` : ''
+              }`,
+          ),
+          maxZoom: 20,
+          attribution: '© Google',
+        }),
+        available: true,
       },
       {
         id: 'mapTilerBasic',
@@ -439,6 +464,7 @@ export default () => {
       customMapUrl,
       googleKey,
       useGoogleNight,
+      traffic,
     ],
   );
 };

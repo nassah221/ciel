@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
 import { Box, Paper, IconButton, Tooltip } from '@mui/material';
-import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
+import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
+import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
 import { makeStyles } from 'tss-react/mui';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -8,7 +9,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import DeviceList from './DeviceList';
 import BottomMenu from '../common/components/BottomMenu';
 import StatusCard from '../common/components/StatusCard';
-import { devicesActions } from '../store';
+import { devicesActions, messagesActions } from '../store';
 import usePersistedState from '../common/util/usePersistedState';
 import EventsDrawer from './EventsDrawer';
 import useFilter from './useFilter';
@@ -17,11 +18,14 @@ import { useAttributePreference } from '../common/util/preferences';
 import dayjs from 'dayjs';
 import { prefetchReportFast } from '../common/util/reportCache';
 import useFeatures from '../common/util/useFeatures';
+import useUserLocation from '../common/util/useUserLocation';
 import { map } from '../map/core/MapView';
 import { toMapCoordinates } from '../map/core/mapUtil';
 import { followZoom } from '../map/core/mapZoom';
 
 const MainMap = lazy(() => import('./MainMap'));
+
+let autoSelectedForUserId = null;
 
 const useStyles = makeStyles()((theme, { devicesOpen }) => {
   const tok = theme.tokens;
@@ -69,7 +73,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
       },
     },
     header: {
-      pointerEvents: 'auto',
+      pointerEvents: devicesOpen ? 'auto' : 'none',
       zIndex: 6,
       position: 'relative',
       isolation: 'isolate',
@@ -140,12 +144,14 @@ const MainPage = () => {
   const theme = useTheme();
 
   const features = useFeatures();
+  const { status: userLocStatus, requestLocation } = useUserLocation();
 
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
 
   const mapOnSelect = useAttributePreference('mapOnSelect', true);
 
   const selectedDeviceId = useSelector((state) => state.devices.selectedId);
+  const userId = useSelector((state) => state.session.user?.id);
   const devices = useSelector((state) => state.devices.items);
   const positions = useSelector((state) => state.session.positions);
   const [filteredPositions, setFilteredPositions] = useState([]);
@@ -182,18 +188,22 @@ const MainPage = () => {
 
   const onEventsClick = useCallback(() => setEventsOpen(true), [setEventsOpen]);
 
-  // Auto-select the primary vehicle on initial load so the user's car is immediately active
-  const autoSelectedRef = useRef(false);
+  // Auto-select the primary vehicle once per user session; never re-open after user dismisses.
   useEffect(() => {
-    if (!autoSelectedRef.current && !selectedDeviceId) {
+    if (!userId) return;
+    if (selectedDeviceId) {
+      autoSelectedForUserId = userId;
+      return;
+    }
+    if (autoSelectedForUserId !== userId) {
       const list = Object.values(devices);
       if (list.length > 0) {
-        autoSelectedRef.current = true;
+        autoSelectedForUserId = userId;
         const preferred = list.find((d) => d.name?.toLowerCase().includes('my passo')) || list[0];
         dispatch(devicesActions.selectId(preferred.id));
       }
     }
-  }, [devices, selectedDeviceId, dispatch]);
+  }, [userId, devices, selectedDeviceId, dispatch]);
 
   useEffect(() => {
     if (!desktop && mapOnSelect && selectedDeviceId) {
@@ -363,23 +373,33 @@ const MainPage = () => {
           hidden={!desktop && devicesOpen}
         />
       ) : (
-        !features.disableStatusCard &&
-        Object.keys(devices).length > 0 && (
-          <Tooltip title="Center on vehicle">
+        <>
+          <Tooltip title="My location">
             <IconButton
-              aria-label="Center on vehicle"
-              onClick={() => {
-                const list = Object.values(devices);
-                const preferred =
-                  list.find((d) => d.name?.toLowerCase().includes('my passo')) || list[0];
-                if (preferred) dispatch(devicesActions.selectId(preferred.id));
+              aria-label="Center map on my location"
+              onClick={async () => {
+                try {
+                  const loc = await requestLocation();
+                  map.easeTo({
+                    center: toMapCoordinates(loc.longitude, loc.latitude),
+                    zoom: Math.max(map.getZoom(), 15),
+                    duration: 650,
+                  });
+                } catch (err) {
+                  dispatch(
+                    messagesActions.push({
+                      message: err?.message || 'Could not get your location',
+                      severity: 'warning',
+                    }),
+                  );
+                }
               }}
               sx={{
                 position: 'fixed',
                 right: theme.spacing(1.75),
                 bottom: desktop
-                  ? 24
-                  : `calc(${theme.dimensions.bottomBarHeight + 16}px + env(safe-area-inset-bottom, 0px))`,
+                  ? 72
+                  : `calc(${theme.dimensions.bottomBarHeight + 64}px + env(safe-area-inset-bottom, 0px))`,
                 zIndex: 5,
                 width: 40,
                 height: 40,
@@ -389,7 +409,10 @@ const MainPage = () => {
                 backdropFilter: 'blur(10px)',
                 border: 'none',
                 boxShadow: theme.tokens.shadow.card,
-                color: theme.tokens.text.secondary,
+                color:
+                  userLocStatus === 'active'
+                    ? theme.tokens.accent.text
+                    : theme.tokens.text.secondary,
                 '&::after': {
                   content: '""',
                   position: 'absolute',
@@ -400,10 +423,6 @@ const MainPage = () => {
                   height: 'max(100%, 44px)',
                 },
                 transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
-                '@starting-style': {
-                  opacity: 0,
-                  transform: 'scale(0.95)',
-                },
                 '@media (hover: hover) and (pointer: fine)': {
                   '&:hover': {
                     backgroundColor: theme.tokens.surface.hover,
@@ -412,10 +431,62 @@ const MainPage = () => {
                 '&:active:not(:disabled)': { transform: theme.tokens.press.icon },
               }}
             >
-              <PlaceRoundedIcon sx={{ fontSize: 20 }} />
+              <MyLocationRoundedIcon sx={{ fontSize: 20 }} />
             </IconButton>
           </Tooltip>
-        )
+          {!features.disableStatusCard && Object.keys(devices).length > 0 && (
+            <Tooltip title="Center on vehicle">
+              <IconButton
+                aria-label="Center on vehicle"
+                onClick={() => {
+                  const list = Object.values(devices);
+                  const preferred =
+                    list.find((d) => d.name?.toLowerCase().includes('my passo')) || list[0];
+                  if (preferred) dispatch(devicesActions.selectId(preferred.id));
+                }}
+                sx={{
+                  position: 'fixed',
+                  right: theme.spacing(1.75),
+                  bottom: desktop
+                    ? 24
+                    : `calc(${theme.dimensions.bottomBarHeight + 16}px + env(safe-area-inset-bottom, 0px))`,
+                  zIndex: 5,
+                  width: 40,
+                  height: 40,
+                  borderRadius: '12px',
+                  backgroundColor: theme.tokens.surface.glass,
+                  '--omp-btn-rest-bg': theme.tokens.surface.glass,
+                  backdropFilter: 'blur(10px)',
+                  border: 'none',
+                  boxShadow: theme.tokens.shadow.card,
+                  color: theme.tokens.text.secondary,
+                  '&::after': {
+                    content: '""',
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    width: 'max(100%, 44px)',
+                    height: 'max(100%, 44px)',
+                  },
+                  transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+                  '@starting-style': {
+                    opacity: 0,
+                    transform: 'scale(0.95)',
+                  },
+                  '@media (hover: hover) and (pointer: fine)': {
+                    '&:hover': {
+                      backgroundColor: theme.tokens.surface.hover,
+                    },
+                  },
+                  '&:active:not(:disabled)': { transform: theme.tokens.press.icon },
+                }}
+              >
+                <DirectionsCarRoundedIcon sx={{ fontSize: 20 }} />
+              </IconButton>
+            </Tooltip>
+          )}
+        </>
       )}
     </div>
   );
