@@ -472,6 +472,248 @@ phase('bottom sheet & navbar safe-area-inset-bottom parity');
 }
 
 // ---------------------------------------------------------------------------
+// Check 8 — fuelLedger pure calculations & loggedAt entry sorting
+// ---------------------------------------------------------------------------
+phase('fuelLedger pure calculations');
+{
+  const { computeDistanceSinceLastFillKm, computeFuelStats, buildNextFuelLedger } = await load(
+    'src/common/util/fuelLedger.js',
+  );
+
+  const ledger = {
+    entries: [{ id: 'e1', loggedAt: '2026-11-28T10:00:00.000Z', gpsOdometerKm: 1000 }],
+  };
+  if (
+    computeDistanceSinceLastFillKm(ledger, 1200, { distanceSinceLastKm: 185.44 }) === 185.4 &&
+    computeDistanceSinceLastFillKm(ledger, 1142.6) === 142.6 &&
+    computeDistanceSinceLastFillKm(ledger, 1000.1) === null &&
+    computeDistanceSinceLastFillKm({ entries: [] }, 1100) === null
+  ) {
+    ok('computeDistanceSinceLastFillKm prefers frozen distance and checks delta > 0.2');
+  } else {
+    bad('computeDistanceSinceLastFillKm', 'unexpected distance delta calculation');
+  }
+
+  const emptyStats = computeFuelStats([]);
+  const nowIso = new Date().toISOString();
+  const prevYearIso = '2025-01-15T10:00:00.000Z';
+  const stats = computeFuelStats([
+    { loggedAt: nowIso, totalPkr: 3000, kmPerLiter: 12.4, costPerKm: 20.1 },
+    { loggedAt: nowIso, totalPkr: 1500, kmPerLiter: 14.6, costPerKm: 18.3 },
+    { loggedAt: prevYearIso, totalPkr: 5000, kmPerLiter: 10.0, costPerKm: 25.0 },
+  ]);
+  if (
+    emptyStats.avgKmPerLiter === null &&
+    emptyStats.thisMonthPkr === 0 &&
+    stats.thisMonthPkr === 4500 &&
+    stats.lastKmPerLiter === 12.4 &&
+    stats.avgKmPerLiter === 12.3 &&
+    stats.avgCostPerKm === 21.1
+  ) {
+    ok('computeFuelStats aggregates monthly spend and efficiency');
+  } else {
+    bad('computeFuelStats', JSON.stringify({ emptyStats, stats }));
+  }
+
+  const device = {
+    id: 1,
+    attributes: {
+      fuelLedger: {
+        lastPricePerLiter: 275,
+        entries: [{ id: 'newer', loggedAt: '2026-11-28T12:00:00.000Z', gpsOdometerKm: 1500 }],
+        pending: [
+          {
+            id: 'p-old',
+            detectedAt: '2026-11-27T08:00:00.000Z',
+            stationName: 'PSO',
+            lat: 24.9,
+            lon: 67.0,
+            distanceSinceLastKm: 120,
+          },
+        ],
+        savedPumps: [],
+        dismissedStops: [],
+      },
+    },
+  };
+  const nextLedger = buildNextFuelLedger({
+    device,
+    pendingItem: device.attributes.fuelLedger.pending[0],
+    totalPkr: 2750,
+    liters: 10,
+  });
+  if (
+    nextLedger.entries.length === 2 &&
+    nextLedger.entries[0].id === 'newer' &&
+    nextLedger.entries[1].loggedAt === '2026-11-27T08:00:00.000Z' &&
+    nextLedger.pending.length === 0 &&
+    nextLedger.savedPumps.length === 1
+  ) {
+    ok('buildNextFuelLedger keeps newer entry at index 0 when resolving older pending stop');
+  } else {
+    bad('buildNextFuelLedger sorting', JSON.stringify(nextLedger.entries));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 9 — reportCache trip coalescing & continuous ignition timing
+// ---------------------------------------------------------------------------
+phase('reportCache trip coalescing & ignition timing');
+{
+  const { coalesceTripsAndStops, computeContinuousIgnitionTiming } = await load(
+    'src/common/util/reportCache.js',
+  );
+
+  const coalesced = coalesceTripsAndStops(
+    [
+      {
+        startTime: '2026-11-28T08:00:00.000Z',
+        endTime: '2026-11-28T08:20:00.000Z',
+        distance: 5000,
+      },
+      {
+        startTime: '2026-11-28T08:22:00.000Z',
+        endTime: '2026-11-28T08:40:00.000Z',
+        distance: 3000,
+      },
+      {
+        startTime: '2026-11-28T08:50:00.000Z',
+        endTime: '2026-11-28T09:10:00.000Z',
+        distance: 4000,
+      },
+    ],
+    [
+      { startTime: '2026-11-28T08:10:00.000Z', endTime: '2026-11-28T08:16:00.000Z' },
+      { startTime: '2026-11-28T08:20:00.000Z', endTime: '2026-11-28T08:22:00.000Z' },
+      { startTime: '2026-11-28T08:40:00.000Z', endTime: '2026-11-28T08:50:00.000Z' },
+    ],
+    [
+      { type: 'ignitionOn', eventTime: '2026-11-28T08:00:00.000Z' },
+      { type: 'ignitionOff', eventTime: '2026-11-28T08:20:00.000Z' },
+      { type: 'ignitionOn', eventTime: '2026-11-28T08:22:00.000Z' },
+      { type: 'ignitionOff', eventTime: '2026-11-28T08:40:00.000Z' },
+      { type: 'ignitionOn', eventTime: '2026-11-28T08:50:00.000Z' },
+    ],
+  );
+  if (
+    coalesced.trips.length === 2 &&
+    coalesced.trips[0].distance === 4000 &&
+    coalesced.trips[1].distance === 8000 &&
+    coalesced.stops.length === 1 &&
+    coalesced.stops[0].startTime === '2026-11-28T08:40:00.000Z'
+  ) {
+    ok('coalesceTripsAndStops merges <5m gaps, splits >=5m gaps, and filters inside stops');
+  } else {
+    bad('coalesceTripsAndStops', JSON.stringify(coalesced));
+  }
+
+  const timingBridge = computeContinuousIgnitionTiming([
+    { type: 'ignitionOn', eventTime: '2026-11-28T08:00:00.000Z' },
+    { type: 'ignitionOff', eventTime: '2026-11-28T08:20:00.000Z' },
+    { type: 'ignitionOn', eventTime: '2026-11-28T08:23:00.000Z' },
+  ]);
+  const timingSplit = computeContinuousIgnitionTiming([
+    { type: 'ignitionOn', eventTime: '2026-11-28T08:00:00.000Z' },
+    { type: 'ignitionOff', eventTime: '2026-11-28T08:20:00.000Z' },
+    { type: 'ignitionOn', eventTime: '2026-11-28T08:26:00.000Z' },
+  ]);
+  if (
+    timingBridge.continuousDriveStart === '2026-11-28T08:00:00.000Z' &&
+    timingSplit.continuousDriveStart === '2026-11-28T08:26:00.000Z'
+  ) {
+    ok('computeContinuousIgnitionTiming bridges <5m ACC-off and stops at >=5m ACC-off');
+  } else {
+    bad('computeContinuousIgnitionTiming', JSON.stringify({ timingBridge, timingSplit }));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 10 — linkedSessions parsing & revocation, and duration formatting
+// ---------------------------------------------------------------------------
+phase('linkedSessions & duration helpers');
+{
+  const { parseLinkedSessions, isSessionRevoked } = await load('src/common/util/linkedSessions.js');
+  const { formatDurationMs } = await load('src/common/util/duration.js');
+
+  const fromJson = parseLinkedSessions({
+    attributes: { linkedSessions: '[{"id":"s1","label":"Mac"},{"label":"no-id"}]' },
+  });
+  const fromArray = parseLinkedSessions({
+    attributes: { linkedSessions: [{ id: 's2' }, null, {}] },
+  });
+  const fromInvalid = parseLinkedSessions({ attributes: { linkedSessions: '{bad-json' } });
+  if (
+    fromJson.length === 1 &&
+    fromJson[0].id === 's1' &&
+    fromArray.length === 1 &&
+    fromArray[0].id === 's2' &&
+    fromInvalid.length === 0
+  ) {
+    ok('parseLinkedSessions handles JSON string, array, and invalid JSON');
+  } else {
+    bad('parseLinkedSessions', JSON.stringify({ fromJson, fromArray, fromInvalid }));
+  }
+
+  const prevWindow = globalThis.window;
+  const store = new Map([
+    ['traccar_session_id_42', 'sess_local'],
+    ['sessionEpoch_42', 'epoch-1'],
+  ]);
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    },
+  };
+  try {
+    const active = isSessionRevoked({
+      id: 42,
+      attributes: {
+        sessionEpoch: 'epoch-1',
+        linkedSessionsInitialized: true,
+        linkedSessions: [{ id: 'sess_local' }],
+      },
+    });
+    const wrongEpoch = isSessionRevoked({
+      id: 42,
+      attributes: {
+        sessionEpoch: 'epoch-2',
+        linkedSessionsInitialized: true,
+        linkedSessions: [{ id: 'sess_local' }],
+      },
+    });
+    const missingLocal = isSessionRevoked({
+      id: 42,
+      attributes: {
+        sessionEpoch: 'epoch-1',
+        linkedSessionsInitialized: true,
+        linkedSessions: [{ id: 'sess_other' }],
+      },
+    });
+    if (!active && wrongEpoch && missingLocal) {
+      ok('isSessionRevoked checks sessionEpoch mismatch and missing local session');
+    } else {
+      bad('isSessionRevoked', JSON.stringify({ active, wrongEpoch, missingLocal }));
+    }
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+  }
+
+  if (
+    formatDurationMs(0) === '0m' &&
+    formatDurationMs(30 * 60000) === '30m' &&
+    formatDurationMs(90 * 60000) === '1h 30m' &&
+    formatDurationMs(25 * 3600000) === '1d 1h'
+  ) {
+    ok('formatDurationMs formats minutes, hours, and days');
+  } else {
+    bad('formatDurationMs', 'unexpected formatted duration');
+  }
+}
+
+// ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
 function phase(name) {

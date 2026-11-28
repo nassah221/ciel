@@ -2,7 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { map } from './core/MapView';
 import MapMarkers from './MapMarkers';
-import { formatTime } from '../common/util/formatter';
+import { formatTime, isFuelCutPosition } from '../common/util/formatter';
 import { mapIconKey, MARKER_PALETTE } from './core/preloadImages';
 import { useAttributePreference } from '../common/util/preferences';
 import { fromMapCoordinates } from './core/mapUtil';
@@ -66,8 +66,7 @@ const MapPositionMarkers = ({
       }
       if (!showStatus) return 'info';
       if (device.status !== 'online') return 'neutral';
-      const rawSt = position.attributes?.status;
-      if (position.attributes?.alarm || (typeof rawSt === 'number' && (rawSt & 134217728) === 0)) {
+      if (position.attributes?.alarm || isFuelCutPosition(position)) {
         return 'error';
       }
       if (moving) return 'success';

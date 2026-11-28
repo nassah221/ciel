@@ -24,5 +24,5 @@ Read **only** the document(s) needed for your active task:
 | **Material 3 Expressive UI, Tokens & GPU Animations** | [`docs/ui-design-system.md`](docs/ui-design-system.md) | `public/styles.css`, `src/common/theme/components.js`, `src/common/components/StatusCard.jsx`, `src/other/ReplayPage.jsx`, `src/common/components/M3DatePickerModal.jsx` |
 | **Reports Hub, SWR Cache & Inline Map Previews** | [`docs/ui-design-system.md`](docs/ui-design-system.md) (§4) | `src/reports/CombinedReportPage.jsx`, `src/common/util/reportCache.js`, `src/common/util/commandAuditLog.js` |
 | **ST-906L Commands, `RCONF`, Notifications & Tenant Isolation** | [`docs/tracker-protocol-and-backend.md`](docs/tracker-protocol-and-backend.md) | `src/common/components/TrackerCommandPanel.jsx`, `deploy/bootstrap-traccar-config.py`, `deploy/templates/notifications/en/*.vm`, `deploy/scripts/tc-cmd.sh` |
-| **Deep Protocol Forensics & Historical Context** | [`docs/context.md`](docs/context.md) | `deploy/scripts/sinotrack-tee.py`, `deploy/scripts/traccar-analyze.py` |
+| **Deep Protocol Forensics & Historical Context** | [`docs/context.md`](docs/context.md) | `deploy/scripts/traccar-analyze.py` |
 | **VPS Bootstrap, Migration & Rollback Runbook** | [`docs/README.md`](docs/README.md) | `deploy/bootstrap-vps.sh`, `deploy/scripts/toggle-web.sh` |

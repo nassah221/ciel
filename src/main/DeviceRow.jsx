@@ -24,6 +24,7 @@ import {
   formatAlarm,
   formatPercentage,
   formatStatus,
+  isFuelCutPosition,
 } from '../common/util/formatter';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { mapIconKey, mapIcons } from '../map/core/preloadImages';
@@ -99,8 +100,7 @@ const DeviceRow = ({ devices, index, style }) => {
       ? resolveFieldValue(deviceSecondary)
       : null;
 
-  const rawStatus = position?.attributes?.status;
-  const isFuelCut = typeof rawStatus === 'number' && (rawStatus & 134217728) === 0;
+  const isFuelCut = isFuelCutPosition(position);
   const isMoving = Boolean(position?.attributes?.ignition) || (position?.speed || 0) > 1;
 
   const avatarBg =

@@ -36,9 +36,11 @@ DEDUP_WINDOW_SEC = 45 * 60
 MAX_PENDING = 10
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 OVERPASS_TIMEOUT_SEC = 6
-DEFAULT_CATALOG_PATH = os.path.join(
+VPS_CATALOG_PATH = "/root/traccar/data/karachi-fuel-stations.json"
+REPO_CATALOG_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "data", "karachi-fuel-stations.json"
 )
+DEFAULT_CATALOG_PATH = VPS_CATALOG_PATH if os.path.isfile(VPS_CATALOG_PATH) else REPO_CATALOG_PATH
 
 
 def _load_dotenv():
@@ -90,15 +92,21 @@ def _normalize_ledger(raw):
 
 
 def load_local_catalog(path=None):
-    target = path or os.environ.get("FUEL_STATIONS_CATALOG", DEFAULT_CATALOG_PATH)
-    if not target or not os.path.isfile(target):
-        return []
-    try:
-        with open(target, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
+    candidates = [path] if path else [
+        os.environ.get("FUEL_STATIONS_CATALOG", ""),
+        VPS_CATALOG_PATH,
+        REPO_CATALOG_PATH,
+    ]
+    for target in candidates:
+        if not target or not os.path.isfile(target):
+            continue
+        try:
+            with open(target, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+    return []
 
 
 def match_local_catalog(catalog, lat, lon):
@@ -487,15 +495,18 @@ def main():
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
 
-    client.login()
     print(
         f"[fuel-detector] watching {base_url} every {POLL_SEC}s "
         f"(catalog={len(catalog)} stations)",
         flush=True,
     )
 
+    logged_in = False
     while not stop_flag:
         try:
+            if not logged_in:
+                client.login()
+                logged_in = True
             devices = client.get_json("/api/devices?all=true")
             positions = {p["deviceId"]: p for p in client.get_json("/api/positions")}
             now_epoch = time.time()
@@ -505,9 +516,14 @@ def main():
                     dev, pos, tracker_state, now_epoch, osm, catalog
                 )
                 if updated_ledger and pending:
-                    payload = dict(dev)
-                    payload["attributes"] = dict(dev.get("attributes") or {})
-                    payload["attributes"]["fuelLedger"] = updated_ledger
+                    fresh = client.get_json(f"/api/devices/{dev['id']}") or dev
+                    fresh_attrs = dict(fresh.get("attributes") or {})
+                    fresh_ledger = _normalize_ledger(fresh_attrs.get("fuelLedger"))
+                    if not any(p.get("id") == pending["id"] for p in fresh_ledger["pending"]):
+                        fresh_ledger["pending"] = ([pending] + fresh_ledger["pending"])[:MAX_PENDING]
+                    fresh_attrs["fuelLedger"] = fresh_ledger
+                    payload = dict(fresh)
+                    payload["attributes"] = fresh_attrs
                     client.put_json(f"/api/devices/{dev['id']}", payload)
                     dist_part = (
                         f" (+{pending['distanceSinceLastKm']:.0f} km since last fill)"
@@ -525,11 +541,8 @@ def main():
                         flush=True,
                     )
         except Exception as exc:
+            logged_in = False
             print(f"[fuel-detector] poll error: {exc}", flush=True)
-            try:
-                client.login()
-            except Exception:
-                pass
         time.sleep(POLL_SEC)
 
 

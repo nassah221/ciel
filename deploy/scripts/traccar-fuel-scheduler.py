@@ -268,8 +268,9 @@ class Traccar:
         return self._call("GET", "/api/positions") or []
 
     def put_device(self, device, sched):
-        body = dict(device)
-        body["attributes"] = {**(device.get("attributes") or {}), "fuelSchedule": sched}
+        fresh = self._call("GET", f"/api/devices/{device['id']}") or device
+        body = dict(fresh)
+        body["attributes"] = {**(fresh.get("attributes") or {}), "fuelSchedule": sched}
         self._call("PUT", f"/api/devices/{device['id']}", body)
 
     def send_command(self, device_id, cmd_type):
@@ -315,6 +316,7 @@ def poll_once(tc, runtime):
                 tc.send_command(did, action)
             except Exception as exc:  # keep polling, retry next tick
                 log(f"device {did}: {action} failed: {exc}")
+                continue
         if new_sched != sched:
             try:
                 tc.put_device(device, new_sched)
@@ -346,11 +348,15 @@ def run():
     signal.signal(signal.SIGINT, _stop)
 
     log(f"fuel scheduler up: {url} poll={POLL_SEC}s")
+    logged_in = False
     while not stop["flag"]:
         try:
-            tc.login()
+            if not logged_in:
+                tc.login()
+                logged_in = True
             poll_once(tc, runtime)
         except Exception as exc:
+            logged_in = False
             log(f"poll failed: {exc}")
         for _ in range(POLL_SEC):
             if stop["flag"]:
@@ -522,6 +528,32 @@ def self_test():
     new, action = decide_device(_dt(2026, 10, 20, 23, 1), _dev(), _pos(ignition=True, speed=40.0),
                                 _base_sched(waitForAccOff=False), rt)
     ok(action == "engineStop", "waitForAccOff=false cuts even while moving")
+
+    print("poll_once — failed send_command skips put_device and retries")
+    class FakeTc:
+        def __init__(self):
+            self.sent = []
+            self.puts = []
+            self.fail = True
+        def devices(self):
+            return [{
+                "id": 1, "name": "dev1", "status": "online",
+                "attributes": {"fuelSchedule": _base_sched(cutTime="00:00", restoreTime="00:00", waitForAccOff=False)},
+            }]
+        def positions(self):
+            return [_pos(status=PASS_MASK)]
+        def send_command(self, did, action):
+            self.sent.append((did, action))
+            if self.fail:
+                raise RuntimeError("command failed")
+        def put_device(self, dev, sched):
+            self.puts.append((dev["id"], sched))
+    fake_tc = FakeTc()
+    poll_once(fake_tc, {})
+    ok(len(fake_tc.sent) == 1 and len(fake_tc.puts) == 0, "send_command error skips put_device")
+    fake_tc.fail = False
+    poll_once(fake_tc, {})
+    ok(len(fake_tc.sent) == 2 and len(fake_tc.puts) == 1, "next tick retries send_command and saves schedule")
 
     print(f"\nPASS — {checks}/{checks} assertions")
     return 0

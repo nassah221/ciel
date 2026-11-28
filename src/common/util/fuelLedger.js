@@ -7,7 +7,8 @@
  * preserving strict multi-tenant isolation.
  */
 
-import fetchOrThrow from './fetchOrThrow';
+import fetchOrThrow from './fetchOrThrow.js';
+import { distanceMeters } from './geofenceMath.js';
 
 export const DEFAULT_PRICE_PER_LITER = 275;
 const MAX_ENTRIES = 100;
@@ -58,18 +59,6 @@ export const getDeviceGpsOdometerKm = (position) => {
   const meters = Number(position?.attributes?.totalDistance);
   if (!Number.isFinite(meters) || meters <= 0) return null;
   return Math.round((meters / 1000) * 10) / 10;
-};
-
-/** Distance in meters between two WGS84 points. */
-export const haversineMeters = (lat1, lon1, lat2, lon2) => {
-  const R = 6371000;
-  const toRad = (deg) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
 
 /**
@@ -152,7 +141,7 @@ export const computeFuelStats = (entries) => {
 const upsertSavedPump = (savedPumps, stationName, lat, lon) => {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return savedPumps;
   const exists = savedPumps.some(
-    (p) => haversineMeters(p.lat, p.lon, lat, lon) <= PUMP_DEDUP_RADIUS_M,
+    (p) => distanceMeters(p.lat, p.lon, lat, lon) <= PUMP_DEDUP_RADIUS_M,
   );
   if (exists) return savedPumps;
   return [{ name: stationName || 'Saved Fuel Pump', lat, lon }, ...savedPumps].slice(
@@ -178,9 +167,9 @@ const persistFuelLedger = async (device, nextLedger) => {
 };
 
 /**
- * Save a new refuel entry (and resolve any matching pending item).
+ * Build the next fuel ledger snapshot for a refuel entry without network I/O.
  */
-export const saveRefuelEntry = async ({
+export const buildNextFuelLedger = ({
   device,
   position,
   pendingItem = null,
@@ -250,20 +239,26 @@ export const saveRefuelEntry = async ({
     ? ledger.pending.filter((p) => p.id !== pendingItem.id)
     : ledger.pending;
 
-  const nextLedger = {
+  return {
     ...ledger,
     lastPricePerLiter: rate,
     pending: nextPending.slice(0, MAX_PENDING),
-    entries: [newEntry, ...ledger.entries].slice(0, MAX_ENTRIES),
+    entries: [newEntry, ...ledger.entries]
+      .sort((a, b) => (new Date(b.loggedAt).getTime() || 0) - (new Date(a.loggedAt).getTime() || 0))
+      .slice(0, MAX_ENTRIES),
     // Never save coordinates from manual logs (user may be logging from Home/Office).
     // Only persist `savedPumps` when resolving an already-verified pump stop.
     savedPumps: pendingItem
       ? upsertSavedPump(ledger.savedPumps, newEntry.stationName, pendingItem.lat, pendingItem.lon)
       : ledger.savedPumps,
   };
-
-  return persistFuelLedger(device, nextLedger);
 };
+
+/**
+ * Save a new refuel entry (and resolve any matching pending item).
+ */
+export const saveRefuelEntry = async (params) =>
+  persistFuelLedger(params.device, buildNextFuelLedger(params));
 
 /**
  * Permanently dismiss a Pending Refuel ("Not fuel" / "Skip").

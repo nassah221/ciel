@@ -1,4 +1,4 @@
-import fetchOrThrow from './fetchOrThrow';
+import fetchOrThrow from './fetchOrThrow.js';
 
 const isNativeApp = () =>
   typeof window !== 'undefined' &&

@@ -40,6 +40,7 @@ import { map } from '../map/core/MapView';
 import { toMapCoordinates } from '../map/core/mapUtil';
 import { followZoom } from '../map/core/mapZoom';
 import { devicesActions } from '../store';
+import { isFuelCutPosition } from '../common/util/formatter';
 import DeviceRow from './DeviceRow';
 
 // Browsers that understand `linear()` get the M3 Expressive spring; the rest fall
@@ -364,9 +365,7 @@ const MainToolbar = ({
   const selectedPos = selectedDevice ? positions[selectedDevice.id] : null;
   const isSelectedMoving =
     Boolean(selectedPos?.attributes?.ignition) || (selectedPos?.speed || 0) > 1;
-  const isSelectedFuelCut =
-    typeof selectedPos?.attributes?.status === 'number' &&
-    (selectedPos.attributes.status & 134217728) === 0;
+  const isSelectedFuelCut = isFuelCutPosition(selectedPos);
   const ringColor =
     selectedDevice?.status === 'offline'
       ? tok.neutral.text

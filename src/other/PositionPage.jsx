@@ -34,7 +34,12 @@ import { useTranslation } from '../common/components/LocalizationProvider';
 import PositionValue from '../common/components/PositionValue';
 import usePositionAttributes from '../common/attributes/usePositionAttributes';
 import { useAttributePreference } from '../common/util/preferences';
-import { formatAgeShort, formatCourse, formatTime } from '../common/util/formatter';
+import {
+  formatAgeShort,
+  formatCourse,
+  formatTime,
+  isFuelCutPosition,
+} from '../common/util/formatter';
 import { speedFromKnots, speedUnitString } from '../common/util/converter';
 import BackIcon from '../common/components/BackIcon';
 import fetchOrThrow from '../common/util/fetchOrThrow';
@@ -182,10 +187,7 @@ const PositionPage = () => {
   });
 
   const attrs = item?.attributes || {};
-  const rawStatus = attrs.status;
-  const isFuelCut =
-    (typeof rawStatus === 'number' && (rawStatus & 134217728) === 0) ||
-    (typeof attrs.Status === 'string' && attrs.Status.includes('FUEL CUT'));
+  const isFuelCut = isFuelCutPosition(item);
   const ignition = Boolean(attrs.ignition);
   const isMoving = ignition || (item?.speed || 0) > 1;
   const voltage =
