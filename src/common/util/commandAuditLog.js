@@ -1,3 +1,5 @@
+import { isFuelCutPosition } from './formatter';
+
 const STORAGE_KEY = 'traccar_command_audit_v1';
 const MAX_ENTRIES = 120;
 
@@ -194,11 +196,8 @@ export const attachCommandPositionConfirmation = (positions = []) => {
       const fixMs = new Date(pos.fixTime || pos.serverTime || Date.now()).getTime();
       if (fixMs < sentMs - 2000 || fixMs > sentMs + 15 * 60 * 1000) return item;
 
-      const attrs = pos.attributes || {};
-      const rawStatus = attrs.status;
-      const isFuelCut =
-        (typeof rawStatus === 'number' && (rawStatus & 134217728) === 0) ||
-        (typeof attrs.Status === 'string' && attrs.Status.includes('FUEL CUT'));
+      const rawStatus = pos.attributes?.status;
+      const isFuelCut = isFuelCutPosition(pos);
 
       if (item.type === 'engineStop' && isFuelCut) {
         anyUpdated = true;

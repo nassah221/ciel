@@ -310,28 +310,39 @@ def run_retention(days, dry_run=False, log_dir="/root/traccar/logs", container="
     print(f"  - h2_sql: {msg_h2}", flush=True)
 
     pruned_devices = 0
-    for dev in devices:
-        did = dev.get("id")
-        name = dev.get("name") or f"device-{did}"
-        latest_pos = positions_by_device.get(did)
-        effective_to, reason = plan_device_position_prune(dev, latest_pos, cutoff_utc)
-        if effective_to is None:
-            print(f"  - device {did} ({name}): skipped ({reason})", flush=True)
-            continue
-        to_iso = format_iso_utc(effective_to)
-        if dry_run:
+    if ok_h2 and not dry_run:
+        print(
+            "  - rest_positions: skipped (TC_POSITIONS already pruned via H2 SQL)",
+            flush=True,
+        )
+    else:
+        if ok_h2 and dry_run:
             print(
-                f"  - [DRY-RUN] device {did} ({name}): DELETE /api/positions "
-                f"from={EPOCH_START_ISO} to={to_iso} ({reason})",
+                "  - rest_positions: [DRY-RUN] skipped when H2 SQL succeeds; fallback plan:",
                 flush=True,
             )
-        else:
-            tc.delete_positions(did, EPOCH_START_ISO, to_iso)
-            print(
-                f"  - device {did} ({name}): pruned positions <= {to_iso} ({reason})",
-                flush=True,
-            )
-        pruned_devices += 1
+        for dev in devices:
+            did = dev.get("id")
+            name = dev.get("name") or f"device-{did}"
+            latest_pos = positions_by_device.get(did)
+            effective_to, reason = plan_device_position_prune(dev, latest_pos, cutoff_utc)
+            if effective_to is None:
+                print(f"  - device {did} ({name}): skipped ({reason})", flush=True)
+                continue
+            to_iso = format_iso_utc(effective_to)
+            if dry_run:
+                print(
+                    f"  - [DRY-RUN] device {did} ({name}): DELETE /api/positions "
+                    f"from={EPOCH_START_ISO} to={to_iso} ({reason})",
+                    flush=True,
+                )
+            else:
+                tc.delete_positions(did, EPOCH_START_ISO, to_iso)
+                print(
+                    f"  - device {did} ({name}): pruned positions <= {to_iso} ({reason})",
+                    flush=True,
+                )
+            pruned_devices += 1
 
     if os.path.isdir(log_dir):
         candidates = glob.glob(os.path.join(log_dir, "tracker-server.log.*"))

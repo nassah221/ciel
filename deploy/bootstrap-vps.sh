@@ -2,12 +2,12 @@
 # ============================================================================
 # Full VPS Bootstrap & Migration Script for Traccar + Sinotrack ST-906L Stack
 # Provisions a brand-new Ubuntu VPS from zero to production in one command:
-#   1. Uploads Docker Compose, Velocity templates, operational scripts, & .env
+#   1. Uploads Docker Compose, Caddyfile, templates, data, scripts, & .env
 #   2. Renders conf/traccar.xml from traccar.xml.example + TRACCAR_PUSH_KEY
-#   3. Starts Traccar container & extracts stock web bundle backup (web-stock/)
+#   3. Starts Traccar + Caddy containers & extracts stock web bundle backup (web-stock/)
 #   4. Builds & deploys custom Sinotrack-modernized UI bundle (web-custom/)
 #   5. Runs bootstrap-traccar-config.py to seed all JEXL attributes, commands, & prefs
-#   6. Installs & starts systemd sinotrack-tee.service (dual-feed + 2.5s R12 watchdog)
+#   6. Installs & starts systemd fuel & history-retention services
 # ============================================================================
 set -euo pipefail
 
@@ -33,30 +33,34 @@ TRACCAR_IMAGE="${TRACCAR_IMAGE:-traccar/traccar:6.17.0}"
 SSH_OPTS="-i $SSH_KEY -o BatchMode=yes"
 
 echo "==> 1. Preparing remote directories on $SSH_HOST:$REMOTE_DIR..."
-ssh $SSH_OPTS "$SSH_HOST" "mkdir -p $REMOTE_DIR/{conf,data,logs,templates/notifications/en,web,web-stock,web-custom}"
+ssh $SSH_OPTS "$SSH_HOST" "mkdir -p $REMOTE_DIR/{conf,data,logs,templates/notifications/en,web,web-stock,web-custom,caddy-data,caddy-config} && ([ -d $REMOTE_DIR/Caddyfile ] && rmdir $REMOTE_DIR/Caddyfile 2>/dev/null || true)"
 
-echo "==> 2. Uploading .env, docker-compose.yml, templates, and scripts..."
+echo "==> 2. Uploading .env, docker-compose.yml, Caddyfile, templates, data, and scripts..."
 scp $SSH_OPTS "$ENV_FILE" "$SSH_HOST:$REMOTE_DIR/.env"
 ssh $SSH_OPTS "$SSH_HOST" "chmod 600 $REMOTE_DIR/.env"
 scp $SSH_OPTS "$REPO_ROOT/deploy/docker-compose.yml" "$SSH_HOST:$REMOTE_DIR/docker-compose.yml"
+scp $SSH_OPTS "$REPO_ROOT/deploy/Caddyfile" "$SSH_HOST:$REMOTE_DIR/Caddyfile"
 scp $SSH_OPTS "$REPO_ROOT/deploy/templates/notifications/en/"*.vm "$SSH_HOST:$REMOTE_DIR/templates/notifications/en/"
+scp $SSH_OPTS "$REPO_ROOT/deploy/data/karachi-fuel-stations.json" "$SSH_HOST:$REMOTE_DIR/data/karachi-fuel-stations.json"
 scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/toggle-web.sh" "$SSH_HOST:$REMOTE_DIR/toggle-web.sh"
-scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/sinotrack-tee.py" "$SSH_HOST:/root/sinotrack-tee.py"
 scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/tc-cmd.sh" "$SSH_HOST:/root/tc-cmd.sh"
 scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-analyze.py" "$SSH_HOST:/root/traccar-analyze.py"
-scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/sinotrack-tee.service" "$SSH_HOST:/etc/systemd/system/sinotrack-tee.service"
 scp $SSH_OPTS "$REPO_ROOT/deploy/bootstrap-traccar-config.py" "$SSH_HOST:$REMOTE_DIR/bootstrap-traccar-config.py"
 scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-history-retention.py" "$SSH_HOST:/root/traccar-history-retention.py"
 scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-history-retention.service" "$SSH_HOST:/etc/systemd/system/traccar-history-retention.service"
 scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-history-retention.timer" "$SSH_HOST:/etc/systemd/system/traccar-history-retention.timer"
+scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-fuel-detector.py" "$SSH_HOST:/root/traccar-fuel-detector.py"
+scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-fuel-detector.service" "$SSH_HOST:/etc/systemd/system/traccar-fuel-detector.service"
+scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-fuel-scheduler.py" "$SSH_HOST:/root/traccar-fuel-scheduler.py"
+scp $SSH_OPTS "$REPO_ROOT/deploy/scripts/traccar-fuel-scheduler.service" "$SSH_HOST:/etc/systemd/system/traccar-fuel-scheduler.service"
 
 echo "==> 3. Rendering conf/traccar.xml with TRACCAR_PUSH_KEY..."
 sed "s|\${TRACCAR_PUSH_KEY}|${TRACCAR_PUSH_KEY:-}|g" "$REPO_ROOT/deploy/traccar.xml.example" \
   | ssh $SSH_OPTS "$SSH_HOST" "cat > $REMOTE_DIR/conf/traccar.xml"
 
-echo "==> 4. Extracting stock web UI (if needed) and starting Traccar container..."
+echo "==> 4. Extracting stock web UI (if needed) and starting Traccar + Caddy containers..."
 ssh $SSH_OPTS "$SSH_HOST" "
-  chmod +x $REMOTE_DIR/toggle-web.sh /root/sinotrack-tee.py /root/tc-cmd.sh /root/traccar-analyze.py /root/traccar-history-retention.py
+  chmod +x $REMOTE_DIR/toggle-web.sh /root/tc-cmd.sh /root/traccar-analyze.py /root/traccar-history-retention.py /root/traccar-fuel-detector.py /root/traccar-fuel-scheduler.py
   if [ -z \"\$(ls -A $REMOTE_DIR/web-stock 2>/dev/null)\" ]; then
     docker pull $TRACCAR_IMAGE
     cid=\$(docker create $TRACCAR_IMAGE)
@@ -77,8 +81,9 @@ ssh $SSH_OPTS "$SSH_HOST" "
     sleep 1
   done
   python3 $REMOTE_DIR/bootstrap-traccar-config.py
+  systemctl disable --now sinotrack-tee.service >/dev/null 2>&1 || true
   systemctl daemon-reload
-  systemctl enable --now sinotrack-tee.service traccar-history-retention.timer
+  systemctl enable --now traccar-history-retention.timer traccar-fuel-detector.service traccar-fuel-scheduler.service
 "
 
 echo "==> VPS bootstrap complete!"

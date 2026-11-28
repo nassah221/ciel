@@ -26,15 +26,18 @@ TRACCAR_ADMIN_EMAIL="${TRACCAR_ADMIN_EMAIL:-admin@traccar.local}"
 LOG="${TRACCAR_LOG_PATH:-/root/traccar/logs/tracker-server.log}"
 MATCH='h02 < .*SMS,'
 
-CJ=$(mktemp); trap 'rm -f "$CJ" /tmp/tc-cmd-reply.json' EXIT
-curl -s -c "$CJ" -X POST -d "email=$TRACCAR_ADMIN_EMAIL&password=$TRACCAR_ADMIN_PW" \
+CJ=$(mktemp)
+REPLY_FILE=$(mktemp)
+trap 'rm -f "$CJ" "$REPLY_FILE"' EXIT
+curl -s -c "$CJ" -X POST --data-urlencode "email=$TRACCAR_ADMIN_EMAIL" --data-urlencode "password=$TRACCAR_ADMIN_PW" \
      "$TRACCAR_URL/api/session" >/dev/null
 
 BEFORE=$(grep -cE "$MATCH" "$LOG" || true)
 printf 'sending to device %s: %s\n' "$DEV" "$CMD"
+PAYLOAD=$(python3 -c 'import json,sys; print(json.dumps({"deviceId": int(sys.argv[1]), "type": "custom", "attributes": {"data": sys.argv[2]}}))' "$DEV" "$CMD")
 curl -s -b "$CJ" -X POST -H 'Content-Type: application/json' \
-     -d "{\"deviceId\":$DEV,\"type\":\"custom\",\"attributes\":{\"data\":\"$CMD\"}}" \
-     -o /tmp/tc-cmd-reply.json -w '  api HTTP %{http_code}\n' \
+     -d "$PAYLOAD" \
+     -o "$REPLY_FILE" -w '  api HTTP %{http_code}\n' \
      "$TRACCAR_URL/api/commands/send"
 
 i=0

@@ -52,7 +52,8 @@ import usePositionAttributes from '../attributes/usePositionAttributes';
 import { useDeviceReadonly, useRestriction } from '../util/permissions';
 import { useCatch } from '../../reactHelper';
 import { useAttributePreference } from '../util/preferences';
-import { formatAgeShort, formatCourse } from '../util/formatter';
+import { formatAgeShort, formatCourse, isFuelCutPosition } from '../util/formatter';
+import { formatDurationMs } from '../util/duration';
 import {
   distanceFromMeters,
   distanceUnitString,
@@ -103,15 +104,6 @@ const formatDurationShort = (sinceTime) => {
   const days = Math.floor(totalHr / 24);
   const remHr = totalHr % 24;
   return remHr > 0 ? `${days}d ${remHr}h` : `${days}d`;
-};
-
-const formatDurationMs = (ms) => {
-  if (!ms || ms <= 0) return '0m';
-  const totalMin = Math.max(1, Math.round(ms / 60000));
-  if (totalMin < 60) return `${totalMin}m`;
-  const hr = Math.floor(totalMin / 60);
-  const remMin = totalMin % 60;
-  return remMin > 0 ? `${hr}h ${remMin}m` : `${hr}h`;
 };
 
 const getCompassCardinal = (course) => {
@@ -1901,10 +1893,7 @@ const StatusCard = ({
   };
 
   const attrs = position?.attributes || {};
-  const rawStatus = attrs.status;
-  const isFuelCut =
-    (typeof rawStatus === 'number' && (rawStatus & 134217728) === 0) ||
-    (typeof attrs.Status === 'string' && attrs.Status.includes('FUEL CUT'));
+  const isFuelCut = isFuelCutPosition(position);
   const ignition = Boolean(attrs.ignition);
   const recentIgnitionOffMs = msSince(activityInfo?.lastIgnitionOff);
   const recentIgnitionOnMs = msSince(activityInfo?.lastIgnitionOn);

@@ -36,7 +36,7 @@ with open(LOG, errors="replace") as fh:
         if not m:
             continue
         ts, frame = m.group(1), m.group(2)
-        f = frame.lstrip("*HQ,").rstrip("#").split(",")
+        f = frame.removeprefix("*HQ,").removesuffix("#").split(",")
         if len(f) < 4 or f[1] != "V8":
             continue  # skip command/config replies (`*HQ,<id>,SMS,...`), not position data
         rows.append((ts, f[0], f[3], f[2]))  # timestamp, device id, fix flag, device clock

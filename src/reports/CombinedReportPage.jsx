@@ -22,6 +22,7 @@ import M3DatePickerModal from '../common/components/M3DatePickerModal';
 import ReportsMenu from './components/ReportsMenu';
 import GarageTab from './components/GarageTab';
 import { getPendingRefuels } from '../common/util/fuelLedger';
+import { formatDurationMs } from '../common/util/duration';
 import AddressValue from '../common/components/AddressValue';
 import VehicleSelect from '../common/components/VehicleSelect';
 import { useTranslation } from '../common/components/LocalizationProvider';
@@ -74,18 +75,6 @@ const hitArea = {
     width: `max(100%, ${MIN_TAP_SIZE}px)`,
     height: `max(100%, ${MIN_TAP_SIZE}px)`,
   },
-};
-
-const formatDurationMs = (ms) => {
-  if (!ms || ms <= 0) return '0m';
-  const totalMin = Math.max(1, Math.round(ms / 60000));
-  if (totalMin < 60) return `${totalMin}m`;
-  const hr = Math.floor(totalMin / 60);
-  const remMin = totalMin % 60;
-  if (hr < 24) return remMin > 0 ? `${hr}h ${remMin}m` : `${hr}h`;
-  const days = Math.floor(hr / 24);
-  const remHr = hr % 24;
-  return remHr > 0 ? `${days}d ${remHr}h` : `${days}d`;
 };
 
 const formatDateTimeShort = (iso) => {

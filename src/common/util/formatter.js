@@ -198,3 +198,13 @@ export const formatNotificationTitle = (t, notification, includeId) => {
   }
   return title;
 };
+
+export const isFuelCutPosition = (position) => {
+  const attrs = position?.attributes;
+  if (!attrs) return false;
+  const rawStatus = attrs.status;
+  return (
+    (typeof rawStatus === 'number' && (rawStatus & 134217728) === 0) ||
+    (typeof attrs.Status === 'string' && attrs.Status.includes('FUEL CUT'))
+  );
+};
