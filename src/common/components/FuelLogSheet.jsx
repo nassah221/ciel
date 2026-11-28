@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import dayjs from 'dayjs';
 import { Box, Dialog, IconButton, Switch, Typography, useTheme } from '@mui/material';
@@ -32,10 +32,11 @@ const blurActiveInput = () => {
 /**
  * 5-second At-the-Pump "Log Refuel" dialog.
  *
- * Compact, zero-scroll mobile layout that opens without auto-focusing an input
- * (no software-keyboard ambush), tracks `window.visualViewport` on iOS/Android so
- * focusing a field centers cleanly above the IME, and keeps 1-tap quick PKR presets
- * plus an inline odometer disclosure inside one recessed well.
+ * Compact, zero-scroll mobile layout that focuses the Total field on open with
+ * `preventScroll: true` (opening the decimal keypad without scroll-jump), tracks
+ * `window.visualViewport` via compositor-only `translate3d` so the dialog glides
+ * smoothly above the IME, and keeps 1-tap quick PKR presets plus an inline
+ * odometer disclosure inside one recessed well.
  */
 const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) => {
   const theme = useTheme();
@@ -61,7 +62,25 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
   const [showOdo, setShowOdo] = useState(false);
   const [dashOdo, setDashOdo] = useState('');
   const [saving, setSaving] = useState(false);
-  const [vvMetrics, setVvMetrics] = useState(null);
+  const containerRef = useRef(null);
+  const paperRef = useRef(null);
+  const pkrInputRef = useRef(null);
+  const openRef = useRef(open);
+  openRef.current = open;
+
+  const attachPkrInput = useCallback((node) => {
+    pkrInputRef.current = node;
+    if (node && openRef.current && document.activeElement !== node) {
+      node.focus({ preventScroll: true });
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (pkrInputRef.current && document.activeElement !== pkrInputRef.current) {
+      pkrInputRef.current.focus({ preventScroll: true });
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -77,23 +96,51 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
   }, [open, pendingItem, ledger.lastPricePerLiter]);
 
   useEffect(() => {
+    const resetStyles = () => {
+      if (containerRef.current) containerRef.current.style.transform = '';
+      if (paperRef.current) paperRef.current.style.maxHeight = '';
+    };
     if (!open || typeof window === 'undefined' || !window.visualViewport) {
-      setVvMetrics(null);
+      resetStyles();
       return undefined;
     }
     const vv = window.visualViewport;
+    let rafId = 0;
+
     const syncViewport = () => {
-      setVvMetrics({
-        height: Math.round(vv.height),
-        offsetTop: Math.round(vv.offsetTop || 0),
-      });
+      rafId = 0;
+      const container = containerRef.current;
+      const paper = paperRef.current;
+      if (!container) return;
+      const layoutH = window.innerHeight || 0;
+      const vvH = vv.height || layoutH;
+      const vvTop = vv.offsetTop || 0;
+      const layoutCenter = layoutH / 2;
+      const visualCenter = vvTop + vvH / 2;
+      const rawShift = visualCenter - layoutCenter;
+      const paperH = paper?.offsetHeight || 320;
+      const minShift = vvTop + 12 - (layoutCenter - paperH / 2);
+      const shiftY = Math.abs(rawShift) <= 4 ? 0 : Math.round(Math.max(minShift, rawShift));
+      container.style.transform = shiftY
+        ? `translate3d(0, ${shiftY}px, 0)`
+        : 'translate3d(0, 0, 0)';
+      if (paper) {
+        paper.style.maxHeight = vvH - 16 < paperH ? `${Math.max(240, Math.round(vvH - 16))}px` : '';
+      }
     };
+
+    const scheduleSync = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(syncViewport);
+    };
+
     syncViewport();
-    vv.addEventListener('resize', syncViewport);
-    vv.addEventListener('scroll', syncViewport);
+    vv.addEventListener('resize', scheduleSync);
+    vv.addEventListener('scroll', scheduleSync);
     return () => {
-      vv.removeEventListener('resize', syncViewport);
-      vv.removeEventListener('scroll', syncViewport);
+      if (rafId) cancelAnimationFrame(rafId);
+      vv.removeEventListener('resize', scheduleSync);
+      vv.removeEventListener('scroll', scheduleSync);
     };
   }, [open]);
 
@@ -249,19 +296,25 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
       transitionDuration={{ enter: tok.motion.duration.modal, exit: tok.motion.duration.exit }}
       slotProps={{
         container: {
+          ref: containerRef,
           sx: {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            height: vvMetrics ? `${vvMetrics.height}px` : '100dvh',
-            transform: vvMetrics?.offsetTop ? `translateY(${vvMetrics.offsetTop}px)` : 'none',
+            height: '100%',
             pt: 'max(8px, env(safe-area-inset-top, 0px))',
             pb: '8px',
             boxSizing: 'border-box',
             overflow: 'hidden',
+            willChange: 'transform',
+            transition: 'transform 220ms cubic-bezier(0.32, 0.72, 0, 1)',
+            '@media (prefers-reduced-motion: reduce)': {
+              transition: 'none',
+            },
           },
         },
         paper: {
+          ref: paperRef,
           'data-testid': 'fuel-log-sheet',
           sx: {
             borderRadius: '20px',
@@ -379,7 +432,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
           </Box>
         )}
 
-        {/* Primary 2-Column Instrument Inputs (No autoFocus IME ambush) */}
+        {/* Primary 2-Column Instrument Inputs (Default focus without scroll-jump) */}
         <Box
           sx={{
             display: 'grid',
@@ -406,6 +459,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
               </Typography>
               <Box
                 id="fuel-pkr-field"
+                ref={attachPkrInput}
                 component="input"
                 size={1}
                 type="text"
