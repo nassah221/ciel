@@ -261,9 +261,9 @@ export const saveRefuelEntry = async (params) =>
   persistFuelLedger(params.device, buildNextFuelLedger(params));
 
 /**
- * Permanently dismiss a Pending Refuel ("Not fuel" / "Skip").
+ * Build the next fuel ledger snapshot with a pending item dismissed (without network I/O).
  */
-export const dismissPendingRefuel = async (device, pendingItem) => {
+export const buildDismissedFuelLedger = (device, pendingItem) => {
   const ledger = getFuelLedger(device);
   const nextPending = ledger.pending.filter((p) => p.id !== pendingItem.id);
   const nextDismissed = [
@@ -275,12 +275,59 @@ export const dismissPendingRefuel = async (device, pendingItem) => {
     ...ledger.dismissedStops,
   ].slice(0, MAX_DISMISSED);
 
-  return persistFuelLedger(device, {
+  return {
     ...ledger,
     pending: nextPending,
     dismissedStops: nextDismissed,
-  });
+  };
 };
+
+/**
+ * Build the next fuel ledger snapshot restoring a previously dismissed pending item (Undo).
+ */
+export const buildRestoredFuelLedger = (device, pendingItem) => {
+  const ledger = getFuelLedger(device);
+  const deduped = ledger.pending.filter((p) => p.id !== pendingItem.id);
+  const nextPending = [pendingItem, ...deduped]
+    .sort(
+      (a, b) => (new Date(b.detectedAt).getTime() || 0) - (new Date(a.detectedAt).getTime() || 0),
+    )
+    .slice(0, MAX_PENDING);
+
+  let removedStop = false;
+  const nextDismissed = ledger.dismissedStops.filter((stop) => {
+    if (removedStop) return true;
+    const sameTime = Boolean(pendingItem.detectedAt && stop.at === pendingItem.detectedAt);
+    const sameCoords =
+      pendingItem.lat != null &&
+      pendingItem.lon != null &&
+      stop.lat === pendingItem.lat &&
+      stop.lon === pendingItem.lon;
+    if (sameTime || sameCoords) {
+      removedStop = true;
+      return false;
+    }
+    return true;
+  });
+
+  return {
+    ...ledger,
+    pending: nextPending,
+    dismissedStops: nextDismissed,
+  };
+};
+
+/**
+ * Permanently dismiss a Pending Refuel ("Not fuel" / "Skip").
+ */
+export const dismissPendingRefuel = async (device, pendingItem) =>
+  persistFuelLedger(device, buildDismissedFuelLedger(device, pendingItem));
+
+/**
+ * Restore a dismissed Pending Refuel (e.g. from the Undo toast).
+ */
+export const restorePendingRefuel = async (device, pendingItem) =>
+  persistFuelLedger(device, buildRestoredFuelLedger(device, pendingItem));
 
 /**
  * Delete a logged refuel entry by id.

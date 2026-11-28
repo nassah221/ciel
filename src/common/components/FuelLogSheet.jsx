@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import dayjs from 'dayjs';
-import { Box, Collapse, Dialog, IconButton, Switch, Typography, useTheme } from '@mui/material';
+import { Box, Dialog, IconButton, Switch, Typography, useTheme } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
-import AddRoundedIcon from '@mui/icons-material/AddRounded';
 
 import { devicesActions, messagesActions } from '../../store';
 import {
@@ -21,18 +20,29 @@ const sanitizeDecimal = (raw) => {
   return parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : cleaned;
 };
 
+const blurActiveInput = () => {
+  if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+    const tag = document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') {
+      document.activeElement.blur();
+    }
+  }
+};
+
 /**
  * 5-second At-the-Pump "Log Refuel" dialog.
  *
- * Crafted with tactile press feedback (`scale(0.97)`), zero native spinner
- * arrows, clean external micro-labels, 1-tap quick PKR presets, and
- * progressive disclosure for optional dashboard odometer entry.
+ * Compact, zero-scroll mobile layout that opens without auto-focusing an input
+ * (no software-keyboard ambush), tracks `window.visualViewport` on iOS/Android so
+ * focusing a field centers cleanly above the IME, and keeps 1-tap quick PKR presets
+ * plus an inline odometer disclosure inside one recessed well.
  */
 const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) => {
   const theme = useTheme();
   const tok = theme.tokens;
   const ease = tok.motion.easing;
   const fast = tok.motion.duration.fast;
+  const baseMs = tok.motion.duration.base;
   const dispatch = useDispatch();
 
   const ledger = useMemo(() => getFuelLedger(device), [device]);
@@ -51,6 +61,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
   const [showOdo, setShowOdo] = useState(false);
   const [dashOdo, setDashOdo] = useState('');
   const [saving, setSaving] = useState(false);
+  const [vvMetrics, setVvMetrics] = useState(null);
 
   useEffect(() => {
     if (!open) return;
@@ -64,6 +75,27 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
     setDashOdo('');
     setSaving(false);
   }, [open, pendingItem, ledger.lastPricePerLiter]);
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined' || !window.visualViewport) {
+      setVvMetrics(null);
+      return undefined;
+    }
+    const vv = window.visualViewport;
+    const syncViewport = () => {
+      setVvMetrics({
+        height: Math.round(vv.height),
+        offsetTop: Math.round(vv.offsetTop || 0),
+      });
+    };
+    syncViewport();
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+    return () => {
+      vv.removeEventListener('resize', syncViewport);
+      vv.removeEventListener('scroll', syncViewport);
+    };
+  }, [open]);
 
   const numericPkr = parseFloat(totalPkr);
   const numericLiters = parseFloat(liters);
@@ -101,6 +133,13 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
     const pkr = parseFloat(totalPkr);
     if (Number.isFinite(rate) && rate > 0 && Number.isFinite(pkr) && pkr > 0) {
       setLiters((pkr / rate).toFixed(2));
+    }
+  };
+
+  const handleBlurOnEnter = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.currentTarget.blur();
     }
   };
 
@@ -160,14 +199,14 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
   const subtitleParts = [
     pendingItem ? pendingItem.stationName || 'Fuel Stop' : device?.name || 'Vehicle',
     pendingItem?.detectedAt ? dayjs(pendingItem.detectedAt).format('h:mm A') : null,
-    distanceSinceLastKm !== null ? `${distanceSinceLastKm.toFixed(1)} km since last fill` : null,
+    distanceSinceLastKm !== null ? `${distanceSinceLastKm.toFixed(1)} km` : null,
   ].filter(Boolean);
 
   const inputShellSx = {
     display: 'flex',
     alignItems: 'center',
-    height: 48,
-    px: 1.5,
+    height: 44,
+    px: 1.35,
     borderRadius: '12px',
     backgroundColor: tok.surface.input,
     border: `1px solid ${tok.hairline}`,
@@ -187,10 +226,18 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
     background: 'transparent',
     color: tok.text.primary,
     fontFamily: 'inherit',
-    fontSize: '1.125rem',
+    fontSize: '1.0625rem',
     fontWeight: 700,
     fontVariantNumeric: 'tabular-nums',
     letterSpacing: '-0.01em',
+  };
+
+  const labelSx = {
+    display: 'block',
+    mb: 0.45,
+    fontSize: '0.68rem',
+    fontWeight: 600,
+    color: tok.text.secondary,
   };
 
   return (
@@ -201,10 +248,23 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
       maxWidth="xs"
       transitionDuration={{ enter: tok.motion.duration.modal, exit: tok.motion.duration.exit }}
       slotProps={{
+        container: {
+          sx: {
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            height: vvMetrics ? `${vvMetrics.height}px` : '100dvh',
+            transform: vvMetrics?.offsetTop ? `translateY(${vvMetrics.offsetTop}px)` : 'none',
+            pt: 'max(8px, env(safe-area-inset-top, 0px))',
+            pb: '8px',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
+          },
+        },
         paper: {
           'data-testid': 'fuel-log-sheet',
           sx: {
-            borderRadius: '24px',
+            borderRadius: '20px',
             backgroundColor: tok.surface.sheetGlass,
             backgroundImage: 'none',
             backdropFilter: tok.glass.sheetFilter,
@@ -222,34 +282,36 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
             },
             boxShadow: tok.shadow.modal,
             border: 'none',
-            m: 2,
+            m: '0 16px',
             p: 0,
             width: 'min(400px, calc(100vw - 32px))',
             maxWidth: 'min(400px, calc(100vw - 32px))',
-            overflow: 'hidden',
+            maxHeight: 'calc(100% - 8px)',
+            overflowY: 'auto',
+            overscrollBehavior: 'contain',
             boxSizing: 'border-box',
             fontVariantNumeric: 'tabular-nums',
           },
         },
       }}
     >
-      <Box sx={{ p: 2.5, boxSizing: 'border-box', overflow: 'hidden' }}>
-        {/* Header: Clean Title + Full Unclipped Subtitle */}
+      <Box sx={{ px: 2.25, py: 2, boxSizing: 'border-box' }}>
+        {/* Header: Clean Title + Single-Line Subtitle */}
         <Box
           sx={{
             display: 'flex',
             alignItems: 'flex-start',
             justifyContent: 'space-between',
             gap: 1.5,
-            mb: 2.25,
+            mb: 1.5,
           }}
         >
-          <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ minWidth: 0, flex: 1 }}>
             <Typography
               sx={{
                 fontWeight: 800,
-                fontSize: '1.125rem',
-                lineHeight: 1.25,
+                fontSize: '1.05rem',
+                lineHeight: 1.2,
                 letterSpacing: '-0.02em',
                 color: tok.text.primary,
               }}
@@ -257,10 +319,11 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
               Log Refuel
             </Typography>
             <Typography
+              noWrap
               sx={{
-                mt: 0.4,
-                fontSize: '0.78rem',
-                lineHeight: 1.4,
+                mt: 0.25,
+                fontSize: '0.74rem',
+                lineHeight: 1.35,
                 color: tok.text.secondary,
                 fontWeight: 500,
               }}
@@ -276,11 +339,17 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
             disabled={saving}
             sx={{
               color: tok.text.secondary,
-              mt: '-4.5px',
-              mr: '-10px',
+              mt: '-4px',
+              mr: '-8px',
               position: 'relative',
               transition: `transform ${fast}ms ${ease}, color ${fast}ms ${ease}`,
-              '&:active': { transform: 'scale(0.94)' },
+              '@media (hover: hover) and (pointer: fine)': {
+                '&:hover': {
+                  color: tok.text.primary,
+                  backgroundColor: tok.surface.hoverSoft,
+                },
+              },
+              '&:active': { transform: tok.press.icon },
               '&::after': { content: '""', position: 'absolute', inset: -8 },
             }}
           >
@@ -290,65 +359,43 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
 
         {/* Station Name (Manual mode only) */}
         {!pendingItem && (
-          <Box sx={{ mb: 1.75 }}>
-            <Typography
-              component="label"
-              htmlFor="fuel-station-input"
-              sx={{
-                display: 'block',
-                mb: 0.6,
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-                color: tok.text.secondary,
-              }}
-            >
+          <Box sx={{ mb: 1.25 }}>
+            <Typography component="label" htmlFor="fuel-station-input" sx={labelSx}>
               Station
             </Typography>
-            <Box sx={{ ...inputShellSx, height: 42 }}>
+            <Box sx={{ ...inputShellSx, height: 40 }}>
               <Box
                 id="fuel-station-input"
                 component="input"
                 type="text"
+                enterKeyHint="done"
                 placeholder="e.g. Tauheed Commercial Station, PSO Clifton"
                 value={stationName}
                 onChange={(e) => setStationName(e.target.value)}
-                sx={{ ...rawInputSx, fontSize: '0.88rem', fontWeight: 600 }}
+                onKeyDown={handleBlurOnEnter}
+                sx={{ ...rawInputSx, fontSize: '1rem', fontWeight: 600 }}
               />
             </Box>
           </Box>
         )}
 
-        {/* Primary 2-Column Instrument Inputs (No OS Spinner Arrows) */}
+        {/* Primary 2-Column Instrument Inputs (No autoFocus IME ambush) */}
         <Box
           sx={{
             display: 'grid',
             gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
-            gap: 1.5,
-            mb: 1.25,
+            gap: 1.25,
+            mb: 1,
           }}
         >
           <Box sx={{ minWidth: 0 }}>
-            <Typography
-              component="label"
-              htmlFor="fuel-pkr-field"
-              sx={{
-                display: 'block',
-                mb: 0.6,
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-                color: tok.text.secondary,
-              }}
-            >
+            <Typography component="label" htmlFor="fuel-pkr-field" sx={labelSx}>
               Total
             </Typography>
             <Box sx={inputShellSx}>
               <Typography
                 sx={{
-                  fontSize: '0.82rem',
+                  fontSize: '0.8rem',
                   fontWeight: 600,
                   color: tok.text.secondary,
                   mr: 0.75,
@@ -360,33 +407,22 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
               <Box
                 id="fuel-pkr-field"
                 component="input"
-                autoFocus
                 size={1}
                 type="text"
                 inputMode="decimal"
+                enterKeyHint="done"
                 placeholder="5,000"
                 data-testid="fuel-pkr-input"
                 value={totalPkr}
                 onChange={(e) => handlePkrChange(e.target.value)}
+                onKeyDown={handleBlurOnEnter}
                 sx={rawInputSx}
               />
             </Box>
           </Box>
 
           <Box sx={{ minWidth: 0 }}>
-            <Typography
-              component="label"
-              htmlFor="fuel-liters-field"
-              sx={{
-                display: 'block',
-                mb: 0.6,
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-                color: tok.text.secondary,
-              }}
-            >
+            <Typography component="label" htmlFor="fuel-liters-field" sx={labelSx}>
               Volume
             </Typography>
             <Box sx={inputShellSx}>
@@ -396,15 +432,17 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
                 size={1}
                 type="text"
                 inputMode="decimal"
+                enterKeyHint="done"
                 placeholder="18.18"
                 data-testid="fuel-liters-input"
                 value={liters}
                 onChange={(e) => handleLitersChange(e.target.value)}
+                onKeyDown={handleBlurOnEnter}
                 sx={rawInputSx}
               />
               <Typography
                 sx={{
-                  fontSize: '0.82rem',
+                  fontSize: '0.8rem',
                   fontWeight: 600,
                   color: tok.text.secondary,
                   ml: 0.75,
@@ -418,7 +456,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
         </Box>
 
         {/* 1-Tap Quick PKR Presets */}
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 0.85, mb: 1.5 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 0.85, mb: 1.25 }}>
           {QUICK_AMOUNTS.map((amt) => {
             const selected = numericPkr === amt;
             return (
@@ -426,10 +464,13 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
                 key={amt}
                 component="button"
                 type="button"
-                onClick={() => handlePkrChange(String(amt))}
+                onClick={() => {
+                  handlePkrChange(String(amt));
+                  blurActiveInput();
+                }}
                 sx={{
                   position: 'relative',
-                  height: 30,
+                  height: 32,
                   borderRadius: '8px',
                   border: 'none',
                   backgroundColor: selected ? tok.accent.soft : tok.surface.well,
@@ -440,7 +481,12 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
                   fontWeight: 700,
                   cursor: 'pointer',
                   transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, color ${fast}ms ${ease}`,
-                  '&:active': { transform: 'scale(0.96)' },
+                  '@media (hover: hover) and (pointer: fine)': {
+                    '&:hover': {
+                      backgroundColor: selected ? tok.accent.softHover : tok.surface.hover,
+                    },
+                  },
+                  '&:active': { transform: tok.press.button },
                   '&::after': {
                     content: '""',
                     position: 'absolute',
@@ -465,8 +511,8 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 1,
-            mb: 2,
-            minHeight: 28,
+            mb: 1.25,
+            minHeight: 26,
           }}
         >
           {editingRate ? (
@@ -479,13 +525,14 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
                 autoFocus
                 type="text"
                 inputMode="decimal"
+                enterKeyHint="done"
                 value={ratePerLiter}
                 onChange={(e) => handleRateChange(e.target.value)}
                 onBlur={() => setEditingRate(false)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') setEditingRate(false);
                 }}
-                sx={{ ...rawInputSx, fontSize: '0.8rem' }}
+                sx={{ ...rawInputSx, fontSize: '0.84rem' }}
               />
               <Typography sx={{ fontSize: '0.72rem', color: tok.text.secondary, ml: 0.4 }}>
                 /L
@@ -502,10 +549,12 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
                 p: 0,
                 cursor: 'pointer',
                 fontFamily: 'inherit',
-                fontSize: '0.76rem',
+                fontSize: '0.75rem',
                 color: tok.text.secondary,
                 transition: `opacity ${fast}ms ${ease}`,
-                '&:hover': { opacity: 0.85 },
+                '@media (hover: hover) and (pointer: fine)': {
+                  '&:hover': { opacity: 0.85 },
+                },
               }}
             >
               Rs.{' '}
@@ -524,11 +573,11 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
               data-testid="fuel-live-efficiency"
               sx={{
                 px: 1,
-                py: 0.3,
+                py: 0.25,
                 borderRadius: '8px',
                 backgroundColor: tok.emerald.soft,
                 color: tok.emerald.text,
-                fontSize: '0.76rem',
+                fontSize: '0.74rem',
                 fontWeight: 800,
               }}
             >
@@ -537,97 +586,100 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
           )}
         </Box>
 
-        {/* Full Tank Row + Progressive Disclosure for Optional Odometer */}
+        {/* Single Compact Well: Full Tank + Inline Odometer Disclosure */}
         <Box
           sx={{
             borderRadius: '12px',
             backgroundColor: tok.surface.well,
             px: 1.5,
-            py: 1,
-            mb: 1.25,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 1,
+            py: 0.85,
+            mb: 1.75,
           }}
         >
-          <Box>
-            <Typography sx={{ fontSize: '0.84rem', fontWeight: 700, color: tok.text.primary }}>
-              Full tank
-            </Typography>
-            <Typography sx={{ fontSize: '0.7rem', color: tok.text.secondary }}>
-              Calculates exact km/L from last fill
-            </Typography>
-          </Box>
-          <Switch
-            checked={fullTank}
-            onChange={(e) => setFullTank(e.target.checked)}
-            slotProps={{ input: { 'aria-label': 'Full tank' } }}
-          />
-        </Box>
-
-        {!showOdo ? (
-          <Box sx={{ mb: 2.25 }}>
-            <Box
-              component="button"
-              type="button"
-              onClick={() => setShowOdo(true)}
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 0.5,
-                border: 'none',
-                background: 'transparent',
-                p: 0,
-                cursor: 'pointer',
-                fontFamily: 'inherit',
-                fontSize: '0.76rem',
-                fontWeight: 600,
-                color: tok.text.secondary,
-                transition: `color ${fast}ms ${ease}`,
-                '&:hover': { color: tok.text.primary },
-              }}
-            >
-              <AddRoundedIcon sx={{ fontSize: 15, ml: '-3px' }} />
-              Add dashboard odometer / Trip A
-            </Box>
-          </Box>
-        ) : (
-          <Collapse in={showOdo}>
-            <Box sx={{ mb: 2.25 }}>
-              <Typography
-                component="label"
-                htmlFor="fuel-odo-field"
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1,
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
+              <Typography sx={{ fontSize: '0.82rem', fontWeight: 700, color: tok.text.primary }}>
+                Full tank
+              </Typography>
+              <Box
+                component="button"
+                type="button"
+                data-testid="fuel-odo-toggle"
+                onClick={() => setShowOdo((prev) => !prev)}
                 sx={{
-                  display: 'block',
-                  mb: 0.6,
-                  fontSize: '0.7rem',
-                  fontWeight: 700,
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
-                  color: tok.text.secondary,
+                  position: 'relative',
+                  border: 'none',
+                  background: 'transparent',
+                  p: 0,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  fontSize: '0.74rem',
+                  fontWeight: 600,
+                  color: tok.accent.text,
+                  transition: `opacity ${fast}ms ${ease}`,
+                  '&::after': {
+                    content: '""',
+                    position: 'absolute',
+                    left: -6,
+                    right: -6,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    height: 44,
+                  },
+                  '@media (hover: hover) and (pointer: fine)': {
+                    '&:hover': { opacity: 0.82 },
+                  },
+                  '&:active': { transform: tok.press.button },
                 }}
               >
-                Dashboard Odo / Trip A
-              </Typography>
-              <Box sx={{ ...inputShellSx, height: 42 }}>
-                <Box
-                  id="fuel-odo-field"
-                  component="input"
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="e.g. 64,820"
-                  value={dashOdo}
-                  onChange={(e) => setDashOdo(sanitizeDecimal(e.target.value))}
-                  sx={{ ...rawInputSx, fontSize: '0.92rem' }}
-                />
-                <Typography sx={{ fontSize: '0.76rem', color: tok.text.secondary, ml: 0.75 }}>
-                  km
-                </Typography>
+                {showOdo ? '− Odometer' : '+ Odometer'}
               </Box>
             </Box>
-          </Collapse>
-        )}
+            <Switch
+              size="small"
+              checked={fullTank}
+              onChange={(e) => setFullTank(e.target.checked)}
+              slotProps={{ input: { 'aria-label': 'Full tank' } }}
+            />
+          </Box>
+
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateRows: showOdo ? '1fr' : '0fr',
+              transition: `grid-template-rows ${baseMs}ms ${ease}`,
+            }}
+          >
+            <Box sx={{ overflow: 'hidden', minHeight: 0 }}>
+              <Box sx={{ pt: 1 }}>
+                <Box sx={{ ...inputShellSx, height: 38 }}>
+                  <Box
+                    id="fuel-odo-field"
+                    component="input"
+                    type="text"
+                    inputMode="decimal"
+                    enterKeyHint="done"
+                    placeholder="Dashboard odo / Trip A"
+                    value={dashOdo}
+                    onChange={(e) => setDashOdo(sanitizeDecimal(e.target.value))}
+                    onKeyDown={handleBlurOnEnter}
+                    sx={{ ...rawInputSx, fontSize: '1rem', fontWeight: 600 }}
+                  />
+                  <Typography sx={{ fontSize: '0.74rem', color: tok.text.secondary, ml: 0.75 }}>
+                    km
+                  </Typography>
+                </Box>
+              </Box>
+            </Box>
+          </Box>
+        </Box>
 
         {/* Footer Actions */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
@@ -640,8 +692,8 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
             sx={{
               position: 'relative',
               flex: '0 0 auto',
-              minWidth: 100,
-              height: 40,
+              minWidth: 96,
+              height: 38,
               px: 2,
               borderRadius: '999px',
               border: 'none',
@@ -653,7 +705,12 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
               fontWeight: 700,
               cursor: 'pointer',
               transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}`,
-              '&:active:not(:disabled)': { transform: 'scale(0.97)' },
+              '@media (hover: hover) and (pointer: fine)': {
+                '&:hover:not(:disabled)': {
+                  backgroundColor: tok.control.fillHover,
+                },
+              },
+              '&:active:not(:disabled)': { transform: tok.press.button },
               '&::after': {
                 content: '""',
                 position: 'absolute',
@@ -677,7 +734,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
             sx={{
               position: 'relative',
               flex: 1,
-              height: 40,
+              height: 38,
               px: 2.5,
               borderRadius: '999px',
               border: 'none',
@@ -685,11 +742,11 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
               color: canSave ? tok.accent.onSolid : tok.control.disabledText,
               boxShadow: canSave ? tok.shadow.primary : 'none',
               fontFamily: 'inherit',
-              fontSize: '0.85rem',
+              fontSize: '0.84rem',
               fontWeight: 800,
               cursor: canSave ? 'pointer' : 'not-allowed',
               transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, color ${fast}ms ${ease}`,
-              '&:active:not(:disabled)': { transform: 'scale(0.97)' },
+              '&:active:not(:disabled)': { transform: tok.press.button },
               '&::after': {
                 content: '""',
                 position: 'absolute',

@@ -40,10 +40,11 @@ import ShareRoundedIcon from '@mui/icons-material/ShareRounded';
 import StreetviewRoundedIcon from '@mui/icons-material/StreetviewRounded';
 import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
 import AddLocationAltRoundedIcon from '@mui/icons-material/AddLocationAltRounded';
-import LocalGasStationRoundedIcon from '@mui/icons-material/LocalGasStationRounded';
 
 import FuelLogSheet from './FuelLogSheet';
-import { getPendingRefuels } from '../util/fuelLedger';
+import PendingRefuelBanner from './PendingRefuelBanner';
+import { dismissPendingRefuel, getPendingRefuels, restorePendingRefuel } from '../util/fuelLedger';
+import { registerToastAction } from '../util/toastActions';
 
 import { useTranslation } from './LocalizationProvider';
 import AddressValue from './AddressValue';
@@ -77,7 +78,7 @@ import {
   isPositionInsideGeofence,
   parseCircleArea,
 } from '../util/geofenceTypes';
-import { messagesActions } from '../../store';
+import { devicesActions, messagesActions } from '../../store';
 import { animateSpring, project, rubberband } from '../util/fluidPhysics';
 import { triggerHaptic } from '../util/haptics';
 
@@ -868,8 +869,16 @@ const StatusCard = ({
   const pendingPointRef = useRef({ x: 0, y: 0 });
   const [confirmFuelModal, setConfirmFuelModal] = useState(false);
   const [fuelLogPending, setFuelLogPending] = useState(null);
-  const pendingRefuels = getPendingRefuels(device);
-  const latestPendingRefuel = pendingRefuels[0] || null;
+  const [dismissedPendingIds, setDismissedPendingIds] = useState([]);
+  const deviceRef = useRef(device);
+  deviceRef.current = device;
+  const dismissPromisesRef = useRef(new Map());
+  useEffect(() => {
+    setDismissedPendingIds([]);
+  }, [deviceId]);
+  const pendingRefuels = getPendingRefuels(device).filter(
+    (item) => !dismissedPendingIds.includes(item.id),
+  );
   const [sendingFuel, setSendingFuel] = useState(false);
   const [busyParkWatch, setBusyParkWatch] = useState(false);
 
@@ -1896,6 +1905,60 @@ const StatusCard = ({
     } finally {
       setBusyParkWatch(false);
     }
+  };
+
+  const handleUndoDismissPendingRefuel = async (item) => {
+    setDismissedPendingIds((prev) => prev.filter((id) => id !== item.id));
+    const inflight = dismissPromisesRef.current.get(item.id);
+    if (inflight) {
+      await inflight.catch(() => {});
+    }
+    const latestDevice = deviceRef.current;
+    if (!latestDevice) return;
+    try {
+      const restored = await restorePendingRefuel(latestDevice, item);
+      dispatch(devicesActions.update([restored]));
+    } catch (error) {
+      dispatch(
+        messagesActions.push({
+          message: error?.message || 'Could not restore refuel prompt',
+          severity: 'error',
+        }),
+      );
+    }
+  };
+
+  const handleDismissPendingRefuel = (item) => {
+    if (!item || !deviceRef.current) return;
+    triggerHaptic('selection');
+    setDismissedPendingIds((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
+    const actionId = registerToastAction(() => handleUndoDismissPendingRefuel(item));
+    dispatch(
+      messagesActions.push({
+        message: 'Refuel prompt dismissed',
+        severity: 'info',
+        duration: 5000,
+        actionLabel: 'Undo',
+        actionId,
+      }),
+    );
+    const promise = dismissPendingRefuel(deviceRef.current, item)
+      .then((updated) => {
+        dispatch(devicesActions.update([updated]));
+      })
+      .catch((error) => {
+        setDismissedPendingIds((prev) => prev.filter((id) => id !== item.id));
+        dispatch(
+          messagesActions.push({
+            message: error?.message || 'Could not dismiss refuel prompt',
+            severity: 'error',
+          }),
+        );
+      })
+      .finally(() => {
+        dismissPromisesRef.current.delete(item.id);
+      });
+    dismissPromisesRef.current.set(item.id, promise);
   };
 
   const attrs = position?.attributes || {};
@@ -3219,122 +3282,12 @@ const StatusCard = ({
                         </Box>
                       )}
 
-                      {latestPendingRefuel && !readonly && !deviceReadonly && (
-                        <Box
-                          data-testid="pending-refuel-banner"
-                          sx={{
-                            mb: 1,
-                            px: 1.25,
-                            py: 0.85,
-                            borderRadius: '10px',
-                            backgroundColor: tok.amber.soft,
-                            boxShadow: tok.shadow.badge,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 1,
-                          }}
-                        >
-                          <LocalGasStationRoundedIcon
-                            sx={{
-                              fontSize: 17,
-                              color: tok.amber.text,
-                              flexShrink: 0,
-                            }}
-                          />
-                          <Box sx={{ minWidth: 0, flex: 1 }}>
-                            <Box
-                              sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                minWidth: 0,
-                                fontSize: '0.76rem',
-                                fontWeight: 800,
-                                lineHeight: 1.2,
-                                color: tok.text.primary,
-                              }}
-                            >
-                              <Box
-                                component="span"
-                                dir="auto"
-                                title={latestPendingRefuel.stationName || 'Fuel Stop'}
-                                sx={{
-                                  minWidth: 0,
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {latestPendingRefuel.stationName || 'Fuel Stop'}
-                              </Box>
-                              <Box component="span" sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
-                                {` · ${dayjs(latestPendingRefuel.detectedAt).format('h:mm A')}`}
-                              </Box>
-                            </Box>
-                            <Box
-                              sx={{
-                                fontSize: '0.68rem',
-                                fontWeight: 600,
-                                lineHeight: 1.25,
-                                mt: '2px',
-                                color: tok.text.onGlassSecondary,
-                                fontVariantNumeric: 'tabular-nums',
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                              }}
-                            >
-                              Unlogged refuel
-                              {Number.isFinite(Number(latestPendingRefuel.distanceSinceLastKm)) &&
-                              Number(latestPendingRefuel.distanceSinceLastKm) > 0
-                                ? ` · +${Math.round(Number(latestPendingRefuel.distanceSinceLastKm)).toLocaleString()} km`
-                                : ''}
-                              {pendingRefuels.length > 1
-                                ? ` (+${pendingRefuels.length - 1} more)`
-                                : ''}
-                            </Box>
-                          </Box>
-                          <Box
-                            component="button"
-                            type="button"
-                            data-testid="pending-refuel-log-btn"
-                            onClick={() => setFuelLogPending(latestPendingRefuel)}
-                            sx={{
-                              position: 'relative',
-                              height: 28,
-                              px: 1.5,
-                              borderRadius: '999px',
-                              border: 'none',
-                              backgroundColor: tok.surface.glassControl,
-                              color: tok.text.primary,
-                              boxShadow: tok.shadow.glassControl,
-                              fontFamily: 'inherit',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              flexShrink: 0,
-                              transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
-                              '&::after': {
-                                content: '""',
-                                position: 'absolute',
-                                left: 0,
-                                right: 0,
-                                top: '50%',
-                                transform: 'translateY(-50%)',
-                                height: 'max(100%, 44px)',
-                              },
-                              '@media (hover: hover) and (pointer: fine)': {
-                                '&:hover': {
-                                  backgroundColor: tok.surface.glassControlHover,
-                                },
-                              },
-                              '&:active': { transform: tok.press.button },
-                            }}
-                          >
-                            Log
-                          </Box>
-                        </Box>
+                      {!readonly && !deviceReadonly && (
+                        <PendingRefuelBanner
+                          pendingRefuels={pendingRefuels}
+                          onLog={(item) => setFuelLogPending(item)}
+                          onDismiss={handleDismissPendingRefuel}
+                        />
                       )}
 
                       {!activeParkWatch &&
