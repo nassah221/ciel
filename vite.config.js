@@ -48,9 +48,8 @@ export default defineConfig(() => ({
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        navigateFallbackDenylist: [/\/api(\/|$)/],
+        navigateFallback: null,
         globPatterns: [
-          'index.html',
           'assets/index-*.js',
           'assets/mui-*.js',
           'assets/preloadImages-*.js',
