@@ -1011,8 +1011,10 @@ const StatusCard = ({
         from,
         to,
         velocity: -velocityPxPerSec,
-        dampingRatio: hasMomentum ? 0.84 : 1.0,
-        response: 0.34,
+        dampingRatio: hasMomentum ? 0.85 : 0.94,
+        response: 0.22,
+        precision: 0.5,
+        velocityPrecision: 8,
         onUpdate: (x) => {
           const progress = span !== 0 ? (x - from) / span : 1;
           if (springMode === 'body') {
@@ -1195,12 +1197,16 @@ const StatusCard = ({
     applyDetentStyles(false, false, false);
     if (!wasOpen) {
       setEntered(false);
+      let raf2 = 0;
       const raf1 = requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
           setEntered(true);
         });
       });
-      return () => cancelAnimationFrame(raf1);
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
     }
     setEntered(true);
     return undefined;
@@ -2458,8 +2464,10 @@ const StatusCard = ({
     const cancel = animateSpring({
       from: fromH,
       to: toH,
-      dampingRatio: 0.92,
-      response: 0.3,
+      dampingRatio: 0.94,
+      response: 0.2,
+      precision: 0.5,
+      velocityPrecision: 8,
       onUpdate: (h) => {
         if (addressWrapRef.current) {
           addressWrapRef.current.style.height = `${Math.max(0, h).toFixed(2)}px`;
@@ -2694,7 +2702,7 @@ const StatusCard = ({
                             fontSize: 16,
                             ml: 0.1,
                             mr: -0.2,
-                            transition: `transform ${base}ms ${ease}`,
+                            transition: `transform ${fast}ms ${ease}`,
                             transform: statusExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
                           }}
                         />
@@ -2759,8 +2767,8 @@ const StatusCard = ({
                         pointerEvents: statusExpanded && !collapsed ? 'auto' : 'none',
                         transition:
                           statusExpanded && !collapsed
-                            ? `grid-template-rows 240ms ${ease}, opacity 200ms ${ease}`
-                            : `grid-template-rows 180ms ${ease}, opacity 120ms ${ease}`,
+                            ? `grid-template-rows ${base}ms ${ease}, opacity ${fast}ms ${ease}`
+                            : `grid-template-rows ${fast}ms ${ease}, opacity ${tok.motion.duration.exit}ms ${ease}`,
                       }}
                     >
                       <div style={{ overflow: 'hidden', minHeight: 0 }}>

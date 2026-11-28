@@ -1,4 +1,4 @@
-import { Box, Button, Snackbar, Typography, useTheme } from '@mui/material';
+import { Box, Button, Slide, Snackbar, Typography, useTheme } from '@mui/material';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import { useTranslation } from './LocalizationProvider';
 import { useCatch } from '../../reactHelper';
@@ -26,6 +26,14 @@ const RemoveDialog = ({ open, endpoint, itemId, onResult }) => {
       autoHideDuration={snackBarDurationLongMs}
       onClose={() => onResult(false)}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      slots={{ transition: Slide }}
+      slotProps={{
+        transition: {
+          direction: 'up',
+          timeout: { enter: tok.motion.duration.base, exit: tok.motion.duration.exit },
+          easing: tok.motion.easing,
+        },
+      }}
       sx={{
         bottom: {
           xs: `calc(${theme.dimensions.floatingNavHeight + 10}px + ${theme.dimensions.floatingNavBottomCss})`,
@@ -38,12 +46,18 @@ const RemoveDialog = ({ open, endpoint, itemId, onResult }) => {
           borderRadius: '20px',
           backgroundColor: tok.surface.sheetGlass,
           backgroundImage: 'none',
-          backdropFilter: 'blur(20px) saturate(160%)',
-          WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+          backdropFilter: tok.glass.sheetFilter,
+          WebkitBackdropFilter: tok.glass.sheetFilter,
           '@media (prefers-reduced-transparency: reduce)': {
             backgroundColor: tok.surface.deck,
             backdropFilter: 'none',
             WebkitBackdropFilter: 'none',
+          },
+          '@media (prefers-contrast: more)': {
+            backgroundColor: tok.surface.deck,
+            backdropFilter: 'none',
+            WebkitBackdropFilter: 'none',
+            border: tok.glass.contrastBorder,
           },
           border: 'none',
           boxShadow: tok.shadow.modal,

@@ -21,6 +21,7 @@ import {
   animateSpringWAAPI,
   prefersReducedMotion,
   project,
+  readScaleY,
   readTranslateX,
   rubberband,
 } from '../util/fluidPhysics';
@@ -218,8 +219,8 @@ const BottomMenu = ({ floating = false, variant }) => {
     if (Math.abs(sx - 1) >= 0.001) {
       parts.push(`scaleX(${sx.toFixed(4)})`);
     }
-    if (scale !== 1) {
-      parts.push(`scale(${scale})`);
+    if (Math.abs(scale - 1) >= 0.001) {
+      parts.push(`scaleY(${scale.toFixed(4)})`);
     }
     return parts.join(' ');
   }, []);
@@ -252,7 +253,7 @@ const BottomMenu = ({ floating = false, variant }) => {
     (
       toLeft,
       toWidth,
-      { velocity = 0, dampingRatio = 0.88, response = 0.28, targetIdx = null } = {},
+      { velocity = 0, dampingRatio = 0.88, response = 0.19, targetIdx = null } = {},
     ) => {
       const wasAnimating = Boolean(cancelSpringRef.current);
       cancelSpringRef.current?.();
@@ -276,6 +277,7 @@ const BottomMenu = ({ floating = false, variant }) => {
         wasAnimating && lens && baseW > 0
           ? baseW * readScaleX(lens)
           : currentLensRef.current.width || toWidth;
+      const fromScaleY = lens && hasComputed ? readScaleY(lens) : 1;
 
       if (
         prefersReducedMotion() ||
@@ -283,6 +285,7 @@ const BottomMenu = ({ floating = false, variant }) => {
         currentLensRef.current.width <= 0 ||
         (Math.abs(fromLeft - toLeft) < 0.5 &&
           Math.abs(fromWidth - toWidth) < 0.5 &&
+          Math.abs(fromScaleY - 1) < 0.001 &&
           Math.abs(velocity) < 10)
       ) {
         applyLens(toLeft, toWidth, { scale: 1, opacity: 1, willChange: 'auto' });
@@ -298,13 +301,20 @@ const BottomMenu = ({ floating = false, variant }) => {
       const fromScaleX = baseW > 0 ? fromWidth / baseW : 1;
       const toScaleX = baseW > 0 ? toWidth / baseW : 1;
       const needsScaleX = Math.abs(fromScaleX - 1) >= 0.001 || Math.abs(toScaleX - 1) >= 0.001;
+      const needsScaleY = Math.abs(fromScaleY - 1) >= 0.001;
       const buildTransform = (x) => {
         const progress =
           Math.abs(deltaLeft) > 0.5 ? Math.max(0, Math.min(1, (x - fromLeft) / deltaLeft)) : 1;
         const sx = fromScaleX + (toScaleX - fromScaleX) * progress;
-        return needsScaleX
-          ? `translate3d(${x.toFixed(2)}px, 0, 0) scaleX(${sx.toFixed(4)})`
-          : `translate3d(${x.toFixed(2)}px, 0, 0)`;
+        const sy = fromScaleY + (1 - fromScaleY) * progress;
+        const parts = [`translate3d(${x.toFixed(2)}px, 0, 0)`];
+        if (needsScaleX) {
+          parts.push(`scaleX(${sx.toFixed(4)})`);
+        }
+        if (needsScaleY && Math.abs(sy - 1) >= 0.001) {
+          parts.push(`scaleY(${sy.toFixed(4)})`);
+        }
+        return parts.join(' ');
       };
 
       cancelSpringRef.current = animateSpringWAAPI(lens, {
@@ -392,7 +402,7 @@ const BottomMenu = ({ floating = false, variant }) => {
         startLensSpring(targetSlot.left, targetSlot.width, {
           velocity: 0,
           dampingRatio: 0.88,
-          response: 0.28,
+          response: 0.19,
           targetIdx: activeIndex,
         });
       }
@@ -445,7 +455,7 @@ const BottomMenu = ({ floating = false, variant }) => {
         startLensSpring(nextSlot.left, nextSlot.width, {
           velocity: 0,
           dampingRatio: 0.88,
-          response: 0.28,
+          response: 0.19,
           targetIdx: nextIdx,
         });
       }
@@ -632,7 +642,7 @@ const BottomMenu = ({ floating = false, variant }) => {
       startLensSpring(slots[destIdx].left, slots[destIdx].width, {
         velocity: vxPxPerSec,
         dampingRatio: 0.84,
-        response: 0.28,
+        response: 0.19,
         targetIdx: destIdx,
       });
       handleSelection(tabs[destIdx].value, true);
@@ -848,11 +858,11 @@ const BottomMenu = ({ floating = false, variant }) => {
                   opacity: active ? 1 : 0,
                   transform: active ? 'scale(1)' : 'scale(0.84)',
                   transition: active
-                    ? `opacity 160ms ${tok.motion.easing}, transform ${tok.motion.duration.base}ms ${tok.motion.easing}`
+                    ? `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.base}ms ${tok.motion.easing}`
                     : `opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                   ...(active && {
                     '@supports (transition-timing-function: linear(0, 1))': {
-                      transition: `opacity 160ms ${tok.motion.easing}, transform ${tok.motion.spring.expressiveFastDuration}ms ${tok.motion.spring.expressiveFast}`,
+                      transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.spring.expressiveFastDuration}ms ${tok.motion.spring.expressiveFast}`,
                     },
                   }),
                   '@media (prefers-reduced-motion: reduce)': {

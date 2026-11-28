@@ -1126,8 +1126,8 @@ const CombinedReportPage = () => {
           transition: isSwitchingOut
             ? 'grid-template-rows 0ms linear, opacity 0ms linear'
             : isOpen
-              ? 'grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 210ms cubic-bezier(0.22, 1, 0.36, 1)'
-              : 'grid-template-rows 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms cubic-bezier(0.22, 1, 0.36, 1)',
+              ? `grid-template-rows ${tok.motion.duration.modal}ms ${tok.motion.easing}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`
+              : `grid-template-rows ${tok.motion.duration.swap}ms ${tok.motion.easing}, opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}`,
         }}
       >
         <div style={{ overflow: 'hidden', minHeight: 0 }}>
@@ -1142,8 +1142,8 @@ const CombinedReportPage = () => {
                 border: 'none',
                 transform: isOpen ? 'scale(1)' : 'scale(0.985)',
                 transition: isOpen
-                  ? 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)'
-                  : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  ? `transform ${tok.motion.duration.modal}ms ${tok.motion.easing}`
+                  : `transform ${tok.motion.duration.swap}ms ${tok.motion.easing}`,
               }}
             >
               {isRendered && (
@@ -1765,7 +1765,7 @@ const CombinedReportPage = () => {
               className="card-stack"
               sx={{
                 animation: revealDataset
-                  ? 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both'
+                  ? `sectionReveal ${tok.motion.duration.base}ms ${tok.motion.easing} both`
                   : 'none',
               }}
             >
@@ -2016,7 +2016,7 @@ const CombinedReportPage = () => {
               className="card-stack"
               sx={{
                 animation: revealDataset
-                  ? 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both'
+                  ? `sectionReveal ${tok.motion.duration.base}ms ${tok.motion.easing} both`
                   : 'none',
               }}
             >
@@ -2120,7 +2120,7 @@ const CombinedReportPage = () => {
                                 backgroundColor: isToday ? tok.accent.fill : tok.neutral.fill,
                                 transformOrigin: 'bottom',
                                 animation: revealDataset
-                                  ? 'barGrowUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both'
+                                  ? `barGrowUp ${tok.motion.duration.modal}ms ${tok.motion.easing} both`
                                   : 'none',
                                 animationDelay: revealDataset ? `${Math.min(i, 8) * 25}ms` : '0ms',
                               }}
@@ -2351,7 +2351,7 @@ const CombinedReportPage = () => {
               className="card-stack"
               sx={{
                 animation: revealDataset
-                  ? 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both'
+                  ? `sectionReveal ${tok.motion.duration.base}ms ${tok.motion.easing} both`
                   : 'none',
               }}
             >
@@ -2455,7 +2455,7 @@ const CombinedReportPage = () => {
               className="card-stack"
               sx={{
                 animation: revealDataset
-                  ? 'sectionReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both'
+                  ? `sectionReveal ${tok.motion.duration.base}ms ${tok.motion.easing} both`
                   : 'none',
               }}
             >
@@ -2579,7 +2579,7 @@ const CombinedReportPage = () => {
                     sx={{
                       fontSize: 16,
                       transform: commandOpen ? 'rotate(45deg)' : 'rotate(0deg)',
-                      transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                     }}
                   />
                   <span>Command</span>
@@ -2599,8 +2599,8 @@ const CombinedReportPage = () => {
                   boxShadow: commandOpen ? tok.shadow.cardSelected : 'none',
                   pointerEvents: commandOpen ? 'auto' : 'none',
                   transition: commandOpen
-                    ? `grid-template-rows 250ms cubic-bezier(0.22, 1, 0.36, 1), opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 250ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`
-                    : `grid-template-rows 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow ${tok.motion.duration.exit}ms ${tok.motion.easing}`,
+                    ? `grid-template-rows ${tok.motion.duration.modal}ms ${tok.motion.easing}, opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}, margin-bottom ${tok.motion.duration.modal}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`
+                    : `grid-template-rows ${tok.motion.duration.swap}ms ${tok.motion.easing}, opacity ${tok.motion.duration.exit}ms ${tok.motion.easing}, margin-bottom ${tok.motion.duration.swap}ms ${tok.motion.easing}, box-shadow ${tok.motion.duration.exit}ms ${tok.motion.easing}`,
                 }}
               >
                 <div style={{ overflow: 'hidden', minHeight: 0 }}>

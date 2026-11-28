@@ -19,7 +19,12 @@ import { useTranslation } from '../../common/components/LocalizationProvider';
 import { useCatch } from '../../reactHelper';
 import { sessionActions } from '../../store';
 import fetchOrThrow from '../../common/util/fetchOrThrow';
-import { animateSpringWAAPI, project, rubberband } from '../../common/util/fluidPhysics';
+import {
+  animateSpringWAAPI,
+  prefersReducedMotion,
+  project,
+  rubberband,
+} from '../../common/util/fluidPhysics';
 import { triggerHaptic } from '../../common/util/haptics';
 import LiquidSegmentedBar from '../../common/components/LiquidSegmentedBar';
 
@@ -193,6 +198,10 @@ const MapSwitcher = ({
 
   const sheetPaperRef = useRef(null);
   const cancelSpringRef = useRef(null);
+  const dismissAnimRef = useRef(null);
+  const dismissTimerRef = useRef(null);
+  const dragDismissedRef = useRef(false);
+  const closingDragRef = useRef(false);
   const suppressClickUntilRef = useRef(0);
   const dragRef = useRef({
     active: false,
@@ -204,19 +213,20 @@ const MapSwitcher = ({
     samples: [],
   });
 
-  useEffect(() => {
-    if (!open && sheetPaperRef.current) {
+  useEffect(
+    () => () => {
       cancelSpringRef.current?.();
-      sheetPaperRef.current.style.transform = '';
-      sheetPaperRef.current.style.willChange = 'auto';
-    }
-    return () => {
-      cancelSpringRef.current?.();
-    };
-  }, [open]);
+      dismissAnimRef.current?.cancel();
+      clearTimeout(dismissTimerRef.current);
+    },
+    [],
+  );
 
   const handleSheetPointerDown = (e) => {
-    if (desktop || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (desktop || closingDragRef.current || (e.pointerType === 'mouse' && e.button !== 0)) {
+      return;
+    }
+    if (e.target?.closest?.('[role="tablist"]')) return;
     cancelSpringRef.current?.();
     dragRef.current = {
       active: true,
@@ -277,10 +287,43 @@ const MapSwitcher = ({
 
     if (projectedY > 70 || vyPxPerSec > 420) {
       triggerHaptic('snap');
-      if (sheetPaperRef.current) {
-        sheetPaperRef.current.style.willChange = 'auto';
+      closingDragRef.current = true;
+      dragDismissedRef.current = true;
+      const paper = sheetPaperRef.current;
+      if (!paper) {
+        close();
+        return;
       }
-      close();
+      const offscreenY = (paper.offsetHeight || 260) + 48;
+      const dismissMs = tok.motion.duration.dismiss;
+      let finished = false;
+      const finalizeDragClose = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(dismissTimerRef.current);
+        dismissTimerRef.current = null;
+        close();
+      };
+      paper.style.willChange = 'transform';
+      if (typeof paper.animate === 'function' && !prefersReducedMotion()) {
+        const anim = paper.animate(
+          [
+            { transform: `translate3d(0, ${st.currentY.toFixed(1)}px, 0)` },
+            { transform: `translate3d(0, ${offscreenY}px, 0)` },
+          ],
+          {
+            duration: dismissMs,
+            easing: ease,
+            fill: 'forwards',
+          },
+        );
+        dismissAnimRef.current = anim;
+        Promise.resolve(anim?.finished).then(finalizeDragClose, finalizeDragClose);
+        dismissTimerRef.current = setTimeout(finalizeDragClose, dismissMs + 24);
+      } else {
+        paper.style.transform = `translate3d(0, ${offscreenY}px, 0)`;
+        finalizeDragClose();
+      }
       return;
     }
 
@@ -290,8 +333,8 @@ const MapSwitcher = ({
       from: st.currentY,
       to: 0,
       velocity: vyPxPerSec,
-      dampingRatio: 0.86,
-      response: 0.28,
+      dampingRatio: 0.88,
+      response: 0.19,
       buildTransform: (y) => `translate3d(0, ${y}px, 0)`,
       onComplete: () => {
         if (sheetPaperRef.current) {
@@ -518,7 +561,7 @@ const MapSwitcher = ({
                 backgroundColor: active ? tok.accent.soft : tok.surface.glassControl,
                 boxShadow: active ? tok.shadow.badge : tok.shadow.glassControl,
                 color: 'inherit',
-                transition: `background-color ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}`,
+                transition: `background-color ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
               }}
             >
               <Icon sx={{ fontSize: 21 }} />
@@ -595,10 +638,41 @@ const MapSwitcher = ({
       anchor="bottom"
       open={open}
       onClose={close}
-      transitionDuration={{ enter: tok.motion.duration.modal, exit: tok.motion.duration.fast }}
+      transitionDuration={{
+        enter: tok.motion.duration.modal,
+        exit: dragDismissedRef.current ? 0 : tok.motion.duration.swap,
+      }}
       slotProps={{
         backdrop: {
           sx: { backdropFilter: 'none' },
+        },
+        transition: {
+          onEnter: (node) => {
+            dismissAnimRef.current?.cancel();
+            dismissAnimRef.current = null;
+            dragDismissedRef.current = false;
+            closingDragRef.current = false;
+            node.style.willChange = 'transform';
+          },
+          onEntered: (node) => {
+            node.style.willChange = 'auto';
+          },
+          onExit: (node) => {
+            if (!dragDismissedRef.current) {
+              node.style.willChange = 'transform';
+            }
+          },
+          onExited: (node) => {
+            cancelSpringRef.current?.();
+            cancelSpringRef.current = null;
+            dismissAnimRef.current?.cancel();
+            dismissAnimRef.current = null;
+            dragDismissedRef.current = false;
+            closingDragRef.current = false;
+            node.style.transition = '';
+            node.style.transform = '';
+            node.style.willChange = 'auto';
+          },
         },
         paper: {
           ref: sheetPaperRef,

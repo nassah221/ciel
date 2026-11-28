@@ -256,7 +256,6 @@ const M3DatePickerModal = ({
         backdrop: {
           sx: {
             backgroundColor: tok.surface.scrim,
-            backdropFilter: 'blur(2px)',
           },
         },
         paper: {
@@ -269,12 +268,18 @@ const M3DatePickerModal = ({
             borderRadius: '24px',
             backgroundColor: tok.surface.sheetGlass,
             backgroundImage: 'none',
-            backdropFilter: 'blur(20px) saturate(160%)',
-            WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+            backdropFilter: tok.glass.sheetFilter,
+            WebkitBackdropFilter: tok.glass.sheetFilter,
             '@media (prefers-reduced-transparency: reduce)': {
               backgroundColor: tok.surface.raised,
               backdropFilter: 'none',
               WebkitBackdropFilter: 'none',
+            },
+            '@media (prefers-contrast: more)': {
+              backgroundColor: tok.surface.deck,
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+              border: tok.glass.contrastBorder,
             },
             border: 'none',
             boxShadow: tok.shadow.modal,
@@ -521,7 +526,7 @@ const M3DatePickerModal = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}, box-shadow ${durFast}ms ${easing}, border-radius ${durFast}ms ${easing}`,
+                transition: `transform ${durFast}ms ${easing}, background-color ${durFast}ms ${easing}`,
                 '@media (hover: hover) and (pointer: fine)': {
                   '&:hover:not(:disabled)': {
                     backgroundColor: isEndpoint
