@@ -46,6 +46,35 @@ export const readTranslateX = (element) => {
 };
 
 /**
+ * Read the live computed vertical scale factor (`matrix.d`) from an element's
+ * transform matrix so interrupted drag-releases interpolate scale smoothly.
+ */
+export const readScaleY = (element) => {
+  if (!element || typeof getComputedStyle !== 'function') return 1;
+  try {
+    const transform = getComputedStyle(element).transform;
+    if (!transform || transform === 'none') return 1;
+    if (typeof DOMMatrixReadOnly !== 'undefined') {
+      const matrix = new DOMMatrixReadOnly(transform);
+      return Number.isFinite(matrix.d) && matrix.d > 0 ? matrix.d : 1;
+    }
+    const matrix3dMatch = transform.match(/^matrix3d\(([^)]+)\)$/);
+    if (matrix3dMatch) {
+      const parts = matrix3dMatch[1].split(',').map((s) => Number.parseFloat(s.trim()));
+      return Number.isFinite(parts[5]) && parts[5] > 0 ? parts[5] : 1;
+    }
+    const matrixMatch = transform.match(/^matrix\(([^)]+)\)$/);
+    if (matrixMatch) {
+      const parts = matrixMatch[1].split(',').map((s) => Number.parseFloat(s.trim()));
+      return Number.isFinite(parts[3]) && parts[3] > 0 ? parts[3] : 1;
+    }
+  } catch {
+    return 1;
+  }
+  return 1;
+};
+
+/**
  * Exponential-decay momentum projection (Apple WWDC Designing Fluid Interfaces).
  * Projects resting offset from release velocity in px/s.
  */
@@ -72,10 +101,10 @@ export const animateSpring = ({
   from,
   to,
   velocity = 0,
-  dampingRatio = 1.0,
-  response = 0.34,
-  precision = 0.35,
-  velocityPrecision = 4,
+  dampingRatio = 0.94,
+  response = 0.22,
+  precision = 0.5,
+  velocityPrecision = 8,
   onUpdate,
   onComplete,
 }) => {
@@ -145,8 +174,10 @@ export const animateSpringWAAPI = (
     from,
     to,
     velocity = 0,
-    dampingRatio = 1.0,
-    response = 0.34,
+    dampingRatio = 0.88,
+    response = 0.19,
+    precision = 0.5,
+    velocityPrecision = 8,
     buildTransform = (x) => `translate3d(${x}px, 0, 0)`,
     onComplete,
   } = {},
@@ -169,7 +200,7 @@ export const animateSpringWAAPI = (
 
   const omega = (2 * Math.PI) / response;
   const stepSec = 1 / 120;
-  const maxSteps = Math.round(0.75 / stepSec);
+  const maxSteps = Math.round(0.45 / stepSec);
   let x = from;
   let v = Number.isFinite(velocity) ? velocity : 0;
   const samples = [x];
@@ -184,7 +215,7 @@ export const animateSpringWAAPI = (
       x += v * h;
     }
     samples.push(x);
-    if (Math.abs(x - to) < 0.35 && Math.abs(v) < 4) {
+    if (Math.abs(x - to) < precision && Math.abs(v) < velocityPrecision) {
       break;
     }
   }

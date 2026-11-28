@@ -305,8 +305,8 @@ export const buildTokens = (darkMode) => {
     },
 
     glass: {
-      sheetFilter: 'blur(18px) saturate(185%)',
-      chromeFilter: 'blur(18px) saturate(180%)',
+      sheetFilter: 'blur(12px) saturate(160%)',
+      chromeFilter: 'blur(12px) saturate(160%)',
       contrastBorder: darkMode
         ? '1px solid rgba(255, 255, 255, 0.34)'
         : '1px solid rgba(11, 17, 30, 0.30)',
@@ -326,29 +326,28 @@ export const buildTokens = (darkMode) => {
      * Never hand-roll a second spring in a component — extend `spring`.
      */
     motion: {
-      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
       duration: {
-        exit: 120, // menu / popover / quick exit
-        fast: 150, // press squeeze, hover colour, menu open
-        swap: 200, // content swap, modal/sheet exit
-        dismiss: 160, // swipe-thrown card leaves screen faster than sheet exit
-        base: 220, // default surface transition
-        modal: 240, // dialog / side-drawer entrance
-        slow: 280, // grid-template-rows 0fr <-> 1fr disclosure
+        exit: 110, // menu / popover / quick exit
+        fast: 130, // press squeeze, hover colour, quick feedback
+        dismiss: 150, // swipe-thrown card leaves screen faster than sheet exit
+        swap: 170, // content swap, popover enter, drawer exit
+        base: 190, // default surface transition
+        modal: 220, // dialog / side-drawer entrance
+        slow: 240, // grid-template-rows 0fr <-> 1fr disclosure
       },
       spring: {
-        // ponytail: M3 Expressive default spatial — damping 0.8, stiffness 380.
+        // M3 Expressive spatial — crisp takeoff, 0.7% settle, 280ms.
         expressive:
-          'linear(0.000, 0.035, 0.121, 0.232, 0.353, 0.472, 0.582, 0.678, 0.761, 0.828, 0.882, 0.924, 0.955, 0.978, 0.994, 1.004, 1.011, 1.014, 1.015, 1.015, 1.014, 1.012, 1.010, 1.008, 1.007, 1.005, 1.004, 1.003, 1.000)',
-        expressiveDuration: 412,
-        // ponytail: M3 Expressive fast spatial — damping 0.6, stiffness 800 (switch knob, hero micro).
+          'linear(0.000, 0.110, 0.247, 0.389, 0.521, 0.637, 0.733, 0.810, 0.870, 0.915, 0.947, 0.970, 0.986, 0.996, 1.002, 1.005, 1.006, 1.007, 1.006, 1.003, 1.000)',
+        expressiveDuration: 280,
+        // M3 Expressive fast spatial — crisp takeoff, 2.4% settle, 210ms (switch knob, hero micro).
         expressiveFast:
-          'linear(0.000, 0.053, 0.183, 0.349, 0.523, 0.685, 0.823, 0.931, 1.008, 1.058, 1.085, 1.095, 1.091, 1.080, 1.064, 1.048, 1.032, 1.019, 1.008, 1.000, 0.995, 0.992, 0.991, 0.991, 0.992, 0.994, 0.995, 0.997, 1.000)',
-        expressiveFastDuration: 348,
-        // ponytail: M3 Standard default spatial — damping 0.9, stiffness 700 (tabs, toasts, selection).
-        standard:
-          'linear(0.000, 0.019, 0.067, 0.134, 0.211, 0.293, 0.374, 0.452, 0.526, 0.594, 0.655, 0.709, 0.757, 0.799, 0.835, 0.865, 0.891, 0.913, 0.931, 0.946, 0.958, 0.968, 0.976, 0.982, 0.987, 0.991, 0.994, 0.996, 1.000)',
-        standardDuration: 220,
+          'linear(0.000, 0.145, 0.312, 0.476, 0.625, 0.751, 0.851, 0.926, 0.977, 1.008, 1.022, 1.024, 1.021, 1.016, 1.011, 1.007, 1.004, 1.002, 1.001, 1.000)',
+        expressiveFastDuration: 210,
+        // Monotonic crisp ease-out — zero ease-in startup lag (tabs, toasts, selection).
+        standard: 'cubic-bezier(0.23, 1, 0.32, 1)',
+        standardDuration: 180,
       },
     },
   };

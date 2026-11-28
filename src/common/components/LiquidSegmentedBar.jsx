@@ -4,6 +4,7 @@ import {
   animateSpringWAAPI,
   prefersReducedMotion,
   project,
+  readScaleY,
   readTranslateX,
   rubberband,
 } from '../util/fluidPhysics';
@@ -101,8 +102,8 @@ const LiquidSegmentedBar = ({
     if (Math.abs(sx - 1) >= 0.001) {
       parts.push(`scaleX(${sx.toFixed(4)})`);
     }
-    if (scale !== 1) {
-      parts.push(`scale(${scale})`);
+    if (Math.abs(scale - 1) >= 0.001) {
+      parts.push(`scaleY(${scale.toFixed(4)})`);
     }
     return parts.join(' ');
   }, []);
@@ -152,10 +153,12 @@ const LiquidSegmentedBar = ({
       const startLeft = wasAnimating || hasComputed ? readTranslateX(el) : cur.left;
       const startWidth =
         wasAnimating && baseW > 0 ? baseW * readScaleX(el) : cur.width || target.width;
+      const fromScaleY = hasComputed ? readScaleY(el) : 1;
 
       if (
         Math.abs(startLeft - target.left) < 0.5 &&
         Math.abs(startWidth - target.width) < 0.5 &&
+        Math.abs(fromScaleY - 1) < 0.001 &&
         Math.abs(velocityPxPerSec) < 10
       ) {
         applyLensFrame(target.left, target.width, 1, true, 'auto');
@@ -171,13 +174,20 @@ const LiquidSegmentedBar = ({
       const fromScaleX = baseW > 0 ? startWidth / baseW : 1;
       const toScaleX = baseW > 0 ? target.width / baseW : 1;
       const needsScaleX = Math.abs(fromScaleX - 1) >= 0.001 || Math.abs(toScaleX - 1) >= 0.001;
+      const needsScaleY = Math.abs(fromScaleY - 1) >= 0.001;
       const buildTransform = (x) => {
         const progress =
           Math.abs(totalDist) > 1 ? Math.max(0, Math.min(1, (x - startLeft) / totalDist)) : 1;
         const sx = fromScaleX + (toScaleX - fromScaleX) * progress;
-        return needsScaleX
-          ? `translate3d(${x.toFixed(2)}px, 0, 0) scaleX(${sx.toFixed(4)})`
-          : `translate3d(${x.toFixed(2)}px, 0, 0)`;
+        const sy = fromScaleY + (1 - fromScaleY) * progress;
+        const parts = [`translate3d(${x.toFixed(2)}px, 0, 0)`];
+        if (needsScaleX) {
+          parts.push(`scaleX(${sx.toFixed(4)})`);
+        }
+        if (needsScaleY && Math.abs(sy - 1) >= 0.001) {
+          parts.push(`scaleY(${sy.toFixed(4)})`);
+        }
+        return parts.join(' ');
       };
 
       cancelSpringRef.current = animateSpringWAAPI(el, {
@@ -185,7 +195,7 @@ const LiquidSegmentedBar = ({
         to: target.left,
         velocity: velocityPxPerSec,
         dampingRatio: Math.abs(velocityPxPerSec) > 40 ? 0.84 : 0.88,
-        response: 0.28,
+        response: 0.19,
         buildTransform,
         onComplete: () => {
           applyLensFrame(target.left, target.width, 1, true, 'auto');

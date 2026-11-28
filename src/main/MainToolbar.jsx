@@ -731,7 +731,7 @@ const MainToolbar = ({
                   ml: -0.25,
                   flexShrink: 0,
                   transform: menuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                  transition: `transform ${tok.motion.duration.base}ms ${tok.motion.easing}`,
+                  transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                 }}
               />
             </button>

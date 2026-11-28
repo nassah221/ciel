@@ -14,7 +14,6 @@ import {
 } from '../util/fuelLedger';
 
 const QUICK_AMOUNTS = [1000, 2000, 3000, 5000];
-const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
 const sanitizeDecimal = (raw) => {
   const cleaned = String(raw || '').replace(/[^0-9.]/g, '');
@@ -32,6 +31,8 @@ const sanitizeDecimal = (raw) => {
 const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) => {
   const theme = useTheme();
   const tok = theme.tokens;
+  const ease = tok.motion.easing;
+  const fast = tok.motion.duration.fast;
   const dispatch = useDispatch();
 
   const ledger = useMemo(() => getFuelLedger(device), [device]);
@@ -170,7 +171,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
     borderRadius: '12px',
     backgroundColor: tok.surface.input,
     border: `1px solid ${tok.hairline}`,
-    transition: `border-color 150ms ease, background-color 150ms ease`,
+    transition: `border-color ${fast}ms ${ease}, background-color ${fast}ms ${ease}`,
     '&:focus-within': {
       backgroundColor: tok.surface.inputFocus,
       borderColor: tok.focusRing,
@@ -198,7 +199,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
       onClose={saving ? undefined : onClose}
       fullWidth
       maxWidth="xs"
-      transitionDuration={{ enter: 220, exit: 160 }}
+      transitionDuration={{ enter: tok.motion.duration.modal, exit: tok.motion.duration.exit }}
       slotProps={{
         paper: {
           'data-testid': 'fuel-log-sheet',
@@ -206,12 +207,18 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
             borderRadius: '24px',
             backgroundColor: tok.surface.sheetGlass,
             backgroundImage: 'none',
-            backdropFilter: 'blur(20px) saturate(160%)',
-            WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+            backdropFilter: tok.glass.sheetFilter,
+            WebkitBackdropFilter: tok.glass.sheetFilter,
             '@media (prefers-reduced-transparency: reduce)': {
               backgroundColor: tok.surface.deck,
               backdropFilter: 'none',
               WebkitBackdropFilter: 'none',
+            },
+            '@media (prefers-contrast: more)': {
+              backgroundColor: tok.surface.deck,
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+              border: tok.glass.contrastBorder,
             },
             boxShadow: tok.shadow.modal,
             border: 'none',
@@ -272,7 +279,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
               mt: '-4.5px',
               mr: '-10px',
               position: 'relative',
-              transition: `transform 160ms ${EASE_OUT}, color 150ms ease`,
+              transition: `transform ${fast}ms ${ease}, color ${fast}ms ${ease}`,
               '&:active': { transform: 'scale(0.94)' },
               '&::after': { content: '""', position: 'absolute', inset: -8 },
             }}
@@ -432,7 +439,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
                   fontSize: '0.74rem',
                   fontWeight: 700,
                   cursor: 'pointer',
-                  transition: `transform 160ms ${EASE_OUT}, background-color 150ms ease, color 150ms ease`,
+                  transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, color ${fast}ms ${ease}`,
                   '&:active': { transform: 'scale(0.96)' },
                   '&::after': {
                     content: '""',
@@ -497,7 +504,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
                 fontFamily: 'inherit',
                 fontSize: '0.76rem',
                 color: tok.text.secondary,
-                transition: 'opacity 150ms ease',
+                transition: `opacity ${fast}ms ${ease}`,
                 '&:hover': { opacity: 0.85 },
               }}
             >
@@ -577,7 +584,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
                 fontSize: '0.76rem',
                 fontWeight: 600,
                 color: tok.text.secondary,
-                transition: 'color 150ms ease',
+                transition: `color ${fast}ms ${ease}`,
                 '&:hover': { color: tok.text.primary },
               }}
             >
@@ -645,7 +652,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
               fontSize: '0.82rem',
               fontWeight: 700,
               cursor: 'pointer',
-              transition: `transform 160ms ${EASE_OUT}, background-color 150ms ease`,
+              transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}`,
               '&:active:not(:disabled)': { transform: 'scale(0.97)' },
               '&::after': {
                 content: '""',
@@ -681,7 +688,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
               fontSize: '0.85rem',
               fontWeight: 800,
               cursor: canSave ? 'pointer' : 'not-allowed',
-              transition: `transform 160ms ${EASE_OUT}, background-color 150ms ease, color 150ms ease`,
+              transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, color ${fast}ms ${ease}`,
               '&:active:not(:disabled)': { transform: 'scale(0.97)' },
               '&::after': {
                 content: '""',

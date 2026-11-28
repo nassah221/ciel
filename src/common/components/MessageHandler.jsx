@@ -183,6 +183,7 @@ const MessageHandler = () => {
       };
       if (swipeCardRef.current) {
         swipeCardRef.current.style.transition = 'none';
+        swipeCardRef.current.style.willChange = 'transform, opacity';
       }
     },
     onTouchMove: (e) => {
@@ -228,6 +229,7 @@ const MessageHandler = () => {
           done = true;
           clearTimeout(fallback);
           el.removeEventListener('transitionend', onEnd);
+          el.style.willChange = 'auto';
           swipeExitedRef.current = true;
           dismiss();
         };
@@ -235,12 +237,13 @@ const MessageHandler = () => {
           if (event.target === el && event.propertyName === 'transform') finish();
         };
         el.addEventListener('transitionend', onEnd);
-        fallback = setTimeout(finish, 180);
+        fallback = setTimeout(finish, tok.motion.duration.dismiss + 20);
         return;
       }
       if (swipeCardRef.current) {
         swipeCardRef.current.style.transition = `transform ${tok.motion.duration.swap}ms ${tok.motion.easing}`;
         swipeCardRef.current.style.transform = 'translateY(0px)';
+        swipeCardRef.current.style.willChange = 'auto';
       }
     },
     onTouchCancel: () => {
@@ -249,6 +252,7 @@ const MessageHandler = () => {
       if (swipeCardRef.current) {
         swipeCardRef.current.style.transition = `transform ${tok.motion.duration.swap}ms ${tok.motion.easing}`;
         swipeCardRef.current.style.transform = 'translateY(0px)';
+        swipeCardRef.current.style.willChange = 'auto';
       }
     },
   };
@@ -260,6 +264,7 @@ const MessageHandler = () => {
       el.style.transition = '';
       el.style.transform = '';
       el.style.opacity = '';
+      el.style.willChange = 'auto';
     }
   }, [activeMessage]);
 
@@ -296,7 +301,10 @@ const MessageHandler = () => {
           slotProps={{
             transition: {
               direction: 'down',
-              timeout: { enter: 220, exit: swipeExitedRef.current ? 0 : 140 },
+              timeout: {
+                enter: tok.motion.duration.base,
+                exit: swipeExitedRef.current ? 0 : tok.motion.duration.exit,
+              },
               easing: tok.motion.easing,
             },
           }}
@@ -414,7 +422,10 @@ const MessageHandler = () => {
           slotProps={{
             transition: {
               direction: 'up',
-              timeout: { enter: 220, exit: swipeExitedRef.current ? 0 : 140 },
+              timeout: {
+                enter: tok.motion.duration.base,
+                exit: swipeExitedRef.current ? 0 : tok.motion.duration.exit,
+              },
               easing: tok.motion.easing,
             },
           }}

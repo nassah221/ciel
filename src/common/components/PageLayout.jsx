@@ -42,7 +42,7 @@ const useStyles = makeStyles()((theme, { miniVariant }) => ({
     overflowX: 'hidden',
     transition: theme.transitions.create('width', {
       easing: theme.tokens.motion.easing,
-      duration: theme.tokens.motion.duration.modal,
+      duration: theme.tokens.motion.duration.base,
     }),
     ...(miniVariant && {
       '& .MuiListItemButton-root': {
@@ -297,7 +297,24 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
           variant="temporary"
           open={openDrawer}
           onClose={() => setOpenDrawer(false)}
-          slotProps={{ paper: { className: classes.mobileDrawer } }}
+          transitionDuration={{ enter: tok.motion.duration.modal, exit: tok.motion.duration.swap }}
+          slotProps={{
+            paper: { className: classes.mobileDrawer },
+            transition: {
+              onEnter: (node) => {
+                node.style.willChange = 'transform';
+              },
+              onEntered: (node) => {
+                node.style.willChange = 'auto';
+              },
+              onExit: (node) => {
+                node.style.willChange = 'transform';
+              },
+              onExited: (node) => {
+                node.style.willChange = 'auto';
+              },
+            },
+          }}
         >
           {menu}
         </Drawer>

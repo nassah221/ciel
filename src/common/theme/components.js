@@ -4,68 +4,58 @@ import { snackbarClasses } from '@mui/material/Snackbar';
 import { useTheme } from '@mui/material/styles';
 import Fade from '@mui/material/Fade';
 
-const supportsLinearEasing =
-  typeof CSS !== 'undefined' && typeof CSS.supports === 'function'
-    ? CSS.supports('transition-timing-function', 'linear(0, 1)')
-    : false;
-
 const isReducedMotion = () =>
   typeof window !== 'undefined' &&
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Trigger-anchored popover transition for MUI <Menu>.
+ * Trigger-anchored popover transition for MUI <Popover> and <Menu>.
  *
  * MUI's <Fade> overwrites `node.style.transition` inline to `'opacity ...'`,
- * which stripped scale from menus when we switched off Grow. This wrapper
- * layers `scale(0.92) -> scale(1)` onto Fade using Popover's computed
- * `transformOrigin`, keeping utility menus monotonic (M3 Standard spring)
- * and collapsing to opacity-only under `prefers-reduced-motion`.
+ * which stripped scale from menus/popovers. This wrapper layers
+ * `scale(0.95) -> scale(1)` onto Fade using Popover's computed
+ * `transformOrigin` with strong ease-out (zero ease-in lag), honours
+ * `timeout={0}` for instant keyboard triggers, and collapses to opacity-only
+ * under `prefers-reduced-motion`.
  */
-const MenuPopoverTransition = ({
-  ref,
-  onEnter,
-  onEntering,
-  onEntered,
-  onExit,
-  onExited,
-  ...rest
-}) => {
+const PopoverTransition = ({ ref, onEnter, onEntering, onEntered, onExit, onExited, ...rest }) => {
   const theme = useTheme();
   const tok = theme?.tokens;
-  const ease = tok?.motion?.easing || 'cubic-bezier(0.22, 1, 0.36, 1)';
-  const enterOpacityMs = tok?.motion?.duration?.fast ?? 150;
-  const exitMs = tok?.motion?.duration?.exit ?? 120;
-  const enterTransformSpec =
-    supportsLinearEasing && tok?.motion?.spring?.standard
-      ? `${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`
-      : `${tok?.motion?.duration?.base ?? 220}ms ${ease}`;
+  const ease = tok?.motion?.easing || 'cubic-bezier(0.23, 1, 0.32, 1)';
+  const enterOpacityMs = tok?.motion?.duration?.fast ?? 130;
+  const enterScaleMs = tok?.motion?.duration?.swap ?? 170;
+  const exitMs = tok?.motion?.duration?.exit ?? 110;
+  const rawTimeout = rest.timeout;
+  const enterTimeout = typeof rawTimeout === 'number' ? rawTimeout : rawTimeout?.enter;
+  const exitTimeout = typeof rawTimeout === 'number' ? rawTimeout : rawTimeout?.exit;
+  const instantEnter = enterTimeout === 0 || isReducedMotion();
+  const instantExit = exitTimeout === 0 || isReducedMotion();
 
   const handleEnter = (node, isAppearing) => {
-    if (isReducedMotion()) {
+    if (instantEnter) {
       onEnter?.(node, isAppearing);
       return;
     }
     node.style.willChange = 'transform, opacity';
     node.style.transition = 'none';
-    node.style.transform = 'scale(0.92)';
+    node.style.transform = 'scale(0.95)';
     void node.offsetWidth;
-    node.style.transition = `opacity ${enterOpacityMs}ms ${ease}, transform ${enterTransformSpec}`;
+    node.style.transition = `opacity ${enterOpacityMs}ms ${ease}, transform ${enterScaleMs}ms ${ease}`;
     onEnter?.(node, isAppearing);
   };
 
   const handleEntering = (node, isAppearing) => {
     // Popover computes and writes `node.style.transformOrigin` inside `onEntering`.
     onEntering?.(node, isAppearing);
-    if (!isReducedMotion()) {
+    if (!instantEnter) {
       node.style.transform = 'scale(1)';
     }
   };
 
   const handleEntered = (node, isAppearing) => {
     node.style.willChange = 'auto';
-    if (!isReducedMotion()) {
+    if (!instantEnter) {
       node.style.transform = 'none';
     }
     onEntered?.(node, isAppearing);
@@ -73,12 +63,12 @@ const MenuPopoverTransition = ({
 
   const handleExit = (node) => {
     onExit?.(node);
-    if (isReducedMotion()) {
+    if (instantExit) {
       return;
     }
     node.style.willChange = 'transform, opacity';
     node.style.transition = `opacity ${exitMs}ms ${ease}, transform ${exitMs}ms ${ease}`;
-    node.style.transform = 'scale(0.95)';
+    node.style.transform = 'scale(0.96)';
   };
 
   const handleExited = (node) => {
@@ -98,20 +88,6 @@ const MenuPopoverTransition = ({
   });
 };
 
-/**
- * Hero-surface & tactile motion helpers.
- *
- * The legacy curve (`tokens.motion.easing`) is always declared FIRST and the
- * M3 Expressive spring SECOND on the same property, so a browser without CSS
- * `linear()` support simply drops the second declaration and keeps the legacy
- * curve. Never hand-roll another spring in a component — extend
- * `tokens.motion.spring`.
- */
-const heroSpring = (theme, property = 'transform') => [
-  `${property} ${theme.tokens.motion.duration.modal}ms ${theme.tokens.motion.easing}`,
-  `${property} ${theme.tokens.motion.spring.expressiveDuration}ms ${theme.tokens.motion.spring.expressive}`,
-];
-
 export default {
   MuiUseMediaQuery: {
     defaultProps: {
@@ -130,7 +106,7 @@ export default {
     },
     styleOverrides: {
       root: ({ theme }) => ({
-        transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, border-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, box-shadow ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, filter ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+        transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, border-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, filter ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
         '&:active:not(:disabled):not(.Mui-disabled)': {
           transform: theme.tokens.press.icon,
         },
@@ -288,7 +264,7 @@ export default {
         textTransform: 'none',
         fontWeight: 600,
         letterSpacing: '-0.01em',
-        transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, border-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, box-shadow ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, filter ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
+        transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, border-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, filter ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
         '&:active:not(:disabled):not(.Mui-disabled)': {
           transform: theme.tokens.press.button,
         },
@@ -441,17 +417,15 @@ export default {
     styleOverrides: {
       root: ({ theme }) => ({
         backgroundColor: theme.tokens.surface.scrim,
-        backdropFilter: 'blur(2px)',
         '&.MuiBackdrop-invisible': {
           backgroundColor: 'transparent',
-          backdropFilter: 'none',
         },
       }),
     },
   },
   MuiDialog: {
     defaultProps: {
-      transitionDuration: { enter: 240, exit: 140 },
+      transitionDuration: { enter: 220, exit: 110 },
     },
     styleOverrides: {
       paper: ({ theme }) => ({
@@ -475,21 +449,27 @@ export default {
         border: 'none',
         boxShadow: theme.tokens.shadow.glassSheet,
         transform: 'scale(1)',
-        transition: heroSpring(theme, 'transform'),
+        transition: `transform ${theme.tokens.motion.duration.modal}ms ${theme.tokens.motion.easing}`,
         '@starting-style': {
           transform: 'scale(0.95)',
         },
         '.MuiDialog-container[style*="opacity: 0"] &': {
           transform: 'scale(0.95)',
-          transition: `transform 140ms ${theme.tokens.motion.easing}`,
+          transition: `transform ${theme.tokens.motion.duration.exit}ms ${theme.tokens.motion.easing}`,
         },
       }),
     },
   },
+  MuiPopover: {
+    defaultProps: {
+      transitionDuration: { enter: 170, exit: 110 },
+      slots: { transition: PopoverTransition },
+    },
+  },
   MuiMenu: {
     defaultProps: {
-      transitionDuration: { enter: 220, exit: 120 },
-      slots: { transition: MenuPopoverTransition },
+      transitionDuration: { enter: 170, exit: 110 },
+      slots: { transition: PopoverTransition },
     },
     styleOverrides: {
       paper: ({ theme }) => ({
