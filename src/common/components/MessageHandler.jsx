@@ -35,6 +35,7 @@ import { usePrevious } from '../../reactHelper';
 import { messagesActions } from '../../store';
 import { useTranslation } from './LocalizationProvider';
 import { snackBarDurationShortMs } from '../util/duration';
+import { clearToastAction, invokeToastAction } from '../util/toastActions';
 
 const toneFor = (tok, severity) => {
   switch (severity) {
@@ -165,10 +166,14 @@ const MessageHandler = () => {
 
   const handleClose = (_, reason) => {
     if (duration !== null && reason !== 'clickaway') {
+      clearToastAction(activeMessage?.actionId);
       dispatch(messagesActions.pop());
     }
   };
-  const dismiss = () => dispatch(messagesActions.pop());
+  const dismiss = () => {
+    clearToastAction(activeMessage?.actionId);
+    dispatch(messagesActions.pop());
+  };
 
   const swipeHandlers = {
     onTouchStart: (e) => {
@@ -476,6 +481,51 @@ const MessageHandler = () => {
               {displayMessage}
               {detailsLink}
             </Typography>
+            {activeMessage?.actionId && activeMessage?.actionLabel && (
+              <Box
+                component="button"
+                type="button"
+                data-testid="toast-action-btn"
+                onClick={() => {
+                  const id = activeMessage.actionId;
+                  dispatch(messagesActions.pop());
+                  invokeToastAction(id);
+                }}
+                sx={{
+                  position: 'relative',
+                  height: 28,
+                  px: 1.25,
+                  borderRadius: '999px',
+                  border: 'none',
+                  backgroundColor: tok.accent.soft,
+                  color: tok.accent.text,
+                  boxShadow: tok.shadow.badge,
+                  fontFamily: 'inherit',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                  '&::after': {
+                    content: '""',
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    height: 'max(100%, 44px)',
+                  },
+                  '@media (hover: hover) and (pointer: fine)': {
+                    '&:hover': {
+                      backgroundColor: tok.accent.softHover,
+                    },
+                  },
+                  '&:active:not(:disabled)': { transform: tok.press.button },
+                }}
+              >
+                {activeMessage.actionLabel}
+              </Box>
+            )}
             <CloseAction onClose={dismiss} />
           </Box>
         </Snackbar>

@@ -476,9 +476,13 @@ phase('bottom sheet & navbar safe-area-inset-bottom parity');
 // ---------------------------------------------------------------------------
 phase('fuelLedger pure calculations');
 {
-  const { computeDistanceSinceLastFillKm, computeFuelStats, buildNextFuelLedger } = await load(
-    'src/common/util/fuelLedger.js',
-  );
+  const {
+    computeDistanceSinceLastFillKm,
+    computeFuelStats,
+    buildNextFuelLedger,
+    buildDismissedFuelLedger,
+    buildRestoredFuelLedger,
+  } = await load('src/common/util/fuelLedger.js');
 
   const ledger = {
     entries: [{ id: 'e1', loggedAt: '2026-11-28T10:00:00.000Z', gpsOdometerKm: 1000 }],
@@ -552,6 +556,26 @@ phase('fuelLedger pure calculations');
     ok('buildNextFuelLedger keeps newer entry at index 0 when resolving older pending stop');
   } else {
     bad('buildNextFuelLedger sorting', JSON.stringify(nextLedger.entries));
+  }
+
+  const dismissedLedger = buildDismissedFuelLedger(device, device.attributes.fuelLedger.pending[0]);
+  const restoredLedger = buildRestoredFuelLedger(
+    { ...device, attributes: { ...device.attributes, fuelLedger: dismissedLedger } },
+    device.attributes.fuelLedger.pending[0],
+  );
+  if (
+    dismissedLedger.pending.length === 0 &&
+    dismissedLedger.dismissedStops.length === 1 &&
+    restoredLedger.pending.length === 1 &&
+    restoredLedger.pending[0].id === 'p-old' &&
+    restoredLedger.dismissedStops.length === 0
+  ) {
+    ok('buildDismissedFuelLedger and buildRestoredFuelLedger round-trip pending stops cleanly');
+  } else {
+    bad(
+      'buildDismissedFuelLedger / buildRestoredFuelLedger',
+      JSON.stringify({ dismissedLedger, restoredLedger }),
+    );
   }
 }
 
