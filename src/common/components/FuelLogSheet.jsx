@@ -42,6 +42,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
   const theme = useTheme();
   const tok = theme.tokens;
   const ease = tok.motion.easing;
+  const imeEase = 'cubic-bezier(0.32, 0.72, 0, 1)';
   const fast = tok.motion.duration.fast;
   const baseMs = tok.motion.duration.base;
   const dispatch = useDispatch();
@@ -62,7 +63,6 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
   const [showOdo, setShowOdo] = useState(false);
   const [dashOdo, setDashOdo] = useState('');
   const [saving, setSaving] = useState(false);
-  const containerRef = useRef(null);
   const paperRef = useRef(null);
   const pkrInputRef = useRef(null);
   const openRef = useRef(open);
@@ -97,8 +97,10 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
 
   useEffect(() => {
     const resetStyles = () => {
-      if (containerRef.current) containerRef.current.style.transform = '';
-      if (paperRef.current) paperRef.current.style.maxHeight = '';
+      if (paperRef.current) {
+        paperRef.current.style.translate = '0px 0px';
+        paperRef.current.style.maxHeight = '';
+      }
     };
     if (!open || typeof window === 'undefined' || !window.visualViewport) {
       resetStyles();
@@ -109,24 +111,27 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
 
     const syncViewport = () => {
       rafId = 0;
-      const container = containerRef.current;
       const paper = paperRef.current;
-      if (!container) return;
+      if (!paper) return;
       const layoutH = window.innerHeight || 0;
       const vvH = vv.height || layoutH;
       const vvTop = vv.offsetTop || 0;
-      const layoutCenter = layoutH / 2;
-      const visualCenter = vvTop + vvH / 2;
-      const rawShift = visualCenter - layoutCenter;
-      const paperH = paper?.offsetHeight || 320;
-      const minShift = vvTop + 12 - (layoutCenter - paperH / 2);
-      const shiftY = Math.abs(rawShift) <= 4 ? 0 : Math.round(Math.max(minShift, rawShift));
-      container.style.transform = shiftY
-        ? `translate3d(0, ${shiftY}px, 0)`
-        : 'translate3d(0, 0, 0)';
-      if (paper) {
-        paper.style.maxHeight = vvH - 16 < paperH ? `${Math.max(240, Math.round(vvH - 16))}px` : '';
+      const paperH = paper.offsetHeight || 320;
+      const baseTop = paper.offsetTop;
+      const baseBottom = baseTop + paperH;
+      const availTop = vvTop + 12;
+      const availBottom = vvTop + vvH - 12;
+
+      let rawShift = 0;
+      if (baseBottom > availBottom + 4) {
+        rawShift = availBottom - baseBottom;
+      } else if (baseTop < availTop - 4) {
+        rawShift = availTop - baseTop;
       }
+      const minShift = availTop - baseTop;
+      const shiftY = rawShift === 0 ? 0 : Math.round(Math.max(minShift, rawShift));
+      paper.style.translate = shiftY ? `0px ${shiftY}px` : '0px 0px';
+      paper.style.maxHeight = vvH - 24 < paperH ? `${Math.max(240, Math.round(vvH - 24))}px` : '';
     };
 
     const scheduleSync = () => {
@@ -134,7 +139,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
       rafId = requestAnimationFrame(syncViewport);
     };
 
-    syncViewport();
+    scheduleSync();
     vv.addEventListener('resize', scheduleSync);
     vv.addEventListener('scroll', scheduleSync);
     return () => {
@@ -142,7 +147,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
       vv.removeEventListener('resize', scheduleSync);
       vv.removeEventListener('scroll', scheduleSync);
     };
-  }, [open]);
+  }, [open, showOdo]);
 
   const numericPkr = parseFloat(totalPkr);
   const numericLiters = parseFloat(liters);
@@ -296,21 +301,15 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
       transitionDuration={{ enter: tok.motion.duration.modal, exit: tok.motion.duration.exit }}
       slotProps={{
         container: {
-          ref: containerRef,
           sx: {
             display: 'flex',
-            alignItems: 'center',
+            alignItems: { xs: 'flex-start', sm: 'center' },
             justifyContent: 'center',
             height: '100%',
-            pt: 'max(8px, env(safe-area-inset-top, 0px))',
-            pb: '8px',
+            pt: { xs: 'max(48px, calc(env(safe-area-inset-top, 0px) + 20px))', sm: '16px' },
+            pb: '12px',
             boxSizing: 'border-box',
             overflow: 'hidden',
-            willChange: 'transform',
-            transition: 'transform 220ms cubic-bezier(0.32, 0.72, 0, 1)',
-            '@media (prefers-reduced-motion: reduce)': {
-              transition: 'none',
-            },
           },
         },
         paper: {
@@ -344,6 +343,16 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
             overscrollBehavior: 'contain',
             boxSizing: 'border-box',
             fontVariantNumeric: 'tabular-nums',
+            translate: '0px 0px',
+            willChange: 'transform, translate',
+            transition: `transform ${tok.motion.duration.modal}ms ${ease}, translate 260ms ${imeEase}`,
+            '.MuiDialog-container[style*="opacity: 0"] &': {
+              transform: 'scale(0.95)',
+              transition: `transform ${tok.motion.duration.exit}ms ${ease}, translate 200ms ${imeEase}`,
+            },
+            '@media (prefers-reduced-motion: reduce)': {
+              transition: 'none',
+            },
           },
         },
       }}
