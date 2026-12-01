@@ -50,6 +50,7 @@ const MapUserLocation = () => {
       {
         key: 'cone',
         type: 'symbol',
+        filter: ['==', ['get', 'hasHeading'], true],
         layout: {
           'icon-image': coneImage,
           'icon-size': 1,
@@ -58,9 +59,6 @@ const MapUserLocation = () => {
           'icon-pitch-alignment': 'map',
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
-        },
-        paint: {
-          'icon-opacity': ['case', ['==', ['get', 'hasHeading'], true], 1, 0],
         },
       },
       {

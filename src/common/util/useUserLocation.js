@@ -24,6 +24,8 @@ let watchId = null;
 let watchGen = 0;
 let permissionChecked = false;
 let compassListening = false;
+let hasAbsoluteCompass = false;
+let iosGestureArmed = false;
 let lastCompassAt = 0;
 let lastPublishedHeading = null;
 let smoothedHeading = null;
@@ -78,17 +80,60 @@ const emitHeading = (rawDeg, isCompass) => {
   }
 };
 
+const handleAbsoluteOrientation = (event) => {
+  if (typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
+    hasAbsoluteCompass = true;
+    const heading = 360 - event.alpha + getScreenOrientationAngle();
+    emitHeading(heading, true);
+  }
+};
+
 const handleDeviceOrientation = (event) => {
   if (
     typeof event.webkitCompassHeading === 'number' &&
     Number.isFinite(event.webkitCompassHeading)
   ) {
+    hasAbsoluteCompass = true;
     emitHeading(event.webkitCompassHeading, true);
     return;
   }
-  if (event.absolute === true && typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
-    const heading = 360 - event.alpha + getScreenOrientationAngle();
-    emitHeading(heading, true);
+  if (typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
+    if (event.absolute === true) {
+      hasAbsoluteCompass = true;
+      emitHeading(360 - event.alpha + getScreenOrientationAngle(), true);
+    } else if (!hasAbsoluteCompass) {
+      emitHeading(360 - event.alpha + getScreenOrientationAngle(), true);
+    }
+  }
+};
+
+const attachCompassListeners = () => {
+  if (compassListening || typeof window === 'undefined') return;
+  compassListening = true;
+  window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
+  window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+};
+
+const disarmIosGesture = () => {
+  if (!iosGestureArmed || typeof window === 'undefined') return;
+  iosGestureArmed = false;
+  window.removeEventListener('touchend', requestCompassPermission, true);
+  window.removeEventListener('click', requestCompassPermission, true);
+};
+
+const requestCompassPermission = () => {
+  if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return;
+  disarmIosGesture();
+  if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+    window.DeviceOrientationEvent.requestPermission()
+      .then((res) => {
+        if (res === 'granted') {
+          attachCompassListeners();
+        }
+      })
+      .catch(() => {});
+  } else {
+    attachCompassListeners();
   }
 };
 
@@ -96,35 +141,24 @@ const startCompass = () => {
   if (compassListening || typeof window === 'undefined') return;
   if (!('DeviceOrientationEvent' in window)) return;
   if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
-    // iOS requires explicit permission from a user gesture — handled in requestCompassPermission().
+    // Attach immediately in case permission was already granted in this session,
+    // and arm a one-shot gesture hook so the first tap requests iOS compass access.
+    attachCompassListeners();
+    if (!iosGestureArmed) {
+      iosGestureArmed = true;
+      window.addEventListener('touchend', requestCompassPermission, { capture: true, once: true });
+      window.addEventListener('click', requestCompassPermission, { capture: true, once: true });
+    }
     return;
   }
-  compassListening = true;
-  window.addEventListener('deviceorientationabsolute', handleDeviceOrientation, true);
-  window.addEventListener('deviceorientation', handleDeviceOrientation, true);
-};
-
-const requestCompassPermission = () => {
-  if (compassListening || typeof window === 'undefined') return;
-  if (!('DeviceOrientationEvent' in window)) return;
-  if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
-    window.DeviceOrientationEvent.requestPermission()
-      .then((res) => {
-        if (res === 'granted' && !compassListening) {
-          compassListening = true;
-          window.addEventListener('deviceorientation', handleDeviceOrientation, true);
-        }
-      })
-      .catch(() => {});
-  } else {
-    startCompass();
-  }
+  attachCompassListeners();
 };
 
 const stopCompass = () => {
+  disarmIosGesture();
   if (!compassListening || typeof window === 'undefined') return;
   compassListening = false;
-  window.removeEventListener('deviceorientationabsolute', handleDeviceOrientation, true);
+  window.removeEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
   window.removeEventListener('deviceorientation', handleDeviceOrientation, true);
 };
 

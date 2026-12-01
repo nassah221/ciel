@@ -402,14 +402,14 @@ export const prepareColorSwatchIcon = (parkedHex, drivingHex, size = 34) => {
   return context.getImageData(0, 0, canvas.width, canvas.height);
 };
 
-export const prepareHeadingCone = (fillHex = '#38BDF8', size = 96) => {
+export const prepareHeadingCone = (fillHex = '#38BDF8', size = 112) => {
   const dpr = devicePixelRatio;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(size * dpr);
   canvas.height = Math.round(size * dpr);
   const context = canvas.getContext('2d');
   const center = canvas.width / 2;
-  const outerR = size * 0.44 * dpr;
+  const outerR = size * 0.45 * dpr;
   const innerR = 6 * dpr;
 
   // Two concentric angular wedges create a soft feathered beam (Google Maps look)
@@ -432,8 +432,8 @@ export const prepareHeadingCone = (fillHex = '#38BDF8', size = 96) => {
     context.fill();
   };
 
-  drawBeam(36, 0.34, 0.14);
-  drawBeam(22, 0.24, 0.1);
+  drawBeam(36, 0.5, 0.22);
+  drawBeam(22, 0.32, 0.14);
 
   return context.getImageData(0, 0, canvas.width, canvas.height);
 };

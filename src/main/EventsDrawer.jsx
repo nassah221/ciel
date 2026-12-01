@@ -1,6 +1,17 @@
+import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { Drawer, Box, IconButton, List, ListItemButton, Typography, useTheme } from '@mui/material';
+import dayjs from 'dayjs';
+import {
+  Drawer,
+  Box,
+  CircularProgress,
+  IconButton,
+  List,
+  ListItemButton,
+  Typography,
+  useTheme,
+} from '@mui/material';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
 import PowerSettingsNewRounded from '@mui/icons-material/PowerSettingsNewRounded';
@@ -11,15 +22,27 @@ import SettingsRounded from '@mui/icons-material/SettingsRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import PlaceRounded from '@mui/icons-material/PlaceRounded';
 import ShieldRounded from '@mui/icons-material/ShieldRounded';
-import { formatNotificationTitle, formatTime } from '../common/util/formatter';
+import { formatNotificationTitle } from '../common/util/formatter';
 import { isParkWatch } from '../common/util/geofenceTypes';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { eventsActions } from '../store';
+
+const NOISE_TYPES = new Set(['deviceMoving', 'deviceStopped']);
+const MAX_DRAWER_EVENTS = 40;
+const HISTORY_DAYS = 7;
 
 // RCONF readbacks are protocol noise — they surface as a single plain label.
 const isConfigReadback = (event) => {
   const result = String(event.attributes?.result || '');
   return event.type === 'commandResult' && (result.includes('ID:') || result.includes('MODE:'));
+};
+
+const formatRelativeEventTime = (iso) => {
+  if (!iso) return '';
+  const d = dayjs(iso);
+  if (d.isSame(dayjs(), 'day')) return `Today · ${d.format('h:mm A')}`;
+  if (d.isSame(dayjs().subtract(1, 'day'), 'day')) return `Yesterday · ${d.format('h:mm A')}`;
+  return d.format('MMM D · h:mm A');
 };
 
 const renderEventIcon = (event, geofences) => {
@@ -47,6 +70,16 @@ const renderEventIcon = (event, geofences) => {
   }
 };
 
+const eventToneColor = (event, geofences, tok) => {
+  if (event.type === 'alarm') return tok.crimson.text;
+  if (event.type === 'geofenceExit') {
+    return isParkWatch(geofences?.[event.geofenceId]) ? tok.crimson.text : tok.amber.text;
+  }
+  if (event.type === 'deviceOverspeed') return tok.amber.text;
+  if (event.type === 'ignitionOn' || event.type === 'geofenceEnter') return tok.emerald.text;
+  return tok.accent.onGlassText;
+};
+
 const EventsDrawer = ({ open, onClose }) => {
   const theme = useTheme();
   const tok = theme.tokens;
@@ -55,17 +88,69 @@ const EventsDrawer = ({ open, onClose }) => {
   const t = useTranslation();
 
   const devices = useSelector((state) => state.devices.items);
-  const events = useSelector((state) => state.events.items);
+  const liveEvents = useSelector((state) => state.events.items);
   const geofences = useSelector((state) => state.geofences.items);
 
-  const visibleEvents = events.filter(
-    (ev) => !(ev.type === 'geofenceEnter' && isParkWatch(geofences[ev.geofenceId])),
-  );
+  const [historyEvents, setHistoryEvents] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [dismissedIds, setDismissedIds] = useState(() => new Set());
+  const [clearedBeforeMs, setClearedBeforeMs] = useState(0);
+
+  const deviceIdList = useMemo(() => Object.keys(devices || {}), [devices]);
+
+  useEffect(() => {
+    if (!open || deviceIdList.length === 0) return undefined;
+    const controller = new AbortController();
+    setLoadingHistory(true);
+
+    const to = new Date().toISOString();
+    const from = new Date(Date.now() - HISTORY_DAYS * 86400000).toISOString();
+    const params = new URLSearchParams({ from, to });
+    deviceIdList.forEach((id) => params.append('deviceId', id));
+
+    fetch(`api/reports/events?${params.toString()}`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows) => {
+        if (!controller.signal.aborted && Array.isArray(rows)) {
+          setHistoryEvents(rows);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingHistory(false);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [open, deviceIdList]);
+
+  const visibleEvents = useMemo(() => {
+    const byId = new Map();
+    [...liveEvents, ...historyEvents].forEach((ev) => {
+      if (!ev || ev.id == null) return;
+      if (NOISE_TYPES.has(ev.type)) return;
+      if (ev.type === 'geofenceEnter' && isParkWatch(geofences[ev.geofenceId])) return;
+      if (dismissedIds.has(ev.id)) return;
+      if (clearedBeforeMs > 0 && new Date(ev.eventTime).getTime() <= clearedBeforeMs) return;
+      if (!byId.has(ev.id)) {
+        byId.set(ev.id, ev);
+      }
+    });
+    return Array.from(byId.values())
+      .sort((a, b) => new Date(b.eventTime).getTime() - new Date(a.eventTime).getTime())
+      .slice(0, MAX_DRAWER_EVENTS);
+  }, [liveEvents, historyEvents, geofences, dismissedIds, clearedBeforeMs]);
 
   const formatType = (event) => {
     if (isConfigReadback(event)) {
       return 'Settings Synced';
     }
+    if (event.type === 'ignitionOn') return 'Engine Started';
+    if (event.type === 'ignitionOff') return 'Vehicle Parked';
     if (event.type === 'geofenceEnter') {
       const gf = geofences[event.geofenceId];
       return gf?.name ? `Entered ${gf.name}` : 'Zone Entered';
@@ -78,8 +163,22 @@ const EventsDrawer = ({ open, onClose }) => {
     return formatNotificationTitle(t, {
       type: event.type,
       attributes: {
-        alarms: event.attributes.alarm,
+        alarms: event.attributes?.alarm,
       },
+    });
+  };
+
+  const handleClearAll = () => {
+    dispatch(eventsActions.deleteAll());
+    setClearedBeforeMs(Date.now());
+  };
+
+  const handleDismissOne = (event) => {
+    dispatch(eventsActions.delete(event));
+    setDismissedIds((prev) => {
+      const next = new Set(prev);
+      next.add(event.id);
+      return next;
     });
   };
 
@@ -88,13 +187,8 @@ const EventsDrawer = ({ open, onClose }) => {
       anchor="right"
       open={open}
       onClose={onClose}
-      // 240ms in = tok.motion.duration.modal, 150ms out = tok.motion.duration.fast.
-      // Slide's default easing is theme.transitions.easing.easeOut/sharp, both
-      // repointed at tokens.motion.easing in src/common/theme/index.js.
       transitionDuration={{ enter: tok.motion.duration.modal, exit: tok.motion.duration.fast }}
       slotProps={{
-        // The scrim keeps its token opacity fade; the 2px backdrop-filter is what
-        // forces a WebGL re-blur of the MapLibre canvas on every open frame.
         backdrop: {
           sx: { backdropFilter: 'none' },
         },
@@ -124,9 +218,10 @@ const EventsDrawer = ({ open, onClose }) => {
             boxShadow: tok.shadow.glassSheet,
             border: 'none',
             overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
           },
         },
-        // Promote only for the duration of the slide, then release the layer.
         transition: {
           onEnter: (node) => {
             node.style.willChange = 'transform';
@@ -164,11 +259,11 @@ const EventsDrawer = ({ open, onClose }) => {
         >
           {t('reportEvents')}
         </Typography>
-        {events.length > 0 && (
+        {visibleEvents.length > 0 && (
           <IconButton
             size="small"
             aria-label="Clear all events"
-            onClick={() => dispatch(eventsActions.deleteAll())}
+            onClick={handleClearAll}
             sx={{
               width: 32,
               height: 32,
@@ -210,37 +305,46 @@ const EventsDrawer = ({ open, onClose }) => {
             textAlign: 'center',
           }}
         >
-          <Box
-            sx={{
-              width: 40,
-              height: 40,
-              borderRadius: '10px',
-              backgroundColor: tok.surface.well,
-              color: tok.neutral.text,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <NotificationsNoneRounded sx={{ fontSize: 20 }} />
-          </Box>
-          <Typography
-            sx={{
-              fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
-              fontSize: '0.82rem',
-              fontWeight: 800,
-              color: 'text.primary',
-            }}
-          >
-            No events yet
-          </Typography>
+          {loadingHistory ? (
+            <CircularProgress size={22} sx={{ color: tok.accent.text }} />
+          ) : (
+            <>
+              <Box
+                sx={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: '10px',
+                  backgroundColor: tok.surface.well,
+                  color: tok.neutral.text,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <NotificationsNoneRounded sx={{ fontSize: 20 }} />
+              </Box>
+              <Typography
+                sx={{
+                  fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                  fontSize: '0.82rem',
+                  fontWeight: 800,
+                  color: 'text.primary',
+                }}
+              >
+                No events in last 7 days
+              </Typography>
+            </>
+          )}
         </Box>
       ) : (
-        <List sx={{ px: 2, py: 1.5 }} disablePadding>
+        <List sx={{ px: 2, py: 1.5, overflowY: 'auto', flex: 1 }} disablePadding>
           {visibleEvents.map((event) => (
             <ListItemButton
               key={event.id}
-              onClick={() => navigate(`/event/${event.id}`)}
+              onClick={() => {
+                onClose();
+                navigate(`/event/${event.id}`);
+              }}
               disabled={!event.id}
               sx={{
                 gap: 1.25,
@@ -269,7 +373,7 @@ const EventsDrawer = ({ open, onClose }) => {
                   borderRadius: '8px',
                   backgroundColor: tok.surface.glassWell,
                   boxShadow: tok.shadow.glassWell,
-                  color: tok.accent.onGlassText,
+                  color: eventToneColor(event, geofences, tok),
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -299,7 +403,7 @@ const EventsDrawer = ({ open, onClose }) => {
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
-                  {formatTime(event.eventTime, 'seconds')}
+                  {formatRelativeEventTime(event.eventTime)}
                 </Typography>
               </Box>
               <IconButton
@@ -307,7 +411,7 @@ const EventsDrawer = ({ open, onClose }) => {
                 aria-label={t('sharedRemove')}
                 onClick={(e) => {
                   e.stopPropagation();
-                  dispatch(eventsActions.delete(event));
+                  handleDismissOne(event);
                 }}
                 sx={{
                   width: 28,
