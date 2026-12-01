@@ -326,10 +326,10 @@ const LoginPage = () => {
                     label={t('loginTotpCode')}
                     name="code"
                     value={code}
-                    type="number"
+                    type="text"
                     autoComplete="one-time-code"
-                    onChange={(e) => setCode(e.target.value)}
-                    slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                    slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]*' } }}
                     sx={{ '& .MuiInputBase-input': { fontVariantNumeric: 'tabular-nums' } }}
                   />
                 </Box>

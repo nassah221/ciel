@@ -9,6 +9,7 @@ import LocalGasStationRoundedIcon from '@mui/icons-material/LocalGasStationRound
 
 import { devicesActions, messagesActions } from '../../store';
 import FuelLogSheet from '../../common/components/FuelLogSheet';
+import TelemetryNumber from '../../common/components/TelemetryNumber';
 import {
   computeFuelStats,
   deleteRefuelEntry,
@@ -332,7 +333,17 @@ const GarageTab = ({ device, position }) => {
               color: stats.avgKmPerLiter ? tok.emerald.text : tok.text.secondary,
             }}
           >
-            {stats.avgKmPerLiter ? `${stats.avgKmPerLiter} km/L` : '—'}
+            {stats.avgKmPerLiter ? (
+              <>
+                <TelemetryNumber
+                  value={stats.avgKmPerLiter}
+                  format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+                />{' '}
+                km/L
+              </>
+            ) : (
+              '—'
+            )}
           </Typography>
         </Box>
 
@@ -388,7 +399,14 @@ const GarageTab = ({ device, position }) => {
               color: stats.avgCostPerKm ? tok.accent.text : tok.text.secondary,
             }}
           >
-            {stats.avgCostPerKm ? `Rs. ${stats.avgCostPerKm}` : '—'}
+            {stats.avgCostPerKm ? (
+              <>
+                Rs.{' '}
+                <TelemetryNumber value={stats.avgCostPerKm} format={{ maximumFractionDigits: 1 }} />
+              </>
+            ) : (
+              '—'
+            )}
           </Typography>
         </Box>
       </Box>

@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import { map } from './core/MapView';
 import MapMarkers from './MapMarkers';
 import { formatTime, isFuelCutPosition } from '../common/util/formatter';
-import { mapIconKey, MARKER_PALETTE } from './core/preloadImages';
+import { mapIconKey, resolveMarkerColor } from './core/preloadImages';
 import { useAttributePreference } from '../common/util/preferences';
 import { fromMapCoordinates } from './core/mapUtil';
 
@@ -60,17 +60,14 @@ const MapPositionMarkers = ({
     const getDynamicColor = () => {
       const customPinColor =
         (vehicleColorPref && vehicleColorPref !== 'auto' ? vehicleColorPref : null) ||
-        device.attributes?.iconColor;
-      if (customPinColor && customPinColor !== 'auto' && MARKER_PALETTE[customPinColor]) {
-        return customPinColor;
-      }
-      if (!showStatus) return 'info';
-      if (device.status !== 'online') return 'neutral';
-      if (position.attributes?.alarm || isFuelCutPosition(position)) {
-        return 'error';
-      }
-      if (moving) return 'success';
-      return 'info';
+        device.attributes?.iconColor ||
+        'auto';
+      if (!showStatus && customPinColor === 'auto') return 'info';
+      return resolveMarkerColor(customPinColor, {
+        moving,
+        online: device.status === 'online',
+        alarm: Boolean(position.attributes?.alarm || isFuelCutPosition(position)),
+      });
     };
     const color = getDynamicColor();
     const rawCategory = vehicleIconPref || device.category || 'car';

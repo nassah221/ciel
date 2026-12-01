@@ -134,43 +134,77 @@ const drawCenteredGlyph = (context, icon, glyphHex, center, maxRadius) => {
   );
 };
 
+const MEDALLION_GLASS_ALPHA = 0.78;
+
+const hexToRgba = (hex, alpha) => {
+  if (!hex || typeof hex !== 'string' || !hex.startsWith('#')) return hex;
+  const clean = hex.slice(1);
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  if (full.length !== 6) return hex;
+  const r = Number.parseInt(full.slice(0, 2), 16);
+  const g = Number.parseInt(full.slice(2, 4), 16);
+  const b = Number.parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
 const drawSpecularDome = (context, center, radius, dpr) => {
   context.save();
   context.beginPath();
   context.arc(center, center, radius, 0, 2 * Math.PI);
   context.clip();
 
+  // 0. Frosted luminous core: adds translucent glass depth behind the white glyph.
+  const frost = context.createRadialGradient(
+    center,
+    center - radius * 0.25,
+    radius * 0.08,
+    center,
+    center,
+    radius,
+  );
+  frost.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
+  frost.addColorStop(0.55, 'rgba(255, 255, 255, 0.07)');
+  frost.addColorStop(1, 'rgba(15, 23, 42, 0.16)');
+  context.fillStyle = frost;
+  context.fillRect(center - radius, center - radius, radius * 2, radius * 2);
+
   // 1. Upper-hemisphere glass sheen: keeps lower half rich and saturated for white glyph contrast.
   const sheen = context.createLinearGradient(
     center,
     center - radius,
     center,
-    center + radius * 0.25,
+    center + radius * 0.28,
   );
-  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.36)');
-  sheen.addColorStop(0.68, 'rgba(255, 255, 255, 0.09)');
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.44)');
+  sheen.addColorStop(0.62, 'rgba(255, 255, 255, 0.12)');
   sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
   context.fillStyle = sheen;
-  context.fillRect(center - radius, center - radius, radius * 2, radius * 1.25);
+  context.fillRect(center - radius, center - radius, radius * 2, radius * 1.3);
 
   // 2. Top-arc specular catchlight.
   const catchlight = context.createLinearGradient(center - radius, center, center + radius, center);
   catchlight.addColorStop(0, 'rgba(255, 255, 255, 0)');
-  catchlight.addColorStop(0.5, 'rgba(255, 255, 255, 0.86)');
+  catchlight.addColorStop(0.5, 'rgba(255, 255, 255, 0.92)');
   catchlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
   context.beginPath();
-  context.arc(center, center, radius - 0.85 * dpr, -Math.PI * 0.82, -Math.PI * 0.18);
-  context.lineWidth = 1.3 * dpr;
+  context.arc(center, center, radius - 0.9 * dpr, -Math.PI * 0.82, -Math.PI * 0.18);
+  context.lineWidth = 1.45 * dpr;
   context.lineCap = 'round';
   context.strokeStyle = catchlight;
   context.stroke();
 
   // 3. Subtle lower bounce rim.
   context.beginPath();
-  context.arc(center, center, radius - 0.85 * dpr, Math.PI * 0.24, Math.PI * 0.76);
-  context.lineWidth = 0.85 * dpr;
+  context.arc(center, center, radius - 0.9 * dpr, Math.PI * 0.22, Math.PI * 0.78);
+  context.lineWidth = 0.9 * dpr;
   context.lineCap = 'round';
-  context.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  context.strokeStyle = 'rgba(255, 255, 255, 0.28)';
   context.stroke();
 
   context.restore();
@@ -195,7 +229,7 @@ const renderMedallion = (icon, fillHex, ringHex, glyphHex, size, radius, ringWid
   context.shadowOffsetY = 1.5 * dpr;
   context.beginPath();
   context.arc(center, center, r, 0, 2 * Math.PI);
-  context.fillStyle = fillHex;
+  context.fillStyle = hexToRgba(fillHex, MEDALLION_GLASS_ALPHA);
   context.fill();
   context.restore();
 
@@ -210,7 +244,7 @@ const renderMedallion = (icon, fillHex, ringHex, glyphHex, size, radius, ringWid
   context.beginPath();
   context.arc(center, center, r, 0, 2 * Math.PI);
   context.lineWidth = ring;
-  context.strokeStyle = ringHex;
+  context.strokeStyle = ringHex === '#FFFFFF' ? 'rgba(255, 255, 255, 0.94)' : ringHex;
   context.stroke();
 
   drawSpecularDome(context, center, r - ring / 2, dpr);
@@ -270,7 +304,7 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
   context.shadowBlur = 5 * dpr;
   context.shadowOffsetY = 1.6 * dpr;
   traceTeardrop(context, center, r, tipDist, tipR);
-  context.fillStyle = fillHex;
+  context.fillStyle = hexToRgba(fillHex, MEDALLION_GLASS_ALPHA);
   context.fill();
   context.restore();
 
@@ -290,7 +324,7 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
 
   traceTeardrop(context, center, r, tipDist, tipR);
   context.lineWidth = ring;
-  context.strokeStyle = ringHex;
+  context.strokeStyle = ringHex === '#FFFFFF' ? 'rgba(255, 255, 255, 0.94)' : ringHex;
   context.stroke();
 
   // Draw concentric inner well + ring on the exact same canvas and center as the teardrop bulb
@@ -302,6 +336,68 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
   context.lineWidth = 1.15 * dpr;
   context.strokeStyle = 'rgba(255, 255, 255, 0.48)';
   context.stroke();
+
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+};
+
+export const prepareColorSwatchIcon = (parkedHex, drivingHex, size = 34) => {
+  const dpr = devicePixelRatio;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(size * dpr);
+  canvas.height = Math.round(size * dpr);
+  const context = canvas.getContext('2d');
+  const center = canvas.width / 2;
+  const r = size * 0.4 * dpr;
+  const ring = 2.1 * dpr;
+
+  context.save();
+  context.shadowColor = 'rgba(15, 23, 42, 0.32)';
+  context.shadowBlur = 3.5 * dpr;
+  context.shadowOffsetY = 1.2 * dpr;
+  context.beginPath();
+  context.arc(center, center, r, 0, 2 * Math.PI);
+  context.fillStyle = hexToRgba(parkedHex, MEDALLION_GLASS_ALPHA);
+  context.fill();
+  context.restore();
+
+  // Hard-edged 135-deg diagonal split (Parked top-left / Driving bottom-right)
+  context.save();
+  context.beginPath();
+  context.arc(center, center, r, 0, 2 * Math.PI);
+  context.clip();
+
+  context.fillStyle = hexToRgba(parkedHex, MEDALLION_GLASS_ALPHA);
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  context.beginPath();
+  context.moveTo(canvas.width, 0);
+  context.lineTo(canvas.width, canvas.height);
+  context.lineTo(0, canvas.height);
+  context.closePath();
+  context.fillStyle = hexToRgba(drivingHex, MEDALLION_GLASS_ALPHA);
+  context.fill();
+
+  context.beginPath();
+  context.moveTo(center + r, center - r);
+  context.lineTo(center - r, center + r);
+  context.lineWidth = 0.75 * dpr;
+  context.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+  context.stroke();
+  context.restore();
+
+  context.beginPath();
+  context.arc(center, center, r + ring / 2 + 0.35 * dpr, 0, 2 * Math.PI);
+  context.lineWidth = 0.7 * dpr;
+  context.strokeStyle = 'rgba(15, 23, 42, 0.24)';
+  context.stroke();
+
+  context.beginPath();
+  context.arc(center, center, r, 0, 2 * Math.PI);
+  context.lineWidth = ring;
+  context.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+  context.stroke();
+
+  drawSpecularDome(context, center, r - ring / 2, dpr);
 
   return context.getImageData(0, 0, canvas.width, canvas.height);
 };

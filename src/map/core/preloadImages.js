@@ -60,7 +60,36 @@ export const MARKER_PALETTE = {
   success: { fill: '#059669', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Emerald' },
   warning: { fill: '#D97706', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Amber' },
   error: { fill: '#E11D48', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Crimson' },
+  orange: { fill: '#EA580C', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Burnt Orange' },
+  violet: { fill: '#7C3AED', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Electric Violet' },
+  teal: { fill: '#0D9488', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Deep Teal' },
   neutral: { fill: '#475569', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Slate' },
+};
+
+/**
+ * OKLCH perceptually paired Parked → Driving color themes (ΔH 130°–175°).
+ * Every custom color keeps unmistakable at-a-glance Parked vs. Driving state
+ * without stealing Crimson alarm semantics for normal driving.
+ */
+export const VEHICLE_COLOR_THEMES = [
+  { id: 'auto', label: 'Auto', parked: 'info', driving: 'success' },
+  { id: 'info', label: 'Ocean', parked: 'info', driving: 'warning' },
+  { id: 'cobalt', label: 'Cobalt', parked: 'cobalt', driving: 'orange' },
+  { id: 'success', label: 'Emerald', parked: 'success', driving: 'violet' },
+  { id: 'warning', label: 'Amber', parked: 'warning', driving: 'cobalt' },
+  { id: 'error', label: 'Crimson', parked: 'error', driving: 'teal' },
+];
+
+export const getVehicleColorTheme = (colorId) =>
+  VEHICLE_COLOR_THEMES.find((t) => t.id === colorId) || VEHICLE_COLOR_THEMES[0];
+
+export const resolveMarkerColor = (colorId, { moving = false, online = true, alarm = false }) => {
+  if (!online) return 'neutral';
+  const theme = getVehicleColorTheme(colorId);
+  if (alarm) {
+    return theme.parked === 'error' ? 'warning' : 'error';
+  }
+  return moving ? theme.driving : theme.parked;
 };
 
 export const mapIcons = {

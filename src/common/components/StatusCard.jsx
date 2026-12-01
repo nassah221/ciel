@@ -43,6 +43,7 @@ import AddLocationAltRoundedIcon from '@mui/icons-material/AddLocationAltRounded
 
 import FuelLogSheet from './FuelLogSheet';
 import PendingRefuelBanner from './PendingRefuelBanner';
+import TelemetryNumber from './TelemetryNumber';
 import { dismissPendingRefuel, getPendingRefuels, restorePendingRefuel } from '../util/fuelLedger';
 import { registerToastAction } from '../util/toastActions';
 
@@ -2005,16 +2006,7 @@ const StatusCard = ({
   const speedNum = position ? speedFromKnots(position.speed || 0, speedUnit) : 0;
   const speedVal = String(Math.round(speedNum));
   const speedUnitStr = speedUnitString(speedUnit, t);
-  const distVal = Number(distanceFromMeters(totalDist, distanceUnit)).toLocaleString(undefined, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
   const rawDailyDist = distanceFromMeters(liveDailyMeters, distanceUnit);
-  // One distance format across the card (Pass 5) — one decimal, always.
-  const dailyDistVal = Number(rawDailyDist).toLocaleString(undefined, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
   const distUnitStr = distanceUnitString(distanceUnit, t);
   const signalPct = rssi != null ? Math.min(100, Math.round((rssi / 31) * 100)) : null;
 
@@ -2200,7 +2192,8 @@ const StatusCard = ({
             <div className={classes.metricLabel}>Speed</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {speedVal} <span className={classes.metricUnit}>{speedUnitStr}</span>
+                <TelemetryNumber value={Math.round(speedNum)} />{' '}
+                <span className={classes.metricUnit}>{speedUnitStr}</span>
               </div>
               {isMoving ? (
                 <span
@@ -2233,7 +2226,10 @@ const StatusCard = ({
             <div className={classes.metricLabel}>Car Battery</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary} style={{ color: voltageTone.fg }}>
-                {voltage != null ? voltage.toFixed(1) : '—'}{' '}
+                <TelemetryNumber
+                  value={voltage}
+                  format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+                />{' '}
                 <span className={classes.metricUnit}>V</span>
               </div>
               <span className={classes.cellBadge} style={{ color: voltageTone.fg }}>
@@ -2282,7 +2278,11 @@ const StatusCard = ({
             <div className={classes.metricLabel}>Today&apos;s Drive</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {dailyDistVal} <span className={classes.metricUnit}>{distUnitStr}</span>
+                <TelemetryNumber
+                  value={rawDailyDist}
+                  format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+                />{' '}
+                <span className={classes.metricUnit}>{distUnitStr}</span>
               </div>
               <span className={classes.cellBadge}>
                 {todayDriveTimeStr || (liveDailyMeters > 0 ? 'Active' : '0m')}
@@ -2305,7 +2305,10 @@ const StatusCard = ({
             <div className={classes.metricLabel}>Odometer</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {Number(distVal).toLocaleString()}{' '}
+                <TelemetryNumber
+                  value={distanceFromMeters(totalDist, distanceUnit)}
+                  format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+                />{' '}
                 <span className={classes.metricUnit}>{distUnitStr}</span>
               </div>
             </div>
@@ -2320,7 +2323,7 @@ const StatusCard = ({
             <div className={classes.metricLabel}>GPS Satellites</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {sat ?? '—'} <span className={classes.metricUnit}>sat</span>
+                <TelemetryNumber value={sat} /> <span className={classes.metricUnit}>sat</span>
               </div>
               <span
                 className={classes.cellBadge}
@@ -2340,8 +2343,7 @@ const StatusCard = ({
             <div className={classes.metricLabel}>GSM Signal</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {signalPct != null ? `${signalPct}` : '—'}{' '}
-                <span className={classes.metricUnit}>%</span>
+                <TelemetryNumber value={signalPct} /> <span className={classes.metricUnit}>%</span>
               </div>
               <span
                 className={classes.cellBadge}
@@ -2361,7 +2363,7 @@ const StatusCard = ({
             <div className={classes.metricLabel}>Backup Battery</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {batt != null ? `${batt}` : '—'} <span className={classes.metricUnit}>%</span>
+                <TelemetryNumber value={batt} /> <span className={classes.metricUnit}>%</span>
               </div>
               <span className={classes.cellBadge} style={{ color: tok.emerald.text }}>
                 {batt != null && batt < 90 ? 'Backup' : 'Full'}
@@ -2371,13 +2373,17 @@ const StatusCard = ({
         );
 
       case 'hours': {
-        const hrs = attrs.hours != null ? (Number(attrs.hours) / 3600000).toFixed(1) : '0.0';
+        const hrsNum = attrs.hours != null ? Number(attrs.hours) / 3600000 : 0;
         return (
           <div key={key} className={cellClasses} style={cellStyle}>
             <div className={classes.metricLabel}>Engine Hours</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary}>
-                {hrs} <span className={classes.metricUnit}>h</span>
+                <TelemetryNumber
+                  value={hrsNum}
+                  format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+                />{' '}
+                <span className={classes.metricUnit}>h</span>
               </div>
             </div>
           </div>
@@ -2394,7 +2400,7 @@ const StatusCard = ({
               <div className={classes.metricPrimary} style={{ flexShrink: 0 }}>
                 {isMoving ? (
                   <>
-                    {Math.round(position?.course || 0)}{' '}
+                    <TelemetryNumber value={Math.round(position?.course || 0)} />{' '}
                     <span className={classes.metricUnit}>°</span>
                   </>
                 ) : (

@@ -29,6 +29,7 @@ import PageLayout from '../common/components/PageLayout';
 import SettingsMenu from './components/SettingsMenu';
 import { loadImage, prepareMedallionIcon } from '../map/core/mapUtil';
 import { MARKER_PALETTE, mapIcons, mapIconKey } from '../map/core/preloadImages';
+import VehicleColorPicker from './components/VehicleColorPicker';
 import { useCatch } from '../reactHelper';
 import { sessionActions, devicesActions } from '../store';
 import { useRestriction } from '../common/util/permissions';
@@ -53,21 +54,6 @@ const VEHICLE_ICON_OPTIONS = [
   { id: 'electricCar', label: 'Electric' },
   { id: 'truck', label: 'Truck' },
   { id: 'motorcycle', label: 'Motorcycle' },
-];
-
-const VEHICLE_COLOR_OPTIONS = [
-  {
-    // docs §4.4: "Auto" is the split Ocean Blue / Moving Emerald medallion.
-    // Hard-edged halves (0/50/50/100), never a blended hue gradient.
-    id: 'auto',
-    label: 'Auto',
-    background: `linear-gradient(135deg, ${MARKER_PALETTE.info.fill} 0 50%, ${MARKER_PALETTE.success.fill} 50% 100%)`,
-  },
-  ...['info', 'cobalt', 'success', 'warning', 'error'].map((id) => ({
-    id,
-    label: MARKER_PALETTE[id].label,
-    background: MARKER_PALETTE[id].fill,
-  })),
 ];
 
 const POSITION_ITEMS = [
@@ -511,60 +497,18 @@ const PreferencesPage = () => {
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
                     Accent color
                   </Typography>
-                  <Box
-                    role="radiogroup"
-                    aria-label="Vehicle pointer color"
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      py: 0.5,
-                    }}
-                  >
-                    {VEHICLE_COLOR_OPTIONS.map((option) => {
-                      const selected = currentColor === option.id;
-                      return (
-                        <Box
-                          key={option.id}
-                          component="button"
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          aria-label={option.label}
-                          title={option.label}
-                          onClick={() =>
-                            persist(
-                              { vehicleColor: option.id },
-                              device && {
-                                ...device,
-                                attributes: { ...device.attributes, iconColor: option.id },
-                              },
-                            )
-                          }
-                          sx={{
-                            position: 'relative',
-                            appearance: 'none',
-                            cursor: 'pointer',
-                            width: 30,
-                            height: 30,
-                            p: 0,
-                            borderRadius: '50%',
-                            background: option.background,
-                            boxShadow: selected
-                              ? `0 0 0 2.5px ${tok.accent.solid}, ${tok.shadow.deck}`
-                              : `0 0 0 1px ${tok.hairlineStrong}`,
-                            transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                            '&:active': { transform: tok.press.icon },
-                            '&::after': {
-                              content: '""',
-                              position: 'absolute',
-                              inset: -7,
-                            },
-                          }}
-                        />
-                      );
-                    })}
-                  </Box>
+                  <VehicleColorPicker
+                    value={currentColor}
+                    onChange={(colorId) =>
+                      persist(
+                        { vehicleColor: colorId },
+                        device && {
+                          ...device,
+                          attributes: { ...device.attributes, iconColor: colorId },
+                        },
+                      )
+                    }
+                  />
                 </Box>
                 <Box>
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>

@@ -19,6 +19,7 @@ import TrendingUpRoundedIcon from '@mui/icons-material/TrendingUpRounded';
 import PageLayout from '../common/components/PageLayout';
 import LiquidSegmentedBar from '../common/components/LiquidSegmentedBar';
 import M3DatePickerModal from '../common/components/M3DatePickerModal';
+import TelemetryNumber from '../common/components/TelemetryNumber';
 import ReportsMenu from './components/ReportsMenu';
 import GarageTab from './components/GarageTab';
 import { getPendingRefuels } from '../common/util/fuelLedger';
@@ -625,10 +626,12 @@ const CombinedReportPage = () => {
     const perDayKm = totalKm / daysSpan;
 
     return {
+      totalKmNum: totalKm,
       totalDistStr: formatKm(totalKm),
       perDayStr: `${perDayKm.toFixed(1)} ${distUnitStr} / day`,
       driveTimeStr: formatDurationMs(totalDriveMs),
       tripCount: trips.length,
+      maxSpeedNum: Math.round(speedFromKnots(maxSpeedKnots, speedUnit)),
       maxSpeedStr: `${Math.round(speedFromKnots(maxSpeedKnots, speedUnit))}`,
       avgSpeedStr: `Avg ${Math.round(speedFromKnots(avgSpeedKnots, speedUnit))} ${spdUnitStr}`,
       stopCount: stops.length,
@@ -1583,7 +1586,14 @@ const CombinedReportPage = () => {
                     color: 'text.primary',
                   }}
                 >
-                  {summaryStats.totalDistStr}
+                  <TelemetryNumber
+                    value={summaryStats.totalKmNum}
+                    format={
+                      summaryStats.totalKmNum >= 100
+                        ? { maximumFractionDigits: 0 }
+                        : { minimumFractionDigits: 1, maximumFractionDigits: 1 }
+                    }
+                  />
                 </Typography>
                 <Typography
                   component="span"
@@ -1671,7 +1681,7 @@ const CombinedReportPage = () => {
                     mt: 0.5,
                   }}
                 >
-                  {summaryStats.maxSpeedStr}{' '}
+                  <TelemetryNumber value={summaryStats.maxSpeedNum} />{' '}
                   <Box
                     component="span"
                     sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary' }}
@@ -1705,7 +1715,7 @@ const CombinedReportPage = () => {
                     mt: 0.5,
                   }}
                 >
-                  {summaryStats.stopCount}{' '}
+                  <TelemetryNumber value={summaryStats.stopCount} />{' '}
                   <Box
                     component="span"
                     sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary' }}
