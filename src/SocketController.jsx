@@ -19,6 +19,7 @@ import {
 } from './common/util/commandAuditLog';
 import { isParkWatch } from './common/util/geofenceTypes';
 import { getPendingRefuels } from './common/util/fuelLedger';
+import { registerToastAction } from './common/util/toastActions';
 
 const logoutCode = 4000;
 
@@ -422,11 +423,15 @@ const SocketController = () => {
         seenPendingRefuelIdsRef.current.add(p.id);
         const title = `${dev.name} · At ${p.stationName || 'Fuel Station'}`;
         const body = 'Refueling? Open Garage or tap Log to record liters & PKR.';
+        const actionId = registerToastAction(() =>
+          navigate(`/reports/combined?deviceId=${dev.id}&tab=garage`),
+        );
         dispatch(
           messagesActions.push({
             message: `${title} — ${body}`,
             severity: 'info',
-            onClick: () => navigate(`/reports/combined?deviceId=${dev.id}&tab=garage`),
+            actionId,
+            actionLabel: 'Open',
           }),
         );
         triggerOsNotification(title, body);

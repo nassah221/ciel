@@ -14,6 +14,9 @@ const { reducer, actions } = createSlice({
         state.messages.shift();
       }
     },
+    clear(state) {
+      state.messages = [];
+    },
   },
 });
 

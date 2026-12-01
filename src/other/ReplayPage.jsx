@@ -31,6 +31,7 @@ import MapCamera from '../map/MapCamera';
 import MapGeofence from '../map/MapGeofence';
 import AddressValue from '../common/components/AddressValue';
 import M3DatePickerModal from '../common/components/M3DatePickerModal';
+import TelemetryNumber from '../common/components/TelemetryNumber';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 import MapOverlay from '../map/overlay/MapOverlay';
 import { animateSpring, project, rubberband } from '../common/util/fluidPhysics';
@@ -1915,7 +1916,17 @@ const ReplayPage = () => {
                           <div className={classes.cellLabel}>Speed</div>
                           <div className={classes.cellValueRow}>
                             <span className={classes.cellPrimary}>
-                              {isCurrentlyAtRest ? 'Stationary' : `${speedNumeric} ${speedUnitStr}`}
+                              {isCurrentlyAtRest ? (
+                                'Stationary'
+                              ) : (
+                                <>
+                                  <TelemetryNumber
+                                    value={speedNumeric}
+                                    animated={!isScrubbing && !(playing && speed >= 4)}
+                                  />{' '}
+                                  {speedUnitStr}
+                                </>
+                              )}
                             </span>
                             {!isCurrentlyAtRest && (
                               <span
@@ -1933,7 +1944,18 @@ const ReplayPage = () => {
                           <div className={classes.cellLabel}>Car Battery</div>
                           <div className={classes.cellValueRow}>
                             <span className={classes.cellPrimary}>
-                              {voltage != null ? `${voltage.toFixed(1)} V` : '—'}
+                              {voltage != null ? (
+                                <>
+                                  <TelemetryNumber
+                                    value={voltage}
+                                    format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+                                    animated={!isScrubbing && !(playing && speed >= 4)}
+                                  />{' '}
+                                  V
+                                </>
+                              ) : (
+                                '—'
+                              )}
                             </span>
                             {voltage != null && (
                               <span
