@@ -27,7 +27,7 @@ import {
 import { makeStyles } from 'tss-react/mui';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
-import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
+import FormatListBulletedRoundedIcon from '@mui/icons-material/FormatListBulletedRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
@@ -815,7 +815,7 @@ const MainToolbar = ({
               justifyContent: 'center',
             }}
           >
-            <MenuRoundedIcon
+            <FormatListBulletedRoundedIcon
               sx={{
                 position: 'absolute',
                 fontSize: 20,

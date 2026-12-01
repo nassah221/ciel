@@ -12,9 +12,6 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import FileDownloadRoundedIcon from '@mui/icons-material/FileDownloadRounded';
 import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
 import ShowChartRoundedIcon from '@mui/icons-material/ShowChartRounded';
-import ScheduleRoundedIcon from '@mui/icons-material/ScheduleRounded';
-import SpeedRoundedIcon from '@mui/icons-material/SpeedRounded';
-import TrendingUpRoundedIcon from '@mui/icons-material/TrendingUpRounded';
 
 import PageLayout from '../common/components/PageLayout';
 import LiquidSegmentedBar from '../common/components/LiquidSegmentedBar';
@@ -154,22 +151,60 @@ const inferInitialTab = (pathname, searchParams) => {
   return 'trips';
 };
 
-const TripMetric = ({ icon, label, value, unit }) => (
+const TripMetricCell = ({ label, value, unit, divider }) => (
   <Box
-    component="span"
-    title={label}
     aria-label={`${label}: ${value}${unit ? ` ${unit}` : ''}`}
-    sx={{ display: 'inline-flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}
+    sx={{
+      px: '10px',
+      minWidth: 0,
+      borderRight: divider || 'none',
+    }}
   >
-    {icon}
-    <Box component="span" sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'text.primary' }}>
-      {value}
-    </Box>
-    {unit ? (
-      <Box component="span" sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
-        {unit}
+    <Typography
+      sx={{
+        fontSize: '0.62rem',
+        fontWeight: 600,
+        color: 'text.secondary',
+        lineHeight: 1.15,
+      }}
+    >
+      {label}
+    </Typography>
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'baseline',
+        gap: '2px',
+        mt: '2px',
+        fontVariantNumeric: 'tabular-nums',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      <Box
+        component="span"
+        sx={{
+          fontSize: '0.78rem',
+          fontWeight: 800,
+          color: 'text.primary',
+          lineHeight: 1.2,
+        }}
+      >
+        {value}
       </Box>
-    ) : null}
+      {unit ? (
+        <Box
+          component="span"
+          sx={{
+            fontSize: '0.62rem',
+            fontWeight: 600,
+            color: 'text.secondary',
+            lineHeight: 1.2,
+          }}
+        >
+          {unit}
+        </Box>
+      ) : null}
+    </Box>
   </Box>
 );
 
@@ -1921,54 +1956,33 @@ const CombinedReportPage = () => {
                           display: 'grid',
                           gridTemplateColumns: 'minmax(0, 1fr) auto',
                           alignItems: 'center',
-                          columnGap: '8px',
-                          pt: 1,
-                          borderTop: divider,
+                          columnGap: '10px',
+                          pt: 0.5,
                         }}
                       >
                         <Box
-                          component="span"
+                          data-testid="trip-metric-well"
                           sx={{
                             minWidth: 0,
-                            display: 'flex',
-                            alignItems: 'center',
-                            columnGap: '7px',
-                            overflow: 'hidden',
-                            fontVariantNumeric: 'tabular-nums',
+                            borderRadius: '8px',
+                            backgroundColor: tok.surface.well,
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                            py: '7px',
                           }}
                         >
-                          <TripMetric
-                            icon={
-                              <ScheduleRoundedIcon
-                                aria-hidden
-                                sx={{ fontSize: 12, color: 'text.secondary' }}
-                              />
-                            }
-                            label="Drive time"
+                          <TripMetricCell
+                            label="Time"
                             value={formatDurationMs(trip.duration)}
+                            divider={divider}
                           />
-                          <TripMetric
-                            icon={
-                              <SpeedRoundedIcon
-                                aria-hidden
-                                sx={{ fontSize: 12, color: 'text.secondary' }}
-                              />
-                            }
-                            label="Average speed"
+                          <TripMetricCell
+                            label="Avg"
                             value={avgSpd}
                             unit={spdUnitStr}
+                            divider={divider}
                           />
-                          <TripMetric
-                            icon={
-                              <TrendingUpRoundedIcon
-                                aria-hidden
-                                sx={{ fontSize: 12, color: 'text.secondary' }}
-                              />
-                            }
-                            label="Top speed"
-                            value={maxSpd}
-                            unit={spdUnitStr}
-                          />
+                          <TripMetricCell label="Top" value={maxSpd} unit={spdUnitStr} />
                         </Box>
 
                         <Box
@@ -1989,7 +2003,7 @@ const CombinedReportPage = () => {
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 0.5,
-                            height: 32,
+                            height: 34,
                             px: '14px',
                             borderRadius: '999px',
                             border: 'none',

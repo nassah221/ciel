@@ -15,8 +15,7 @@ import {
 import { makeStyles } from 'tss-react/mui';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightIcon from '@mui/icons-material/ChevronRightRounded';
-import MenuIcon from '@mui/icons-material/MenuRounded';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from './LocalizationProvider';
 import BackIcon from './BackIcon';
 import { useRestriction } from '../util/permissions';
@@ -52,35 +51,6 @@ const useStyles = makeStyles()((theme, { miniVariant }) => ({
         display: 'none',
       },
     }),
-    '@media print': {
-      display: 'none',
-    },
-  },
-  mobileDrawer: {
-    top: 12,
-    left: 12,
-    bottom: theme.dimensions.floatingNavBottomCss,
-    height: 'auto',
-    width: `min(${theme.dimensions.drawerWidthTablet}, calc(100vw - 24px))`,
-    borderRadius: 24,
-    backgroundColor: theme.tokens.surface.sheetGlass,
-    backgroundImage: 'none',
-    backdropFilter: theme.tokens.glass.sheetFilter,
-    WebkitBackdropFilter: theme.tokens.glass.sheetFilter,
-    boxShadow: theme.tokens.shadow.glassSheet,
-    border: 'none',
-    overflow: 'hidden',
-    '@media (prefers-reduced-transparency: reduce)': {
-      backgroundColor: theme.tokens.surface.deck,
-      backdropFilter: 'none',
-      WebkitBackdropFilter: 'none',
-    },
-    '@media (prefers-contrast: more)': {
-      backgroundColor: theme.tokens.surface.deck,
-      backdropFilter: 'none',
-      WebkitBackdropFilter: 'none',
-      border: theme.tokens.glass.contrastBorder,
-    },
     '@media print': {
       display: 'none',
     },
@@ -212,10 +182,8 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
   ];
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
   const activeSubIndex = settingsSubtabs.findIndex((tab) => tab.match(location.pathname));
+  const showMobileBack = isSettingsSection ? activeSubIndex === -1 : breadcrumbs.length > 2;
 
-  const [searchParams] = useSearchParams();
-
-  const [openDrawer, setOpenDrawer] = useState(!desktop && searchParams.has('menu'));
   const contentRef = useRef(null);
   const headerRef = useRef(null);
   const [headerHeight, setHeaderHeight] = useState(() => (isSettingsSection ? 108 : 56));
@@ -249,7 +217,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
       className={classes.root}
       style={{ '--page-header-inset': !desktop ? `${headerHeight}px` : '0px' }}
     >
-      {desktop ? (
+      {desktop && (
         <Drawer
           variant="permanent"
           className={classes.desktopDrawer}
@@ -292,32 +260,6 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
           <Divider sx={{ borderColor: tok.hairline, borderBottomWidth: tok.lineWidth }} />
           {menu}
         </Drawer>
-      ) : (
-        <Drawer
-          variant="temporary"
-          open={openDrawer}
-          onClose={() => setOpenDrawer(false)}
-          transitionDuration={{ enter: tok.motion.duration.modal, exit: tok.motion.duration.swap }}
-          slotProps={{
-            paper: { className: classes.mobileDrawer },
-            transition: {
-              onEnter: (node) => {
-                node.style.willChange = 'transform';
-              },
-              onEntered: (node) => {
-                node.style.willChange = 'auto';
-              },
-              onExit: (node) => {
-                node.style.willChange = 'transform';
-              },
-              onExited: (node) => {
-                node.style.willChange = 'auto';
-              },
-            },
-          }}
-        >
-          {menu}
-        </Drawer>
       )}
       {!desktop && (
         <AppBar
@@ -327,17 +269,19 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
           color="inherit"
           elevation={0}
         >
-          <Toolbar>
-            <IconButton
-              color="inherit"
-              edge="start"
-              aria-label="Open navigation menu"
-              title="Open navigation menu"
-              sx={{ mr: 2, width: MIN_TAP_SIZE, height: MIN_TAP_SIZE }}
-              onClick={() => setOpenDrawer(true)}
-            >
-              <MenuIcon />
-            </IconButton>
+          <Toolbar sx={{ px: 'var(--page-pad-x, 14px)', minHeight: 52 }}>
+            {showMobileBack && (
+              <IconButton
+                color="inherit"
+                edge="start"
+                aria-label="Go back"
+                title="Go back"
+                sx={{ mr: 1, ml: -1, width: MIN_TAP_SIZE, height: MIN_TAP_SIZE }}
+                onClick={() => navigate(-1)}
+              >
+                <BackIcon />
+              </IconButton>
+            )}
             <PageTitle breadcrumbs={breadcrumbs} />
           </Toolbar>
           {isSettingsSection && (
