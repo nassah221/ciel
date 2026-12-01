@@ -7,7 +7,8 @@ import useUserLocation from '../common/util/useUserLocation';
 const MapUserLocation = () => {
   const theme = useTheme();
   const tok = theme.tokens;
-  const { coords } = useUserLocation();
+  const isDark = theme.palette.mode === 'dark';
+  const { coords, heading } = useUserLocation();
 
   const data = useMemo(
     () => ({
@@ -20,12 +21,18 @@ const MapUserLocation = () => {
                 type: 'Point',
                 coordinates: toMapCoordinates(coords.longitude, coords.latitude),
               },
+              properties: {
+                hasHeading: Number.isFinite(heading),
+                heading: Number.isFinite(heading) ? heading : 0,
+              },
             },
           ]
         : [],
     }),
-    [coords],
+    [coords, heading],
   );
+
+  const coneImage = isDark ? 'user-heading-cone-dark' : 'user-heading-cone-light';
 
   useMapLayer({
     layerGroup: 'markers',
@@ -41,6 +48,22 @@ const MapUserLocation = () => {
         },
       },
       {
+        key: 'cone',
+        type: 'symbol',
+        layout: {
+          'icon-image': coneImage,
+          'icon-size': 1,
+          'icon-rotate': ['get', 'heading'],
+          'icon-rotation-alignment': 'map',
+          'icon-pitch-alignment': 'map',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+        paint: {
+          'icon-opacity': ['case', ['==', ['get', 'hasHeading'], true], 1, 0],
+        },
+      },
+      {
         key: 'dot',
         type: 'circle',
         paint: {
@@ -52,7 +75,7 @@ const MapUserLocation = () => {
         },
       },
     ],
-    layersDeps: [tok],
+    layersDeps: [tok, coneImage],
     data,
     dataDeps: [data],
   });

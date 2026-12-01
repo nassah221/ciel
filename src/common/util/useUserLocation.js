@@ -15,6 +15,7 @@ const COARSE_OPTIONS = {
 
 const store = {
   coords: null,
+  heading: null,
   status: 'idle', // 'idle' | 'locating' | 'active' | 'denied' | 'insecure' | 'unavailable'
   error: null,
 };
@@ -22,8 +23,110 @@ const store = {
 let watchId = null;
 let watchGen = 0;
 let permissionChecked = false;
+let compassListening = false;
+let lastCompassAt = 0;
+let lastPublishedHeading = null;
+let smoothedHeading = null;
+let lastCompassEmitAt = 0;
 const listeners = new Set();
 const pendingResolvers = [];
+
+const normalizeDeg = (deg) => ((deg % 360) + 360) % 360;
+
+const shortestAngleDelta = (from, to) => ((to - from + 540) % 360) - 180;
+
+const getScreenOrientationAngle = () => {
+  if (typeof window === 'undefined') return 0;
+  if (typeof window.screen?.orientation?.angle === 'number') {
+    return window.screen.orientation.angle;
+  }
+  if (typeof window.orientation === 'number') {
+    return window.orientation;
+  }
+  return 0;
+};
+
+const emitHeading = (rawDeg, isCompass) => {
+  if (!Number.isFinite(rawDeg)) return;
+  const target = normalizeDeg(rawDeg);
+  const now = Date.now();
+  if (isCompass) {
+    lastCompassAt = now;
+  } else if (now - lastCompassAt < 5000) {
+    // Prefer live compass over GPS course when compass is actively reporting.
+    return;
+  }
+
+  if (smoothedHeading === null) {
+    smoothedHeading = target;
+  } else {
+    smoothedHeading = normalizeDeg(
+      smoothedHeading + shortestAngleDelta(smoothedHeading, target) * 0.24,
+    );
+  }
+
+  const shouldPublish =
+    lastPublishedHeading === null ||
+    (now - lastCompassEmitAt >= 33 &&
+      Math.abs(shortestAngleDelta(lastPublishedHeading, smoothedHeading)) >= 1.5);
+
+  if (shouldPublish) {
+    lastCompassEmitAt = now;
+    lastPublishedHeading = smoothedHeading;
+    store.heading = Math.round(smoothedHeading * 10) / 10;
+    notify();
+  }
+};
+
+const handleDeviceOrientation = (event) => {
+  if (
+    typeof event.webkitCompassHeading === 'number' &&
+    Number.isFinite(event.webkitCompassHeading)
+  ) {
+    emitHeading(event.webkitCompassHeading, true);
+    return;
+  }
+  if (event.absolute === true && typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
+    const heading = 360 - event.alpha + getScreenOrientationAngle();
+    emitHeading(heading, true);
+  }
+};
+
+const startCompass = () => {
+  if (compassListening || typeof window === 'undefined') return;
+  if (!('DeviceOrientationEvent' in window)) return;
+  if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+    // iOS requires explicit permission from a user gesture — handled in requestCompassPermission().
+    return;
+  }
+  compassListening = true;
+  window.addEventListener('deviceorientationabsolute', handleDeviceOrientation, true);
+  window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+};
+
+const requestCompassPermission = () => {
+  if (compassListening || typeof window === 'undefined') return;
+  if (!('DeviceOrientationEvent' in window)) return;
+  if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+    window.DeviceOrientationEvent.requestPermission()
+      .then((res) => {
+        if (res === 'granted' && !compassListening) {
+          compassListening = true;
+          window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+        }
+      })
+      .catch(() => {});
+  } else {
+    startCompass();
+  }
+};
+
+const stopCompass = () => {
+  if (!compassListening || typeof window === 'undefined') return;
+  compassListening = false;
+  window.removeEventListener('deviceorientationabsolute', handleDeviceOrientation, true);
+  window.removeEventListener('deviceorientation', handleDeviceOrientation, true);
+};
 
 const notify = () => {
   const snapshot = { ...store };
@@ -91,6 +194,14 @@ const startWatching = (useCoarse = false) => {
         longitude: pos.coords.longitude,
         accuracy: pos.coords.accuracy,
       };
+      if (
+        typeof pos.coords.heading === 'number' &&
+        Number.isFinite(pos.coords.heading) &&
+        (pos.coords.speed == null || pos.coords.speed > 0.8)
+      ) {
+        emitHeading(pos.coords.heading, false);
+      }
+      startCompass();
       store.status = 'active';
       store.error = null;
       notify();
@@ -167,6 +278,7 @@ const useUserLocation = () => {
       listeners.delete(setState);
       if (listeners.size === 0 && pendingResolvers.length === 0) {
         clearActiveWatch();
+        stopCompass();
       }
     };
   }, []);
@@ -174,6 +286,7 @@ const useUserLocation = () => {
   const requestLocation = useCallback(
     () =>
       new Promise((resolve, reject) => {
+        requestCompassPermission();
         if (store.coords && store.status === 'active') {
           resolve(store.coords);
           return;

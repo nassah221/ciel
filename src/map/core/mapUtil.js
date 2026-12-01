@@ -402,6 +402,42 @@ export const prepareColorSwatchIcon = (parkedHex, drivingHex, size = 34) => {
   return context.getImageData(0, 0, canvas.width, canvas.height);
 };
 
+export const prepareHeadingCone = (fillHex = '#38BDF8', size = 96) => {
+  const dpr = devicePixelRatio;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(size * dpr);
+  canvas.height = Math.round(size * dpr);
+  const context = canvas.getContext('2d');
+  const center = canvas.width / 2;
+  const outerR = size * 0.44 * dpr;
+  const innerR = 6 * dpr;
+
+  // Two concentric angular wedges create a soft feathered beam (Google Maps look)
+  // pointing straight up (-PI/2 = North), rotated by MapLibre's icon-rotate.
+  const drawBeam = (halfAngleDeg, innerAlpha, midAlpha) => {
+    const halfRad = (halfAngleDeg * Math.PI) / 180;
+    const start = -Math.PI / 2 - halfRad;
+    const end = -Math.PI / 2 + halfRad;
+
+    const grad = context.createRadialGradient(center, center, innerR, center, center, outerR);
+    grad.addColorStop(0, hexToRgba(fillHex, innerAlpha));
+    grad.addColorStop(0.55, hexToRgba(fillHex, midAlpha));
+    grad.addColorStop(1, hexToRgba(fillHex, 0));
+
+    context.beginPath();
+    context.moveTo(center, center);
+    context.arc(center, center, outerR, start, end, false);
+    context.closePath();
+    context.fillStyle = grad;
+    context.fill();
+  };
+
+  drawBeam(36, 0.34, 0.14);
+  drawBeam(22, 0.24, 0.1);
+
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+};
+
 export const prepareGlyphOverlay = (icon, glyphHex = '#FFFFFF') => {
   const dpr = devicePixelRatio;
   const size = DIRECTION_SIZE;

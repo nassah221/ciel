@@ -5,6 +5,7 @@ import {
   prepareRouteBadgeIcon,
   prepareDirectionPointer,
   prepareGlyphOverlay,
+  prepareHeadingCone,
   prepareRouteChevron,
 } from './mapUtil';
 
@@ -173,6 +174,8 @@ export default async () => {
     mapImages[`direction-${color}`] = prepareDirectionPointer(palette.fill, palette.ring);
   });
   mapImages['route-chevron'] = prepareRouteChevron();
+  mapImages['user-heading-cone-dark'] = prepareHeadingCone('#38BDF8');
+  mapImages['user-heading-cone-light'] = prepareHeadingCone('#0284C7');
 
   const icons = {};
   await Promise.all(
