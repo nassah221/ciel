@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
 import CachedRoundedIcon from '@mui/icons-material/CachedRounded';
+import { triggerHaptic } from '../common/util/haptics';
 import DisplaySettingsRoundedIcon from '@mui/icons-material/DisplaySettingsRounded';
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
@@ -31,7 +32,7 @@ import { loadImage, prepareMedallionIcon } from '../map/core/mapUtil';
 import { MARKER_PALETTE, mapIcons, mapIconKey } from '../map/core/preloadImages';
 import VehicleColorPicker from './components/VehicleColorPicker';
 import { useCatch } from '../reactHelper';
-import { sessionActions, devicesActions } from '../store';
+import { sessionActions, devicesActions, messagesActions } from '../store';
 import { useRestriction } from '../common/util/permissions';
 import useSettingsStyles from './common/useSettingsStyles';
 import fetchOrThrow from '../common/util/fetchOrThrow';
@@ -91,14 +92,27 @@ const Pill = ({ selected, onClick, children, sx }) => {
       component="button"
       type="button"
       aria-pressed={selected}
-      onClick={onClick}
+      onClick={(event) => {
+        triggerHaptic('selection');
+        onClick?.(event);
+      }}
       sx={{
+        position: 'relative',
+        overflow: 'visible',
         appearance: 'none',
         cursor: 'pointer',
         fontFamily: 'inherit',
         fontSize: '0.8rem',
         fontWeight: selected ? 700 : 600,
         minHeight: 36,
+        '&::after': {
+          content: '""',
+          position: 'absolute',
+          top: '-6px',
+          bottom: '-6px',
+          left: '-4px',
+          right: '-4px',
+        },
         px: 1.5,
         py: 0.5,
         borderRadius: '999px',
@@ -190,7 +204,6 @@ const PreferencesPage = () => {
   const device = devices[selectedDeviceId] || Object.values(devices)[0];
 
   const [attributes, setAttributes] = useState(user.attributes);
-  const [saved, setSaved] = useState(false);
 
   const versionApp = import.meta.env.VITE_APP_VERSION;
   const versionServer = useSelector((state) => state.session.server.version);
@@ -208,15 +221,12 @@ const PreferencesPage = () => {
     return () => clearTimeout(timer);
   }, [copiedToken]);
 
-  useEffect(() => {
-    if (!saved) return undefined;
-    const timer = setTimeout(() => setSaved(false), 1800);
-    return () => clearTimeout(timer);
-  }, [saved]);
-
   // Every control applies immediately: local state + Redux first (the map and
   // the UI react in the same frame), the PUTs follow in the background.
   const persist = useCatch(async (changes, nextDevice) => {
+    const prevAttributes = attributes;
+    const prevUser = user;
+    const prevDevice = nextDevice ? devices[nextDevice.id] : null;
     const nextAttributes = { ...attributes, ...changes };
     Object.keys(nextAttributes).forEach((k) => {
       if (nextAttributes[k] === undefined) {
@@ -226,21 +236,37 @@ const PreferencesPage = () => {
     const nextUser = { ...user, attributes: nextAttributes };
     setAttributes(nextAttributes);
     dispatch(sessionActions.updateUser(nextUser));
-    const response = await fetchOrThrow(`api/users/${user.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(nextUser),
-    });
-    dispatch(sessionActions.updateUser(await response.json()));
-    if (nextDevice) {
-      const deviceResponse = await fetchOrThrow(`api/devices/${nextDevice.id}`, {
+    try {
+      const response = await fetchOrThrow(`api/users/${user.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(nextDevice),
+        body: JSON.stringify(nextUser),
       });
-      dispatch(devicesActions.update([await deviceResponse.json()]));
+      dispatch(sessionActions.updateUser(await response.json()));
+      if (nextDevice) {
+        const deviceResponse = await fetchOrThrow(`api/devices/${nextDevice.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(nextDevice),
+        });
+        dispatch(devicesActions.update([await deviceResponse.json()]));
+      }
+      dispatch(
+        messagesActions.push({
+          id: 'prefs-saved',
+          message: t('sharedSaved'),
+          severity: 'success',
+          duration: 1600,
+        }),
+      );
+    } catch {
+      setAttributes(prevAttributes);
+      dispatch(sessionActions.updateUser(prevUser));
+      if (prevDevice) {
+        dispatch(devicesActions.update([prevDevice]));
+      }
+      dispatch(messagesActions.push({ message: "Couldn't save preference", severity: 'error' }));
     }
-    setSaved(true);
   });
 
   const generateToken = useCatch(async () => {
@@ -300,26 +326,6 @@ const PreferencesPage = () => {
             <span style={{ fontSize: '0.82rem', fontWeight: 800, color: tok.text.primary }}>
               App Cache
             </span>
-            <Typography
-              variant="caption"
-              aria-live="polite"
-              sx={{
-                px: 1,
-                py: 0.25,
-                borderRadius: '999px',
-                fontSize: '0.66rem',
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-                backgroundColor: tok.emerald.soft,
-                color: tok.emerald.text,
-                border: 'none',
-                boxShadow: tok.shadow.badge,
-                opacity: saved ? 1 : 0,
-                transition: `opacity ${tok.motion.duration.swap}ms ${tok.motion.easing}`,
-              }}
-            >
-              {t('sharedSaved')}
-            </Typography>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
             <Button
@@ -589,9 +595,15 @@ const PreferencesPage = () => {
                           color: copiedToken ? tok.emerald.text : undefined,
                           transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                         }}
-                        onClick={() => {
-                          setCopiedToken(true);
-                          navigator.clipboard?.writeText(token).catch(() => {});
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(token);
+                            setCopiedToken(true);
+                          } catch {
+                            dispatch(
+                              messagesActions.push({ message: 'Copy failed', severity: 'error' }),
+                            );
+                          }
                         }}
                         disabled={!token}
                       >

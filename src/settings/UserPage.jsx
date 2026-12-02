@@ -272,6 +272,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                 <Box
                   component="input"
                   autoFocus
+                  aria-label="Device name"
                   value={renameValue}
                   onChange={(e) => setRenameValue(e.target.value)}
                   onBlur={() => commitRename(session.id)}
@@ -313,6 +314,7 @@ const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
                   </span>
                   <IconButton
                     size="small"
+                    aria-label={`Rename ${session.label || 'device'}`}
                     onClick={() => {
                       setRenamingId(session.id);
                       setRenameValue(session.label || '');
@@ -708,6 +710,9 @@ const SharedDriversCard = ({ user }) => {
                       checked={!driver.disabled}
                       disabled={busy}
                       onChange={(e) => handleAccountToggle(driver, e.target.checked)}
+                      inputProps={{
+                        'aria-label': `Account enabled for ${driver.name || driver.email}`,
+                      }}
                       sx={switchTouchTarget}
                     />
                   </div>
@@ -726,6 +731,9 @@ const SharedDriversCard = ({ user }) => {
                       checked={allowCommands}
                       disabled={busy}
                       onChange={(e) => handleCommandsToggle(driver, e.target.checked)}
+                      inputProps={{
+                        'aria-label': `Fuel cut permission for ${driver.name || driver.email}`,
+                      }}
                       sx={switchTouchTarget}
                     />
                   </div>
@@ -744,6 +752,7 @@ const SharedDriversCard = ({ user }) => {
                   >
                     <input
                       type="password"
+                      aria-label={`New password for ${driver.name || driver.email}`}
                       value={passwords[driver.id] || ''}
                       onChange={(e) =>
                         setPasswords((prev) => ({ ...prev, [driver.id]: e.target.value }))
@@ -986,6 +995,7 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
             <Box
               component="input"
               autoFocus
+              aria-label="Your name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               onBlur={commitName}
@@ -1104,6 +1114,7 @@ const ProfileCard = ({ item, setItem, handleLogout, dispatch }) => {
             >
               <input
                 type="password"
+                aria-label="New password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="New password"
@@ -1181,13 +1192,20 @@ const UserPage = () => {
 
   const [deleteEmail, setDeleteEmail] = useState();
   const [deleteFailed, setDeleteFailed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const handleDelete = useCatch(async () => {
+    if (deleting) return;
     if (deleteEmail === currentUser.email) {
-      setDeleteFailed(false);
-      await fetchOrThrow(`api/users/${currentUser.id}`, { method: 'DELETE' });
-      navigate('/login');
-      dispatch(sessionActions.updateUser(null));
+      setDeleting(true);
+      try {
+        setDeleteFailed(false);
+        await fetchOrThrow(`api/users/${currentUser.id}`, { method: 'DELETE' });
+        navigate('/login');
+        dispatch(sessionActions.updateUser(null));
+      } finally {
+        setDeleting(false);
+      }
     } else {
       setDeleteFailed(true);
     }
@@ -1262,6 +1280,7 @@ const UserPage = () => {
                     variant="outlined"
                     color="error"
                     onClick={handleDelete}
+                    disabled={deleting}
                     startIcon={<DeleteForeverRoundedIcon />}
                   >
                     {t('userDeleteAccount')}

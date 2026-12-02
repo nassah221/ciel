@@ -19,7 +19,7 @@ import VpnLockRoundedIcon from '@mui/icons-material/VpnLockRounded';
 import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded';
 import { useTheme } from '@mui/material/styles';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { sessionActions } from '../store';
 import { useLocalization, useTranslation } from '../common/components/LocalizationProvider';
 import LoginLayout from './LoginLayout';
@@ -237,7 +237,12 @@ const LoginPage = () => {
         )}
         {languageEnabled && (
           <FormControl>
-            <Select value={language} onChange={(e) => setLocalLanguage(e.target.value)}>
+            <Select
+              value={language}
+              onChange={(e) => setLocalLanguage(e.target.value)}
+              SelectDisplayProps={{ 'aria-label': t('loginLanguage') }}
+              inputProps={{ 'aria-label': t('loginLanguage') }}
+            >
               {languageList.map((it) => (
                 <MenuItem key={it.code} value={it.code}>
                   <Box
@@ -360,7 +365,8 @@ const LoginPage = () => {
           <div className={classes.extraContainer}>
             {registrationEnabled && (
               <Link
-                onClick={() => navigate('/register')}
+                component={RouterLink}
+                to="/register"
                 className={classes.link}
                 underline="none"
                 variant="caption"
@@ -370,7 +376,8 @@ const LoginPage = () => {
             )}
             {emailEnabled && (
               <Link
-                onClick={() => navigate('/reset-password')}
+                component={RouterLink}
+                to="/reset-password"
                 className={classes.link}
                 underline="none"
                 variant="caption"

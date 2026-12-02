@@ -272,6 +272,17 @@ const MainPage = () => {
       })
     : filteredDevices;
 
+  const hasActiveFilter =
+    keyword.trim() !== '' ||
+    motionFilter != null ||
+    Boolean(filter?.statuses?.length || filter?.groups?.length || filter?.geofences?.length);
+
+  const handleClearFilters = useCallback(() => {
+    setKeyword('');
+    setFilter({ statuses: [], groups: [], geofences: [] });
+    setMotionFilter(null);
+  }, [setFilter]);
+
   const singleVehicleMode = deviceCount === 1 && !devicesOpen;
 
   return (
@@ -326,7 +337,11 @@ const MainPage = () => {
           )}
           {!features.disableDeviceList && (
             <Paper square elevation={0} className={classes.contentList}>
-              <DeviceList devices={displayedDevices} />
+              <DeviceList
+                devices={displayedDevices}
+                hasActiveFilter={hasActiveFilter}
+                onClearFilters={handleClearFilters}
+              />
             </Paper>
           )}
         </div>

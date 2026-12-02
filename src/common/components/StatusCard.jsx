@@ -819,6 +819,7 @@ const StatusCard = ({
   const speedUnit = useAttributePreference('speedUnit', 'kmh');
   const distanceUnit = useAttributePreference('distanceUnit', 'km');
   const [addressCopied, setAddressCopied] = useState(false);
+  const addressCopyTimerRef = useRef(null);
   const [addressExpanded, setAddressExpanded] = useState(false);
   const userTimezone = useAttributePreference('timezone', 'Asia/Karachi');
   const [anchorEl, setAnchorEl] = useState(null);
@@ -2571,11 +2572,25 @@ const StatusCard = ({
       position?.address ||
       (hasCoords ? `${position.latitude.toFixed(6)}, ${position.longitude.toFixed(6)}` : '');
     if (textToCopy && navigator.clipboard?.writeText) {
-      setAddressCopied(true);
-      navigator.clipboard.writeText(textToCopy).catch(() => {});
-      setTimeout(() => setAddressCopied(false), 1200);
+      navigator.clipboard
+        .writeText(textToCopy)
+        .then(() => {
+          setAddressCopied(true);
+          window.clearTimeout(addressCopyTimerRef.current);
+          addressCopyTimerRef.current = window.setTimeout(() => setAddressCopied(false), 1200);
+        })
+        .catch(() =>
+          dispatch(messagesActions.push({ message: 'Could not copy address', severity: 'error' })),
+        );
     }
   };
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(addressCopyTimerRef.current);
+    },
+    [],
+  );
 
   return (
     <>
@@ -2936,6 +2951,7 @@ const StatusCard = ({
                             type="button"
                             className={cx(classes.addressText, 'no-drag')}
                             onClick={handleAddressTap}
+                            aria-expanded={Boolean(addressExpanded)}
                             title={
                               addressCopied ? 'Address copied' : 'Tap to expand and copy address'
                             }

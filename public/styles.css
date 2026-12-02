@@ -19,6 +19,34 @@
   }
 }
 
+.page-scroll-shell,
+[data-scroll-container='page'] {
+  scroll-padding-top: 72px;
+}
+
+/* Keyboard-only skip link; off-canvas until focused, then pinned above
+   headers. Canvas/CanvasText keep it legible in both color schemes. */
+.skip-to-content {
+  position: absolute;
+  top: -100px;
+  left: 8px;
+  z-index: 2000;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  transition: top 120ms ease;
+}
+
+.skip-to-content:focus,
+.skip-to-content:focus-visible {
+  top: 8px;
+}
+
 .page-scroll-shell {
   height: 100%;
   width: 100%;
@@ -536,6 +564,12 @@ a:focus-visible,
 [role='menuitem']:focus-visible {
   outline: 2px solid currentColor !important;
   outline-offset: 2px !important;
+}
+
+/* Controls that paint their own focus ring (e.g. inset accent box-shadow)
+   opt out of the global outline so keyboard focus shows one ring, not two. */
+[data-focus-ring='custom']:focus-visible {
+  outline: none !important;
 }
 
 .MuiTab-root:focus-visible,

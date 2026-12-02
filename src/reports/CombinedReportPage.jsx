@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { Box, Typography, IconButton, CircularProgress, Tooltip, useTheme } from '@mui/material';
+import {
+  Box,
+  Typography,
+  IconButton,
+  CircularProgress,
+  LinearProgress,
+  Tooltip,
+  useTheme,
+} from '@mui/material';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import ReplayRoundedIcon from '@mui/icons-material/ReplayRounded';
@@ -20,9 +28,11 @@ import TelemetryNumber from '../common/components/TelemetryNumber';
 import ReportsMenu from './components/ReportsMenu';
 import GarageTab from './components/GarageTab';
 import { getPendingRefuels } from '../common/util/fuelLedger';
+import { triggerHaptic } from '../common/util/haptics';
 import { formatDurationMs } from '../common/util/duration';
 import AddressValue from '../common/components/AddressValue';
 import VehicleSelect from '../common/components/VehicleSelect';
+import { messagesActions } from '../store';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { useAttributePreference } from '../common/util/preferences';
 import {
@@ -221,6 +231,7 @@ const CombinedReportPage = () => {
     deviceEquality(['id', 'name', 'uniqueId', 'category', 'status']),
   );
   const selectedReduxDeviceId = useSelector((state) => state.devices.selectedId);
+  const dispatch = useDispatch();
   const positionsByDevice = useSelector((state) => state.session.positions);
   const user = useSelector((state) => state.session.user);
   const geofences = useSelector((state) => state.geofences.items);
@@ -403,6 +414,42 @@ const CombinedReportPage = () => {
       setCustomFrom(dayjs(window.from).format('YYYY-MM-DD'));
       setCustomTo(dayjs(window.to).format('YYYY-MM-DD'));
     }
+  };
+
+  // Opening the picker never mutates the current window, so Cancel is a no-op.
+  const openDatePicker = () => {
+    triggerHaptic('selection');
+    setDateModalOpen(true);
+  };
+
+  // One commit path for the picker, its quick presets and the daily bars: a
+  // single day maps to the `day` scope (so ‹ › stepping still works), anything
+  // longer becomes a custom window.
+  const commitDateRange = (startIso, endIso) => {
+    if (!startIso) return;
+    let start = dayjs(startIso).startOf('day');
+    let end = dayjs(endIso || startIso).startOf('day');
+    if (end.isBefore(start, 'day')) [start, end] = [end, start];
+    if (start.isSame(end, 'day')) {
+      setPeriod('day');
+      setStepOffset(start.diff(dayjs().startOf('day'), 'day'));
+      setCustomFrom(start.format('YYYY-MM-DD'));
+      setCustomTo(start.format('YYYY-MM-DD'));
+      return;
+    }
+    setPeriod('custom');
+    setStepOffset(0);
+    setCustomFrom(start.format('YYYY-MM-DD'));
+    setCustomTo(end.format('YYYY-MM-DD'));
+  };
+
+  const selectTab = (tabId) => {
+    triggerHaptic('selection');
+    setOpenMapKey(null);
+    setActiveTab(tabId);
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', tabId);
+    setSearchParams(next, { replace: true });
   };
 
   // Two-stage SWR report loader:
@@ -1021,6 +1068,13 @@ const CombinedReportPage = () => {
       ]);
     }
 
+    const tabLabel =
+      { trips: 'Trips', daily: 'Daily', stops: 'Stops', events: 'Events' }[activeTab] || 'Events';
+    if (rows.length === 0) {
+      dispatch(messagesActions.push({ message: 'Nothing to export', severity: 'info' }));
+      return;
+    }
+
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -1029,6 +1083,8 @@ const CombinedReportPage = () => {
     a.download = `${devName.toLowerCase().replace(/\s+/g, '-')}-${activeTab}-${dayjs().format('YYYY-MM-DD')}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    triggerHaptic('confirm');
+    dispatch(messagesActions.push({ message: `Exported ${tabLabel} CSV`, severity: 'success' }));
   };
 
   // Sample route points for Speed & Battery Voltage chart
@@ -1280,6 +1336,25 @@ const CombinedReportPage = () => {
     );
   };
 
+  // Keep the previous rows on screen while a new window loads (SWR refetch):
+  // only a cold tab with nothing to show gets the centred spinner.
+  const tabHasData =
+    activeTab === 'trips'
+      ? trips.length > 0
+      : activeTab === 'daily'
+        ? dailyRows.length > 0 || routePositions.length > 0
+        : activeTab === 'stops'
+          ? stops.length > 0
+          : activeTab === 'events'
+            ? filteredEvents.length > 0
+            : true;
+  const showRefetchOverlay = loading && tabHasData && activeTab !== 'garage';
+  const tabBodySx = {
+    opacity: showRefetchOverlay ? 0.55 : 1,
+    pointerEvents: showRefetchOverlay ? 'none' : 'auto',
+    transition: `opacity ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+  };
+
   return (
     <PageLayout menu={<ReportsMenu />} breadcrumbs={['reportTitle']}>
       <Box
@@ -1359,7 +1434,7 @@ const CombinedReportPage = () => {
                 type="button"
                 aria-label="Pick report date"
                 title="Pick report date"
-                onClick={() => setDateModalOpen(true)}
+                onClick={openDatePicker}
                 sx={{
                   ...hitArea,
                   position: 'relative',
@@ -1519,11 +1594,7 @@ const CombinedReportPage = () => {
                   id: 'custom',
                   label: 'Custom',
                   active: isCustomWindow,
-                  onSelect: () => {
-                    setPeriod('custom');
-                    setStepOffset(0);
-                    setDateModalOpen(true);
-                  },
+                  onSelect: openDatePicker,
                 },
               ].map((p) => {
                 const { active } = p;
@@ -1532,7 +1603,11 @@ const CombinedReportPage = () => {
                     key={p.id}
                     component="button"
                     type="button"
-                    onClick={p.onSelect}
+                    aria-pressed={active}
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      p.onSelect();
+                    }}
                     sx={{
                       ...hitArea,
                       position: 'relative',
@@ -1575,23 +1650,12 @@ const CombinedReportPage = () => {
 
           <M3DatePickerModal
             open={dateModalOpen}
-            mode={period === 'custom' ? 'range' : 'single'}
-            value={period === 'day' ? bounds.dateStr : dayjs().format('YYYY-MM-DD')}
-            rangeStart={customFrom}
-            rangeEnd={customTo}
+            mode="range"
+            rangeStart={bounds.from}
+            rangeEnd={bounds.to}
             maxDate={dayjs().format('YYYY-MM-DD')}
             onClose={() => setDateModalOpen(false)}
-            onSelect={(isoDate) => {
-              const picked = dayjs(isoDate).startOf('day');
-              const diffDays = picked.diff(dayjs().startOf('day'), 'day');
-              setPeriod('day');
-              setStepOffset(diffDays);
-            }}
-            onSelectRange={(startIso, endIso) => {
-              setCustomFrom(startIso);
-              setCustomTo(endIso);
-              setPeriod('custom');
-            }}
+            onSelectRange={commitDateRange}
           />
 
           {/* ROW 3: Period Summary Instrument Well (4 Core Metrics at a Glance) */}
@@ -1787,31 +1851,40 @@ const CombinedReportPage = () => {
               },
             ]}
             activeIndex={tabIndex}
-            onSelect={(tab) => {
-              setOpenMapKey(null);
-              setActiveTab(tab.id);
-              const next = new URLSearchParams(searchParams);
-              next.set('tab', tab.id);
-              setSearchParams(next, { replace: true });
-            }}
+            onSelect={(tab) => selectTab(tab.id)}
             ariaLabel="Report sections"
             height={36}
             fontSize="0.76rem"
           />
-          {loading && (
+          {loading && !showRefetchOverlay && (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
               <CircularProgress size={26} />
             </Box>
           )}
+          {showRefetchOverlay && (
+            <LinearProgress
+              aria-label="Refreshing report"
+              sx={{
+                height: 2,
+                borderRadius: '999px',
+                backgroundColor: tok.accent.soft,
+                '& .MuiLinearProgress-bar': {
+                  backgroundColor: tok.accent.solid,
+                  borderRadius: '999px',
+                },
+              }}
+            />
+          )}
 
           {/* ================= TAB 1: TRIPS ================= */}
-          {!loading && activeTab === 'trips' && (
+          {(!loading || showRefetchOverlay) && activeTab === 'trips' && (
             <Box
               className="card-stack"
               sx={{
                 animation: revealDataset
                   ? `sectionReveal ${tok.motion.duration.base}ms ${tok.motion.easing} both`
                   : 'none',
+                ...tabBodySx,
               }}
             >
               {trips.length === 0 ? (
@@ -1858,11 +1931,33 @@ const CombinedReportPage = () => {
                       }}
                     >
                       <Box
+                        component="button"
+                        type="button"
+                        aria-expanded={isSel}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleCardMap(cardKey, { trip });
+                        }}
                         sx={{
+                          appearance: 'none',
+                          background: 'transparent',
+                          border: 'none',
+                          p: 0,
+                          m: 0,
+                          width: '100%',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          fontFamily: 'inherit',
+                          color: 'inherit',
+                          textAlign: 'left',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           gap: 1,
+                          '&:focus-visible': {
+                            outline: `2px solid ${tok.focusRing}`,
+                            outlineOffset: '2px',
+                          },
                         }}
                       >
                         <Typography
@@ -2035,13 +2130,14 @@ const CombinedReportPage = () => {
           )}
 
           {/* ================= TAB 2: DAILY & CHART ================= */}
-          {!loading && activeTab === 'daily' && (
+          {(!loading || showRefetchOverlay) && activeTab === 'daily' && (
             <Box
               className="card-stack"
               sx={{
                 animation: revealDataset
                   ? `sectionReveal ${tok.motion.duration.base}ms ${tok.motion.easing} both`
                   : 'none',
+                ...tabBodySx,
               }}
             >
               {dailyRows.length > 0 && (
@@ -2107,16 +2203,41 @@ const CombinedReportPage = () => {
                         const pct = val > 0 ? Math.max(4, Math.round((val / maxVal) * 100)) : 0;
                         const isToday = dayjs(row.startTime).isSame(dayjs(), 'day');
                         const showLabel = val > 0 && (isToday || val === peakKm);
+                        const dayName = dayjs(row.startTime).format('ddd, MMM D');
                         return (
                           <Box
                             key={row.startTime || i}
+                            component="button"
+                            type="button"
+                            aria-label={`${dayName}: ${formatKm(val)} ${distUnitStr}`}
+                            onClick={() => {
+                              triggerHaptic('selection');
+                              commitDateRange(row.startTime, row.startTime);
+                              selectTab('trips');
+                            }}
                             sx={{
+                              appearance: 'none',
+                              border: 'none',
+                              background: 'transparent',
+                              p: 0,
+                              borderRadius: '10px',
+                              fontFamily: 'inherit',
+                              color: 'inherit',
+                              cursor: 'pointer',
                               display: 'flex',
                               flexDirection: 'column',
                               alignItems: 'center',
                               justifyContent: 'flex-end',
                               height: '100%',
                               gap: 0.5,
+                              transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                              '@media (hover: hover) and (pointer: fine)': {
+                                '&:hover': { backgroundColor: tok.control.fillHover },
+                              },
+                              '&:focus-visible': {
+                                outline: `2px solid ${tok.focusRing}`,
+                                outlineOffset: '2px',
+                              },
                             }}
                           >
                             <Typography
@@ -2370,13 +2491,14 @@ const CombinedReportPage = () => {
           )}
 
           {/* ================= TAB 3: STOPS ================= */}
-          {!loading && activeTab === 'stops' && (
+          {(!loading || showRefetchOverlay) && activeTab === 'stops' && (
             <Box
               className="card-stack"
               sx={{
                 animation: revealDataset
                   ? `sectionReveal ${tok.motion.duration.base}ms ${tok.motion.easing} both`
                   : 'none',
+                ...tabBodySx,
               }}
             >
               {stops.length === 0 ? (
@@ -2474,13 +2596,14 @@ const CombinedReportPage = () => {
           )}
 
           {/* ================= TAB 4: EVENTS (Command Audit + Alarms + Ignition) ================= */}
-          {!loading && activeTab === 'events' && (
+          {(!loading || showRefetchOverlay) && activeTab === 'events' && (
             <Box
               className="card-stack"
               sx={{
                 animation: revealDataset
                   ? `sectionReveal ${tok.motion.duration.base}ms ${tok.motion.easing} both`
                   : 'none',
+                ...tabBodySx,
               }}
             >
               <Box
@@ -2518,6 +2641,7 @@ const CombinedReportPage = () => {
                         key={f.id}
                         component="button"
                         type="button"
+                        aria-pressed={active}
                         onClick={() => setEventFilter(f.id)}
                         sx={{
                           appearance: 'none',
@@ -2571,6 +2695,7 @@ const CombinedReportPage = () => {
                 <Box
                   component="button"
                   type="button"
+                  aria-expanded={commandOpen}
                   onClick={() => setCommandOpen((v) => !v)}
                   sx={{
                     appearance: 'none',

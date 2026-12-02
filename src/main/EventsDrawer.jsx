@@ -24,6 +24,7 @@ import PlaceRounded from '@mui/icons-material/PlaceRounded';
 import ShieldRounded from '@mui/icons-material/ShieldRounded';
 import { formatNotificationTitle } from '../common/util/formatter';
 import { isParkWatch } from '../common/util/geofenceTypes';
+import { triggerHaptic } from '../common/util/haptics';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { eventsActions } from '../store';
 
@@ -93,6 +94,8 @@ const EventsDrawer = ({ open, onClose }) => {
 
   const [historyEvents, setHistoryEvents] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [dismissedIds, setDismissedIds] = useState(() => new Set());
   const [clearedBeforeMs, setClearedBeforeMs] = useState(0);
 
@@ -102,6 +105,7 @@ const EventsDrawer = ({ open, onClose }) => {
     if (!open || deviceIdList.length === 0) return undefined;
     const controller = new AbortController();
     setLoadingHistory(true);
+    setFetchError(false);
 
     const to = new Date().toISOString();
     const from = new Date(Date.now() - HISTORY_DAYS * 86400000).toISOString();
@@ -112,13 +116,20 @@ const EventsDrawer = ({ open, onClose }) => {
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     })
-      .then((res) => (res.ok ? res.json() : []))
+      .then((res) => {
+        if (!res.ok) throw new Error(`Events request failed: ${res.status}`);
+        return res.json();
+      })
       .then((rows) => {
-        if (!controller.signal.aborted && Array.isArray(rows)) {
-          setHistoryEvents(rows);
+        if (!controller.signal.aborted) {
+          setHistoryEvents(Array.isArray(rows) ? rows : []);
         }
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (!controller.signal.aborted && err?.name !== 'AbortError') {
+          setFetchError(true);
+        }
+      })
       .finally(() => {
         if (!controller.signal.aborted) setLoadingHistory(false);
       });
@@ -126,7 +137,7 @@ const EventsDrawer = ({ open, onClose }) => {
     return () => {
       controller.abort();
     };
-  }, [open, deviceIdList]);
+  }, [open, deviceIdList, reloadKey]);
 
   const visibleEvents = useMemo(() => {
     const byId = new Map();
@@ -169,11 +180,13 @@ const EventsDrawer = ({ open, onClose }) => {
   };
 
   const handleClearAll = () => {
+    triggerHaptic('selection');
     dispatch(eventsActions.deleteAll());
     setClearedBeforeMs(Date.now());
   };
 
   const handleDismissOne = (event) => {
+    triggerHaptic('selection');
     dispatch(eventsActions.delete(event));
     setDismissedIds((prev) => {
       const next = new Set(prev);
@@ -267,8 +280,11 @@ const EventsDrawer = ({ open, onClose }) => {
             sx={{
               width: 32,
               height: 32,
+              position: 'relative',
+              overflow: 'visible',
               borderRadius: '8px',
               color: tok.crimson.text,
+              '&::after': { content: '""', position: 'absolute', inset: '-6px' },
               '&:active': { transform: tok.press.icon },
             }}
           >
@@ -283,8 +299,11 @@ const EventsDrawer = ({ open, onClose }) => {
             width: 32,
             height: 32,
             mr: '-11px',
+            position: 'relative',
+            overflow: 'visible',
             borderRadius: '8px',
             color: tok.text.secondary,
+            '&::after': { content: '""', position: 'absolute', inset: '-6px' },
             '&:active': { transform: tok.press.icon },
           }}
         >
@@ -307,6 +326,62 @@ const EventsDrawer = ({ open, onClose }) => {
         >
           {loadingHistory ? (
             <CircularProgress size={22} sx={{ color: tok.accent.text }} />
+          ) : fetchError ? (
+            <>
+              <Box
+                sx={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: '10px',
+                  backgroundColor: tok.crimson.soft,
+                  color: tok.crimson.text,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <NotificationsNoneRounded sx={{ fontSize: 20 }} />
+              </Box>
+              <Typography
+                sx={{
+                  fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                  fontSize: '0.82rem',
+                  fontWeight: 800,
+                  color: 'text.primary',
+                }}
+              >
+                Couldn&apos;t load recent events
+              </Typography>
+              <Box
+                component="button"
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setReloadKey((key) => key + 1);
+                }}
+                sx={{
+                  appearance: 'none',
+                  cursor: 'pointer',
+                  minHeight: 44,
+                  px: 2,
+                  borderRadius: '999px',
+                  border: 'none',
+                  backgroundColor: tok.control.fill,
+                  boxShadow: tok.shadow.button,
+                  color: 'text.primary',
+                  fontFamily: 'inherit',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                  '&:active': { transform: tok.press.button },
+                  '@media (hover: hover) and (pointer: fine)': {
+                    '&:hover': { backgroundColor: tok.control.fillHover },
+                  },
+                }}
+              >
+                Retry
+              </Box>
+            </>
           ) : (
             <>
               <Box
@@ -337,95 +412,148 @@ const EventsDrawer = ({ open, onClose }) => {
           )}
         </Box>
       ) : (
-        <List sx={{ px: 2, py: 1.5, overflowY: 'auto', flex: 1 }} disablePadding>
-          {visibleEvents.map((event) => (
-            <ListItemButton
-              key={event.id}
-              onClick={() => {
-                onClose();
-                navigate(`/event/${event.id}`);
-              }}
-              disabled={!event.id}
+        <>
+          {fetchError && (
+            <Box
               sx={{
-                gap: 1.25,
-                p: '12px',
-                mb: 1,
-                borderRadius: '12px',
-                backgroundColor: tok.surface.glassControl,
-                border: 'none',
-                boxShadow: tok.shadow.glassControl,
+                display: 'flex',
                 alignItems: 'center',
-                transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                '@media (hover: hover) and (pointer: fine)': {
-                  '&:hover': {
-                    backgroundColor: tok.surface.glassControlHover,
-                  },
-                },
-                '&:active': { transform: tok.press.card },
-                '&.Mui-disabled': { opacity: 0.6, boxShadow: 'none' },
-                '&:last-of-type': { mb: 0 },
+                gap: 1,
+                mx: 2,
+                mt: 1.5,
+                px: 1.5,
+                py: 1,
+                borderRadius: '12px',
+                backgroundColor: tok.crimson.soft,
+                boxShadow: tok.shadow.badge,
               }}
             >
+              <Typography
+                sx={{ flex: 1, fontSize: '0.72rem', fontWeight: 700, color: tok.crimson.text }}
+              >
+                Couldn&apos;t refresh recent events
+              </Typography>
               <Box
+                component="button"
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setReloadKey((key) => key + 1);
+                }}
                 sx={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: '8px',
-                  backgroundColor: tok.surface.glassWell,
-                  boxShadow: tok.shadow.glassWell,
-                  color: eventToneColor(event, geofences, tok),
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  appearance: 'none',
+                  cursor: 'pointer',
+                  minHeight: 44,
+                  px: 1.5,
+                  borderRadius: '999px',
+                  border: 'none',
+                  backgroundColor: tok.control.fill,
+                  boxShadow: tok.shadow.button,
+                  color: 'text.primary',
+                  fontFamily: 'inherit',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
                   flexShrink: 0,
                 }}
               >
-                {renderEventIcon(event, geofences)}
+                Retry
               </Box>
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography
-                  sx={{
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    color: tok.text.primary,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {`${devices[event.deviceId]?.name || 'Vehicle'} · ${formatType(event)}`}
-                </Typography>
-                <Typography
-                  sx={{
-                    fontSize: '0.68rem',
-                    fontWeight: 600,
-                    color: tok.text.onGlassSecondary,
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
-                  {formatRelativeEventTime(event.eventTime)}
-                </Typography>
-              </Box>
-              <IconButton
-                size="small"
-                aria-label={t('sharedRemove')}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDismissOne(event);
+            </Box>
+          )}
+          <List sx={{ px: 2, py: 1.5, overflowY: 'auto', flex: 1 }} disablePadding>
+            {visibleEvents.map((event) => (
+              <ListItemButton
+                key={event.id}
+                onClick={() => {
+                  onClose();
+                  navigate(`/event/${event.id}`);
                 }}
+                disabled={!event.id}
                 sx={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: '8px',
-                  color: tok.text.onGlassSecondary,
-                  '&:active': { transform: tok.press.icon },
+                  gap: 1.25,
+                  p: '12px',
+                  mb: 1,
+                  borderRadius: '12px',
+                  backgroundColor: tok.surface.glassControl,
+                  border: 'none',
+                  boxShadow: tok.shadow.glassControl,
+                  alignItems: 'center',
+                  overflow: 'visible',
+                  transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                  '@media (hover: hover) and (pointer: fine)': {
+                    '&:hover': {
+                      backgroundColor: tok.surface.glassControlHover,
+                    },
+                  },
+                  '&:active': { transform: tok.press.card },
+                  '&.Mui-disabled': { opacity: 0.6, boxShadow: 'none' },
+                  '&:last-of-type': { mb: 0 },
                 }}
               >
-                <DeleteOutlineRounded sx={{ fontSize: 16 }} />
-              </IconButton>
-            </ListItemButton>
-          ))}
-        </List>
+                <Box
+                  sx={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: '8px',
+                    backgroundColor: tok.surface.glassWell,
+                    boxShadow: tok.shadow.glassWell,
+                    color: eventToneColor(event, geofences, tok),
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  {renderEventIcon(event, geofences)}
+                </Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography
+                    sx={{
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      color: tok.text.primary,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {`${devices[event.deviceId]?.name || 'Vehicle'} · ${formatType(event)}`}
+                  </Typography>
+                  <Typography
+                    sx={{
+                      fontSize: '0.68rem',
+                      fontWeight: 600,
+                      color: tok.text.onGlassSecondary,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {formatRelativeEventTime(event.eventTime)}
+                  </Typography>
+                </Box>
+                <IconButton
+                  size="small"
+                  aria-label={t('sharedRemove')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDismissOne(event);
+                  }}
+                  sx={{
+                    width: 28,
+                    height: 28,
+                    position: 'relative',
+                    overflow: 'visible',
+                    borderRadius: '8px',
+                    color: tok.text.onGlassSecondary,
+                    '&::after': { content: '""', position: 'absolute', inset: '-8px' },
+                    '&:active': { transform: tok.press.icon },
+                  }}
+                >
+                  <DeleteOutlineRounded sx={{ fontSize: 16 }} />
+                </IconButton>
+              </ListItemButton>
+            ))}
+          </List>
+        </>
       )}
     </Drawer>
   );

@@ -545,7 +545,6 @@ const useStyles = makeStyles()((theme) => {
       gap: 4,
       maxWidth: '56%',
       minWidth: 0,
-      overflow: 'hidden',
       height: 28,
       padding: '0 8px',
       borderRadius: 999,
@@ -1787,6 +1786,7 @@ const ReplayPage = () => {
                 type="button"
                 data-testid="replay-info-toggle"
                 className={classes.deviceTitleBtn}
+                aria-expanded={Boolean(showCard)}
                 onClick={() => loaded && setInfoDrawerOpen((s) => !s)}
                 title={deviceName || t('reportReplay')}
               >
@@ -1860,7 +1860,16 @@ const ReplayPage = () => {
                 className={classes.chapterNextJumpBtn}
                 onClick={() => stepDay(-1)}
               >
-                <span>Try previous day</span>
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Try previous day
+                </span>
               </button>
             </div>
           )}
@@ -2183,6 +2192,7 @@ const ReplayPage = () => {
                     className={classes.playBtn}
                     data-testid="replay-play-btn"
                     onClick={togglePlay}
+                    aria-pressed={playing}
                     title={playing ? 'Pause' : 'Play'}
                     aria-label={playing ? 'Pause replay' : 'Play replay'}
                   >

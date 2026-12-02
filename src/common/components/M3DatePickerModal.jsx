@@ -86,15 +86,21 @@ const M3DatePickerModal = ({
 
   useEffect(() => {
     if (!open) return;
-    setViewMonth((isRange ? startDay || today : selectedDay).startOf('month'));
-    if (isRange) {
-      // A reversed or half-open range coming from the caller is normalised so
-      // the second tap always completes a forward range.
-      const end = endDay && startDay && endDay.isBefore(startDay, 'day') ? startDay : endDay;
-      setDraftStart(startDay);
-      setDraftEnd(end);
+    if (mode !== 'range') {
+      setViewMonth(selectedDay.startOf('month'));
+      return;
     }
-  }, [open, isRange, startDay, endDay, selectedDay, today]);
+    // Every open re-seeds the draft from the caller's active window (falling
+    // back to `value`), so Cancel never leaves a half-picked range behind.
+    const seedStart = asDay(rangeStart) || asDay(value) || today;
+    const rawEnd = asDay(rangeEnd) || asDay(value);
+    // A reversed or half-open range coming from the caller is normalised so
+    // the second tap always completes a forward range.
+    const seedEnd = rawEnd && rawEnd.isBefore(seedStart, 'day') ? seedStart : rawEnd;
+    setDraftStart(seedStart);
+    setDraftEnd(seedEnd);
+    setViewMonth((seedEnd || seedStart).startOf('month'));
+  }, [open, mode, rangeStart, rangeEnd, value, selectedDay, today]);
 
   const calendarCells = useMemo(() => {
     const startOfMonth = viewMonth.startOf('month');
@@ -172,14 +178,36 @@ const M3DatePickerModal = ({
     }
   };
 
+  const dayLabel = (d) => d.format(d.year() === today.year() ? 'ddd, MMM D' : 'ddd, MMM D, YYYY');
+  const shortDay = (d) => d.format(d.year() === today.year() ? 'MMM D' : 'MMM D, YYYY');
+  const draftDays = draftStart && draftEnd ? draftEnd.diff(draftStart, 'day') + 1 : 0;
+
   const headline = (() => {
-    if (!isRange) return selectedDay.format('ddd, MMM D');
-    if (draftStart && draftEnd && draftStart.isSame(draftEnd, 'day')) {
-      return draftStart.format('ddd, MMM D');
+    if (!isRange) return dayLabel(selectedDay);
+    if (draftStart && !draftEnd) return dayLabel(draftStart);
+    if (draftStart && draftEnd) {
+      return draftDays === 1
+        ? dayLabel(draftStart)
+        : `${shortDay(draftStart)} – ${shortDay(draftEnd)}`;
     }
-    return `${draftStart ? draftStart.format('MMM D') : '...'} – ${
-      draftEnd ? draftEnd.format('MMM D') : '...'
-    }`;
+    return 'Pick a date';
+  })();
+
+  const subtitle = (() => {
+    if (!isRange) return null;
+    if (draftStart && !draftEnd) return 'Tap end date, or Apply for 1 day';
+    if (draftStart && draftEnd) {
+      return draftDays === 1
+        ? '1 day · tap a date to start a new pick'
+        : `${draftDays} days · tap a date to start a new pick`;
+    }
+    return 'Tap a start date';
+  })();
+
+  const applyLabel = (() => {
+    if (!draftStart) return 'Apply';
+    if (!draftEnd || draftDays === 1) return 'Apply 1 day';
+    return `Apply ${draftDays} days`;
   })();
 
   const pillSx = (isActive) => ({
@@ -294,50 +322,85 @@ const M3DatePickerModal = ({
       <Box
         sx={{
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '8px',
+          flexDirection: 'column',
+          gap: '4px',
           pb: '12px',
           borderBottom: `${tok.lineWidth} solid ${tok.hairline}`,
         }}
       >
         <Box
-          component="span"
-          data-testid="m3-date-headline"
-          className={classes.headline}
-          sx={{ fontSize: isRange ? '1.15rem' : '1.3rem' }}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            minWidth: 0,
+          }}
         >
-          {headline}
+          <Box
+            component="span"
+            data-testid="m3-date-headline"
+            className={classes.headline}
+            sx={{
+              fontSize: isRange ? '1.15rem' : '1.3rem',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              minWidth: 0,
+            }}
+          >
+            {headline}
+          </Box>
+
+          {/* Quick 1-Tap Jump Pills (Today / Yesterday) */}
+          <Box
+            component="span"
+            sx={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}
+          >
+            {[
+              { label: 'Yesterday', day: today.subtract(1, 'day') },
+              { label: 'Today', day: today },
+            ].map((preset) => {
+              const isActive = isRange
+                ? !!draftStart &&
+                  !!draftEnd &&
+                  draftStart.isSame(preset.day, 'day') &&
+                  draftEnd.isSame(preset.day, 'day')
+                : selectedDay.isSame(preset.day, 'day');
+              return (
+                <Box
+                  key={preset.label}
+                  component="button"
+                  type="button"
+                  data-testid={`m3-quick-${preset.label.toLowerCase()}`}
+                  aria-pressed={isActive}
+                  onClick={() => handlePreset(preset.day)}
+                  sx={pillSx(isActive)}
+                >
+                  {preset.label === 'Today' && <TodayRoundedIcon sx={{ fontSize: 16 }} />}
+                  <span>{preset.label}</span>
+                </Box>
+              );
+            })}
+          </Box>
         </Box>
 
-        {/* Quick 1-Tap Jump Pills (Today / Yesterday) */}
-        <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {[
-            { label: 'Yesterday', day: today.subtract(1, 'day') },
-            { label: 'Today', day: today },
-          ].map((preset) => {
-            const isActive = isRange
-              ? !!draftStart &&
-                !!draftEnd &&
-                draftStart.isSame(preset.day, 'day') &&
-                draftEnd.isSame(preset.day, 'day')
-              : selectedDay.isSame(preset.day, 'day');
-            return (
-              <Box
-                key={preset.label}
-                component="button"
-                type="button"
-                data-testid={`m3-quick-${preset.label.toLowerCase()}`}
-                aria-pressed={isActive}
-                onClick={() => handlePreset(preset.day)}
-                sx={pillSx(isActive)}
-              >
-                {preset.label === 'Today' && <TodayRoundedIcon sx={{ fontSize: 16 }} />}
-                <span>{preset.label}</span>
-              </Box>
-            );
-          })}
-        </Box>
+        {subtitle && (
+          <Box
+            component="span"
+            data-testid="m3-date-subtitle"
+            sx={{
+              fontSize: '0.66rem',
+              fontWeight: 600,
+              lineHeight: 1.3,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              color: draftStart && !draftEnd ? tok.accent.text : tok.text.secondary,
+            }}
+          >
+            {subtitle}
+          </Box>
+        )}
       </Box>
 
       {/* Month & Year Navigation Bar */}
@@ -609,7 +672,7 @@ const M3DatePickerModal = ({
                 '&:active:not(:disabled)': { transform: tok.press.button },
               }}
             >
-              Apply
+              {applyLabel}
             </Box>
           </>
         ) : (

@@ -681,6 +681,7 @@ const MainToolbar = ({
             <button
               type="button"
               className={classes.singleCarMenuTrigger}
+              data-focus-ring="custom"
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               aria-label={`${selectedDevice.name} (${singleCarStatusLabel}) — vehicle menu`}

@@ -27,6 +27,7 @@ import useMapLayer from '../map/core/useMapLayer';
 import { fromMapCoordinates, toMapCoordinates } from '../map/core/mapUtil';
 import { geofencesActions, messagesActions } from '../store';
 import fetchOrThrow from '../common/util/fetchOrThrow';
+import { triggerHaptic } from '../common/util/haptics';
 import {
   ZONE_NAME_PRESETS,
   ZONE_RADIUS_PRESETS,
@@ -128,6 +129,8 @@ const GeofencesPage = () => {
 
   const [name, setName] = useState('');
   const [radius, setRadius] = useState(DEFAULT_RADIUS);
+  // Text draft so clearing the field stays blank mid-edit instead of snapping to a value.
+  const [radiusDraft, setRadiusDraft] = useState(String(DEFAULT_RADIUS));
   const [center, setCenter] = useState(FALLBACK_CENTER);
   const [circleMode, setCircleMode] = useState(true);
   const [selectedDevices, setSelectedDevices] = useState(() => new Set());
@@ -135,6 +138,11 @@ const GeofencesPage = () => {
   const [linkedLoaded, setLinkedLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+
+  // Radius changes from presets, zone loading or the slider keep the draft in step.
+  useEffect(() => {
+    setRadiusDraft(String(radius));
+  }, [radius]);
 
   const savedZones = useMemo(
     () =>
@@ -308,11 +316,21 @@ const GeofencesPage = () => {
   const applyRadius = (meters) => {
     const value = Math.min(10000, Math.max(25, Math.round(Number(meters) || 25)));
     setRadius(value);
+    setRadiusDraft(String(value));
     map.easeTo({
       center: toMapCoordinates(center.longitude, center.latitude),
       zoom: zoomForRadius(value),
       duration: tok.motion.spring.expressiveDuration,
     });
+  };
+
+  const commitRadiusDraft = () => {
+    const parsed = Number.parseInt(radiusDraft.trim(), 10);
+    if (!Number.isFinite(parsed)) {
+      setRadiusDraft(String(radius));
+      return;
+    }
+    applyRadius(Math.min(10000, Math.max(25, parsed)));
   };
 
   const snapToVehicle = () => {
@@ -633,7 +651,9 @@ const GeofencesPage = () => {
             <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
           </IconButton>
           <Typography
+            component="h1"
             sx={{
+              m: 0,
               fontFamily: '"Plus Jakarta Sans", sans-serif',
               fontSize: '0.95rem',
               fontWeight: 800,
@@ -649,6 +669,7 @@ const GeofencesPage = () => {
           onClick={() => navigate('/geofences?new=1')}
           sx={{
             ...pillActive,
+            ...HIT_44,
             height: '32px',
             px: 1.5,
             fontSize: '0.76rem',
@@ -692,9 +713,11 @@ const GeofencesPage = () => {
           <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
         </IconButton>
         <Typography
+          component="h1"
           sx={{
             flex: '1 1 auto',
             minWidth: 0,
+            m: 0,
             fontFamily: '"Plus Jakarta Sans", sans-serif',
             fontSize: '0.95rem',
             fontWeight: 800,
@@ -711,7 +734,14 @@ const GeofencesPage = () => {
             component="button"
             type="button"
             onClick={() => navigate('/geofences', { replace: true })}
-            sx={{ ...pillIdle, height: '30px', px: 1.25, fontSize: '0.72rem', fontWeight: 700 }}
+            sx={{
+              ...pillIdle,
+              ...HIT_44,
+              height: '30px',
+              px: 1.25,
+              fontSize: '0.72rem',
+              fontWeight: 700,
+            }}
           >
             All Zones
           </Box>
@@ -723,6 +753,7 @@ const GeofencesPage = () => {
             onClick={() => setDeleteOpen(true)}
             sx={{
               ...pillIdle,
+              ...HIT_44,
               height: '30px',
               px: 1.25,
               fontSize: '0.72rem',
@@ -745,6 +776,7 @@ const GeofencesPage = () => {
         <Box
           component="input"
           type="text"
+          aria-label="Zone name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Zone name (e.g. Home)"
@@ -776,7 +808,11 @@ const GeofencesPage = () => {
               key={preset}
               component="button"
               type="button"
-              onClick={() => setName(preset)}
+              aria-pressed={name === preset}
+              onClick={() => {
+                triggerHaptic('selection');
+                setName(preset);
+              }}
               sx={{
                 ...(name === preset ? pillActive : pillIdle),
                 ...HIT_44,
@@ -800,7 +836,11 @@ const GeofencesPage = () => {
               key={preset}
               component="button"
               type="button"
-              onClick={() => applyRadius(preset)}
+              aria-pressed={radius === preset}
+              onClick={() => {
+                triggerHaptic('selection');
+                applyRadius(preset);
+              }}
               sx={{
                 ...(radius === preset ? pillActive : pillIdle),
                 ...HIT_44,
@@ -834,11 +874,26 @@ const GeofencesPage = () => {
             <Box
               component="input"
               type="number"
-              aria-label="Custom zone radius in meters"
+              aria-label="Zone radius in meters"
+              inputMode="numeric"
               min={25}
               max={10000}
-              value={radius}
-              onChange={(event) => setRadius(Number(event.target.value) || 25)}
+              value={radiusDraft}
+              onChange={(event) => {
+                const next = event.target.value;
+                setRadiusDraft(next);
+                const parsed = Number.parseInt(next.trim(), 10);
+                if (Number.isFinite(parsed) && parsed >= 25 && parsed <= 10000) {
+                  setRadius(parsed);
+                }
+              }}
+              onBlur={commitRadiusDraft}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  commitRadiusDraft();
+                }
+              }}
               sx={{
                 flex: '1 1 0',
                 minWidth: 0,
@@ -875,7 +930,11 @@ const GeofencesPage = () => {
                 key={device.id}
                 component="button"
                 type="button"
-                onClick={() => toggleDevice(device.id)}
+                aria-pressed={isSelected}
+                onClick={() => {
+                  triggerHaptic('selection');
+                  toggleDevice(device.id);
+                }}
                 sx={{
                   ...(isSelected ? pillActive : pillIdle),
                   ...HIT_44,

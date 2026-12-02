@@ -9,6 +9,11 @@ import {
   TextField,
   IconButton,
   CircularProgress,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
   useTheme,
 } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
@@ -31,6 +36,7 @@ import fetchOrThrow from '../util/fetchOrThrow';
 import { formatAgeShort } from '../util/formatter';
 import { devicesActions, messagesActions } from '../../store';
 import { recordDispatchedCommand } from '../util/commandAuditLog';
+import { triggerHaptic } from '../util/haptics';
 import {
   ensureNativePushTokenSynced,
   playNotificationChime,
@@ -352,6 +358,7 @@ const TrackerCommandPanel = ({
   const [rawCmd, setRawCmd] = useState('');
   const [time1, setTime1] = useState('20');
   const [time2, setTime2] = useState('180');
+  const [restartConfirmOpen, setRestartConfirmOpen] = useState(false);
 
   const wellBg = tok.surface.well;
   const rule = `${tok.lineWidth} solid ${tok.hairline}`;
@@ -1204,7 +1211,10 @@ const TrackerCommandPanel = ({
                     <Switch
                       disabled={hwOff}
                       checked={effectiveOn}
-                      onChange={(e) => toggleNotification(item, e.target.checked)}
+                      onChange={(e) => {
+                        triggerHaptic('selection');
+                        toggleNotification(item, e.target.checked);
+                      }}
                       slotProps={{ input: { 'aria-label': item.label } }}
                       sx={SWITCH_44}
                     />
@@ -1277,7 +1287,10 @@ const TrackerCommandPanel = ({
                     component="button"
                     type="button"
                     disabled={savingSpeed}
-                    onClick={() => saveSpeedLimit(preset.kmh)}
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      saveSpeedLimit(preset.kmh);
+                    }}
                     sx={{
                       appearance: 'none',
                       cursor: 'pointer',
@@ -1557,6 +1570,12 @@ const TrackerCommandPanel = ({
                             py: 1,
                             borderRadius: '8px',
                             backgroundColor: wellBg,
+                            boxShadow: 'none',
+                            transition: `box-shadow ${fast}ms ${ease}, background-color ${fast}ms ${ease}`,
+                            '&:focus-within': {
+                              backgroundColor: tok.surface.inputFocus,
+                              boxShadow: `0 0 0 2px ${tok.focusRing}`,
+                            },
                           }}
                         >
                           <Typography
@@ -1889,7 +1908,10 @@ const TrackerCommandPanel = ({
                         key={sec}
                         component="button"
                         type="button"
-                        onClick={() => handleSetTimer(1, sec)}
+                        onClick={() => {
+                          triggerHaptic('selection');
+                          handleSetTimer(1, sec);
+                        }}
                         sx={{
                           appearance: 'none',
                           cursor: 'pointer',
@@ -2024,7 +2046,10 @@ const TrackerCommandPanel = ({
                         key={preset.sec}
                         component="button"
                         type="button"
-                        onClick={() => handleSetTimer(2, preset.sec)}
+                        onClick={() => {
+                          triggerHaptic('selection');
+                          handleSetTimer(2, preset.sec);
+                        }}
                         sx={{
                           appearance: 'none',
                           cursor: 'pointer',
@@ -2175,6 +2200,9 @@ const TrackerCommandPanel = ({
                       slotProps={{
                         htmlInput: {
                           'aria-label': `${title} phone number`,
+                          type: 'tel',
+                          inputMode: 'tel',
+                          autoComplete: 'tel',
                           style: {
                             fontVariantNumeric: 'tabular-nums',
                             fontSize: '0.78rem',
@@ -2429,7 +2457,7 @@ const TrackerCommandPanel = ({
               <Box
                 component="button"
                 type="button"
-                onClick={() => sendRaw('RESTART', 'Rebooting tracker...')}
+                onClick={() => setRestartConfirmOpen(true)}
                 sx={{
                   appearance: 'none',
                   cursor: 'pointer',
@@ -2530,6 +2558,102 @@ const TrackerCommandPanel = ({
           </Typography>
         </Box>
       )}
+
+      <Dialog
+        open={restartConfirmOpen}
+        onClose={() => setRestartConfirmOpen(false)}
+        slotProps={{
+          paper: {
+            sx: {
+              borderRadius: '24px',
+              backgroundColor: tok.surface.sheetGlass,
+              backgroundImage: 'none',
+              backdropFilter: tok.glass.sheetFilter,
+              WebkitBackdropFilter: tok.glass.sheetFilter,
+              '@media (prefers-reduced-transparency: reduce)': {
+                backgroundColor: tok.surface.deck,
+                backdropFilter: 'none',
+                WebkitBackdropFilter: 'none',
+              },
+              '@media (prefers-contrast: more)': {
+                backgroundColor: tok.surface.deck,
+                backdropFilter: 'none',
+                WebkitBackdropFilter: 'none',
+                border: tok.glass.contrastBorder,
+              },
+              boxShadow: tok.shadow.glassSheet,
+            },
+          },
+        }}
+      >
+        <DialogTitle
+          sx={{
+            fontFamily: '"Plus Jakarta Sans", sans-serif',
+            fontSize: '0.95rem',
+            fontWeight: 800,
+            color: tok.text.primary,
+          }}
+        >
+          Restart tracker?
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ fontSize: '0.82rem', color: tok.text.secondary }}>
+            The tracker will reboot and go offline for about 30 seconds while reconnecting.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5, pt: 0.5, gap: 1 }}>
+          <Box
+            component="button"
+            type="button"
+            onClick={() => setRestartConfirmOpen(false)}
+            sx={{
+              appearance: 'none',
+              cursor: 'pointer',
+              height: 34,
+              px: 1.5,
+              borderRadius: '999px',
+              fontFamily: 'inherit',
+              fontSize: '0.76rem',
+              fontWeight: 700,
+              transition: pressTransition,
+              ...HIT_44,
+              ...raisedShell,
+            }}
+          >
+            Cancel
+          </Box>
+          <Box
+            component="button"
+            type="button"
+            onClick={() => {
+              triggerHaptic('confirm');
+              setRestartConfirmOpen(false);
+              sendRaw('RESTART', 'Rebooting tracker...');
+            }}
+            sx={{
+              appearance: 'none',
+              cursor: 'pointer',
+              height: 34,
+              px: 1.5,
+              borderRadius: '999px',
+              border: 'none',
+              backgroundColor: tok.amber.soft,
+              boxShadow: tok.shadow.badge,
+              color: tok.amber.text,
+              fontFamily: 'inherit',
+              fontSize: '0.76rem',
+              fontWeight: 700,
+              transition: pressTransition,
+              '@media (hover: hover) and (pointer: fine)': {
+                '&:hover': { backgroundColor: tok.amber.softHover },
+              },
+              '&:active': { transform: tok.press.button },
+            }}
+          >
+            Restart
+          </Box>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };

@@ -109,7 +109,7 @@ const PageTitle = ({ breadcrumbs }) => {
 
   if (desktop) {
     return (
-      <Typography variant="h6" noWrap>
+      <Typography component="h1" variant="h6" noWrap>
         {t(breadcrumbs[0]) || breadcrumbs[0]}
       </Typography>
     );
@@ -121,7 +121,7 @@ const PageTitle = ({ breadcrumbs }) => {
           {t(breadcrumb) || breadcrumb}
         </Typography>
       ))}
-      <Typography variant="h6" color="textPrimary">
+      <Typography component="h1" variant="h6" color="textPrimary">
         {t(breadcrumbs[breadcrumbs.length - 1]) || breadcrumbs[breadcrumbs.length - 1]}
       </Typography>
     </Breadcrumbs>
@@ -217,6 +217,9 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
       className={classes.root}
       style={{ '--page-header-inset': !desktop ? `${headerHeight}px` : '0px' }}
     >
+      <a href="#main-content" className="skip-to-content">
+        Skip to content
+      </a>
       {desktop && (
         <Drawer
           variant="permanent"
@@ -318,7 +321,13 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
           />
         </AppBar>
       )}
-      <div ref={contentRef} className={classes.content} data-scroll-container="page">
+      <main
+        ref={contentRef}
+        id="main-content"
+        tabIndex={-1}
+        className={classes.content}
+        data-scroll-container="page"
+      >
         <Box
           key={location.pathname}
           sx={{
@@ -334,7 +343,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
         >
           {children}
         </Box>
-      </div>
+      </main>
     </div>
   );
 };
