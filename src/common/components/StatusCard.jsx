@@ -3524,8 +3524,8 @@ const StatusCard = ({
                     <a
                       className={classes.primaryActionBtn}
                       draggable={false}
-                      target="_blank"
-                      rel="noreferrer"
+                      target={position ? '_blank' : undefined}
+                      rel={position ? 'noreferrer' : undefined}
                       aria-label="Get directions to vehicle in Google Maps"
                       aria-disabled={!position}
                       onClick={(e) => {
@@ -3534,7 +3534,7 @@ const StatusCard = ({
                       href={
                         position
                           ? `https://www.google.com/maps/dir/?api=1&destination=${position.latitude}%2C${position.longitude}`
-                          : '#'
+                          : undefined
                       }
                     >
                       <DirectionsRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />

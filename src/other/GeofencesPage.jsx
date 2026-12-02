@@ -322,15 +322,16 @@ const GeofencesPage = () => {
       zoom: zoomForRadius(value),
       duration: tok.motion.spring.expressiveDuration,
     });
+    return value;
   };
 
   const commitRadiusDraft = () => {
     const parsed = Number.parseInt(radiusDraft.trim(), 10);
     if (!Number.isFinite(parsed)) {
       setRadiusDraft(String(radius));
-      return;
+      return radius;
     }
-    applyRadius(Math.min(10000, Math.max(25, parsed)));
+    return applyRadius(Math.min(10000, Math.max(25, parsed)));
   };
 
   const snapToVehicle = () => {
@@ -395,10 +396,11 @@ const GeofencesPage = () => {
     if (!canSave) {
       return;
     }
+    const effectiveRadius = circleMode ? commitRadiusDraft() : radius;
     setSaving(true);
     try {
       const area = circleMode
-        ? formatCircleArea(center.latitude, center.longitude, radius)
+        ? formatCircleArea(center.latitude, center.longitude, effectiveRadius)
         : activeZone.area;
       const response = activeZone
         ? await fetchOrThrow(`api/geofences/${activeZone.id}`, {
@@ -493,7 +495,13 @@ const GeofencesPage = () => {
         return;
       }
       const isField = event.target?.tagName === 'INPUT' || event.target?.tagName === 'TEXTAREA';
-      if (event.key === 'Enter' && isField && current.mode !== 'list' && current.canSave) {
+      if (
+        !event.defaultPrevented &&
+        event.key === 'Enter' &&
+        isField &&
+        current.mode !== 'list' &&
+        current.canSave
+      ) {
         event.preventDefault();
         current.save();
       }
@@ -890,8 +898,17 @@ const GeofencesPage = () => {
               onBlur={commitRadiusDraft}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
-                  event.preventDefault();
-                  commitRadiusDraft();
+                  const trimmed = radiusDraft.trim();
+                  const parsed = Number.parseInt(trimmed, 10);
+                  const needsClamp =
+                    !Number.isFinite(parsed) ||
+                    parsed < 25 ||
+                    parsed > 10000 ||
+                    trimmed !== String(radius);
+                  if (needsClamp) {
+                    event.preventDefault();
+                    commitRadiusDraft();
+                  }
                 }
               }}
               sx={{

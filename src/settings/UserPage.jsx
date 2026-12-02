@@ -710,8 +710,10 @@ const SharedDriversCard = ({ user }) => {
                       checked={!driver.disabled}
                       disabled={busy}
                       onChange={(e) => handleAccountToggle(driver, e.target.checked)}
-                      inputProps={{
-                        'aria-label': `Account enabled for ${driver.name || driver.email}`,
+                      slotProps={{
+                        input: {
+                          'aria-label': `Account enabled for ${driver.name || driver.email}`,
+                        },
                       }}
                       sx={switchTouchTarget}
                     />
@@ -731,8 +733,10 @@ const SharedDriversCard = ({ user }) => {
                       checked={allowCommands}
                       disabled={busy}
                       onChange={(e) => handleCommandsToggle(driver, e.target.checked)}
-                      inputProps={{
-                        'aria-label': `Fuel cut permission for ${driver.name || driver.email}`,
+                      slotProps={{
+                        input: {
+                          'aria-label': `Fuel cut permission for ${driver.name || driver.email}`,
+                        },
                       }}
                       sx={switchTouchTarget}
                     />

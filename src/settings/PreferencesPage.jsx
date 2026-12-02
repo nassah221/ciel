@@ -223,7 +223,9 @@ const PreferencesPage = () => {
 
   // Every control applies immediately: local state + Redux first (the map and
   // the UI react in the same frame), the PUTs follow in the background.
+  const persistSeqRef = useRef(0);
   const persist = useCatch(async (changes, nextDevice) => {
+    const seq = ++persistSeqRef.current;
     const prevAttributes = attributes;
     const prevUser = user;
     const prevDevice = nextDevice ? devices[nextDevice.id] : null;
@@ -236,36 +238,50 @@ const PreferencesPage = () => {
     const nextUser = { ...user, attributes: nextAttributes };
     setAttributes(nextAttributes);
     dispatch(sessionActions.updateUser(nextUser));
+    let userSaved = false;
     try {
       const response = await fetchOrThrow(`api/users/${user.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(nextUser),
       });
-      dispatch(sessionActions.updateUser(await response.json()));
+      const savedUser = await response.json();
+      userSaved = true;
+      if (persistSeqRef.current === seq) {
+        dispatch(sessionActions.updateUser(savedUser));
+      }
       if (nextDevice) {
         const deviceResponse = await fetchOrThrow(`api/devices/${nextDevice.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(nextDevice),
         });
-        dispatch(devicesActions.update([await deviceResponse.json()]));
+        const savedDevice = await deviceResponse.json();
+        if (persistSeqRef.current === seq) {
+          dispatch(devicesActions.update([savedDevice]));
+        }
       }
-      dispatch(
-        messagesActions.push({
-          id: 'prefs-saved',
-          message: t('sharedSaved'),
-          severity: 'success',
-          duration: 1600,
-        }),
-      );
+      if (persistSeqRef.current === seq) {
+        dispatch(
+          messagesActions.push({
+            id: 'prefs-saved',
+            message: t('sharedSaved'),
+            severity: 'success',
+            duration: 1600,
+          }),
+        );
+      }
     } catch {
-      setAttributes(prevAttributes);
-      dispatch(sessionActions.updateUser(prevUser));
-      if (prevDevice) {
-        dispatch(devicesActions.update([prevDevice]));
+      if (persistSeqRef.current === seq) {
+        if (!userSaved) {
+          setAttributes(prevAttributes);
+          dispatch(sessionActions.updateUser(prevUser));
+        }
+        if (prevDevice) {
+          dispatch(devicesActions.update([prevDevice]));
+        }
+        dispatch(messagesActions.push({ message: "Couldn't save preference", severity: 'error' }));
       }
-      dispatch(messagesActions.push({ message: "Couldn't save preference", severity: 'error' }));
     }
   });
 
