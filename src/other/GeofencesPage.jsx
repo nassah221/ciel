@@ -575,7 +575,7 @@ const GeofencesPage = () => {
             <Typography
               component="span"
               sx={{
-                fontFamily: '"Plus Jakarta Sans", sans-serif',
+                fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
                 fontSize: '0.9rem',
                 fontWeight: 800,
                 lineHeight: 1.15,
@@ -662,7 +662,7 @@ const GeofencesPage = () => {
             component="h1"
             sx={{
               m: 0,
-              fontFamily: '"Plus Jakarta Sans", sans-serif',
+              fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
               fontSize: '0.95rem',
               fontWeight: 800,
               color: tok.text.primary,
@@ -700,7 +700,15 @@ const GeofencesPage = () => {
   );
 
   const renderEditor = () => (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, px: 2, py: 1.5 }}>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: desktop ? 1.5 : 1,
+        px: 2,
+        py: desktop ? 1.5 : 1.25,
+      }}
+    >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <IconButton
           aria-label="Back"
@@ -726,7 +734,7 @@ const GeofencesPage = () => {
             flex: '1 1 auto',
             minWidth: 0,
             m: 0,
-            fontFamily: '"Plus Jakarta Sans", sans-serif',
+            fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
             fontSize: '0.95rem',
             fontWeight: 800,
             color: tok.text.primary,
@@ -779,7 +787,7 @@ const GeofencesPage = () => {
         )}
       </Box>
 
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
         <Typography sx={sectionLabel}>Zone name</Typography>
         <Box
           component="input"
@@ -790,7 +798,7 @@ const GeofencesPage = () => {
           placeholder="Zone name (e.g. Home)"
           sx={{
             width: '100%',
-            height: '40px',
+            height: desktop ? '40px' : '36px',
             px: 1.5,
             border: 'none',
             outline: 'none',
@@ -1012,14 +1020,14 @@ const GeofencesPage = () => {
         onClick={handleSave}
         sx={{
           width: '100%',
-          height: '42px',
+          height: desktop ? '42px' : '38px',
           border: 'none',
           cursor: canSave ? 'pointer' : 'default',
           borderRadius: '999px',
           backgroundColor: tok.accent.solid,
           color: tok.accent.onSolid,
           boxShadow: tok.shadow.primary,
-          fontFamily: '"Plus Jakarta Sans", sans-serif',
+          fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
           fontSize: '0.82rem',
           fontWeight: 800,
           transition,
@@ -1047,6 +1055,7 @@ const GeofencesPage = () => {
         display: 'flex',
         flexDirection: 'column',
         backgroundColor: tok.surface.deck,
+        backgroundImage: tok.surface.cardSheen,
         boxShadow: tok.shadow.card,
         zIndex: 2,
         overflowY: 'auto',
@@ -1058,21 +1067,24 @@ const GeofencesPage = () => {
         bottom: (t) => t.dimensions.floatingSheetBottomCss,
         mx: 'auto',
         maxWidth: (t) => t.dimensions.mobileFloatingMaxWidth,
-        maxHeight: '52dvh',
+        // Keep the sheet's top edge safely below the 50%-centered zone pin across mobile viewports.
+        maxHeight: 'min(44dvh, calc(50dvh - 102px))',
         zIndex: 5,
         overflowY: 'auto',
-        paddingBottom: '16px',
+        paddingBottom: '12px',
         backgroundColor: tok.surface.sheetGlass,
-        backgroundImage: 'none',
+        backgroundImage: tok.surface.glassSheen,
         backdropFilter: tok.glass.sheetFilter,
         WebkitBackdropFilter: tok.glass.sheetFilter,
         '@media (prefers-reduced-transparency: reduce)': {
           backgroundColor: tok.surface.deck,
+          backgroundImage: 'none',
           backdropFilter: 'none',
           WebkitBackdropFilter: 'none',
         },
         '@media (prefers-contrast: more)': {
           backgroundColor: tok.surface.deck,
+          backgroundImage: 'none',
           backdropFilter: 'none',
           WebkitBackdropFilter: 'none',
           border: tok.glass.contrastBorder,
@@ -1135,7 +1147,11 @@ const GeofencesPage = () => {
               px: 1.5,
               fontSize: '0.74rem',
               fontWeight: 700,
-              boxShadow: tok.shadow.card,
+              backgroundColor: tok.surface.navGlass,
+              backgroundImage: tok.surface.glassSheen,
+              backdropFilter: tok.glass.chromeFilter,
+              WebkitBackdropFilter: tok.glass.chromeFilter,
+              boxShadow: tok.shadow.floatingNav,
             }}
           >
             <MyLocationRoundedIcon sx={{ fontSize: 16 }} />
@@ -1160,14 +1176,18 @@ const GeofencesPage = () => {
           >
             <Box
               sx={{
-                px: 1,
+                px: 1.1,
                 py: '3px',
                 borderRadius: '999px',
-                backgroundColor: tok.surface.deck,
-                color: tok.accent.text,
-                boxShadow: tok.shadow.card,
+                backgroundColor: tok.surface.navGlass,
+                backgroundImage: tok.surface.glassSheen,
+                backdropFilter: tok.glass.chromeFilter,
+                WebkitBackdropFilter: tok.glass.chromeFilter,
+                color: tok.accent.onGlassText,
+                boxShadow: tok.shadow.floatingNav,
+                fontFamily: tok.font?.mono,
                 fontSize: '0.7rem',
-                fontWeight: 700,
+                fontWeight: 600,
                 whiteSpace: 'nowrap',
               }}
             >
@@ -1187,16 +1207,18 @@ const GeofencesPage = () => {
             sx: {
               borderRadius: '24px',
               backgroundColor: tok.surface.sheetGlass,
-              backgroundImage: 'none',
+              backgroundImage: tok.surface.glassSheen,
               backdropFilter: tok.glass.sheetFilter,
               WebkitBackdropFilter: tok.glass.sheetFilter,
               '@media (prefers-reduced-transparency: reduce)': {
                 backgroundColor: tok.surface.deck,
+                backgroundImage: 'none',
                 backdropFilter: 'none',
                 WebkitBackdropFilter: 'none',
               },
               '@media (prefers-contrast: more)': {
                 backgroundColor: tok.surface.deck,
+                backgroundImage: 'none',
                 backdropFilter: 'none',
                 WebkitBackdropFilter: 'none',
                 border: tok.glass.contrastBorder,
@@ -1208,7 +1230,7 @@ const GeofencesPage = () => {
       >
         <DialogTitle
           sx={{
-            fontFamily: '"Plus Jakarta Sans", sans-serif',
+            fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
             fontSize: '0.95rem',
             fontWeight: 800,
             color: tok.text.primary,

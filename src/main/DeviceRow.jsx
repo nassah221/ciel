@@ -191,7 +191,7 @@ const DeviceRow = ({ devices, index, style }) => {
               noWrap: true,
               dir: 'auto',
               sx: {
-                fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
                 fontWeight: 700,
                 fontSize: '0.94rem',
                 letterSpacing: '-0.01em',

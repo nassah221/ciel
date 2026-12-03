@@ -12,8 +12,8 @@ export default [
       ['!=', 'mode', 'static'],
     ],
     paint: {
-      'fill-color': '#38BDF8',
-      'fill-outline-color': '#38BDF8',
+      'fill-color': '#60A5FA',
+      'fill-outline-color': '#60A5FA',
       'fill-opacity': 0.1,
     },
   },
@@ -22,8 +22,8 @@ export default [
     type: 'fill',
     filter: ['all', ['==', 'active', 'true'], ['==', '$type', 'Polygon']],
     paint: {
-      'fill-color': '#FBBF24',
-      'fill-outline-color': '#FBBF24',
+      'fill-color': '#F2BE54',
+      'fill-outline-color': '#F2BE54',
       'fill-opacity': 0.1,
     },
   },
@@ -33,7 +33,7 @@ export default [
     filter: ['all', ['==', '$type', 'Point'], ['==', 'meta', 'midpoint']],
     paint: {
       'circle-radius': 3,
-      'circle-color': '#FBBF24',
+      'circle-color': '#F2BE54',
     },
   },
   {
@@ -50,7 +50,7 @@ export default [
       'line-join': 'round',
     },
     paint: {
-      'line-color': '#38BDF8',
+      'line-color': '#60A5FA',
       'line-width': 2,
     },
   },
@@ -63,7 +63,7 @@ export default [
       'line-join': 'round',
     },
     paint: {
-      'line-color': '#FBBF24',
+      'line-color': '#F2BE54',
       'line-dasharray': [0.2, 2],
       'line-width': 2,
     },
@@ -82,7 +82,7 @@ export default [
       'line-join': 'round',
     },
     paint: {
-      'line-color': '#38BDF8',
+      'line-color': '#60A5FA',
       'line-width': 2,
     },
   },
@@ -95,7 +95,7 @@ export default [
       'line-join': 'round',
     },
     paint: {
-      'line-color': '#FBBF24',
+      'line-color': '#F2BE54',
       'line-dasharray': [0.2, 2],
       'line-width': 2,
     },
@@ -115,7 +115,7 @@ export default [
     filter: ['all', ['==', 'meta', 'vertex'], ['==', '$type', 'Point'], ['!=', 'mode', 'static']],
     paint: {
       'circle-radius': 3,
-      'circle-color': '#FBBF24',
+      'circle-color': '#F2BE54',
     },
   },
   {
@@ -146,7 +146,7 @@ export default [
     ],
     paint: {
       'circle-radius': 3,
-      'circle-color': '#38BDF8',
+      'circle-color': '#60A5FA',
     },
   },
   {
@@ -164,7 +164,7 @@ export default [
     filter: ['all', ['==', '$type', 'Point'], ['!=', 'meta', 'midpoint'], ['==', 'active', 'true']],
     paint: {
       'circle-radius': 5,
-      'circle-color': '#FBBF24',
+      'circle-color': '#F2BE54',
     },
   },
   {

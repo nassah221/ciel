@@ -45,16 +45,18 @@ const RemoveDialog = ({ open, endpoint, itemId, onResult }) => {
         sx={{
           borderRadius: '20px',
           backgroundColor: tok.surface.sheetGlass,
-          backgroundImage: 'none',
+          backgroundImage: tok.surface.glassSheen,
           backdropFilter: tok.glass.sheetFilter,
           WebkitBackdropFilter: tok.glass.sheetFilter,
           '@media (prefers-reduced-transparency: reduce)': {
             backgroundColor: tok.surface.deck,
+            backgroundImage: 'none',
             backdropFilter: 'none',
             WebkitBackdropFilter: 'none',
           },
           '@media (prefers-contrast: more)': {
             backgroundColor: tok.surface.deck,
+            backgroundImage: 'none',
             backdropFilter: 'none',
             WebkitBackdropFilter: 'none',
             border: tok.glass.contrastBorder,

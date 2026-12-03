@@ -57,7 +57,7 @@ const useStyles = makeStyles()((theme) => {
         WebkitBackdropFilter: 'none',
         border: tok.glass.contrastBorder,
       },
-      fontFamily: '"Inter", sans-serif',
+      fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
       fontVariantNumeric: 'tabular-nums',
       whiteSpace: 'nowrap',
       transformOrigin: '0% 0%',
@@ -105,7 +105,7 @@ const useStyles = makeStyles()((theme) => {
       paddingRight: 4,
     },
     total: {
-      fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+      fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
       color: tok.text.primary,
       fontSize: '0.88rem',
       fontWeight: 800,

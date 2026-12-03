@@ -214,16 +214,18 @@ const EventsDrawer = ({ open, onClose }) => {
             width: `min(${theme.dimensions.eventsDrawerWidth}, calc(100vw - 24px))`,
             borderRadius: '24px',
             backgroundColor: tok.surface.sheetGlass,
-            backgroundImage: 'none',
+            backgroundImage: tok.surface.glassSheen,
             backdropFilter: tok.glass.sheetFilter,
             WebkitBackdropFilter: tok.glass.sheetFilter,
             '@media (prefers-reduced-transparency: reduce)': {
               backgroundColor: tok.surface.deck,
+              backgroundImage: 'none',
               backdropFilter: 'none',
               WebkitBackdropFilter: 'none',
             },
             '@media (prefers-contrast: more)': {
               backgroundColor: tok.surface.deck,
+              backgroundImage: 'none',
               backdropFilter: 'none',
               WebkitBackdropFilter: 'none',
               border: tok.glass.contrastBorder,
@@ -265,7 +267,7 @@ const EventsDrawer = ({ open, onClose }) => {
         <Typography
           sx={{
             flexGrow: 1,
-            fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+            fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
             fontSize: '0.82rem',
             fontWeight: 800,
           }}
@@ -344,7 +346,7 @@ const EventsDrawer = ({ open, onClose }) => {
               </Box>
               <Typography
                 sx={{
-                  fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                  fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
                   fontSize: '0.82rem',
                   fontWeight: 800,
                   color: 'text.primary',
@@ -400,7 +402,7 @@ const EventsDrawer = ({ open, onClose }) => {
               </Box>
               <Typography
                 sx={{
-                  fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                  fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
                   fontSize: '0.82rem',
                   fontWeight: 800,
                   color: 'text.primary',

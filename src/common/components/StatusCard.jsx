@@ -24,12 +24,10 @@ import {
 } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
-import RouteRoundedIcon from '@mui/icons-material/RouteRounded';
 import SettingsRemoteRoundedIcon from '@mui/icons-material/SettingsRemoteRounded';
 import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
 import DirectionsRoundedIcon from '@mui/icons-material/DirectionsRounded';
 import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
-import PowerSettingsNewRoundedIcon from '@mui/icons-material/PowerSettingsNewRounded';
 import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
@@ -41,9 +39,15 @@ import StreetviewRoundedIcon from '@mui/icons-material/StreetviewRounded';
 import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
 import AddLocationAltRoundedIcon from '@mui/icons-material/AddLocationAltRounded';
 
+import ActivityRibbon from './ActivityRibbon';
 import FuelLogSheet from './FuelLogSheet';
 import PendingRefuelBanner from './PendingRefuelBanner';
 import TelemetryNumber from './TelemetryNumber';
+import {
+  getVehicleImageSrc,
+  preloadVehicleImage,
+  resolveVehiclePreset,
+} from '../util/vehicleModels';
 import { dismissPendingRefuel, getPendingRefuels, restorePendingRefuel } from '../util/fuelLedger';
 import { registerToastAction } from '../util/toastActions';
 
@@ -293,23 +297,27 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         touchAction: 'none',
       },
       backgroundColor: t.surface.sheetGlass,
+      backgroundImage: t.surface.glassSheen,
       [theme.breakpoints.up('md')]: {
         width: desktopCardWidth,
         maxWidth: '94vw',
         borderRadius: 24,
         backgroundColor: t.surface.sheetGlass,
+        backgroundImage: t.surface.glassSheen,
         backdropFilter: t.glass.sheetFilter,
         WebkitBackdropFilter: t.glass.sheetFilter,
         border: 'none',
         boxShadow: t.shadow.glassSheet,
         '@media (prefers-reduced-transparency: reduce)': {
           backgroundColor: t.surface.deck,
+          backgroundImage: 'none',
           backdropFilter: 'none',
           WebkitBackdropFilter: 'none',
           boxShadow: t.shadow.modal,
         },
         '@media (prefers-contrast: more)': {
           backgroundColor: t.surface.deck,
+          backgroundImage: 'none',
           backdropFilter: 'none',
           WebkitBackdropFilter: 'none',
           border: t.glass.contrastBorder,
@@ -321,18 +329,21 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         overflow: 'visible',
         borderRadius: 24,
         backgroundColor: t.surface.sheetGlass,
+        backgroundImage: t.surface.glassSheen,
         backdropFilter: t.glass.sheetFilter,
         WebkitBackdropFilter: t.glass.sheetFilter,
         border: 'none',
         boxShadow: t.shadow.glassSheet,
         '@media (prefers-reduced-transparency: reduce)': {
           backgroundColor: t.surface.deck,
+          backgroundImage: 'none',
           backdropFilter: 'none',
           WebkitBackdropFilter: 'none',
           boxShadow: t.shadow.modal,
         },
         '@media (prefers-contrast: more)': {
           backgroundColor: t.surface.deck,
+          backgroundImage: 'none',
           backdropFilter: 'none',
           WebkitBackdropFilter: 'none',
           border: t.glass.contrastBorder,
@@ -403,6 +414,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         height: 'max(100%, 44px)',
       },
       backgroundColor: t.surface.navGlass,
+      backgroundImage: t.surface.glassSheen,
       '--omp-btn-rest-bg': t.surface.navGlass,
       border: 'none',
       boxShadow: t.shadow.floatingNav,
@@ -410,6 +422,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       WebkitBackdropFilter: t.glass.chromeFilter,
       '@media (prefers-reduced-transparency: reduce)': {
         backgroundColor: t.surface.deck,
+        backgroundImage: 'none',
         backdropFilter: 'none',
         WebkitBackdropFilter: 'none',
         boxShadow: t.shadow.card,
@@ -451,6 +464,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         height: 'max(100%, 44px)',
       },
       backgroundColor: t.surface.navGlass,
+      backgroundImage: t.surface.glassSheen,
       '--omp-btn-rest-bg': t.surface.navGlass,
       border: 'none',
       boxShadow: t.shadow.floatingNav,
@@ -458,6 +472,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       WebkitBackdropFilter: t.glass.chromeFilter,
       '@media (prefers-reduced-transparency: reduce)': {
         backgroundColor: t.surface.deck,
+        backgroundImage: 'none',
         backdropFilter: 'none',
         WebkitBackdropFilter: 'none',
         boxShadow: t.shadow.card,
@@ -669,7 +684,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       minWidth: 0,
     },
     metricPrimary: {
-      fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+      fontFamily: t.font?.sans || theme.typography.fontFamily,
       fontSize: 'clamp(0.76rem, 4.3cqi, 1.32rem)',
       fontWeight: 800,
       fontVariantNumeric: 'tabular-nums',
@@ -792,6 +807,7 @@ const StatusCard = ({
   const { classes, cx } = useStyles({ desktopPadding, desktopMinLeft });
   const theme = useTheme();
   const tok = theme.tokens;
+  const darkMode = theme.palette.mode === 'dark';
   // One easing curve + one duration set for every transition in the card.
   const ease = tok.motion.easing;
   const fast = tok.motion.duration.fast;
@@ -808,6 +824,12 @@ const StatusCard = ({
 
   const device = useSelector((state) => state.devices.items[deviceId]);
   const deviceImage = device?.attributes?.deviceImage;
+  const vehiclePreset = resolveVehiclePreset(device, user);
+  const vehicleThumbSrc = getVehicleImageSrc(vehiclePreset, theme.palette.mode === 'dark');
+
+  useEffect(() => {
+    if (vehicleThumbSrc) preloadVehicleImage(vehicleThumbSrc);
+  }, [vehicleThumbSrc]);
   const geofences = useSelector((state) => state.geofences.items);
 
   const positionAttributes = usePositionAttributes(t);
@@ -826,6 +848,7 @@ const StatusCard = ({
   const menuOpenedAtRef = useRef(0);
   const [collapsed, setCollapsed] = useState(false);
   const [expandedFull, setExpandedFull] = useState(false);
+  const showVehicleThumb = Boolean(vehicleThumbSrc && !collapsed);
   const [entered, setEntered] = useState(false);
   const [closing, setClosing] = useState(false);
   const [followMode, setFollowMode] = useState(true);
@@ -886,6 +909,7 @@ const StatusCard = ({
 
   // Configurable Daily Distance, Top Speed, Drive Time & Parked/Moving Duration state
   const [dailySummary, setDailySummary] = useState(null);
+  const [todayTrips, setTodayTrips] = useState([]);
   const [activityInfo, setActivityInfo] = useState(null);
   const [statusExpanded, setStatusExpanded] = useState(false);
 
@@ -896,7 +920,6 @@ const StatusCard = ({
     .filter(Boolean);
   const showAddress = configuredItems.includes('address');
   const metricKeys = configuredItems.filter((k) => k !== 'address');
-  const coreMetricKeys = metricKeys.slice(0, 4);
   const extraMetricKeys = metricKeys.slice(4);
   const hasExtraMetrics = extraMetricKeys.length > 0;
 
@@ -1329,6 +1352,11 @@ const StatusCard = ({
         // Active trip start is the continuous ignition session start (never reset by traffic deviceStopped/deviceMoving)
         const engineOnSince = continuousDriveStart || lastIgnitionOn || lastMovingEvt;
         const movingSince = engineOnSince;
+        const startOfDayMs = new Date(startOfDay).getTime();
+        const filteredTodayTrips = coalescedDesc
+          .filter((tr) => new Date(tr.endTime || tr.startTime).getTime() >= startOfDayMs)
+          .reverse();
+        setTodayTrips(filteredTodayTrips);
         setActivityInfo({
           parkedSince,
           engineOnSince,
@@ -1981,7 +2009,15 @@ const StatusCard = ({
   useEffect(() => {
     if (dragRef.current.active || closingRef.current) return;
     applyDetentStyles(detentRef.current.collapsed, detentRef.current.expandedFull, true);
-  }, [hasParkWatch, hasCurrentZone, isMoving, applyDetentStyles]);
+  }, [
+    hasParkWatch,
+    hasCurrentZone,
+    isMoving,
+    todayTrips.length,
+    showVehicleThumb,
+    pendingRefuels.length,
+    applyDetentStyles,
+  ]);
 
   const voltage =
     attrs.power != null ? Number(attrs.power) : attrs.io7 != null ? Number(attrs.io7) / 10.0 : null;
@@ -2592,6 +2628,251 @@ const StatusCard = ({
     [],
   );
 
+  const moreActionsIcon = (
+    <MoreVertRoundedIcon
+      sx={{
+        fontSize: 19,
+        transform: anchorEl ? 'rotate(90deg)' : 'rotate(0deg)',
+        transition: anchorEl
+          ? `transform ${base}ms ${ease}`
+          : `transform ${tok.motion.duration.exit}ms ${ease}`,
+        ...(anchorEl && {
+          '@supports (transition-timing-function: linear(0, 1))': {
+            transition: `transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`,
+          },
+        }),
+        '@media (prefers-reduced-motion: reduce)': {
+          transform: 'none',
+        },
+      }}
+    />
+  );
+
+  const addressWraps = showVehicleThumb || addressExpanded;
+  const zoneBadge = currentZone && (
+    <Box
+      component="button"
+      type="button"
+      data-testid="current-zone-badge"
+      title={currentZone.name}
+      onClick={() => navigate(`/geofences?id=${currentZone.id}`)}
+      sx={{
+        position: 'relative',
+        display: 'inline-flex',
+        alignItems: 'center',
+        alignSelf: !showVehicleThumb && addressExpanded ? 'flex-start' : 'center',
+        maxWidth: showVehicleThumb ? '100%' : '45%',
+        minWidth: 0,
+        overflow: 'hidden',
+        minHeight: 24,
+        px: '7px',
+        py: '1px',
+        borderRadius: '999px',
+        border: 'none',
+        backgroundColor: tok.accent.soft,
+        color: tok.accent.onGlassText,
+        boxShadow: tok.shadow.badge,
+        fontSize: '0.68rem',
+        fontWeight: 700,
+        whiteSpace: 'nowrap',
+        flexShrink: 1,
+        cursor: 'pointer',
+        fontFamily: 'inherit',
+        transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+        '@media (hover: hover) and (pointer: fine)': {
+          '&:hover': { backgroundColor: tok.accent.softHover },
+        },
+        '&:active:not(:disabled)': { transform: tok.press.button },
+        '&::after': {
+          content: '""',
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: '50%',
+          transform: 'translateY(-50%)',
+          height: 'max(100%, 44px)',
+        },
+      }}
+    >
+      <Box
+        component="span"
+        dir="auto"
+        sx={{
+          display: 'block',
+          minWidth: 0,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {currentZone.name}
+      </Box>
+    </Box>
+  );
+
+  const addressSection = position && showAddress && (
+    <div
+      ref={addressWrapRef}
+      inert={collapsed}
+      style={{
+        overflow: 'hidden',
+        minWidth: 0,
+        width: '100%',
+        pointerEvents: collapsed ? 'none' : 'auto',
+      }}
+    >
+      <div ref={addressInnerRef} style={{ minWidth: 0, width: '100%' }}>
+        <div
+          className={classes.addressRow}
+          style={{ alignItems: addressWraps ? 'flex-start' : 'center' }}
+        >
+          <span className={classes.addressDot} style={{ marginTop: addressWraps ? '0.42em' : 0 }} />
+          <Box
+            component="button"
+            type="button"
+            className={cx(classes.addressText, 'no-drag')}
+            onClick={handleAddressTap}
+            aria-expanded={Boolean(addressExpanded)}
+            title={addressCopied ? 'Address copied' : 'Tap to expand and copy address'}
+            aria-label="Expand and copy vehicle address"
+            sx={{
+              position: 'relative',
+              appearance: 'none',
+              border: 'none',
+              background: 'transparent',
+              padding: 0,
+              margin: 0,
+              minHeight: 24,
+              textAlign: 'left',
+              fontFamily: 'inherit',
+              fontSize: showVehicleThumb ? 'clamp(0.74rem, 3.15cqi, 0.84rem)' : 'inherit',
+              lineHeight: showVehicleThumb ? 1.32 : 'inherit',
+              fontWeight: showVehicleThumb ? 500 : 'inherit',
+              color: 'inherit',
+              cursor: 'pointer',
+              userSelect: 'text',
+              display: 'flex',
+              alignItems: addressWraps ? 'flex-start' : 'center',
+              flex: '1 1 0%',
+              minWidth: 0,
+              maxWidth: '100%',
+              overflow: 'visible',
+              gap: 0.75,
+              whiteSpace: addressWraps ? 'normal' : 'nowrap',
+              '&::after': {
+                content: '""',
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                height: 'max(100%, 44px)',
+              },
+            }}
+          >
+            <span
+              dir="auto"
+              style={
+                addressExpanded
+                  ? {
+                      position: 'relative',
+                      zIndex: 1,
+                      display: 'block',
+                      flex: '1 1 auto',
+                      minWidth: 0,
+                      maxWidth: '100%',
+                      overflow: 'visible',
+                      textOverflow: 'clip',
+                      whiteSpace: 'normal',
+                      overflowWrap: 'anywhere',
+                      wordBreak: 'break-word',
+                    }
+                  : showVehicleThumb
+                    ? {
+                        position: 'relative',
+                        zIndex: 1,
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        flex: '1 1 auto',
+                        minWidth: 0,
+                        maxWidth: '100%',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'normal',
+                        overflowWrap: 'anywhere',
+                        wordBreak: 'break-word',
+                      }
+                    : {
+                        position: 'relative',
+                        zIndex: 1,
+                        display: 'block',
+                        flex: '1 1 auto',
+                        minWidth: 0,
+                        maxWidth: '100%',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        overflowWrap: 'anywhere',
+                        wordBreak: 'break-word',
+                      }
+              }
+            >
+              <AddressValue
+                latitude={position.latitude}
+                longitude={position.longitude}
+                originalAddress={position.address}
+              />
+            </span>
+            {addressCopied && (
+              <CheckRoundedIcon
+                sx={{
+                  fontSize: 14,
+                  color: tok.emerald.text,
+                  flexShrink: 0,
+                  mt: addressWraps ? '2px' : 0,
+                }}
+              />
+            )}
+          </Box>
+          <Box
+            component="span"
+            role="status"
+            aria-live="polite"
+            sx={{
+              position: 'absolute',
+              width: '1px',
+              height: '1px',
+              padding: 0,
+              margin: '-1px',
+              overflow: 'hidden',
+              clip: 'rect(0, 0, 0, 0)',
+              whiteSpace: 'nowrap',
+              border: 0,
+            }}
+          >
+            {addressCopied ? 'Address copied' : ''}
+          </Box>
+          {!showVehicleThumb && zoneBadge}
+        </div>
+        {showVehicleThumb && zoneBadge && (
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              pl: '14px',
+              pt: '2px',
+              pb: '2px',
+              minWidth: 0,
+            }}
+          >
+            {zoneBadge}
+          </Box>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <>
       <div className={classes.root}>
@@ -2674,169 +2955,303 @@ const StatusCard = ({
                 <div className={classes.sheetHandle} />
               </button>
 
+              {!collapsed && !readonly && !deviceReadonly && (
+                <PendingRefuelBanner
+                  flush
+                  pendingRefuels={pendingRefuels}
+                  onLog={(item) => setFuelLogPending(item)}
+                  onDismiss={handleDismissPendingRefuel}
+                />
+              )}
+
               <CardMedia
                 className={cx(deviceImage && classes.media)}
                 image={deviceImage && `api/media/${device.uniqueId}/${deviceImage}`}
               >
                 <div className={classes.header}>
-                  {/* Row 1: Vehicle Title + Status Pill + Utility Buttons */}
+                  {/* Option B: Full Asymmetric Split Header (Left = Name + Meta + Address, Right = Unobstructed Flush Car) */}
                   <Box
                     sx={{
                       display: 'grid',
-                      gridTemplateColumns: 'minmax(0, 1fr) auto',
+                      gridTemplateColumns: showVehicleThumb
+                        ? 'minmax(0, 1fr) auto'
+                        : 'minmax(0, 1fr) auto',
                       alignItems: 'center',
                       gap: 1,
                       width: '100%',
                     }}
                   >
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 'clamp(4px, 2cqi, 8px)',
-                        minWidth: 0,
-                      }}
-                    >
-                      <Typography
-                        component="h1"
-                        variant="subtitle1"
-                        dir="auto"
-                        sx={{
-                          margin: 0,
-                          fontWeight: 800,
-                          lineHeight: 1.15,
-                          fontSize: 'clamp(0.88rem, 4.6cqi, 1.28rem)',
-                          letterSpacing: '-0.02em',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {device.name}
-                      </Typography>
-
+                    <Box sx={{ minWidth: 0 }}>
                       <Box
-                        component="button"
-                        type="button"
-                        className="no-drag"
-                        aria-label={`${stateBadge.label}${
-                          stateBadge.duration ? ` ${stateBadge.duration}` : ''
-                        } — tap for timeline details`}
-                        aria-expanded={statusExpanded}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (collapsed) {
-                            setCollapsed(false);
-                            setStatusExpanded(true);
-                            applyDetentStyles(false, false, true);
-                          } else {
-                            setStatusExpanded((prev) => !prev);
-                          }
-                        }}
                         sx={{
-                          appearance: 'none',
-                          border: 'none',
-                          boxShadow: tok.shadow.badge,
-                          outline: 'none',
-                          cursor: 'pointer',
-                          position: 'relative',
-                          display: 'inline-flex',
+                          display: 'flex',
                           alignItems: 'center',
-                          gap: 'clamp(3px, 1.4cqi, 6px)',
-                          pl: 'clamp(6px, 2.4cqi, 9px)',
-                          pr: 'clamp(5px, 2cqi, 8px)',
-                          py: 0.5,
-                          minHeight: 24,
-                          borderRadius: 999,
-                          backgroundColor: stateBadge.bg,
-                          color: stateBadge.fg,
-                          fontFamily: 'inherit',
-                          fontSize: 'clamp(0.66rem, 2.8cqi, 0.74rem)',
-                          fontWeight: 700,
-                          letterSpacing: '0.01em',
-                          whiteSpace: 'nowrap',
-                          flexShrink: 0,
-                          // 44px touch target without enlarging the visual pill
-                          '&::after': {
-                            content: '""',
-                            position: 'absolute',
-                            top: '50%',
-                            left: '50%',
-                            transform: 'translate(-50%, -50%)',
-                            width: 'max(100%, 44px)',
-                            height: 'max(100%, 44px)',
-                          },
-                          transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
-                          '@media (hover: hover) and (pointer: fine)': {
-                            '&:hover': {
-                              filter: 'brightness(1.04)',
-                            },
-                          },
-                          '&:active:not(:disabled)': {
-                            transform: tok.press.button,
-                          },
+                          gap: 'clamp(6px, 2cqi, 8px)',
+                          minWidth: 0,
                         }}
                       >
-                        <span>
-                          {stateBadge.label}
-                          {stateBadge.duration ? ` · ${stateBadge.duration}` : ''}
-                        </span>
-                        <KeyboardArrowDownRoundedIcon
+                        <Typography
+                          component="h1"
+                          variant="subtitle1"
+                          dir="auto"
                           sx={{
-                            fontSize: 16,
-                            ml: 0.1,
-                            mr: -0.2,
-                            transition: `transform ${fast}ms ${ease}`,
-                            transform: statusExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                            margin: 0,
+                            fontWeight: 800,
+                            lineHeight: 1.12,
+                            fontSize: showVehicleThumb
+                              ? 'clamp(1.14rem, 5.4cqi, 1.38rem)'
+                              : 'clamp(0.92rem, 4.6cqi, 1.28rem)',
+                            letterSpacing: '-0.025em',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
                           }}
-                        />
+                        >
+                          {device.name}
+                        </Typography>
+
+                        {showVehicleThumb && (
+                          <Box
+                            component="span"
+                            sx={{
+                              width: 8,
+                              height: 8,
+                              borderRadius: '50%',
+                              flexShrink: 0,
+                              backgroundColor: isFreshFix ? tok.emerald.solid : tok.amber.solid,
+                            }}
+                          />
+                        )}
+
+                        {!showVehicleThumb && (
+                          <Box
+                            component="button"
+                            type="button"
+                            className="no-drag"
+                            aria-label={`${stateBadge.label}${
+                              stateBadge.duration ? ` ${stateBadge.duration}` : ''
+                            } — tap for timeline details`}
+                            aria-expanded={statusExpanded}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (collapsed) {
+                                setCollapsed(false);
+                                setStatusExpanded(true);
+                                applyDetentStyles(false, false, true);
+                              } else {
+                                setStatusExpanded((prev) => !prev);
+                              }
+                            }}
+                            sx={{
+                              appearance: 'none',
+                              border: 'none',
+                              boxShadow: tok.shadow.badge,
+                              outline: 'none',
+                              cursor: 'pointer',
+                              position: 'relative',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 'clamp(3px, 1.4cqi, 6px)',
+                              pl: 'clamp(6px, 2.4cqi, 9px)',
+                              pr: 'clamp(5px, 2cqi, 8px)',
+                              py: 0.5,
+                              minHeight: 24,
+                              borderRadius: 999,
+                              backgroundColor: stateBadge.bg,
+                              color: stateBadge.fg,
+                              fontFamily: 'inherit',
+                              fontSize: 'clamp(0.66rem, 2.8cqi, 0.74rem)',
+                              fontWeight: 700,
+                              letterSpacing: '0.01em',
+                              whiteSpace: 'nowrap',
+                              flexShrink: 0,
+                              // 44px touch target without enlarging the visual pill
+                              '&::after': {
+                                content: '""',
+                                position: 'absolute',
+                                top: '50%',
+                                left: '50%',
+                                transform: 'translate(-50%, -50%)',
+                                width: 'max(100%, 44px)',
+                                height: 'max(100%, 44px)',
+                              },
+                              transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                              '@media (hover: hover) and (pointer: fine)': {
+                                '&:hover': {
+                                  filter: 'brightness(1.04)',
+                                },
+                              },
+                              '&:active:not(:disabled)': {
+                                transform: tok.press.button,
+                              },
+                            }}
+                          >
+                            <span>
+                              {stateBadge.label}
+                              {stateBadge.duration ? ` · ${stateBadge.duration}` : ''}
+                            </span>
+                            <KeyboardArrowDownRoundedIcon
+                              sx={{
+                                fontSize: 16,
+                                ml: 0.1,
+                                mr: -0.2,
+                                transition: `transform ${fast}ms ${ease}`,
+                                transform: statusExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                              }}
+                            />
+                          </Box>
+                        )}
                       </Box>
+
+                      {showVehicleThumb && position && (
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            display: 'block',
+                            mt: '4px',
+                            mb: '2px',
+                            fontFamily: tok.font?.mono,
+                            color: tok.accent.onGlassText,
+                            fontSize: 'clamp(0.65rem, 2.75cqi, 0.72rem)',
+                            fontWeight: 500,
+                            fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {`${isFreshFix ? 'Live' : 'Updated'} · ${formatAgeShort(position.fixTime)}${
+                            userDistanceAway ? ` · ${userDistanceAway}` : ''
+                          }`}
+                        </Typography>
+                      )}
+
+                      {showVehicleThumb && addressSection}
                     </Box>
 
                     <Box
-                      className="no-drag"
-                      sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}
+                      sx={{
+                        position: 'relative',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'flex-end',
+                      }}
                     >
-                      <IconButton
-                        size="small"
-                        className={classes.headerIconBtn}
-                        aria-label="More vehicle actions"
-                        aria-haspopup="menu"
-                        aria-expanded={Boolean(anchorEl)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          menuOpenedAtRef.current = Date.now();
-                          setAnchorEl(e.currentTarget);
-                        }}
-                        sx={
-                          anchorEl
-                            ? {
-                                backgroundColor: tok.accent.soft,
-                                '--omp-btn-rest-bg': tok.accent.soft,
-                                color: tok.accent.text,
-                                boxShadow: tok.shadow.badge,
-                              }
-                            : undefined
-                        }
-                      >
-                        <MoreVertRoundedIcon
-                          sx={{
-                            fontSize: 20,
-                            transform: anchorEl ? 'rotate(90deg)' : 'rotate(0deg)',
-                            transition: anchorEl
-                              ? `transform ${base}ms ${ease}`
-                              : `transform ${tok.motion.duration.exit}ms ${ease}`,
-                            ...(anchorEl && {
-                              '@supports (transition-timing-function: linear(0, 1))': {
-                                transition: `transform ${tok.motion.spring.standardDuration}ms ${tok.motion.spring.standard}`,
-                              },
-                            }),
-                            '@media (prefers-reduced-motion: reduce)': {
-                              transform: 'none',
-                            },
+                      {vehicleThumbSrc && (
+                        <Box
+                          sx={
+                            showVehicleThumb
+                              ? { display: 'inline-flex' }
+                              : {
+                                  position: 'absolute',
+                                  right: 0,
+                                  top: 0,
+                                  width: 0,
+                                  height: 0,
+                                  overflow: 'hidden',
+                                  opacity: 0,
+                                  visibility: 'hidden',
+                                  pointerEvents: 'none',
+                                }
+                          }
+                          aria-hidden={!showVehicleThumb || undefined}
+                        >
+                          <Tooltip
+                            title={
+                              showVehicleThumb
+                                ? `Open ${vehiclePreset?.shortLabel || 'Garage'}`
+                                : ''
+                            }
+                          >
+                            <Box
+                              component="button"
+                              type="button"
+                              className="no-drag"
+                              data-testid="statuscard-vehicle-thumb"
+                              aria-label={`Open ${vehiclePreset?.shortLabel || 'vehicle'} in Garage`}
+                              tabIndex={showVehicleThumb ? 0 : -1}
+                              onClick={() => {
+                                if (showVehicleThumb) navigate(`/garage?deviceId=${deviceId}`);
+                              }}
+                              sx={{
+                                border: 'none',
+                                background: 'transparent',
+                                padding: 0,
+                                margin: 0,
+                                cursor: 'pointer',
+                                position: 'relative',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                width: 'clamp(120px, 34cqi, 146px)',
+                                height: 'clamp(82px, 23.5cqi, 98px)',
+                                borderRadius: 2,
+                                flexShrink: 0,
+                                transition: `transform ${fast}ms ${ease}`,
+                                '&::after': {
+                                  content: '""',
+                                  position: 'absolute',
+                                  top: '50%',
+                                  left: '50%',
+                                  transform: 'translate(-50%, -50%)',
+                                  width: 'max(100%, 44px)',
+                                  height: 'max(100%, 44px)',
+                                },
+                                '&:active': {
+                                  transform: tok.press.button,
+                                },
+                              }}
+                            >
+                              <Box
+                                component="img"
+                                src={vehicleThumbSrc}
+                                alt={vehiclePreset?.subtitle || device.name}
+                                draggable={false}
+                                loading="eager"
+                                decoding="sync"
+                                fetchPriority="high"
+                                sx={{
+                                  width: '100%',
+                                  height: '100%',
+                                  objectFit: 'contain',
+                                  filter: darkMode
+                                    ? 'drop-shadow(0 10px 14px rgba(3, 8, 20, 0.56))'
+                                    : 'drop-shadow(0 8px 12px rgba(11, 17, 30, 0.20))',
+                                  pointerEvents: 'none',
+                                  userSelect: 'none',
+                                }}
+                              />
+                            </Box>
+                          </Tooltip>
+                        </Box>
+                      )}
+
+                      {!showVehicleThumb && (
+                        <IconButton
+                          size="small"
+                          className={cx(classes.headerIconBtn, 'no-drag')}
+                          aria-label="More vehicle actions"
+                          aria-haspopup="menu"
+                          aria-expanded={Boolean(anchorEl)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            menuOpenedAtRef.current = Date.now();
+                            setAnchorEl(e.currentTarget);
                           }}
-                        />
-                      </IconButton>
+                          sx={
+                            anchorEl
+                              ? {
+                                  backgroundColor: tok.accent.soft,
+                                  '--omp-btn-rest-bg': tok.accent.soft,
+                                  color: tok.accent.text,
+                                  boxShadow: tok.shadow.badge,
+                                }
+                              : undefined
+                          }
+                        >
+                          {moreActionsIcon}
+                        </IconButton>
+                      )}
                     </Box>
                   </Box>
 
@@ -2925,189 +3340,11 @@ const StatusCard = ({
                     </div>
                   )}
 
-                  {/* Row 2: Promoted Primary Address Line (scrubbed 1:1 with bodyWrapRef) */}
-                  {position && showAddress && (
-                    <div
-                      ref={addressWrapRef}
-                      inert={collapsed}
-                      style={{
-                        overflow: 'hidden',
-                        minWidth: 0,
-                        width: '100%',
-                        pointerEvents: collapsed ? 'none' : 'auto',
-                      }}
-                    >
-                      <div ref={addressInnerRef} style={{ minWidth: 0, width: '100%' }}>
-                        <div
-                          className={classes.addressRow}
-                          style={{ alignItems: addressExpanded ? 'flex-start' : 'center' }}
-                        >
-                          <span
-                            className={classes.addressDot}
-                            style={{ marginTop: addressExpanded ? '0.45em' : 0 }}
-                          />
-                          <Box
-                            component="button"
-                            type="button"
-                            className={cx(classes.addressText, 'no-drag')}
-                            onClick={handleAddressTap}
-                            aria-expanded={Boolean(addressExpanded)}
-                            title={
-                              addressCopied ? 'Address copied' : 'Tap to expand and copy address'
-                            }
-                            aria-label="Expand and copy vehicle address"
-                            sx={{
-                              position: 'relative',
-                              appearance: 'none',
-                              border: 'none',
-                              background: 'transparent',
-                              padding: 0,
-                              margin: 0,
-                              minHeight: 24,
-                              textAlign: 'left',
-                              fontFamily: 'inherit',
-                              fontSize: 'inherit',
-                              lineHeight: 'inherit',
-                              color: 'inherit',
-                              cursor: 'pointer',
-                              userSelect: 'text',
-                              display: 'flex',
-                              alignItems: addressExpanded ? 'flex-start' : 'center',
-                              flex: '1 1 0%',
-                              minWidth: 0,
-                              maxWidth: '100%',
-                              overflow: 'visible',
-                              gap: 0.75,
-                              whiteSpace: addressExpanded ? 'normal' : 'nowrap',
-                              '&::after': {
-                                content: '""',
-                                position: 'absolute',
-                                left: 0,
-                                right: 0,
-                                top: '50%',
-                                transform: 'translateY(-50%)',
-                                height: 'max(100%, 44px)',
-                              },
-                            }}
-                          >
-                            <span
-                              dir="auto"
-                              style={{
-                                position: 'relative',
-                                zIndex: 1,
-                                display: 'block',
-                                flex: '1 1 auto',
-                                minWidth: 0,
-                                maxWidth: '100%',
-                                overflow: addressExpanded ? 'visible' : 'hidden',
-                                textOverflow: addressExpanded ? 'clip' : 'ellipsis',
-                                whiteSpace: addressExpanded ? 'normal' : 'nowrap',
-                                overflowWrap: 'anywhere',
-                                wordBreak: 'break-word',
-                              }}
-                            >
-                              <AddressValue
-                                latitude={position.latitude}
-                                longitude={position.longitude}
-                                originalAddress={position.address}
-                              />
-                            </span>
-                            {addressCopied && (
-                              <CheckRoundedIcon
-                                sx={{
-                                  fontSize: 14,
-                                  color: tok.emerald.text,
-                                  flexShrink: 0,
-                                  mt: addressExpanded ? '2px' : 0,
-                                }}
-                              />
-                            )}
-                          </Box>
-                          <Box
-                            component="span"
-                            role="status"
-                            aria-live="polite"
-                            sx={{
-                              position: 'absolute',
-                              width: '1px',
-                              height: '1px',
-                              padding: 0,
-                              margin: '-1px',
-                              overflow: 'hidden',
-                              clip: 'rect(0, 0, 0, 0)',
-                              whiteSpace: 'nowrap',
-                              border: 0,
-                            }}
-                          >
-                            {addressCopied ? 'Address copied' : ''}
-                          </Box>
-                          {currentZone && (
-                            <Box
-                              component="button"
-                              type="button"
-                              data-testid="current-zone-badge"
-                              title={currentZone.name}
-                              onClick={() => navigate(`/geofences?id=${currentZone.id}`)}
-                              sx={{
-                                position: 'relative',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                alignSelf: addressExpanded ? 'flex-start' : 'center',
-                                maxWidth: '45%',
-                                minWidth: 0,
-                                overflow: 'hidden',
-                                minHeight: 24,
-                                px: '7px',
-                                py: '1px',
-                                borderRadius: '999px',
-                                border: 'none',
-                                backgroundColor: tok.accent.soft,
-                                color: tok.accent.onGlassText,
-                                boxShadow: tok.shadow.badge,
-                                fontSize: '0.68rem',
-                                fontWeight: 700,
-                                whiteSpace: 'nowrap',
-                                flexShrink: 1,
-                                cursor: 'pointer',
-                                fontFamily: 'inherit',
-                                transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
-                                '@media (hover: hover) and (pointer: fine)': {
-                                  '&:hover': { backgroundColor: tok.accent.softHover },
-                                },
-                                '&:active:not(:disabled)': { transform: tok.press.button },
-                                '&::after': {
-                                  content: '""',
-                                  position: 'absolute',
-                                  left: 0,
-                                  right: 0,
-                                  top: '50%',
-                                  transform: 'translateY(-50%)',
-                                  height: 'max(100%, 44px)',
-                                },
-                              }}
-                            >
-                              <Box
-                                component="span"
-                                dir="auto"
-                                sx={{
-                                  display: 'block',
-                                  minWidth: 0,
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {currentZone.name}
-                              </Box>
-                            </Box>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                  {/* Row 2: Promoted Primary Address Line (when header thumb is hidden/collapsed) */}
+                  {!showVehicleThumb && addressSection}
 
-                  {/* Row 3: Streamlined Link & Freshness Strip (or 1-line summary when collapsed) */}
-                  {position && (
+                  {/* Row 3: Streamlined Link & Freshness Strip (1-line summary when collapsed, or when no studio thumb) */}
+                  {position && (collapsed || !showVehicleThumb) && (
                     <div className={classes.metaRow}>
                       <Box
                         sx={{
@@ -3189,7 +3426,7 @@ const StatusCard = ({
                 }}
               >
                 <div ref={bodyInnerRef}>
-                  {position && (
+                  {position && (isFuelCut || activeParkWatch || todayTrips.length > 0) && (
                     <CardContent className={classes.content}>
                       <Collapse in={Boolean(isFuelCut)} timeout={240}>
                         <Box
@@ -3216,7 +3453,7 @@ const StatusCard = ({
                         <Box
                           data-testid="park-watch-banner"
                           sx={{
-                            mb: 1,
+                            mb: todayTrips.length > 0 ? 1 : 0,
                             px: 1.25,
                             py: 0.85,
                             borderRadius: '10px',
@@ -3296,7 +3533,7 @@ const StatusCard = ({
                                 },
                               },
                               '&:active:not(:disabled)': { transform: tok.press.button },
-                              '&:disabled': { opacity: 0.45, cursor: 'default' },
+                              '&:disabled': { opacity: 0.62, cursor: 'default' },
                             }}
                           >
                             Disarm
@@ -3304,243 +3541,505 @@ const StatusCard = ({
                         </Box>
                       )}
 
-                      {!readonly && !deviceReadonly && (
-                        <PendingRefuelBanner
-                          pendingRefuels={pendingRefuels}
-                          onLog={(item) => setFuelLogPending(item)}
-                          onDismiss={handleDismissPendingRefuel}
+                      {todayTrips.length > 0 && (
+                        <ActivityRibbon
+                          bare
+                          segments={todayTrips}
+                          totalTodayKm={rawDailyDist}
+                          distUnit={distanceUnit}
+                          distUnitStr={distUnitStr}
+                          speedUnit={speedUnit}
+                          speedUnitStr={speedUnitStr}
+                          userTimezone={userTimezone}
                         />
-                      )}
-
-                      {!activeParkWatch &&
-                        !isMoving &&
-                        position &&
-                        !readonly &&
-                        !deviceReadonly && (
-                          <Box
-                            sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: '8px' }}
-                            data-testid="park-watch-quick-bar"
-                          >
-                            <Box
-                              component="button"
-                              type="button"
-                              data-testid="arm-park-watch-btn"
-                              onClick={handleArmParkWatch}
-                              disabled={busyParkWatch}
-                              sx={{
-                                position: 'relative',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '5px',
-                                flex: '1 1 0',
-                                minWidth: 0,
-                                height: 32,
-                                px: 1.25,
-                                borderRadius: '999px',
-                                border: 'none',
-                                backgroundColor: tok.surface.glassControl,
-                                color: tok.text.primary,
-                                boxShadow: tok.shadow.glassControl,
-                                fontFamily: 'inherit',
-                                fontSize: '0.73rem',
-                                fontWeight: 700,
-                                whiteSpace: 'nowrap',
-                                cursor: 'pointer',
-                                transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
-                                '&::after': {
-                                  content: '""',
-                                  position: 'absolute',
-                                  left: 0,
-                                  right: 0,
-                                  top: '50%',
-                                  transform: 'translateY(-50%)',
-                                  height: 'max(100%, 44px)',
-                                },
-                                '@media (hover: hover) and (pointer: fine)': {
-                                  '&:hover:not(:disabled)': {
-                                    backgroundColor: tok.surface.glassControlHover,
-                                  },
-                                },
-                                '&:active:not(:disabled)': { transform: tok.press.button },
-                                '&:disabled': { opacity: 0.45, cursor: 'default' },
-                              }}
-                            >
-                              <ShieldRoundedIcon
-                                sx={{ fontSize: 14, color: tok.amber.text, flexShrink: 0 }}
-                              />
-                              <span>Park Watch</span>
-                            </Box>
-                            {currentZone ? (
-                              <Box
-                                component="button"
-                                type="button"
-                                data-testid="quick-zone-btn"
-                                onClick={() => navigate(`/geofences?id=${currentZone.id}`)}
-                                sx={{
-                                  position: 'relative',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  gap: '5px',
-                                  flex: '1 1 0',
-                                  minWidth: 0,
-                                  height: 32,
-                                  px: 1.25,
-                                  borderRadius: '999px',
-                                  border: 'none',
-                                  backgroundColor: tok.accent.soft,
-                                  color: tok.accent.onGlassText,
-                                  boxShadow: tok.shadow.badge,
-                                  fontFamily: 'inherit',
-                                  fontSize: '0.73rem',
-                                  fontWeight: 700,
-                                  whiteSpace: 'nowrap',
-                                  cursor: 'pointer',
-                                  transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
-                                  '&::after': {
-                                    content: '""',
-                                    position: 'absolute',
-                                    left: 0,
-                                    right: 0,
-                                    top: '50%',
-                                    transform: 'translateY(-50%)',
-                                    height: 'max(100%, 44px)',
-                                  },
-                                  '@media (hover: hover) and (pointer: fine)': {
-                                    '&:hover': { backgroundColor: tok.accent.softHover },
-                                  },
-                                  '&:active:not(:disabled)': { transform: tok.press.button },
-                                }}
-                              >
-                                <PlaceRoundedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
-                                <span
-                                  style={{
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                  }}
-                                >
-                                  Edit Zone
-                                </span>
-                              </Box>
-                            ) : (
-                              <Box
-                                component="button"
-                                type="button"
-                                data-testid="quick-zone-btn"
-                                onClick={() => navigate(`/geofences?new=1&deviceId=${deviceId}`)}
-                                sx={{
-                                  position: 'relative',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  gap: '5px',
-                                  flex: '1 1 0',
-                                  minWidth: 0,
-                                  height: 32,
-                                  px: 1.25,
-                                  borderRadius: '999px',
-                                  border: 'none',
-                                  backgroundColor: tok.surface.glassControl,
-                                  color: tok.text.primary,
-                                  boxShadow: tok.shadow.glassControl,
-                                  fontFamily: 'inherit',
-                                  fontSize: '0.73rem',
-                                  fontWeight: 700,
-                                  whiteSpace: 'nowrap',
-                                  cursor: 'pointer',
-                                  transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
-                                  '&::after': {
-                                    content: '""',
-                                    position: 'absolute',
-                                    left: 0,
-                                    right: 0,
-                                    top: '50%',
-                                    transform: 'translateY(-50%)',
-                                    height: 'max(100%, 44px)',
-                                  },
-                                  '@media (hover: hover) and (pointer: fine)': {
-                                    '&:hover': { backgroundColor: tok.surface.glassControlHover },
-                                  },
-                                  '&:active:not(:disabled)': { transform: tok.press.button },
-                                }}
-                              >
-                                <AddLocationAltRoundedIcon
-                                  sx={{ fontSize: 14, color: tok.accent.text, flexShrink: 0 }}
-                                />
-                                <span>Save Zone</span>
-                              </Box>
-                            )}
-                          </Box>
-                        )}
-
-                      {coreMetricKeys.length > 0 && (
-                        <div className={classes.instrumentWell} data-testid="instrument-well">
-                          {/* Default Anchored 2x2 Grid (First 4 Configured Items) */}
-                          <div className={cx(classes.instrumentGrid, classes.coreGridTouch)}>
-                            {coreMetricKeys.map((key, idx) =>
-                              renderInstrumentCell(key, idx, coreMetricKeys.length),
-                            )}
-                          </div>
-
-                          {/* Additional Configured Items (Scrubbed 1:1 on upward drag) */}
-                          {hasExtraMetrics && (
-                            <div ref={extraWrapRef} className={classes.extraWrapOuter}>
-                              <div
-                                ref={extraInnerRef}
-                                className={cx(classes.instrumentGrid, classes.extraGridWrap)}
-                                data-testid="extra-configured-metrics"
-                              >
-                                {extraMetricKeys.map((key, idx) =>
-                                  renderInstrumentCell(key, idx, extraMetricKeys.length),
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </div>
                       )}
                     </CardContent>
                   )}
 
-                  <div className={classes.actions}>
-                    <button
-                      type="button"
-                      className={classes.tonalActionBtn}
-                      onClick={() => navigate(`/replay?deviceId=${deviceId}`)}
-                      disabled={disableActions || !position}
-                    >
-                      <RouteRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
-                      <span>Replay</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={isFuelCut ? classes.restoreActionBtn : classes.dangerActionBtn}
-                      onClick={() => setConfirmFuelModal(true)}
-                      disabled={disableActions || deviceReadonly || readonly || limitCommands}
-                    >
-                      <PowerSettingsNewRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
-                      <span>{isFuelCut ? 'Restore' : 'Cut Fuel'}</span>
-                    </button>
-                    <a
-                      className={classes.primaryActionBtn}
-                      draggable={false}
-                      target={position ? '_blank' : undefined}
-                      rel={position ? 'noreferrer' : undefined}
-                      aria-label="Get directions to vehicle in Google Maps"
-                      aria-disabled={!position}
-                      onClick={(e) => {
-                        if (!position) e.preventDefault();
+                  {/* Lower Stratosphere Split-Deck (Compact 3-Column Strip + 4-Pill Action Bar) */}
+                  <Box
+                    data-testid="statuscard-split-deck"
+                    sx={{
+                      background: tok.surface.cielDeck,
+                      borderTop: `1px solid ${tok.surface.cielDeckBorder}`,
+                      color: tok.text.onCielDeck,
+                      px: 'clamp(12px, 4cqi, 18px)',
+                      pt: 1.35,
+                      pb: 'clamp(10px, 3cqi, 14px)',
+                      borderBottomLeftRadius: 24,
+                      borderBottomRightRadius: 24,
+                    }}
+                  >
+                    {position && (
+                      <Box
+                        data-testid="instrument-well"
+                        className={classes.coreGridTouch}
+                        sx={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                          alignItems: 'stretch',
+                        }}
+                      >
+                        {/* Column 1: Interactive Parked/Speed Readout */}
+                        <Box
+                          component="button"
+                          type="button"
+                          className="no-drag"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setStatusExpanded((prev) => !prev);
+                          }}
+                          aria-expanded={statusExpanded}
+                          sx={{
+                            appearance: 'none',
+                            border: 'none',
+                            background: 'transparent',
+                            padding: 0,
+                            pr: 'clamp(6px, 2cqi, 10px)',
+                            margin: 0,
+                            textAlign: 'left',
+                            fontFamily: 'inherit',
+                            color: 'inherit',
+                            cursor: 'pointer',
+                            minWidth: 0,
+                            position: 'relative',
+                            borderRight: `1px solid ${tok.surface.cielDeckHairline}`,
+                            '&::after': {
+                              content: '""',
+                              position: 'absolute',
+                              inset: '-4px 0',
+                            },
+                            '&:active': { opacity: 0.78 },
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              fontSize: '0.64rem',
+                              fontWeight: 600,
+                              color: tok.text.onCielDeckMuted,
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {isMoving ? 'Speed' : stateBadge.label}
+                          </Box>
+                          <Box
+                            sx={{
+                              fontSize: 'clamp(0.95rem, 4.3cqi, 1.12rem)',
+                              fontWeight: 800,
+                              lineHeight: 1.18,
+                              mt: '2px',
+                              fontVariantNumeric: 'tabular-nums',
+                              letterSpacing: '-0.02em',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {isMoving
+                              ? `${speedVal} ${speedUnitStr}`
+                              : stateBadge.duration || 'Now'}
+                          </Box>
+                          <Box
+                            sx={{
+                              fontFamily: tok.font?.mono,
+                              fontSize: '0.62rem',
+                              fontWeight: 500,
+                              color: tok.text.onCielDeckMuted,
+                              mt: '2px',
+                              fontVariantNumeric: 'tabular-nums',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {isMoving
+                              ? topSpeedVal
+                                ? `Peak ${topSpeedVal}`
+                                : `${rawDailyDist.toFixed(1)} ${distUnitStr}`
+                              : activeSinceTime
+                                ? `Since ${dayjs(activeSinceTime).format('h:mm A')}`
+                                : lastTripDistVal
+                                  ? `Last ${lastTripDistVal} ${distUnitStr}`
+                                  : 'Ready'}
+                          </Box>
+                        </Box>
+
+                        {/* Column 2: Car Battery Voltage & Charge */}
+                        <Box
+                          sx={{
+                            px: 'clamp(8px, 2.4cqi, 12px)',
+                            minWidth: 0,
+                            borderRight: `1px solid ${tok.surface.cielDeckHairline}`,
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              fontSize: '0.64rem',
+                              fontWeight: 600,
+                              color: tok.text.onCielDeckMuted,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            Battery
+                          </Box>
+                          <Box
+                            sx={{
+                              fontSize: 'clamp(0.95rem, 4.3cqi, 1.12rem)',
+                              fontWeight: 800,
+                              lineHeight: 1.18,
+                              mt: '2px',
+                              fontVariantNumeric: 'tabular-nums',
+                              letterSpacing: '-0.02em',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {voltage != null ? `${voltage.toFixed(1)} V` : '—'}
+                          </Box>
+                          <Box
+                            sx={{
+                              fontFamily: tok.font?.mono,
+                              fontSize: '0.62rem',
+                              fontWeight: 500,
+                              color: tok.text.onCielDeckMuted,
+                              mt: '2px',
+                              fontVariantNumeric: 'tabular-nums',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {voltage != null
+                              ? `${voltageTone.tag}${estSoc != null && !ignition ? ` · ${estSoc}%` : ''}`
+                              : 'No data'}
+                          </Box>
+                        </Box>
+
+                        {/* Column 3: Ignition & Fuel Relay */}
+                        <Box sx={{ pl: 'clamp(8px, 2.4cqi, 12px)', minWidth: 0 }}>
+                          <Box
+                            sx={{
+                              fontSize: '0.64rem',
+                              fontWeight: 600,
+                              color: tok.text.onCielDeckMuted,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            Engine
+                          </Box>
+                          <Box
+                            sx={{
+                              fontSize: 'clamp(0.95rem, 4.3cqi, 1.12rem)',
+                              fontWeight: 800,
+                              lineHeight: 1.18,
+                              mt: '2px',
+                              letterSpacing: '-0.02em',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {ignitionVal ? 'ACC On' : 'ACC Off'}
+                          </Box>
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              fontFamily: tok.font?.mono,
+                              fontSize: '0.62rem',
+                              fontWeight: 600,
+                              color: isFuelCut
+                                ? tok.surface.cielDeckDangerText
+                                : tok.text.onCielDeckSuccess,
+                              mt: '2px',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            <Box
+                              component="span"
+                              sx={{
+                                width: 6,
+                                height: 6,
+                                borderRadius: '50%',
+                                flexShrink: 0,
+                                backgroundColor: isFuelCut
+                                  ? tok.crimson.solid
+                                  : tok.surface.cielDeckSuccessDot,
+                              }}
+                            />
+                            <span>{isFuelCut ? 'Fuel Cut' : 'Relay OK'}</span>
+                          </Box>
+                        </Box>
+                      </Box>
+                    )}
+
+                    {/* Additional Configured Items (Scrubbed 1:1 on upward drag) */}
+                    {position && hasExtraMetrics && (
+                      <div
+                        ref={extraWrapRef}
+                        className={classes.extraWrapOuter}
+                        style={{ marginTop: 8 }}
+                      >
+                        <div
+                          ref={extraInnerRef}
+                          className={cx(classes.instrumentGrid, classes.extraGridWrap)}
+                          style={{ borderTop: `1px solid ${tok.surface.cielDeckHairline}` }}
+                          data-testid="extra-configured-metrics"
+                        >
+                          {extraMetricKeys.map((key, idx) =>
+                            renderInstrumentCell(key, idx, extraMetricKeys.length),
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Stratified Action Row (Trailing ⋮ button when thumb fills top-right) */}
+                    <Box
+                      className="no-drag"
+                      sx={{
+                        display: 'grid',
+                        gridTemplateColumns: showVehicleThumb
+                          ? 'repeat(4, minmax(0, 1fr)) clamp(32px, 9cqi, 36px)'
+                          : 'repeat(4, minmax(0, 1fr))',
+                        gap: '6px',
+                        mt: position ? 1.25 : 0,
+                        touchAction: 'none',
                       }}
-                      href={
-                        position
-                          ? `https://www.google.com/maps/dir/?api=1&destination=${position.latitude}%2C${position.longitude}`
-                          : undefined
-                      }
                     >
-                      <DirectionsRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
-                      <span>Directions</span>
-                    </a>
-                  </div>
+                      <Box
+                        component="button"
+                        type="button"
+                        data-testid="split-replay-btn"
+                        disabled={disableActions || !position}
+                        onClick={() => navigate(`/replay?deviceId=${deviceId}`)}
+                        sx={{
+                          position: 'relative',
+                          height: 'clamp(32px, 9cqi, 36px)',
+                          px: 0.75,
+                          borderRadius: '999px',
+                          border: 'none',
+                          background: tok.surface.cielDeckPillBg,
+                          boxShadow: tok.shadow.cielDeckPill,
+                          color: tok.text.onCielDeck,
+                          fontFamily: 'inherit',
+                          fontSize: 'clamp(0.68rem, 2.8cqi, 0.76rem)',
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                          cursor: 'pointer',
+                          transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
+                          '&::after': {
+                            content: '""',
+                            position: 'absolute',
+                            left: 0,
+                            right: 0,
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            height: 'max(100%, 44px)',
+                          },
+                          '@media (hover: hover) and (pointer: fine)': {
+                            '&:hover:not(:disabled)': {
+                              filter: 'brightness(1.08)',
+                            },
+                          },
+                          '&:active:not(:disabled)': { transform: tok.press.button },
+                          '&:disabled': { opacity: 0.62, cursor: 'default' },
+                        }}
+                      >
+                        Replay
+                      </Box>
+
+                      <Box
+                        component="button"
+                        type="button"
+                        data-testid={activeParkWatch ? 'split-watch-toggle' : 'arm-park-watch-btn'}
+                        disabled={
+                          busyParkWatch ||
+                          disableActions ||
+                          deviceReadonly ||
+                          readonly ||
+                          (!activeParkWatch && (isMoving || !position))
+                        }
+                        onClick={activeParkWatch ? handleDisarmParkWatch : handleArmParkWatch}
+                        sx={{
+                          position: 'relative',
+                          height: 'clamp(32px, 9cqi, 36px)',
+                          px: 0.75,
+                          borderRadius: '999px',
+                          border: 'none',
+                          background: activeParkWatch
+                            ? tok.amber.solid
+                            : tok.surface.cielDeckPillBg,
+                          boxShadow: activeParkWatch ? tok.shadow.button : tok.shadow.cielDeckPill,
+                          color: activeParkWatch ? tok.amber.onSolid : tok.text.onCielDeck,
+                          fontFamily: 'inherit',
+                          fontSize: 'clamp(0.68rem, 2.8cqi, 0.76rem)',
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                          cursor: 'pointer',
+                          transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
+                          '&::after': {
+                            content: '""',
+                            position: 'absolute',
+                            left: 0,
+                            right: 0,
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            height: 'max(100%, 44px)',
+                          },
+                          '@media (hover: hover) and (pointer: fine)': {
+                            '&:hover:not(:disabled)': {
+                              filter: 'brightness(1.08)',
+                            },
+                          },
+                          '&:active:not(:disabled)': { transform: tok.press.button },
+                          '&:disabled': { opacity: 0.62, cursor: 'default' },
+                        }}
+                      >
+                        {activeParkWatch ? 'Armed' : 'Watch'}
+                      </Box>
+
+                      <Box
+                        component="button"
+                        type="button"
+                        disabled={disableActions || deviceReadonly || readonly || limitCommands}
+                        onClick={() => setConfirmFuelModal(true)}
+                        sx={{
+                          position: 'relative',
+                          height: 'clamp(32px, 9cqi, 36px)',
+                          px: 0.75,
+                          borderRadius: '999px',
+                          border: 'none',
+                          background: isFuelCut ? tok.emerald.solid : tok.surface.cielDeckDangerBg,
+                          boxShadow: isFuelCut ? tok.shadow.button : tok.shadow.cielDeckDanger,
+                          color: isFuelCut ? tok.emerald.onSolid : tok.surface.cielDeckDangerText,
+                          fontFamily: 'inherit',
+                          fontSize: 'clamp(0.68rem, 2.8cqi, 0.76rem)',
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                          cursor: 'pointer',
+                          transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
+                          '&::after': {
+                            content: '""',
+                            position: 'absolute',
+                            left: 0,
+                            right: 0,
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            height: 'max(100%, 44px)',
+                          },
+                          '@media (hover: hover) and (pointer: fine)': {
+                            '&:hover:not(:disabled)': { filter: 'brightness(1.06)' },
+                          },
+                          '&:active:not(:disabled)': { transform: tok.press.button },
+                          '&:disabled': { opacity: 0.62, cursor: 'default' },
+                        }}
+                      >
+                        {isFuelCut ? 'Restore' : 'Cut Fuel'}
+                      </Box>
+
+                      <Box
+                        component="a"
+                        draggable={false}
+                        target={position ? '_blank' : undefined}
+                        rel={position ? 'noreferrer' : undefined}
+                        aria-label="Get directions to vehicle in Google Maps"
+                        aria-disabled={!position}
+                        onClick={(e) => {
+                          if (!position) e.preventDefault();
+                        }}
+                        href={
+                          position
+                            ? `https://www.google.com/maps/dir/?api=1&destination=${position.latitude}%2C${position.longitude}`
+                            : undefined
+                        }
+                        sx={{
+                          position: 'relative',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '4px',
+                          height: 'clamp(32px, 9cqi, 36px)',
+                          px: 1,
+                          borderRadius: '999px',
+                          textDecoration: 'none',
+                          backgroundColor: tok.surface.cielDeckCta,
+                          color: tok.text.onCielDeckCta,
+                          boxShadow: tok.shadow.cielDeckCta,
+                          fontFamily: 'inherit',
+                          fontSize: 'clamp(0.7rem, 2.9cqi, 0.78rem)',
+                          fontWeight: 800,
+                          whiteSpace: 'nowrap',
+                          cursor: position ? 'pointer' : 'default',
+                          opacity: position ? 1 : 0.45,
+                          transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}`,
+                          '&::after': {
+                            content: '""',
+                            position: 'absolute',
+                            left: 0,
+                            right: 0,
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            height: 'max(100%, 44px)',
+                          },
+                          '@media (hover: hover) and (pointer: fine)': {
+                            '&:hover': {
+                              backgroundColor: tok.surface.cielDeckCtaHover,
+                            },
+                          },
+                          '&:active': { transform: tok.press.button },
+                        }}
+                      >
+                        <DirectionsRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
+                        <span>Go</span>
+                      </Box>
+
+                      {showVehicleThumb && (
+                        <IconButton
+                          size="small"
+                          className="no-drag"
+                          aria-label="More vehicle actions"
+                          aria-haspopup="menu"
+                          aria-expanded={Boolean(anchorEl)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            menuOpenedAtRef.current = Date.now();
+                            setAnchorEl(e.currentTarget);
+                          }}
+                          sx={{
+                            position: 'relative',
+                            width: 'clamp(32px, 9cqi, 36px)',
+                            height: 'clamp(32px, 9cqi, 36px)',
+                            p: 0,
+                            borderRadius: '999px',
+                            border: 'none',
+                            background: anchorEl
+                              ? tok.surface.cielDeckPillActive
+                              : tok.surface.cielDeckPillBg,
+                            boxShadow: anchorEl ? tok.shadow.cielDeckCta : tok.shadow.cielDeckPill,
+                            color: anchorEl ? tok.text.onCielDeckPillActive : tok.text.onCielDeck,
+                            transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
+                            '&::after': {
+                              content: '""',
+                              position: 'absolute',
+                              top: '50%',
+                              left: '50%',
+                              transform: 'translate(-50%, -50%)',
+                              width: 'max(100%, 44px)',
+                              height: 'max(100%, 44px)',
+                            },
+                            '@media (hover: hover) and (pointer: fine)': {
+                              '&:hover': { filter: 'brightness(1.08)' },
+                            },
+                            '&:active': { transform: tok.press.icon },
+                          }}
+                        >
+                          {moreActionsIcon}
+                        </IconButton>
+                      )}
+                    </Box>
+                  </Box>
                 </div>
               </div>
             </Card>
@@ -3597,6 +4096,27 @@ const StatusCard = ({
           <StraightenRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
           Measure distance
         </MenuItem>
+        {position && (
+          <MenuItem
+            data-testid="quick-zone-btn"
+            onClick={() => {
+              if (Date.now() - menuOpenedAtRef.current < 200) return;
+              setAnchorEl(null);
+              navigate(
+                currentZone
+                  ? `/geofences?id=${currentZone.id}`
+                  : `/geofences?new=1&deviceId=${deviceId}`,
+              );
+            }}
+          >
+            {currentZone ? (
+              <PlaceRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            ) : (
+              <AddLocationAltRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            )}
+            {currentZone ? 'Edit Zone' : 'Save Zone'}
+          </MenuItem>
+        )}
         {((!deviceReadonly && !limitCommands) || position) && <Divider sx={{ my: 0.5 }} />}
         {!deviceReadonly && !limitCommands && (
           <MenuItem

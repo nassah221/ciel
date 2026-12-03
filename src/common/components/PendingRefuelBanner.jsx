@@ -18,7 +18,13 @@ const prefersReducedMotion = () =>
  * (`velocity > 0.11` or `|dx| >= 72px`), yielding vertical drags to StatusCard's
  * sheet-detent gesture and collapsing cleanly with `grid-template-rows: 1fr -> 0fr`.
  */
-const PendingRefuelBanner = ({ pendingRefuels = [], onLog, onDismiss }) => {
+const PendingRefuelBanner = ({
+  pendingRefuels = [],
+  onLog,
+  onDismiss,
+  floating = false,
+  flush = false,
+}) => {
   const theme = useTheme();
   const tok = theme.tokens;
   const ease = tok.motion.easing;
@@ -335,12 +341,22 @@ const PendingRefuelBanner = ({ pendingRefuels = [], onLog, onDismiss }) => {
       sx={{
         display: 'grid',
         gridTemplateRows: visible ? '1fr' : '0fr',
-        mb: visible ? 1 : 0,
+        mt: flush && visible ? { xs: 0, md: 1.5 } : 0,
+        mb: visible ? (floating ? '8px' : flush ? 1 : 1) : 0,
+        mx: flush ? 'clamp(10px, 3.6cqi, 14px)' : 0,
+        mr: floating ? { xs: '48px', md: '56px' } : flush ? 'clamp(10px, 3.6cqi, 14px)' : 0,
+        pointerEvents: visible ? 'auto' : 'none',
         transition: `grid-template-rows ${baseMs}ms ${ease}, margin-bottom ${baseMs}ms ${ease}`,
       }}
     >
       <Box sx={{ overflow: 'hidden', minHeight: 0 }}>
-        <Box sx={{ position: 'relative', borderRadius: '10px', overflow: 'hidden' }}>
+        <Box
+          sx={{
+            position: 'relative',
+            borderRadius: floating ? '999px' : flush ? '14px' : '10px',
+            overflow: 'hidden',
+          }}
+        >
           <Box
             ref={backdropRef}
             aria-hidden="true"
@@ -371,80 +387,169 @@ const PendingRefuelBanner = ({ pendingRefuels = [], onLog, onDismiss }) => {
             onTouchEnd={handleTouchEnd}
             onTouchCancel={handleTouchCancel}
             onMouseDown={handleMouseDown}
-            sx={{
-              position: 'relative',
-              px: 1.25,
-              py: 0.85,
-              borderRadius: '10px',
-              backgroundColor: tok.amber.soft,
-              boxShadow: tok.shadow.badge,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 1,
-              touchAction: 'pan-y',
-              cursor: 'grab',
-              userSelect: 'none',
-              '&:active': { cursor: 'grabbing' },
-            }}
+            sx={
+              floating
+                ? {
+                    position: 'relative',
+                    px: 1.25,
+                    py: 0.5,
+                    borderRadius: '999px',
+                    backgroundColor: tok.surface.glass,
+                    backdropFilter: tok.glass.chromeFilter,
+                    WebkitBackdropFilter: tok.glass.chromeFilter,
+                    border: `1px solid ${tok.amber.border}`,
+                    boxShadow: tok.shadow.floatingNav,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 0.75,
+                    touchAction: 'pan-y',
+                    cursor: 'grab',
+                    userSelect: 'none',
+                    '&:active': { cursor: 'grabbing' },
+                  }
+                : flush
+                  ? {
+                      position: 'relative',
+                      px: 1.25,
+                      py: 0.75,
+                      borderRadius: '14px',
+                      backgroundColor: tok.amber.soft,
+                      backgroundImage: tok.surface.glassSheen,
+                      border: `1px solid ${tok.amber.border}`,
+                      boxShadow: tok.shadow.badge,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 0.75,
+                      touchAction: 'pan-y',
+                      cursor: 'grab',
+                      userSelect: 'none',
+                      '&:active': { cursor: 'grabbing' },
+                    }
+                  : {
+                      position: 'relative',
+                      px: 1.25,
+                      py: 0.85,
+                      borderRadius: '10px',
+                      backgroundColor: tok.amber.soft,
+                      boxShadow: tok.shadow.badge,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 1,
+                      touchAction: 'pan-y',
+                      cursor: 'grab',
+                      userSelect: 'none',
+                      '&:active': { cursor: 'grabbing' },
+                    }
+            }
           >
             <LocalGasStationRoundedIcon
               sx={{
-                fontSize: 17,
+                fontSize: floating || flush ? 15 : 17,
                 color: tok.amber.text,
                 flexShrink: 0,
               }}
             />
             <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  minWidth: 0,
-                  fontSize: '0.76rem',
-                  fontWeight: 800,
-                  lineHeight: 1.2,
-                  color: tok.text.primary,
-                }}
-              >
+              {floating || flush ? (
                 <Box
-                  component="span"
-                  dir="auto"
-                  title={renderedItem.stationName || 'Fuel Stop'}
                   sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
                     minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
+                    lineHeight: 1.2,
                   }}
                 >
-                  {renderedItem.stationName || 'Fuel Stop'}
+                  <Box
+                    component="span"
+                    dir="auto"
+                    sx={{
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      color: tok.text.primary,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      minWidth: 0,
+                    }}
+                  >
+                    {flush
+                      ? `Refuel · ${renderedItem.stationName || 'Fuel Stop'}`
+                      : renderedItem.stationName || 'Fuel Stop'}
+                  </Box>
+                  {Number.isFinite(Number(renderedItem.distanceSinceLastKm)) &&
+                    Number(renderedItem.distanceSinceLastKm) > 0 && (
+                      <Box
+                        component="span"
+                        sx={{
+                          fontFamily: tok.font?.mono,
+                          fontSize: '0.68rem',
+                          fontWeight: 600,
+                          color: tok.amber.text,
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {`+${Math.round(Number(renderedItem.distanceSinceLastKm)).toLocaleString()} km`}
+                      </Box>
+                    )}
                 </Box>
-                <Box component="span" sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
-                  {` · ${dayjs(renderedItem.detectedAt).format('h:mm A')}`}
-                </Box>
-              </Box>
-              <Box
-                sx={{
-                  fontSize: '0.68rem',
-                  fontWeight: 600,
-                  lineHeight: 1.25,
-                  mt: '2px',
-                  color: tok.text.onGlassSecondary,
-                  fontVariantNumeric: 'tabular-nums',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                Unlogged refuel
-                {Number.isFinite(Number(renderedItem.distanceSinceLastKm)) &&
-                Number(renderedItem.distanceSinceLastKm) > 0
-                  ? ` · +${Math.round(Number(renderedItem.distanceSinceLastKm)).toLocaleString()} km`
-                  : ''}
-                {pendingRefuels.length > 1 ? ` (+${pendingRefuels.length - 1} more)` : ''}
-              </Box>
+              ) : (
+                <>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      minWidth: 0,
+                      fontSize: '0.76rem',
+                      fontWeight: 800,
+                      lineHeight: 1.2,
+                      color: tok.text.primary,
+                    }}
+                  >
+                    <Box
+                      component="span"
+                      dir="auto"
+                      title={renderedItem.stationName || 'Fuel Stop'}
+                      sx={{
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {renderedItem.stationName || 'Fuel Stop'}
+                    </Box>
+                    <Box component="span" sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+                      {` · ${dayjs(renderedItem.detectedAt).format('h:mm A')}`}
+                    </Box>
+                  </Box>
+                  <Box
+                    sx={{
+                      fontSize: '0.68rem',
+                      fontWeight: 600,
+                      lineHeight: 1.25,
+                      mt: '2px',
+                      color: tok.text.onGlassSecondary,
+                      fontVariantNumeric: 'tabular-nums',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    Unlogged refuel
+                    {Number.isFinite(Number(renderedItem.distanceSinceLastKm)) &&
+                    Number(renderedItem.distanceSinceLastKm) > 0
+                      ? ` · +${Math.round(Number(renderedItem.distanceSinceLastKm)).toLocaleString()} km`
+                      : ''}
+                    {pendingRefuels.length > 1 ? ` (+${pendingRefuels.length - 1} more)` : ''}
+                  </Box>
+                </>
+              )}
             </Box>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
@@ -455,13 +560,13 @@ const PendingRefuelBanner = ({ pendingRefuels = [], onLog, onDismiss }) => {
                 onClick={() => onLog?.(renderedItem)}
                 sx={{
                   position: 'relative',
-                  height: 28,
-                  px: 1.5,
+                  height: floating || flush ? 24 : 28,
+                  px: floating || flush ? 1.25 : 1.5,
                   borderRadius: '999px',
                   border: 'none',
-                  backgroundColor: tok.surface.glassControl,
-                  color: tok.text.primary,
-                  boxShadow: tok.shadow.glassControl,
+                  backgroundColor: floating || flush ? tok.amber.solid : tok.surface.glassControl,
+                  color: floating || flush ? tok.amber.onSolid : tok.text.primary,
+                  boxShadow: floating || flush ? tok.shadow.button : tok.shadow.glassControl,
                   fontFamily: 'inherit',
                   fontSize: '0.72rem',
                   fontWeight: 700,
@@ -498,8 +603,8 @@ const PendingRefuelBanner = ({ pendingRefuels = [], onLog, onDismiss }) => {
                 }}
                 sx={{
                   position: 'relative',
-                  width: 28,
-                  height: 28,
+                  width: floating || flush ? 24 : 28,
+                  height: floating || flush ? 24 : 28,
                   borderRadius: '999px',
                   border: 'none',
                   p: 0,

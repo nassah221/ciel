@@ -1,9 +1,9 @@
-// Cohesive 3-stop telemetry gradient (slow -> fast):
-// Ocean Blue #0284C7 -> Sky Cyan #38BDF8 -> Vibrant Emerald #10B981
+// Cohesive Ciel 3-stop telemetry gradient (slow -> fast):
+// Stratosphere #2563EB -> Sky Azure #60A5FA -> Nordic Jade #4ADE9A
 export const speedGradient = [
-  [2, 132, 199],
-  [56, 189, 248],
-  [16, 185, 129],
+  [37, 99, 235],
+  [96, 165, 250],
+  [74, 222, 154],
 ];
 
 export const interpolateSpeed = (value) => {

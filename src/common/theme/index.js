@@ -27,21 +27,21 @@ export default (server, darkMode, direction) =>
       },
       typography: {
         fontFamily:
-          '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+          '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
         h5: {
-          fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+          fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
           fontWeight: 700,
           letterSpacing: '-0.02em',
           fontOpticalSizing: 'auto',
         },
         h6: {
-          fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+          fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
           fontWeight: 700,
           letterSpacing: '-0.02em',
           fontOpticalSizing: 'auto',
         },
         subtitle1: {
-          fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+          fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
           fontWeight: 700,
           letterSpacing: '-0.015em',
           fontOpticalSizing: 'auto',

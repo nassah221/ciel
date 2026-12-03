@@ -12,7 +12,9 @@ export default async (input, init) => {
     throw error;
   }
   if (!response.ok) {
-    throw new Error(await response.text());
+    const text = (await response.text()).trim();
+    const statusLabel = `HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''}`;
+    throw new Error(text || statusLabel);
   }
   return response;
 };

@@ -177,7 +177,7 @@ const HeadsUpAlertCard = ({ item, displayMessage, onDismiss }) => {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.85, flexWrap: 'wrap' }}>
           <Typography
             sx={{
-              fontFamily: '"Plus Jakarta Sans", sans-serif',
+              fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
               fontSize: '0.82rem',
               fontWeight: 800,
               color: 'text.primary',

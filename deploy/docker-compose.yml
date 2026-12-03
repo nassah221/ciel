@@ -15,9 +15,11 @@ services:
       - ./conf/traccar.xml:/opt/traccar/conf/traccar.xml:ro
       - ./templates/notifications/en:/opt/traccar/templates/notifications/en:ro
       - ./web:/opt/traccar/web:ro
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms256m -Xmx640m
     security_opt:
       - no-new-privileges:true
-    mem_limit: 768m
+    mem_limit: 1024m
 
   caddy:
     image: caddy:2.9-alpine

@@ -15,6 +15,7 @@ import {
 import { makeStyles } from 'tss-react/mui';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightIcon from '@mui/icons-material/ChevronRightRounded';
+import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from './LocalizationProvider';
 import BackIcon from './BackIcon';
@@ -138,6 +139,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
   const userId = useSelector((state) => state.session.user?.id);
   const tok = theme.tokens;
   const isSettingsSection = breadcrumbs?.[0] === 'settingsTitle';
+  const readonly = useRestriction('readonly');
   const limitCommands = useRestriction('limitCommands');
 
   const settingsSubtabs = [
@@ -241,12 +243,23 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
                 <PageTitle breadcrumbs={breadcrumbs} />
               </>
             )}
+            {!miniVariant && !isSettingsSection && !readonly && (
+              <IconButton
+                color="inherit"
+                aria-label="Open settings"
+                title="Settings"
+                sx={{ ml: 'auto', width: MIN_TAP_SIZE, height: MIN_TAP_SIZE }}
+                onClick={() => navigate('/settings/preferences')}
+              >
+                <SettingsRoundedIcon fontSize="small" />
+              </IconButton>
+            )}
             <IconButton
               color="inherit"
               aria-label={miniVariant ? 'Expand navigation drawer' : 'Collapse navigation drawer'}
               title={miniVariant ? 'Expand navigation drawer' : 'Collapse navigation drawer'}
               sx={{
-                ml: miniVariant ? '-10px' : 'auto',
+                ml: miniVariant ? '-10px' : !isSettingsSection && !readonly ? 0 : 'auto',
                 mr: miniVariant ? undefined : '-10px',
                 width: MIN_TAP_SIZE,
                 height: MIN_TAP_SIZE,
@@ -272,20 +285,37 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
           color="inherit"
           elevation={0}
         >
-          <Toolbar sx={{ px: 'var(--page-pad-x, 14px)', minHeight: 52 }}>
-            {showMobileBack && (
+          <Toolbar
+            sx={{ px: 'var(--page-pad-x, 14px)', minHeight: 52, justifyContent: 'space-between' }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+              {showMobileBack && (
+                <IconButton
+                  color="inherit"
+                  edge="start"
+                  aria-label="Go back"
+                  title="Go back"
+                  sx={{ mr: 1, ml: -1, width: MIN_TAP_SIZE, height: MIN_TAP_SIZE }}
+                  onClick={() => navigate(-1)}
+                >
+                  <BackIcon />
+                </IconButton>
+              )}
+              <PageTitle breadcrumbs={breadcrumbs} />
+            </Box>
+            {!isSettingsSection && !readonly && (
               <IconButton
                 color="inherit"
-                edge="start"
-                aria-label="Go back"
-                title="Go back"
-                sx={{ mr: 1, ml: -1, width: MIN_TAP_SIZE, height: MIN_TAP_SIZE }}
-                onClick={() => navigate(-1)}
+                edge="end"
+                data-testid="topbar-settings-btn"
+                aria-label="Open settings"
+                title="Settings"
+                sx={{ width: MIN_TAP_SIZE, height: MIN_TAP_SIZE, mr: -1 }}
+                onClick={() => navigate('/settings/preferences')}
               >
-                <BackIcon />
+                <SettingsRoundedIcon sx={{ fontSize: 21 }} />
               </IconButton>
             )}
-            <PageTitle breadcrumbs={breadcrumbs} />
           </Toolbar>
           {isSettingsSection && (
             <Box

@@ -54,6 +54,7 @@ export default defineConfig(() => ({
           'assets/mui-*.js',
           'assets/preloadImages-*.js',
           'assets/maplibre-gl-worker-*.js',
+          'vehicles/*.webp',
           '**/*.{css,woff,woff2,mp3}',
         ],
       },

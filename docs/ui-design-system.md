@@ -1,4 +1,4 @@
-# Material 3 Expressive UI & Animation System
+# Ciel Twilight UI, Tokens & Animation System
 
 ## 0. Token System — the single source of truth (`src/common/theme/tokens.js`)
 
@@ -6,71 +6,63 @@
 (`accent`, `emerald`, `amber`, `crimson`, `neutral`, `surface`, `hairline`, `text`, `shadow`).
 `palette.js` mirrors the tokens into the MUI palette; `components.js` wires the MUI overrides.
 
-### One accent: Sky
+### One accent: Sky Azure (Cyan `#38BDF8` / `#0284C7` is banned)
 
-| Role                                      | Token            | Dark                   | Light                 |
-| ----------------------------------------- | ---------------- | ---------------------- | --------------------- |
-| Filled surface (buttons, active pills)    | `accent.solid`   | `#38BDF8`              | `#38BDF8`             |
-| Label on a filled surface                 | `accent.onSolid` | `#0B111E`              | `#0B111E`             |
-| Accent **text / icons / borders**         | `accent.text`    | `#38BDF8`              | `#0369A1`             |
-| Accent graphic fill (chapter segments)    | `accent.fill`    | `#38BDF8`              | `#0284C7`             |
-| Stateful control track (Switch, Checkbox) | `accent.control` | `#0284C7`              | `#0369A1`             |
-| Tinted container                          | `accent.soft`    | `rgba(56,189,248,.15)` | `rgba(2,132,199,.10)` |
+| Role                                      | Token                | Dark                   | Light                 |
+| ----------------------------------------- | -------------------- | ---------------------- | --------------------- |
+| Filled surface (buttons, active pills)    | `accent.solid`       | `#60A5FA`              | `#2563EB`             |
+| Label on a filled surface                 | `accent.onSolid`     | `#081830`              | `#FFFFFF`             |
+| Accent graphic fill (chapter segments)    | `accent.fill`        | `#60A5FA`              | `#2563EB`             |
+| Accent **text / icons / borders**         | `accent.text`        | `#60A5FA`              | `#1D4ED8`             |
+| Glass text (pills, map chips, status meta)| `accent.onGlassText` | `#93C5FD`              | `#1E40AF`             |
+| Stateful control track (Switch, Checkbox) | `accent.control`     | `#2563EB`              | `#1D4ED8`             |
+| Tinted container                          | `accent.soft`        | `rgba(96,165,250,.16)` | `rgba(37,99,235,.11)` |
 
-**Why two cyan tones:** the bright fill + near-black label reads at **8.99:1** in _both_ modes and
-is the app's signature. But `#38BDF8` as _text_ on white is only **4.10:1** — so light mode uses
-the deeper `sky-700 #0369A1` for text (5.93:1) and keeps the bright tone for fills only.
+**Cyan (`#38BDF8` / `#0284C7`) and Indigo are banned across UI, tokens, maps, and replay.** Sky Azure replaces them everywhere so every control, chapter segment, route line, and frosted pill speaks the exact same accent.
 
 ### Semantic hues (emerald / amber / crimson / neutral)
 
-Each exposes `solid` (graphic fill), `text`, `soft` (tinted container), `border`.
-Light mode uses the darker `text` tone so it clears AA on its own tint:
+Each exposes `solid` (graphic fill), `onSolid`, `fill`, `text`, `soft` (tinted container), `softHover`, `border`:
 
-|         | dark `text` | light `text` | light `soft`            | measured on tint |
-| ------- | ----------- | ------------ | ----------------------- | ---------------- |
-| emerald | `#34D399`   | `#046B4F`    | `rgba(5,150,105,.10)`   | 5.22:1           |
-| amber   | `#FBBF24`   | `#92400E`    | `rgba(217,119,6,.10)`   | 6.37:1           |
-| crimson | `#FB7185`   | `#BE123C`    | `rgba(225,29,72,.10)`   | 5.36:1           |
-| neutral | `#94A3B8`   | `#526075`    | `rgba(100,116,139,.12)` | 5.89:1 (on well) |
+| Token     | Role           | Dark (`solid` / `text`) | Light `solid` | Light `text` |
+| --------- | -------------- | ----------------------- | ------------- | ------------ |
+| `emerald` | Nordic Jade    | `#4ADE9A`               | `#0C7D55`     | `#096947`    |
+| `amber`   | Champagne Gold | `#F2BE54`               | `#D99B26`     | `#8F580A`    |
+| `crimson` | Coral-Crimson  | `#F4728A`               | `#C81E45`     | `#A61739`    |
+| `neutral` | Slate Neutral  | `#94A3B8`               | `#64748B`     | `#526075`    |
 
-**Indigo is banned.** It was the old MUI `primary`, and it made the bottom-nav label, Switch
-knob, Checkbox and login CTA disagree with every custom surface. `palette.primary` is now the
-brand cyan, so stock MUI components and custom ones are the same colour.
+### Ciel Twilight Surfaces, Specular Frost & Tactile Controls (`src/common/theme/tokens.js`)
 
-### Surfaces, Tactile Controls & Crisp Shadow Ladder (`kosta4a/tactile-design`)
+`surface.page` · `surface.deck` · `surface.well` · `surface.raised` · `surface.control` / `control.fill` ·
+`surface.hover` · `surface.hoverSoft` · `surface.selected` · `surface.subtle` · `surface.input` / `surface.inputFocus` ·
+`surface.glass` · `surface.navGlass` · `surface.sheetGlass` · `surface.glassSheen` · `surface.cardSheen`.
 
-`surface.page` · `surface.deck` (sheet/card) · `surface.well` (recessed instrument well) ·
-`surface.raised` · `surface.control` / `control.fill` (raised pressable control) ·
-`surface.hover` · `surface.hoverSoft` · `surface.selected` · `surface.subtle` ·
-`surface.input` / `surface.inputFocus` · `surface.glass` · `surface.overlay` · `surface.handle`.
-
+- **Complementary Twilight Dark Surfaces (never harsh obsidian `#05080F`):** Dark surfaces use luminous deep slate-navy steps (`page #0C1322`, `well #09101D`, `deck #131E33`, `raised #192742`, `control #1D2E4D`) so dark mode feels airy and cohesive alongside Sky Azure and pearl card highlights.
+- **Specular Frosted Glass & Carved Segmented Decks:** Floating frosted surfaces (`sheetGlass`, `navGlass`, top-left vehicle selector pill, pop-up menus, dialogs, bottom sheets, geofence sheets) emit top specular catchlights via `glassSheen` + `cardSheen` and crisp inner highlight rims. Multi-mode tracks (e.g., Garage `Security | Fuel | Relay`) sit inside a recessed `surface.well` track with a specular active pill (`shadow.cielDeckPill`) instead of flat buttons.
 - **Controls rise; fields and wells sink:**
-  - Secondary buttons, resting filter/preset/sub-nav pills, date-stepper shells, and transport circles use `control.fill` (`#FFFFFF` in light so controls never look like disabled grey; `#1E293B` = deck + 2 steps in dark) + `shadow.button` (`border: 'none'`).
-  - Text/number inputs (`MuiOutlinedInput`) sink into `surface.input` and deepen one step (`surface.inputFocus`) on focus with a `2px` `focusRing` on `.MuiOutlinedInput-notchedOutline` (never `boxShadow` on `root`, which lacks the `<legend>` cutout and slices through shrunk labels). The fill is the affordance, and the field keeps a `tokens.hairline` rim at rest so MUI's notched floating label stays anchored. `MuiInputLabel` uses `text.secondary` at rest, `text.primary` on focus, `crimson.text` on error — focus never adds a third accent colour. Segmented-tab tracks and `2×2` telemetry wells stay borderless and shadowless so they truly sink.
-  - `MuiSwitch` keeps a pure white tactile thumb (`control.thumb = #FFFFFF`) in **both** light and dark so the knob never reads as a dark hole in the track.
-- **Crisp ring + negative-spread drop ladder (`tokens.shadow`):**
-  - Light shadows use `--shadow-ink` (`11, 17, 30`) with a `1px` alpha ring + tight `1px` drop; dark shadows use a **solid `0.5px` step-shifted outline** + tight pure-black drop (`0 1px 2px rgba(0,0,0,0.52)`), drawn via `box-shadow` so layout dimensions never shift a subpixel between themes. No hazy `24px` blurs, no lit top inset edges, no coloured glows, and **no double borders** (`border: 'none'` wherever `shadow.*` supplies the ring).
-  - Structural internal rules (`borderTop`, `borderBottom`, `2×2` well crosshairs) use `tokens.lineWidth` (`0.5px` in dark, `1px` in light) + `tokens.hairline`.
-  - Tinted badges and tonal selection pills use `shadow.badge` (`currentColor`-derived `1px` light ring / `0.5px` dark shade outline + black drop).
+  - Secondary buttons, resting pills, date steppers, and transport circles use `control.fill` (`#FFFFFF` in light; `#1D2E4D` in dark) + `shadow.button` (`border: 'none'`).
+  - Text/number inputs (`MuiOutlinedInput`) sink into `surface.input` and deepen on focus (`surface.inputFocus`) with a `2px` `focusRing` on `.MuiOutlinedInput-notchedOutline`.
+  - `MuiSwitch` keeps a crisp white thumb (`control.thumb = #FFFFFF`) in **both** light and dark themes.
+- **Crisp borderless shadow ladder (`tokens.shadow`):** Shadows combine subtle glass specular rim highlights with crisp ink/sky outlines (`box-shadow`) and zero double CSS borders (`border: 'none'` wherever `shadow.*` supplies the edge).
 
 ---
 
 ## 1. Core Visual & Anti-Slop Principles (`ui-taste`)
 
 - **Surface Palette:**
-  - `Sheet Deck`: `#111722` (dark) / `#FFFFFF` (light), `16px` radius (Law 1 card/sheet tier — the old `24px` top radius is retired). Its edge is `tokens.shadow.card` (1px shadow-ink ring + tight drop in light, solid `0.5px` outline + black drop in dark) — **no CSS border**, so the ring can never double up.
-  - `Instrument Well`: `tokens.surface.well` (`#161F2E` dark / `#EFF3F8` light), `8px` radius (Law 1 nested-well tier; the old `16px` is retired), borderless and shadowless so it truly sinks, divided by `tokens.lineWidth` + `tokens.hairline` cross-hairs (`0.5px` in dark).
-  - `Semantic Accents`: Telemetry Cyan (`#38BDF8` / `#0284C7`), Ignition Emerald (`#34D399` / `#059669`), Parked/Warning Amber (`#FBBF24` / `#D97706`), Immobilizer Crimson (`#FB7185` / `#E11D48`).
-    _(Those are the **graphic fill** tones; accent text uses the deeper light-mode tone from §0.)_
+  - `Sheet Deck` (`surface.deck`): `#131E33` (dark) / `#FFFFFF` (light), `16px` radius. Edge comes from `tokens.shadow.card` (or frosted `sheetGlass` + `glassSheen` on floating sheets).
+  - `Instrument Well` (`surface.well`): `#09101D` (dark) / `#E6EEF8` (light), `8px` radius, recessed inside decks and divided cleanly by `tokens.lineWidth` + `tokens.hairline`.
+  - **Semantic Accents:** Sky Azure (`#60A5FA` / `#2563EB`), Nordic Jade (`#4ADE9A` / `#0C7D55`), Champagne Gold (`#F2BE54` / `#D99B26`), Coral-Crimson (`#F4728A` / `#C81E45`).
 - **Typography & Numerals:**
-  - `Plus Jakarta Sans` (`700–800`, `-0.02em`) for vehicle titles and primary telemetry numerals.
-  - `Inter` (`font-variant-numeric: tabular-nums`) for all speeds, voltages, timestamps, and counters.
-  - Fluid container-relative sizing (`containerType: 'inline-size'`, `clamp(min, Xcqi, max)`) so cards scale cleanly from `275px` PiP panes to `430px+` phones and desktop.
+  - **`Geist`** (`"Geist", -apple-system, BlinkMacSystemFont, sans-serif`, `700–800`, `-0.02em` headings/titles; clean UI copy).
+  - **`Geist Mono`** (`"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace`, `font-variant-numeric: tabular-nums`) for telemetry subtitles, timestamps, voltages, odometer/trip counters, and clock labels.
+  - **Banned fonts:** Never use `IBM Plex Mono`, `DM Sans`, `Plus Jakarta Sans`, or `Inter`.
+  - Fluid container-relative sizing (`containerType: 'inline-size'`, `clamp(min, Xcqi, max)`) so cards scale cleanly from `275px` panes to `430px+` phones and desktop.
 - **Strict Anti-Slop Bans:**
   - **No Unicode/emoji icons:** Always use `@mui/icons-material` / `@material-symbols/svg-600/outlined` vector icons.
-  - **No 12-box SaaS grids:** Group telemetry inside one recessed `2×2` instrument well with right-aligned semantic status pills (`→ E`, `Charging` / `Healthy`, `Relay OK` / `Fuel Cut`).
-  - **No duplicate metrics on screen:** When an expanded drawer shows `Speed & Heading` in the 2×2 well, hide the speed badge from the header row.
-  - **No Cyan/Blue Touch Flash:** `public/styles.css` enforces `-webkit-tap-highlight-color: transparent !important` globally, and `src/common/theme/components.js` sets `disableRipple: true` across all MUI interactive primitives.
+  - **No Cyan or Obsidian Slop:** Zero `#38BDF8` / `#0284C7` accents and zero `#05080F` black walls anywhere in UI, tokens, maps, or icons.
+  - **No duplicate metrics on screen:** When an expanded drawer shows `Speed & Heading` in the instrument well, hide the speed badge from the header row.
+  - **No Touch Highlight Flash:** `public/styles.css` enforces `-webkit-tap-highlight-color: transparent !important` globally, and `src/common/theme/components.js` sets `disableRipple: true` across all MUI interactive primitives.
 
 ### 1.1 Coherent Geometry, Proportions & Copy Principles
 
@@ -164,9 +156,9 @@ mode"_ — the subtitle restates the label instead of explaining the behavior.
 - **Title:** a concise **2–3 word noun phrase** — `Auto Night Map`.
 - **Subtitle:** a single plain-English clause describing the behavior — `Switch the map to dark
 tiles when dark mode is on`.
-- **Single primary solid CTA per view/card:** Account exposes one visible solid cyan `+ Add Driver`
-  action; per-driver password forms expand on row tap. Status Card keeps `Navigate` as its sole solid
-  cyan CTA, while `Restore` uses semantic emerald.
+- **Single primary solid CTA per view/card:** Account exposes one visible solid Sky Azure `+ Add Driver`
+  action; per-driver password forms expand on row tap. Status Card keeps `Go` / `Navigate` as its sole
+  solid Sky Azure CTA, while `Restore` uses semantic emerald.
 - **Non-truncated Replay title:** the Replay dock header wraps cleanly when needed so the vehicle
   title never truncates to `My ...`.
 
@@ -178,7 +170,7 @@ selector at its visual height (`34–36px`): filter pills, vehicle selectors, sc
 (`Day | 7D | Month | Range`) and segmented tabs (`Trips | Daily & Chart | Stops | Events`).
 
 **Ban:** painting a selection (or a resting filter pill) with _Solid Brand Fill_
-(`accent.solid` + `accent.onSolid`). Solid cyan is reserved **exclusively** for primary action
+(`accent.solid` + `accent.onSolid`). Solid Sky Azure is reserved **exclusively** for primary action
 CTAs — `▶ Replay`, `▶ Play`, `Apply`, `Reload UI` — so a screen never has two elements claiming to
 be the primary action. Selection reads as a tinted surface; action reads as a filled button.
 
@@ -186,9 +178,9 @@ Date pickers follow the same split: the selected day (or both range endpoints) i
 cell (`accent.solid` + `accent.onSolid`, `borderRadius: 14`), the interior of a range is tonal
 (`accent.soft`, `accent.text`, `borderRadius: 10`).
 
-**Single Primary Solid CTA per View/Card:** keep one visible solid cyan action. On Account,
-`+ Add Driver` is the single solid cyan CTA and per-driver `Set Password` forms expand on row tap.
-On Status Card, `Navigate` is the sole solid cyan CTA; `Restore` uses semantic emerald.
+**Single Primary Solid CTA per View/Card:** keep one visible solid Sky Azure action. On Account,
+`+ Add Driver` is the single solid Sky Azure CTA and per-driver `Set Password` forms expand on row tap.
+On Status Card, `Go` / `Navigate` is the sole solid Sky Azure CTA; `Restore` uses semantic emerald.
 
 **Non-Clipping Mobile Sub-Nav (390px):** Settings sub-navigation (`Prefs`, `Control`, `Alerts`,
 `Vehicles`, `Account`) uses a 5-column grid so every destination remains visible at `390px` without
@@ -340,7 +332,7 @@ Every interactive surface must feel physically connected—nothing pops in or ou
   - `touch-action: manipulation` and `user-select: none` on all controls; `overscroll-behavior: none` on `html, body` and scroll shells.
   - `16px` input font-size floor under `@media (pointer: coarse)` prevents iOS Safari from auto-zooming the viewport on tap.
 - **Shneiderman's Eight Golden Rules Integration:**
-  - **Consistency & Memory Load:** One tactile visual grammar across all 9 routes (raised = pressable, sunken = input/well, tonal cyan = selected, solid cyan = sole primary CTA).
+  - **Consistency & Memory Load:** One tactile visual grammar across all 9 routes (raised = pressable, sunken = input/well, tonal Sky Azure = selected, solid Sky Azure = sole primary CTA).
   - **Universal Usability (Keyboard Accelerators & Zero-Delay Tooltips):** `MuiTooltip` uses `enterDelay: 0`; `/` or `⌘K`/`Ctrl+K` focuses map search; `Space` and `ArrowLeft`/`ArrowRight` drive Replay playback; `Escape` dismisses modals, drawers, and expanded inline report maps.
   - **Informative Feedback & Closure:** Immediate pre-promise clipboard tick (`1200ms` emerald check, zero toast) on coordinate copy; `180deg` chevron flip on open menus; crisp 2-part/3-part modal closure (`Cancel` left, `Apply`/confirm right).
   - **Error Prevention:** Commit actions (`Set`, `Save`, `Apply`, `Clear`) stay disabled until inputs are valid and changed from the bound tracker value; destructive actions wear crimson only on final dialog confirmation.
@@ -400,7 +392,7 @@ only springs the app may use.
 **M3 alignment notes for the rest of the system (already true here, keep them):**
 
 - **Emphasized type is a first-class M3 Expressive role.** The type scale ships 15 baseline + 15
-  emphasized styles; emphasized styles are heavier. Our `700–800` Plus Jakarta titles/numerals are the
+  emphasized styles; emphasized styles are heavier. Our `700–800` `Geist` titles/numerals are the
   emphasized role, not a violation — do not "correct" them down to 400–600.
 - **Optical roundness** in M3 ("outer radius − padding = inner radius") _is_ Law 1. Same rule, same
   ladder.
@@ -414,13 +406,15 @@ only springs the app may use.
 ## 3. Key Surface Patterns
 
 - **Main Map Popup Sheet (`src/common/components/StatusCard.jsx`):**
-  - 3 detents (`Mini Peek` ↔ `Default 4-Cell` ↔ `Full Configured` when >4 items are enabled in Preferences).
-  - Location Pin FAB (`PlaceRoundedIcon`) defaults to **Follow Mode** (cyan) when a vehicle is selected, unsticks when the user pans the map, and re-centers/re-engages when tapped.
+  - **Option B Asymmetric Split Header:** Left column stacks vehicle title + clean mono freshness subtitle (`Live · <age>` / `Updated · <age>`, without `Est. ~` range clutter) + 2-line wrapped address (`-webkit-line-clamp: 2`, tap to expand full address) with `current-zone-badge` tucked cleanly on its own sub-row beneath when active; right column holds the unobstructed flush-right vehicle cutout (`clamp(120px, 34cqi, 146px)`). Never dead-center the car on `StatusCard`.
+  - **Today Ribbon & Split-Deck Row:** `ActivityRibbon` label is simply **`Today`** (never `"Today's Rhythm"`); trailing `⋮` menu sits inside the Stratosphere Split-Deck action row; `PendingRefuelBanner` docks flush inside `StatusCard`.
+  - 3 detents (`Mini Peek` ↔ `Default` ↔ `Full Configured` when >4 items are enabled in Preferences).
+  - Location Pin FAB (`PlaceRoundedIcon`) defaults to **Follow Mode** (Sky Azure) when a vehicle is selected, unsticks when the user pans the map, and re-centers/re-engages when tapped.
 - **Minimal Bottom Replay Dock (`src/other/ReplayPage.jsx` & `src/common/components/M3DatePickerModal.jsx`):**
   - Anchored flush at `bottom: 56px` on mobile (`& .maplibregl-ctrl-top-right` overridden to `top: 12px !important`).
   - **Header Row:** `← Vehicle Name` on left; **`[ ‹ | Today · Oct 19 | › ]`** on right (tapping `‹`/`›` steps `-1d`/`+1d` immediately; tapping `Today · Oct 19` opens `M3DatePickerModal`).
   - **Telemetry & Park-Skip Row:** Unboxed `● Parked · 7h 52m · 12:00 AM` (or `● 29.6 km/h · 7:52 AM`) on left; **`Next: Drive 7:52 AM ▸▸`** pill on right to skip parked stretches in 1 tap.
-  - **Color-Coded Segmented Chapter Seekbar:** Each chapter segment renders its own fill (`#FBBF24` Amber for `>=5m` Parked stretches, `#38BDF8` Cyan for Drive stretches) so completed chapters **retain their color** after playback passes them. The currently active chapter smoothly inflates via GPU `transform: scaleY(1.75)` (`5px -> 8.75px`) and deflates back to `5px` once passed.
+  - **Color-Coded Segmented Chapter Seekbar:** Each chapter segment renders its own fill (`#F2BE54` Champagne Gold for `>=5m` Parked stretches, `#60A5FA` Sky Azure for Drive stretches) so completed chapters **retain their color** after playback passes them. The currently active chapter smoothly inflates via GPU `transform: scaleY(1.75)` (`5px -> 8.75px`) and deflates back to `5px` once passed.
   - **Symmetric Transport Row:** Non-tappable bordered `1/30` counter pill (`58px`) on left; circular `-5s` (`Replay5RoundedIcon`), `|◁`, **M3 Stadium Play Pill (`56×36px`)**, `▷|`, `+5s` (`Forward5RoundedIcon`) dead-center; `1x` tap-to-cycle pill (`1x → 2x → 4x → 8x → 1x`, `58px`) on right.
 - **Unified Reports Hub (`src/reports/CombinedReportPage.jsx` & `src/common/util/reportCache.js`):**
   - Zero-menu 1-tap vehicle pills, instant period pills + `< / >` stepper, 4-cell Summary Well, and 4 tabs (`Trips`, `Daily & Chart`, `Stops`, `Events`).
@@ -494,10 +488,10 @@ MapLibre GL layers are inserted deterministically via `layerGroup` ordering in `
 
 | Tier         | `layerGroup`     | Component                | Visual Spec                                                                                                                                                                                                     |
 | ------------ | ---------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `1` (Bottom) | `'route-line'`   | `MapRoutePath.js`        | Dark outer casing (`width + 2.5px`) + `NaN`-safe 3-stop speed gradient (`Ocean Blue #0284C7` → `Sky Cyan #38BDF8` → `Emerald #10B981`)                                                                          |
+| `1` (Bottom) | `'route-line'`   | `MapRoutePath.js`        | Dark outer casing (`width + 2.5px`) + `NaN`-safe 3-stop speed gradient (`Royal Azure #2563EB` → `Sky Azure #60A5FA` → `Nordic Jade #4ADE9A`)                                                                     |
 | `2`          | `'route-points'` | `MapRoutePoints.jsx`     | Filled navigation delta arrowheads (`prepareRouteChevron`, dark casing + white fill) centered on segment midpoints using true segment bearing (`segmentBearing(a, b)`) and cleared within `28m` of Start/Finish |
-| `3`          | `'markers'`      | `MapMarkers.js`          | Dedicated `Start` (`Emerald #059669` medallion + white flag) and `Finish` (`Crimson #E11D48` medallion + white flag) badges                                                                                     |
-| `4` (Top)    | `'vehicle'`      | `MapPositionMarkers.jsx` | High-contrast hued vehicle medallion (`2.5px` white ring + `0.75px` dark outer hairline + white directional nose pointer + theme-aware label halo)                                                              |
+| `3`          | `'markers'`      | `MapMarkers.js`          | Concentric Nordic Jade `start` node and Coral-Crimson diamond `finish` beacon with Ciel Sky Azure heading cones (`#60A5FA` / `#2563EB`)                                                                        |
+| `4` (Top)    | `'vehicle'`      | `MapPositionMarkers.jsx` | Ciel Precision Medallion (`1.5px` `#E8F3FF` glacier halo + ambient aura + detached orbital heading arrow + theme-aware label halo)                                                                               |
 
 - **Customizable Vehicle Icon & Hue (`PreferencesPage.jsx` → `Vehicle` card):**
   - 8 clean top-down/profile vector glyphs (`Navigation` delta, `Car`, `Sedan`, `EV`, `SUV`, `Truck`, `Moto`, `Pin`) + horizontal circular color swatches (`Auto` split Ocean Blue / Moving Emerald, `Ocean Blue`, `Cobalt`, `Emerald`, `Amber`, `Crimson`), synced immediately to `device.category` and `device.attributes.deviceColor` with zero Save/Cancel flow.
@@ -512,6 +506,6 @@ MapLibre GL layers are inserted deterministically via `layerGroup` ordering in `
   - **Saved Zones** (`!isParkWatch`): `tokens.accent.solid` fill (`0.12`) + solid `2px` perimeter + `{name} · {radius}` haloed label.
   - **1-Tap Park Watch** (`attributes.kind === 'parkWatch'`): `tokens.amber.solid` fill (`0.11`) + dashed `2.2px` (`[3, 2.5]`) perimeter + `Park Watch · 100 m` label.
 - **StatusCard Integration (`StatusCard.jsx`):**
-  - Shows active Saved Zone pill (`Home`) inline with the address when the vehicle is inside a zone (smallest-radius zone wins).
+  - Shows active Saved Zone pill (`Home`) inline with the address when the vehicle thumb is hidden, or tucked cleanly on its own sub-row beneath the 2-line wrapped address when `showVehicleThumb` is active (smallest-radius zone wins).
   - When parked without an active guard, surfaces a 2-pill bar (`Park Watch` + `Save Zone` / `{Zone} · {Radius}`).
   - When armed, renders the `Park Watch Active` (`tokens.amber.soft`) or `Park Watch Triggered` (`tokens.crimson.soft`) banner with a 1-tap raised `Disarm` pill.

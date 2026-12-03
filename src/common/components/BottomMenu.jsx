@@ -5,17 +5,13 @@ import { Paper, Box, useTheme } from '@mui/material';
 
 import MapOutlinedIcon from '@material-symbols/svg-600/rounded/map.svg?react';
 import MapFilledIcon from '@material-symbols/svg-600/rounded/map-fill.svg?react';
-import ReportsOutlinedIcon from '@material-symbols/svg-600/rounded/description.svg?react';
-import ReportsFilledIcon from '@material-symbols/svg-600/rounded/description-fill.svg?react';
-import SettingsOutlinedIcon from '@material-symbols/svg-600/rounded/settings.svg?react';
-import SettingsFilledIcon from '@material-symbols/svg-600/rounded/settings-fill.svg?react';
-import LogoutIcon from '@material-symbols/svg-600/rounded/logout.svg?react';
+import RouteOutlinedIcon from '@material-symbols/svg-600/rounded/route.svg?react';
+import RouteFilledIcon from '@material-symbols/svg-600/rounded/route-fill.svg?react';
+import DirectionsCarOutlinedIcon from '@material-symbols/svg-600/rounded/directions_car.svg?react';
+import DirectionsCarFilledIcon from '@material-symbols/svg-600/rounded/directions_car-fill.svg?react';
 
-import { sessionActions } from '../../store';
 import { useTranslation } from './LocalizationProvider';
 import { useRestriction } from '../util/permissions';
-import { nativePostMessage } from './NativeInterface';
-import { cleanupCurrentSessionOnLogout } from '../util/linkedSessions';
 import { getTotalPendingCount } from '../util/fuelLedger';
 import {
   animateSpringWAAPI,
@@ -109,6 +105,7 @@ const BottomMenu = ({ floating = false, variant }) => {
   const location = useLocation();
   const dispatch = useDispatch();
   const t = useTranslation();
+  void dispatch;
 
   const resolvedVariant = variant || (floating ? 'floating-horizontal' : 'docked');
   const isDocked = resolvedVariant === 'docked';
@@ -117,17 +114,17 @@ const BottomMenu = ({ floating = false, variant }) => {
   const readonly = useRestriction('readonly');
   const disableReports = useRestriction('disableReports');
   const devices = useSelector((state) => state.devices.items);
-  const user = useSelector((state) => state.session.user);
   const socket = useSelector((state) => state.session.socket);
   const selectedDeviceId = useSelector((state) => state.devices.selectedId);
   const totalPendingCount = getTotalPendingCount(devices);
+  void readonly;
 
   const currentSelection = () => {
-    if (location.pathname.startsWith('/settings')) {
-      return 'settings';
+    if (location.pathname.startsWith('/garage')) {
+      return 'garage';
     }
     if (location.pathname.startsWith('/reports')) {
-      return 'reports';
+      return 'trips';
     }
     if (location.pathname === '/') {
       return 'map';
@@ -147,39 +144,27 @@ const BottomMenu = ({ floating = false, variant }) => {
       ? []
       : [
           {
-            value: 'reports',
-            label: t('reportTitle'),
-            OutlinedIcon: ReportsOutlinedIcon,
-            FilledIcon: ReportsFilledIcon,
-            dot:
-              totalPendingCount > 0
-                ? {
-                    color: tok.amber.solid,
-                    testId: 'reports-nav-pending-badge',
-                    srText: `${totalPendingCount} unlogged ${totalPendingCount === 1 ? 'refuel' : 'refuels'}`,
-                  }
-                : null,
-          },
-        ]),
-    ...(readonly
-      ? [
-          {
-            value: 'logout',
-            label: t('loginLogout'),
-            OutlinedIcon: LogoutIcon,
-            FilledIcon: LogoutIcon,
-            dot: null,
-          },
-        ]
-      : [
-          {
-            value: 'settings',
-            label: t('settingsTitle'),
-            OutlinedIcon: SettingsOutlinedIcon,
-            FilledIcon: SettingsFilledIcon,
+            value: 'trips',
+            label: 'Trips',
+            OutlinedIcon: RouteOutlinedIcon,
+            FilledIcon: RouteFilledIcon,
             dot: null,
           },
         ]),
+    {
+      value: 'garage',
+      label: 'Garage',
+      OutlinedIcon: DirectionsCarOutlinedIcon,
+      FilledIcon: DirectionsCarFilledIcon,
+      dot:
+        totalPendingCount > 0
+          ? {
+              color: tok.amber.solid,
+              testId: 'garage-nav-pending-badge',
+              srText: `${totalPendingCount} unlogged ${totalPendingCount === 1 ? 'refuel' : 'refuels'}`,
+            }
+          : null,
+    },
   ];
 
   const [previewIndex, setPreviewIndex] = useState(null);
@@ -438,14 +423,8 @@ const BottomMenu = ({ floating = false, variant }) => {
     [],
   );
 
-  const handleLogout = async () => {
-    await cleanupCurrentSessionOnLogout(user).catch(() => {});
-
-    await fetch('api/session', { method: 'DELETE' });
-    nativePostMessage('logout');
-    navigate('/login');
-    dispatch(sessionActions.updateUser(null));
-  };
+  const handleLogout = async () => {};
+  void handleLogout;
 
   const handleSelection = (value, skipSpring = false) => {
     if (!isDocked && !skipSpring) {
@@ -466,10 +445,6 @@ const BottomMenu = ({ floating = false, variant }) => {
         window.dispatchEvent(new CustomEvent('traccar-nav-retap-map'));
         return;
       }
-      if (value === 'settings' && location.pathname !== '/settings/preferences') {
-        navigate('/settings/preferences');
-        return;
-      }
       scrollActivePageToTop();
       return;
     }
@@ -478,7 +453,7 @@ const BottomMenu = ({ floating = false, variant }) => {
       case 'map':
         navigate('/');
         break;
-      case 'reports': {
+      case 'trips': {
         const id = selectedDeviceId ?? Object.keys(devices)[0];
         if (id != null) {
           navigate(`/reports/combined?deviceId=${id}`);
@@ -487,11 +462,8 @@ const BottomMenu = ({ floating = false, variant }) => {
         }
         break;
       }
-      case 'settings':
-        navigate('/settings/preferences');
-        break;
-      case 'logout':
-        handleLogout();
+      case 'garage':
+        navigate('/garage');
         break;
       default:
         break;
@@ -670,6 +642,7 @@ const BottomMenu = ({ floating = false, variant }) => {
     pointerEvents: 'auto',
     borderRadius: '999px',
     backgroundColor: tok.surface.navGlass,
+    backgroundImage: tok.surface.glassSheen,
     backdropFilter: tok.glass.chromeFilter,
     WebkitBackdropFilter: tok.glass.chromeFilter,
     border: 'none',
@@ -678,12 +651,14 @@ const BottomMenu = ({ floating = false, variant }) => {
     padding: '4px',
     '@media (prefers-reduced-transparency: reduce)': {
       backgroundColor: tok.surface.deck,
+      backgroundImage: 'none',
       backdropFilter: 'none',
       WebkitBackdropFilter: 'none',
       boxShadow: tok.shadow.modal,
     },
     '@media (prefers-contrast: more)': {
       backgroundColor: tok.surface.deck,
+      backgroundImage: 'none',
       backdropFilter: 'none',
       WebkitBackdropFilter: 'none',
       border: tok.glass.contrastBorder,

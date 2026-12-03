@@ -79,10 +79,12 @@ const App = () => {
   const topTab = location.pathname.startsWith('/settings')
     ? 'settings'
     : location.pathname.startsWith('/reports')
-      ? 'reports'
-      : location.pathname === '/'
-        ? 'map'
-        : 'other';
+      ? 'trips'
+      : location.pathname.startsWith('/garage')
+        ? 'garage'
+        : location.pathname === '/'
+          ? 'map'
+          : 'other';
 
   const pageRef = useRef(null);
   const prevTabRef = useRef(null);

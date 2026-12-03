@@ -134,7 +134,7 @@ const drawCenteredGlyph = (context, icon, glyphHex, center, maxRadius) => {
   );
 };
 
-const MEDALLION_GLASS_ALPHA = 0.78;
+const MEDALLION_GLASS_ALPHA = 0.88;
 
 const hexToRgba = (hex, alpha) => {
   if (!hex || typeof hex !== 'string' || !hex.startsWith('#')) return hex;
@@ -223,9 +223,15 @@ const renderMedallion = (icon, fillHex, ringHex, glyphHex, size, radius, ringWid
   const r = radius * dpr;
   const ring = ringWidth * dpr;
 
+  // Ambient Ciel radar aura around the precision medallion.
+  context.beginPath();
+  context.arc(center, center, r + 4.5 * dpr, 0, 2 * Math.PI);
+  context.fillStyle = hexToRgba(fillHex, 0.2);
+  context.fill();
+
   context.save();
-  context.shadowColor = 'rgba(15, 23, 42, 0.35)';
-  context.shadowBlur = 4 * dpr;
+  context.shadowColor = 'rgba(11, 17, 30, 0.42)';
+  context.shadowBlur = 4.5 * dpr;
   context.shadowOffsetY = 1.5 * dpr;
   context.beginPath();
   context.arc(center, center, r, 0, 2 * Math.PI);
@@ -233,24 +239,23 @@ const renderMedallion = (icon, fillHex, ringHex, glyphHex, size, radius, ringWid
   context.fill();
   context.restore();
 
-  // Hairline hugging the outside of the contrast ring: the ring itself then has
-  // a razor edge on white light-mode roads, and a defined outline on dark maps.
+  // Subtle dark outer edge keeps slender 1.5px glacier halo legible on white light-mode roads.
   context.beginPath();
-  context.arc(center, center, r + ring / 2 + 0.4 * dpr, 0, 2 * Math.PI);
+  context.arc(center, center, r + ring / 2 + 0.45 * dpr, 0, 2 * Math.PI);
   context.lineWidth = 0.75 * dpr;
-  context.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+  context.strokeStyle = 'rgba(11, 17, 30, 0.24)';
   context.stroke();
 
   context.beginPath();
   context.arc(center, center, r, 0, 2 * Math.PI);
   context.lineWidth = ring;
-  context.strokeStyle = ringHex === '#FFFFFF' ? 'rgba(255, 255, 255, 0.94)' : ringHex;
+  context.strokeStyle = ringHex === '#FFFFFF' ? '#E8F3FF' : ringHex;
   context.stroke();
 
   drawSpecularDome(context, center, r - ring / 2, dpr);
 
   if (icon) {
-    drawCenteredGlyph(context, icon, glyphHex, center, (size / MEDALLION_SIZE) * 11.0 * dpr);
+    drawCenteredGlyph(context, icon, glyphHex, center, (size / MEDALLION_SIZE) * 10.5 * dpr);
   }
 
   return context.getImageData(0, 0, canvas.width, canvas.height);
@@ -258,31 +263,92 @@ const renderMedallion = (icon, fillHex, ringHex, glyphHex, size, radius, ringWid
 
 const MEDALLION_SIZE = 44;
 
-// Hued vehicle medallion: saturated fill + crisp white contrast ring + white
-// glyph, so it reads on white light-mode roads *and* on dark maps.
-export const prepareMedallionIcon = (icon, fillHex, ringHex = '#FFFFFF', glyphHex = '#FFFFFF') =>
-  renderMedallion(icon, fillHex, ringHex, glyphHex, MEDALLION_SIZE, 17.5, 2.5);
+// Ciel Precision Medallion: saturated fill + soft ambient halo + slender 1.5px glacier ring.
+export const prepareMedallionIcon = (icon, fillHex, ringHex = '#E8F3FF', glyphHex = '#FFFFFF') =>
+  renderMedallion(icon, fillHex, ringHex, glyphHex, MEDALLION_SIZE, 15.5, 1.5);
 
-// Route start/finish badge (emerald start / crimson finish) — same language,
-// one size down so it sits inside the line without dominating it.
+// Replay Start/Finish Corridor Nodes: concentric Nordic Jade departure ring & Coral Arrival beacon.
 const ROUTE_BADGE_SIZE = 36;
 
-export const prepareRouteBadgeIcon = (icon, fillHex, ringHex = '#FFFFFF', glyphHex = '#FFFFFF') =>
-  renderMedallion(icon, fillHex, ringHex, glyphHex, ROUTE_BADGE_SIZE, 14, 2.5);
+export const prepareRouteBadgeIcon = (icon, fillHex, kind) => {
+  if (kind !== 'start' && kind !== 'finish') {
+    return renderMedallion(icon, fillHex, '#E8F3FF', '#FFFFFF', ROUTE_BADGE_SIZE, 12.5, 1.5);
+  }
+
+  const dpr = devicePixelRatio;
+  const size = ROUTE_BADGE_SIZE;
+  const canvas = document.createElement('canvas');
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  canvas.style.width = `${size}px`;
+  canvas.style.height = `${size}px`;
+
+  const context = canvas.getContext('2d');
+  const center = canvas.width / 2;
+
+  if (kind === 'start') {
+    context.beginPath();
+    context.arc(center, center, 13 * dpr, 0, 2 * Math.PI);
+    context.fillStyle = 'rgba(74, 222, 154, 0.22)';
+    context.fill();
+
+    context.save();
+    context.shadowColor = 'rgba(11, 17, 30, 0.45)';
+    context.shadowBlur = 4 * dpr;
+    context.shadowOffsetY = 1.2 * dpr;
+    context.beginPath();
+    context.arc(center, center, 8.5 * dpr, 0, 2 * Math.PI);
+    context.fillStyle = '#0C1322';
+    context.fill();
+    context.restore();
+
+    context.lineWidth = 2.2 * dpr;
+    context.strokeStyle = '#4ADE9A';
+    context.stroke();
+
+    context.beginPath();
+    context.arc(center, center, 3.2 * dpr, 0, 2 * Math.PI);
+    context.fillStyle = '#4ADE9A';
+    context.fill();
+    return context.getImageData(0, 0, canvas.width, canvas.height);
+  }
+
+  // kind === 'finish': Coral-Crimson diamond arrival beacon
+  context.beginPath();
+  context.arc(center, center, 13.5 * dpr, 0, 2 * Math.PI);
+  context.fillStyle = 'rgba(244, 114, 138, 0.22)';
+  context.fill();
+
+  context.save();
+  context.shadowColor = 'rgba(11, 17, 30, 0.45)';
+  context.shadowBlur = 4 * dpr;
+  context.shadowOffsetY = 1.2 * dpr;
+  context.beginPath();
+  context.arc(center, center, 9 * dpr, 0, 2 * Math.PI);
+  context.fillStyle = '#0C1322';
+  context.fill();
+  context.restore();
+
+  context.lineWidth = 1.8 * dpr;
+  context.strokeStyle = '#E8F3FF';
+  context.stroke();
+
+  context.save();
+  context.translate(center, center);
+  context.rotate(Math.PI / 4);
+  const half = 3.6 * dpr;
+  context.fillStyle = '#F4728A';
+  context.fillRect(-half, -half, half * 2, half * 2);
+  context.restore();
+
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+};
 
 const DIRECTION_SIZE = 56;
 
-const traceTeardrop = (context, center, bulbR, tipDist, tipR) => {
-  const alpha = Math.asin((bulbR - tipR) / tipDist);
-  context.beginPath();
-  context.arc(center, center - tipDist, tipR, -Math.PI + alpha, -alpha, false);
-  context.arc(center, center, bulbR, -alpha, Math.PI + alpha, false);
-  context.closePath();
-};
-
-// Unified rotating teardrop silhouette (replaces circle + detached triangle nose);
-// MapLibre rotates the base around the bulb center while the vehicle glyph layer stays upright.
-export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF') => {
+// Ciel Precision Medallion + detached orbital heading chevron pointing North (-PI/2),
+// rotated by MapLibre around the center while the upright glyph overlay stays horizontal.
+export const prepareDirectionPointer = (fillHex = '#1E54A8', ringHex = '#E8F3FF') => {
   const dpr = devicePixelRatio;
   const size = DIRECTION_SIZE;
   const canvas = document.createElement('canvas');
@@ -293,49 +359,63 @@ export const prepareDirectionPointer = (fillHex = '#0284C7', ringHex = '#FFFFFF'
 
   const context = canvas.getContext('2d');
   const center = canvas.width / 2;
-  const r = 17.5 * dpr;
-  const ring = 2.5 * dpr;
-  const tipDist = 23.5 * dpr;
-  const tipR = 2.4 * dpr;
-  const innerR = 14.0 * dpr;
+  const r = 15.5 * dpr;
+  const ring = 1.5 * dpr;
+  const innerR = 12.2 * dpr;
+
+  // Ambient radar halo around medallion.
+  context.beginPath();
+  context.arc(center, center, r + 5.5 * dpr, 0, 2 * Math.PI);
+  context.fillStyle = hexToRgba(fillHex, 0.22);
+  context.fill();
 
   context.save();
-  context.shadowColor = 'rgba(11, 17, 30, 0.42)';
+  context.shadowColor = 'rgba(11, 17, 30, 0.44)';
   context.shadowBlur = 5 * dpr;
-  context.shadowOffsetY = 1.6 * dpr;
-  traceTeardrop(context, center, r, tipDist, tipR);
+  context.shadowOffsetY = 1.5 * dpr;
+  context.beginPath();
+  context.arc(center, center, r, 0, 2 * Math.PI);
   context.fillStyle = hexToRgba(fillHex, MEDALLION_GLASS_ALPHA);
   context.fill();
   context.restore();
 
-  // Rotation-invariant radial depth vignette inside the teardrop before stroking the ring.
-  const vignette = context.createRadialGradient(center, center, 0, center, center, tipDist + tipR);
-  vignette.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-  vignette.addColorStop(1, 'rgba(11, 17, 30, 0.18)');
-  traceTeardrop(context, center, r, tipDist, tipR);
-  context.fillStyle = vignette;
-  context.fill();
-
-  context.lineJoin = 'round';
-  traceTeardrop(context, center, r + ring / 2 + 0.4 * dpr, tipDist, tipR + ring / 2 + 0.4 * dpr);
+  context.beginPath();
+  context.arc(center, center, r + ring / 2 + 0.45 * dpr, 0, 2 * Math.PI);
   context.lineWidth = 0.75 * dpr;
-  context.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+  context.strokeStyle = 'rgba(11, 17, 30, 0.26)';
   context.stroke();
 
-  traceTeardrop(context, center, r, tipDist, tipR);
+  context.beginPath();
+  context.arc(center, center, r, 0, 2 * Math.PI);
   context.lineWidth = ring;
-  context.strokeStyle = ringHex === '#FFFFFF' ? 'rgba(255, 255, 255, 0.94)' : ringHex;
+  context.strokeStyle = ringHex === '#FFFFFF' ? '#E8F3FF' : ringHex;
   context.stroke();
 
-  // Draw concentric inner well + ring on the exact same canvas and center as the teardrop bulb
-  // so the gap between outer bulb and inner ring is mathematically invariant under any rotation.
+  // Concentric inner precision well ring.
   context.beginPath();
   context.arc(center, center, innerR, 0, 2 * Math.PI);
-  context.fillStyle = 'rgba(15, 23, 42, 0.16)';
+  context.fillStyle = 'rgba(11, 17, 30, 0.16)';
   context.fill();
-  context.lineWidth = 1.15 * dpr;
-  context.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+  context.lineWidth = 0.9 * dpr;
+  context.strokeStyle = 'rgba(232, 243, 255, 0.34)';
   context.stroke();
+
+  // Detached orbital heading arrow floating cleanly outside the halo.
+  const tipY = center - 24 * dpr;
+  const baseY = center - 18.2 * dpr;
+  const wingX = 4.4 * dpr;
+  context.beginPath();
+  context.moveTo(center, tipY);
+  context.lineTo(center + wingX, baseY);
+  context.lineTo(center, baseY - 1.3 * dpr);
+  context.lineTo(center - wingX, baseY);
+  context.closePath();
+  context.lineJoin = 'round';
+  context.lineWidth = 1.6 * dpr;
+  context.strokeStyle = 'rgba(11, 17, 30, 0.52)';
+  context.stroke();
+  context.fillStyle = '#E8F3FF';
+  context.fill();
 
   return context.getImageData(0, 0, canvas.width, canvas.height);
 };
@@ -402,7 +482,7 @@ export const prepareColorSwatchIcon = (parkedHex, drivingHex, size = 34) => {
   return context.getImageData(0, 0, canvas.width, canvas.height);
 };
 
-export const prepareHeadingCone = (fillHex = '#38BDF8', size = 112) => {
+export const prepareHeadingCone = (fillHex = '#60A5FA', size = 112) => {
   const dpr = devicePixelRatio;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(size * dpr);
@@ -449,10 +529,10 @@ export const prepareGlyphOverlay = (icon, glyphHex = '#FFFFFF') => {
   const context = canvas.getContext('2d');
   const center = canvas.width / 2;
 
-  drawSpecularDome(context, center, 13.4 * dpr, dpr);
+  drawSpecularDome(context, center, 12.2 * dpr, dpr);
 
   if (icon) {
-    drawCenteredGlyph(context, icon, glyphHex, center, 11.0 * dpr);
+    drawCenteredGlyph(context, icon, glyphHex, center, 10.5 * dpr);
   }
   return context.getImageData(0, 0, canvas.width, canvas.height);
 };

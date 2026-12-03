@@ -2588,7 +2588,7 @@ const TrackerCommandPanel = ({
       >
         <DialogTitle
           sx={{
-            fontFamily: '"Plus Jakarta Sans", sans-serif',
+            fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
             fontSize: '0.95rem',
             fontWeight: 800,
             color: tok.text.primary,

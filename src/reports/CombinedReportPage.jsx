@@ -26,8 +26,6 @@ import LiquidSegmentedBar from '../common/components/LiquidSegmentedBar';
 import M3DatePickerModal from '../common/components/M3DatePickerModal';
 import TelemetryNumber from '../common/components/TelemetryNumber';
 import ReportsMenu from './components/ReportsMenu';
-import GarageTab from './components/GarageTab';
-import { getPendingRefuels } from '../common/util/fuelLedger';
 import { triggerHaptic } from '../common/util/haptics';
 import { formatDurationMs } from '../common/util/duration';
 import AddressValue from '../common/components/AddressValue';
@@ -154,7 +152,7 @@ const computePeriodBounds = (periodKey, offsetSteps = 0, customFrom = '', custom
 
 const inferInitialTab = (pathname, searchParams) => {
   const qTab = searchParams.get('tab');
-  if (['trips', 'daily', 'stops', 'events', 'garage'].includes(qTab)) return qTab;
+  if (['trips', 'daily', 'stops', 'events'].includes(qTab)) return qTab;
   if (pathname.endsWith('/summary') || pathname.endsWith('/chart')) return 'daily';
   if (pathname.endsWith('/stops')) return 'stops';
   if (pathname.endsWith('/events') || pathname.endsWith('/audit')) return 'events';
@@ -253,10 +251,6 @@ const CombinedReportPage = () => {
     if (selectedReduxDeviceId && devices[selectedReduxDeviceId]) return selectedReduxDeviceId;
     return deviceList[0]?.id || null;
   }, [searchParams, devices, selectedReduxDeviceId, deviceList]);
-  const liveActiveDevice = useSelector((state) =>
-    activeDeviceId ? state.devices.items[activeDeviceId] : null,
-  );
-  const activePendingRefuels = getPendingRefuels(liveActiveDevice);
 
   // `today` / `yesterday` are legacy aliases for the single `day` scope: they
   // resolve to a step offset instead of a second set of pill + stepper labels.
@@ -275,10 +269,14 @@ const CombinedReportPage = () => {
   );
   const [eventFilter, setEventFilter] = useState('all');
 
-  // Sync tab if user clicks an item in the secondary ReportsMenu
+  // Sync tab or redirect legacy `?tab=garage` deep-links to top-level `/garage`
   useEffect(() => {
+    if (searchParams.get('tab') === 'garage') {
+      navigate(`/garage${location.search}`, { replace: true });
+      return;
+    }
     setActiveTab(inferInitialTab(location.pathname, searchParams));
-  }, [location.pathname, searchParams]);
+  }, [location.pathname, location.search, searchParams, navigate]);
 
   // Report datasets
   const [loading, setLoading] = useState(false);
@@ -508,6 +506,9 @@ const CombinedReportPage = () => {
 
         if (cancelled) return;
 
+        const stage1Responses = [tripsRes, dailyRes, stopsRes, eventsRes];
+        const failedRes = stage1Responses.filter((r) => !r || !r.ok);
+
         const [tripsData, dailyData, stopsData, eventsData] = await Promise.all([
           tripsRes?.ok ? tripsRes.json().catch(() => []) : [],
           dailyRes?.ok ? dailyRes.json().catch(() => []) : [],
@@ -516,6 +517,21 @@ const CombinedReportPage = () => {
         ]);
 
         if (cancelled) return;
+
+        if (failedRes.length > 0) {
+          const firstFailed = failedRes.find(Boolean);
+          const errStatus = firstFailed ? `HTTP ${firstFailed.status}` : 'Network error';
+          dispatch(
+            messagesActions.push({
+              message: `Unable to load report (${errStatus}) — please try again`,
+              severity: 'error',
+            }),
+          );
+          if (failedRes.length === stage1Responses.length) {
+            setLoading(false);
+            return;
+          }
+        }
 
         const { trips: safeTrips, stops: safeStops } = coalesceTripsAndStops(
           tripsData,
@@ -530,12 +546,14 @@ const CombinedReportPage = () => {
         setEvents(safeEvents);
         setLoading(false);
 
-        setCachedReport(cacheKey, {
-          trips: safeTrips,
-          dailyRows: safeDaily,
-          stops: safeStops,
-          events: safeEvents,
-        });
+        if (failedRes.length === 0) {
+          setCachedReport(cacheKey, {
+            trips: safeTrips,
+            dailyRows: safeDaily,
+            stops: safeStops,
+            events: safeEvents,
+          });
+        }
 
         // Stage 2: Non-blocking background enrichment (event positions + audit log)
         const existingPosMap = { ...(cached?.eventPositions || {}) };
@@ -587,7 +605,7 @@ const CombinedReportPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [activeDeviceId, bounds.from, bounds.to, cacheKey]);
+  }, [activeDeviceId, bounds.from, bounds.to, cacheKey, dispatch]);
 
   // Lazy-load full period route ONLY when user opens the "Daily & Chart" tab (for voltage curve)
   useEffect(() => {
@@ -1164,6 +1182,7 @@ const CombinedReportPage = () => {
   const divider = `${tok.lineWidth} solid ${tok.hairline}`;
   const cardBase = {
     backgroundColor: surfaceBg,
+    backgroundImage: tok.surface.cardSheen,
     border: 'none',
     boxShadow: tok.shadow.card,
   };
@@ -1356,7 +1375,7 @@ const CombinedReportPage = () => {
   };
 
   return (
-    <PageLayout menu={<ReportsMenu />} breadcrumbs={['reportTitle']}>
+    <PageLayout menu={<ReportsMenu />} breadcrumbs={['Trips']}>
       <Box
         className="page-scroll-shell"
         sx={{
@@ -1658,31 +1677,40 @@ const CombinedReportPage = () => {
             onSelectRange={commitDateRange}
           />
 
-          {/* ROW 3: Period Summary Instrument Well (4 Core Metrics at a Glance) */}
+          {/* ROW 3: Period Summary Ciel Signature Deck (4 Core Metrics at a Glance) */}
           <Box
             data-testid="reports-summary-well"
             sx={{
-              borderRadius: '16px',
-              backgroundColor: wellBg,
-              border: 'none',
-              boxShadow: 'none',
+              borderRadius: '20px',
+              background: tok.surface.cielDeck,
+              border: `1px solid ${tok.surface.cielDeckBorder}`,
+              boxShadow: tok.shadow.cielDeck,
+              color: tok.text.onCielDeck,
               overflow: 'hidden',
             }}
           >
             {/* Hero figure: distance is the period's headline number. */}
-            <Box sx={{ p: '12px 16px', borderBottom: divider }}>
-              <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
+            <Box
+              sx={{
+                p: '14px 16px',
+                borderBottom: `${tok.lineWidth} solid ${tok.surface.cielDeckHairline}`,
+              }}
+            >
+              <Typography
+                sx={{ fontSize: '0.68rem', fontWeight: 600, color: tok.text.onCielDeckMuted }}
+              >
                 Distance
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5, mt: 0.5 }}>
                 <Typography
                   sx={{
-                    fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
-                    fontSize: '2rem',
+                    fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
+                    fontSize: '2.1rem',
                     fontWeight: 800,
                     fontVariantNumeric: 'tabular-nums',
-                    lineHeight: 1.1,
-                    color: 'text.primary',
+                    lineHeight: 1.08,
+                    letterSpacing: '-0.025em',
+                    color: tok.text.onCielDeck,
                   }}
                 >
                   <TelemetryNumber
@@ -1697,9 +1725,9 @@ const CombinedReportPage = () => {
                 <Typography
                   component="span"
                   sx={{
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    color: 'text.secondary',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    color: tok.text.onCielDeckMuted,
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
@@ -1708,8 +1736,9 @@ const CombinedReportPage = () => {
               </Box>
               <Typography
                 sx={{
+                  fontFamily: tok.font?.mono,
                   fontSize: '0.66rem',
-                  color: 'text.secondary',
+                  color: tok.text.onCielDeckMuted,
                   mt: 0.5,
                   fontVariantNumeric: 'tabular-nums',
                 }}
@@ -1728,19 +1757,22 @@ const CombinedReportPage = () => {
               <Box
                 sx={{
                   p: '12px 16px',
-                  borderRight: divider,
+                  borderRight: `${tok.lineWidth} solid ${tok.surface.cielDeckHairline}`,
                   minWidth: 0,
                 }}
               >
-                <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
+                <Typography
+                  sx={{ fontSize: '0.66rem', fontWeight: 600, color: tok.text.onCielDeckMuted }}
+                >
                   Drive time
                 </Typography>
                 <Typography
                   sx={{
-                    fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                    fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
                     fontSize: '0.95rem',
                     fontWeight: 700,
                     fontVariantNumeric: 'tabular-nums',
+                    color: tok.text.onCielDeck,
                     lineHeight: 1.2,
                     mt: 0.5,
                   }}
@@ -1749,8 +1781,9 @@ const CombinedReportPage = () => {
                 </Typography>
                 <Typography
                   sx={{
-                    fontSize: '0.66rem',
-                    color: 'text.secondary',
+                    fontFamily: tok.font?.mono,
+                    fontSize: '0.64rem',
+                    color: tok.text.onCielDeckMuted,
                     mt: 0.5,
                     fontVariantNumeric: 'tabular-nums',
                   }}
@@ -1762,36 +1795,39 @@ const CombinedReportPage = () => {
               <Box
                 sx={{
                   p: '12px 16px',
-                  borderRight: divider,
+                  borderRight: `${tok.lineWidth} solid ${tok.surface.cielDeckHairline}`,
                   minWidth: 0,
                 }}
               >
-                <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
+                <Typography
+                  sx={{ fontSize: '0.66rem', fontWeight: 600, color: tok.text.onCielDeckMuted }}
+                >
                   Top speed
                 </Typography>
                 <Typography
                   sx={{
-                    fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                    fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
                     fontSize: '0.95rem',
                     fontWeight: 700,
                     fontVariantNumeric: 'tabular-nums',
                     lineHeight: 1.2,
-                    color: 'text.primary',
+                    color: tok.text.onCielDeck,
                     mt: 0.5,
                   }}
                 >
                   <TelemetryNumber value={summaryStats.maxSpeedNum} />{' '}
                   <Box
                     component="span"
-                    sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary' }}
+                    sx={{ fontSize: '0.72rem', fontWeight: 600, color: tok.text.onCielDeckMuted }}
                   >
                     {spdUnitStr}
                   </Box>
                 </Typography>
                 <Typography
                   sx={{
-                    fontSize: '0.66rem',
-                    color: 'text.secondary',
+                    fontFamily: tok.font?.mono,
+                    fontSize: '0.64rem',
+                    color: tok.text.onCielDeckMuted,
                     mt: 0.5,
                     fontVariantNumeric: 'tabular-nums',
                   }}
@@ -1801,15 +1837,18 @@ const CombinedReportPage = () => {
               </Box>
 
               <Box sx={{ p: '12px 16px', minWidth: 0 }}>
-                <Typography sx={{ fontSize: '0.66rem', fontWeight: 600, color: 'text.secondary' }}>
+                <Typography
+                  sx={{ fontSize: '0.66rem', fontWeight: 600, color: tok.text.onCielDeckMuted }}
+                >
                   Parked stops
                 </Typography>
                 <Typography
                   sx={{
-                    fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                    fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
                     fontSize: '0.95rem',
                     fontWeight: 700,
                     fontVariantNumeric: 'tabular-nums',
+                    color: tok.text.onCielDeck,
                     lineHeight: 1.2,
                     mt: 0.5,
                   }}
@@ -1817,15 +1856,16 @@ const CombinedReportPage = () => {
                   <TelemetryNumber value={summaryStats.stopCount} />{' '}
                   <Box
                     component="span"
-                    sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.secondary' }}
+                    sx={{ fontSize: '0.72rem', fontWeight: 600, color: tok.text.onCielDeckMuted }}
                   >
                     {summaryStats.stopCount === 1 ? 'stop' : 'stops'}
                   </Box>
                 </Typography>
                 <Typography
                   sx={{
-                    fontSize: '0.66rem',
-                    color: 'text.secondary',
+                    fontFamily: tok.font?.mono,
+                    fontSize: '0.64rem',
+                    color: tok.text.onCielDeckMuted,
                     mt: 0.5,
                     fontVariantNumeric: 'tabular-nums',
                   }}
@@ -1836,23 +1876,17 @@ const CombinedReportPage = () => {
             </Box>
           </Box>
 
-          {/* ROW 4: 5 On-Screen Segmented Tabs with Shared Liquid Pill Sliding Lens */}
+          {/* ROW 4: 4 Historical Tabs with Shared Liquid Pill Sliding Lens */}
           <LiquidSegmentedBar
             items={[
               { id: 'trips', label: 'Trips' },
               { id: 'daily', label: 'Daily' },
               { id: 'stops', label: 'Stops' },
               { id: 'events', label: 'Events' },
-              {
-                id: 'garage',
-                label: 'Garage',
-                dot: activePendingRefuels.length > 0,
-                dotTestId: 'garage-tab-pending-dot',
-              },
             ]}
             activeIndex={tabIndex}
             onSelect={(tab) => selectTab(tab.id)}
-            ariaLabel="Report sections"
+            ariaLabel="Trip history sections"
             height={36}
             fontSize="0.76rem"
           />
@@ -1962,8 +1996,10 @@ const CombinedReportPage = () => {
                       >
                         <Typography
                           sx={{
-                            fontWeight: 800,
-                            fontSize: '0.84rem',
+                            fontFamily: tok.font?.mono,
+                            fontWeight: 600,
+                            fontSize: '0.78rem',
+                            color: tok.text.secondary,
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
@@ -1972,7 +2008,7 @@ const CombinedReportPage = () => {
                         <Typography
                           component="span"
                           sx={{
-                            fontFamily: '"Plus Jakarta Sans", Inter, sans-serif',
+                            fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
                             fontWeight: 800,
                             fontSize: '0.86rem',
                             color: 'text.primary',
@@ -1985,21 +2021,56 @@ const CombinedReportPage = () => {
                         </Typography>
                       </Box>
 
-                      {/* Start -> End Route Timeline */}
-                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, pl: 0.5 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                      {/* Start -> End Flight-Itinerary Route Timeline */}
+                      <Box
+                        sx={{
+                          display: 'grid',
+                          gridTemplateColumns: '14px minmax(0, 1fr)',
+                          columnGap: '8px',
+                          alignItems: 'stretch',
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            py: '5px',
+                          }}
+                        >
                           <Box
                             sx={{
-                              width: 7,
-                              height: 7,
+                              width: 8,
+                              height: 8,
                               borderRadius: '50%',
                               backgroundColor: tok.emerald.solid,
                               flexShrink: 0,
                             }}
                           />
+                          <Box
+                            sx={{
+                              width: 0,
+                              flex: 1,
+                              my: '3px',
+                              borderLeft: `1.5px dashed ${tok.hairlineStrong}`,
+                            }}
+                          />
+                          <Box
+                            sx={{
+                              width: 8,
+                              height: 8,
+                              borderRadius: '50%',
+                              backgroundColor: tok.accent.solid,
+                              flexShrink: 0,
+                            }}
+                          />
+                        </Box>
+                        <Box
+                          sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0 }}
+                        >
                           <Typography
                             sx={{
-                              fontSize: '0.77rem',
+                              fontSize: '0.78rem',
                               fontWeight: 600,
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -2013,20 +2084,9 @@ const CombinedReportPage = () => {
                               originalAddress={startAddr}
                             />
                           </Typography>
-                        </Box>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                          <Box
-                            sx={{
-                              width: 7,
-                              height: 7,
-                              borderRadius: '50%',
-                              backgroundColor: tok.crimson.solid,
-                              flexShrink: 0,
-                            }}
-                          />
                           <Typography
                             sx={{
-                              fontSize: '0.77rem',
+                              fontSize: '0.78rem',
                               fontWeight: 600,
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -2553,7 +2613,7 @@ const CombinedReportPage = () => {
                         <Typography
                           component="span"
                           sx={{
-                            fontFamily: '"Plus Jakarta Sans", Inter, sans-serif',
+                            fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
                             fontWeight: 800,
                             fontSize: '0.82rem',
                             color: 'text.primary',
@@ -2986,12 +3046,6 @@ const CombinedReportPage = () => {
                 })
               )}
             </Box>
-          )}
-          {activeTab === 'garage' && (
-            <GarageTab
-              device={liveActiveDevice}
-              position={activeDeviceId ? positionsByDevice?.[activeDeviceId] : null}
-            />
           )}
         </Box>
       </Box>

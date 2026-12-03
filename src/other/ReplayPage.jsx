@@ -32,6 +32,7 @@ import MapGeofence from '../map/MapGeofence';
 import AddressValue from '../common/components/AddressValue';
 import M3DatePickerModal from '../common/components/M3DatePickerModal';
 import TelemetryNumber from '../common/components/TelemetryNumber';
+import ReplaySpeedProfile from './ReplaySpeedProfile';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 import MapOverlay from '../map/overlay/MapOverlay';
 import { animateSpring, project, rubberband } from '../common/util/fluidPhysics';
@@ -210,16 +211,18 @@ const useStyles = makeStyles()((theme) => {
       pointerEvents: 'auto',
       containerType: 'inline-size',
       backgroundColor: tok.surface.sheetGlass,
-      backgroundImage: 'none',
+      backgroundImage: tok.surface.glassSheen,
       backdropFilter: tok.glass.sheetFilter,
       WebkitBackdropFilter: tok.glass.sheetFilter,
       '@media (prefers-reduced-transparency: reduce)': {
         backgroundColor: surfaceBg,
+        backgroundImage: 'none',
         backdropFilter: 'none',
         WebkitBackdropFilter: 'none',
       },
       '@media (prefers-contrast: more)': {
         backgroundColor: surfaceBg,
+        backgroundImage: 'none',
         backdropFilter: 'none',
         WebkitBackdropFilter: 'none',
         border: tok.glass.contrastBorder,
@@ -306,9 +309,10 @@ const useStyles = makeStyles()((theme) => {
       flexShrink: 0,
       borderRadius: 999,
       color: theme.palette.text.secondary,
-      '--omp-btn-rest-bg': wellBg,
-      backgroundColor: wellBg,
-      border: `1px solid ${hairline}`,
+      '--omp-btn-rest-bg': tok.control.fill,
+      backgroundColor: tok.control.fill,
+      border: 'none',
+      boxShadow: tok.shadow.button,
       position: 'relative',
       transition: `transform ${durFast}ms ${easing}, color ${durFast}ms ${easing}`,
       /* WCAG 2.5.5 — keep the 36px visual circle, extend the *hit* area to 44x44. */
@@ -341,7 +345,7 @@ const useStyles = makeStyles()((theme) => {
       minHeight: 32,
       border: 'none',
       background: 'transparent',
-      fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
+      fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
       fontWeight: 800,
       fontSize: 'clamp(0.92rem, 4.1cqi, 1.05rem)',
       lineHeight: 1.2,
@@ -1051,7 +1055,7 @@ const ReplayPage = () => {
   const [loading, setLoading] = useState(false);
   const [speed, setSpeed] = useState(1);
 
-  const speedUnit = useAttributePreference('speedUnit');
+  const speedUnit = useAttributePreference('speedUnit', 'kmh');
 
   const loaded = Boolean(from && to && !loading && positions.length > 0);
 
@@ -2073,7 +2077,26 @@ const ReplayPage = () => {
                 </div>
               )}
 
-              {/* Row 3: Full-Width Color-Coded Segmented Chapter Seekbar */}
+              {/* Row 3: Shared-Axis Speed Profile + Color-Coded Segmented Chapter Seekbar */}
+              {positions.length > 2 && (
+                <ReplaySpeedProfile
+                  positions={positions}
+                  parkedChapters={parkedChapters}
+                  index={clampedIndex}
+                  onScrubStart={() => {
+                    setPlaying(false);
+                    setIsScrubbing(true);
+                  }}
+                  onScrubChange={(nextIdx) => {
+                    setIsScrubbing(true);
+                    setIndex(nextIdx);
+                  }}
+                  onScrubEnd={() => setIsScrubbing(false)}
+                  speedUnit={speedUnit}
+                  speedUnitStr={speedUnitStr}
+                />
+              )}
+
               <div className={classes.scrubberRow}>
                 <div className={classes.segmentedTrackWrap} data-testid="replay-segmented-seekbar">
                   <div className={classes.chapterSegmentsBar}>

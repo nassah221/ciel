@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 import {
   Accordion,
@@ -20,6 +21,8 @@ import ImageRoundedIcon from '@mui/icons-material/ImageRounded';
 import { loadImage, prepareMedallionIcon } from '../map/core/mapUtil';
 import { mapIconKey, mapIcons, MARKER_PALETTE } from '../map/core/preloadImages';
 import VehicleColorPicker from './components/VehicleColorPicker';
+import VehicleModelPicker from '../common/components/VehicleModelPicker';
+import { resolveVehiclePreset } from '../common/util/vehicleModels';
 import FileInput from '../common/components/FileInput';
 import EditItemView from './components/EditItemView';
 import EditAttributesAccordion from './components/EditAttributesAccordion';
@@ -69,6 +72,7 @@ const DevicePage = () => {
   const t = useTranslation();
 
   const manager = useManager();
+  const user = useSelector((state) => state.session.user);
 
   const commonDeviceAttributes = useCommonDeviceAttributes(t);
   const deviceAttributes = useDeviceAttributes(t);
@@ -217,6 +221,28 @@ const DevicePage = () => {
                   })
                 }
               />
+              <Box sx={{ mt: 1 }}>
+                <Typography
+                  sx={{
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    color: tok.text.secondary,
+                    mb: 1,
+                  }}
+                >
+                  Garage Car Render
+                </Typography>
+                <VehicleModelPicker
+                  value={item.attributes?.vehicleModel || 'auto'}
+                  resolvedPresetId={resolveVehiclePreset(item, user)?.id || null}
+                  onChange={(modelId) =>
+                    setItem({
+                      ...item,
+                      attributes: { ...item.attributes, vehicleModel: modelId },
+                    })
+                  }
+                />
+              </Box>
             </AccordionDetails>
           </Accordion>
           <Accordion>

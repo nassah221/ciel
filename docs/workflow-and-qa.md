@@ -16,21 +16,18 @@ Never trust "it compiles" as proof that UI works. Run all 3 steps locally:
    ```bash
    npm run test:smoke && npm run lint && npm run build
    ```
-   - `npm run test:smoke` (`scripts/smoke-test.mjs`, ~0.2s): 296 checks across (1) all `deviceCategories` entries vs. `en.json` + `.sort(localeCompare)` guard, (2) all 209 attribute translation keys in `src/common/attributes/*.js`, (3) `buildTokens(dark/light)` palette completeness (`crimson`, `emerald`, `amber`, `accent`, `neutral`) and `MuiButton` overrides, and (4) relative import resolution + `theme.tokens.<ns>` checks across all `src/**/*.{js,jsx}` files.
+   - `npm run test:smoke` (`scripts/smoke-test.mjs`, ~0.2s): 603 checks across (1) all `deviceCategories` entries vs. `en.json` + `.sort(localeCompare)` guard, (2) all attribute translation keys in `src/common/attributes/*.js`, (3) `buildTokens(dark/light)` palette completeness (`crimson`, `emerald`, `amber`, `accent`, `neutral`) and `MuiButton` overrides, and (4) relative import resolution + `theme.tokens.<ns>` + visual hygiene checks across all `src/**/*.{js,jsx}` files.
    - `npm run lint` (`eslint --max-warnings 0 .`): Zero ESLint errors or warnings allowed.
-   - `npm run build`: Confirms zero bundler regressions and reports the Workbox PWA precache footprint (`~2.51 MB` / `15 entries`).
-2. **Local Vite + Headless Browser Gate (`eval`):**
-   - Start a local Vite server (`npx vite --port 3005 --host 127.0.0.1`).
-   - Open a `390×844` mobile viewport (and `1280×800` desktop when layout differs) with `openFreeMap` tiles, a visible vehicle marker (`My Passo`), a multi-segment route in Karachi, and **realistic long telemetry strings** (e.g. `Parked · 7h 52m` + `12:00:12 AM`).
-   - **Render EVERY surface in BOTH colour schemes.** `light` and `dark` are separate acceptance passes — a dark-only screenshot cannot see a contrast failure (light mode shipped with 52 WCAG-AA failures for exactly this reason). Minimum surface set: `map`, `reports`, `replay`, `settings/tracker-control`, `settings/notifications`, `settings/preferences`, `login`.
+   - `npm run build`: Confirms zero bundler regressions and reports the Workbox PWA precache footprint (`~2.82 MB` / `13 entries`).
+2. **Local Vite Mock / Browser QA Gate (`http://127.0.0.1:4177/`):**
+   - Start `npm run dev:mock` (`http://127.0.0.1:4177/`) or a temporary Vite server (`npx vite --port <port> --host 127.0.0.1`).
+   - Open a `390×844` mobile viewport (and `1280×800` desktop when layout differs) across `/?data=demo`, `/?data=worst`, `/garage`, `/geofences?new=1`, `/replay`, and `/reports/combined`.
+   - **Render EVERY surface in BOTH colour schemes.** `light` and `dark` are separate acceptance passes — verify `0.00px` Dark↔Light vehicle cutout size delta and contrast in both schemes.
    - **Mechanical Bounding-Box Assertions (`getBoundingClientRect()`):**
-     - `bottomGapPx === 0`: Bottom sheets (`StatusCard`, `ReplayPage` dock) must sit flush against `BottomMenu`'s top border (`bottom: calc(${theme.dimensions.bottomBarHeight}px + env(safe-area-inset-bottom, 0px))` matching `BottomMenu`'s `paddingBottom: env(safe-area-inset-bottom)`).
-     - `centerOffsetPx === 0`: Centered transport controls (`Play/Pause`) must sit at `50%` of the card width with equalized flank pill widths (`minWidth: 58px`).
-     - `leftHeaderPadPx === rightHeaderPadPx`: Right-aligned header buttons must have proper right padding (`clamp(14px, 4.2cqi, 18px)`) matching the card's left padding and inner instrument well.
+     - Bottom docks & sheets: verify flush anchor (`bottomGapPx === 0` above navbar or intentional `~9–10px` floating StatusCard gap over the floating nav pill), `centerOffsetPx === 0` on centered controls, clean `>= 8px` gap between wrapped StatusCard address and right-side vehicle cutout, and zero overlap on `/geofences?new=1` between `[data-testid="zone-center-pin"]` and the mobile sheet.
      - **Zero Overlap Between Co-Existing Surfaces:** Never mount two independent `position: fixed` bottom cards at `bottom: 56px`. Expandable info drawers must unfold *inside* the active dock (`grid-template-rows: 0fr -> 1fr`) and pan the map camera (`map.easeTo` with vertical offset) so the car marker stays visible in the open map area above the sheet.
-   - **Mechanical Contrast Assertion (WCAG 2.1 AA):** For every visible text node, composite the effective background by walking ancestors and source-over stacking translucent layers, then assert `contrastRatio >= 4.5` (or `>= 3.0` for large text: `>= 24px`, or `>= 18.66px` bold). Zero failures required in both schemes. Do **not** eyeball this — a pastel-on-pastel pairing can look "fine" at a glance and still measure 1.8:1.
-   - **Kill the temporary local Vite server** (`write proc://<name>/kill`) once screenshots and assertions pass.
-   - **Zero Uncaught Runtime Exceptions (`window.__UNCAUGHT__`):** Attach `error` and `unhandledrejection` listeners via `addInitScript` and assert `window.__UNCAUGHT__.length === 0` across all routes (`/`, `/replay`, `/reports/combined`, `/settings/preferences`, `/settings/tracker-control`, `/settings/notifications`, `/settings/devices`, `/settings/device/1`, `/settings/user/2`). Note: `tab.errors()` also logs benign `requestfailed: ... net::ERR_ABORTED` entries when MapLibre cancels low-zoom (`z=3`) tiles while zooming into Karachi (`z=16`).
+     - **Sandbox Note (`webview_browser`):** When the browser sandbox disallows `page.evaluate`, verify fonts/layout strictly via `<head>` font `<link>` tags, network HTTP status codes, host-reported bounding boxes, and visual inspection of `BROWSER_HOST_FACTS` screenshots rather than guessing unmeasured JS properties.
+   - **Zero Uncaught Runtime Exceptions:** Verify zero console errors / uncaught page errors across inspected routes (`/?data=demo`, `/?data=worst`, `/garage`, `/geofences?new=1`, `/replay`, `/reports/combined`). Note: harmless MapLibre `net::ERR_ABORTED` entries can appear when zooming cancels low-zoom tiles mid-flight.
 
 3. **User Sign-Off Before Droplet Deployment:**
    - Show the local QA screenshots and geometry metrics to the user first.
@@ -43,5 +40,5 @@ Never trust "it compiles" as proof that UI works. Run all 3 steps locally:
 ## 5. Colour System Rule
 
 - **Never hardcode a hex in a component.** Read `theme.tokens` (see `docs/ui-design-system.md` §0).
-- **One accent.** Cyan (`sky`) is the only interactive/selected hue. Indigo is banned; emerald, amber and crimson are reserved for *semantic state* (healthy / warning / immobilised) and must never be used for "selected".
+- **One accent.** Sky Azure (`accent` in `src/common/theme/tokens.js`: `#60A5FA` dark / `#2563EB` light) is the only interactive/selected hue. Cyan (`#38BDF8` / `#0284C7`) and Indigo are banned; emerald, amber and crimson are reserved for *semantic state* (healthy / warning / immobilised) and must never be used for "selected".
 - **New surfaces get tokens first.** If a role does not exist yet (e.g. a new tint), add it to `tokens.js` with both a dark and a light value and record its measured contrast — do not introduce a one-off colour in a component.

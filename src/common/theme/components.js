@@ -432,7 +432,7 @@ export default {
         // Liquid Glass floating card — 24px radius; shadow.glassSheet draws specular rim + tight drop.
         borderRadius: 24,
         backgroundColor: theme.tokens.surface.sheetGlass,
-        backgroundImage: 'none',
+        backgroundImage: theme.tokens.surface.glassSheen,
         backdropFilter: theme.tokens.glass.sheetFilter,
         WebkitBackdropFilter: theme.tokens.glass.sheetFilter,
         '@media (prefers-reduced-transparency: reduce)': {
@@ -475,7 +475,7 @@ export default {
       paper: ({ theme }) => ({
         borderRadius: 20,
         backgroundColor: theme.tokens.surface.sheetGlass,
-        backgroundImage: 'none',
+        backgroundImage: theme.tokens.surface.glassSheen,
         backdropFilter: theme.tokens.glass.sheetFilter,
         WebkitBackdropFilter: theme.tokens.glass.sheetFilter,
         '@media (prefers-reduced-transparency: reduce)': {

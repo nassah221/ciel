@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "cameraSpec": "30-deg elevated 3/4 front-left isometric studio view facing bottom-left; uniform solid #FFFFFF light backdrop; Apple Vision foreground lift + interior-RGB edge decontamination into universal transparent WebP",
+  "vehicles": [
+    {
+      "id": "passo-2017-xls-red",
+      "make": "Toyota",
+      "model": "Passo XLS",
+      "year": 2017,
+      "colorName": "Crimson Red",
+      "swatch": "#B91C1C",
+      "tankLiters": 36,
+      "avgKmPerL": 15.1
+    },
+    {
+      "id": "passo-2014-hana-mauve",
+      "make": "Toyota",
+      "model": "Passo +Hana C",
+      "year": 2014,
+      "colorName": "Pearlescent Mauve",
+      "swatch": "#7E5A7B",
+      "tankLiters": 38,
+      "avgKmPerL": 14.6
+    },
+    {
+      "id": "honda-city-2017-gray",
+      "make": "Honda",
+      "model": "City",
+      "year": 2017,
+      "colorName": "Modern Steel Gray",
+      "swatch": "#5A6472",
+      "tankLiters": 40,
+      "avgKmPerL": 13.8
+    },
+    {
+      "id": "honda-city-2014-silver",
+      "make": "Honda",
+      "model": "City",
+      "year": 2014,
+      "colorName": "Alabaster Silver",
+      "swatch": "#A6B0BD",
+      "tankLiters": 42,
+      "avgKmPerL": 13.5
+    },
+    {
+      "id": "suzuki-alto-vxl-white",
+      "make": "Suzuki",
+      "model": "Alto VXL",
+      "year": 2022,
+      "colorName": "Pearl White",
+      "swatch": "#E8EEF5",
+      "tankLiters": 27,
+      "avgKmPerL": 20.5
+    },
+    {
+      "id": "suzuki-gr-150",
+      "make": "Suzuki",
+      "model": "GR 150",
+      "year": 2023,
+      "colorName": "Jet Black",
+      "swatch": "#1E242B",
+      "tankLiters": 12.5,
+      "avgKmPerL": 42
+    }
+  ]
+}

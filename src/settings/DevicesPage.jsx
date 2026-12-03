@@ -359,7 +359,7 @@ const DevicesPage = () => {
                       <Typography
                         dir="auto"
                         sx={{
-                          fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
+                          fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
                           fontSize: '0.94rem',
                           fontWeight: 800,
                           letterSpacing: '-0.015em',

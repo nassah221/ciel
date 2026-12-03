@@ -25,11 +25,12 @@
  *     never coloured glows in dark mode.
  */
 
-const sky = {
-  400: '#38BDF8',
-  600: '#0284C7',
-  700: '#0369A1',
-  800: '#075985',
+const azure = {
+  400: '#60A5FA',
+  500: '#3B82F6',
+  600: '#2563EB',
+  700: '#1D4ED8',
+  800: '#1E40AF',
 };
 
 const ink = '#0B111E'; // text on a solid brand fill & light shadow-ink
@@ -39,88 +40,88 @@ const paper = '#FFFFFF';
 export const buildTokens = (darkMode) => {
   const accent = darkMode
     ? {
-        solid: sky[400],
-        onSolid: ink,
-        fill: sky[400],
-        text: sky[400],
-        onGlassText: sky[400],
-        control: sky[600],
+        solid: azure[400],
+        onSolid: '#081830',
+        fill: azure[400],
+        text: azure[400],
+        onGlassText: '#93C5FD',
+        control: azure[600],
         onControl: paper,
-        soft: 'rgba(56, 189, 248, 0.15)',
-        softHover: 'rgba(56, 189, 248, 0.22)',
-        border: 'rgba(56, 189, 248, 0.45)',
+        soft: 'rgba(96, 165, 250, 0.16)',
+        softHover: 'rgba(96, 165, 250, 0.24)',
+        border: 'rgba(96, 165, 250, 0.44)',
       }
     : {
-        solid: sky[400],
-        onSolid: ink,
-        fill: sky[600],
-        text: sky[700],
-        onGlassText: sky[800],
-        control: sky[700],
+        solid: azure[600],
+        onSolid: paper,
+        fill: azure[600],
+        text: azure[700],
+        onGlassText: azure[800],
+        control: azure[700],
         onControl: paper,
-        soft: 'rgba(2, 132, 199, 0.10)',
-        softHover: 'rgba(2, 132, 199, 0.18)',
-        border: 'rgba(2, 132, 199, 0.35)',
+        soft: 'rgba(37, 99, 235, 0.11)',
+        softHover: 'rgba(37, 99, 235, 0.18)',
+        border: 'rgba(37, 99, 235, 0.34)',
       };
 
   const emerald = darkMode
     ? {
-        solid: '#34D399',
+        solid: '#4ADE9A',
         onSolid: '#06281C',
-        fill: '#34D399',
-        text: '#34D399',
-        soft: 'rgba(52, 211, 153, 0.15)',
-        softHover: 'rgba(52, 211, 153, 0.24)',
-        border: 'rgba(52, 211, 153, 0.40)',
+        fill: '#4ADE9A',
+        text: '#4ADE9A',
+        soft: 'rgba(74, 222, 154, 0.15)',
+        softHover: 'rgba(74, 222, 154, 0.24)',
+        border: 'rgba(74, 222, 154, 0.40)',
       }
     : {
-        solid: '#059669',
+        solid: '#0C7D55',
         onSolid: paper,
-        fill: '#059669',
-        text: '#046B4F',
-        soft: 'rgba(5, 150, 105, 0.10)',
-        softHover: 'rgba(5, 150, 105, 0.18)',
-        border: 'rgba(5, 150, 105, 0.32)',
+        fill: '#0C7D55',
+        text: '#096947',
+        soft: 'rgba(15, 138, 95, 0.11)',
+        softHover: 'rgba(15, 138, 95, 0.18)',
+        border: 'rgba(15, 138, 95, 0.32)',
       };
 
   const amber = darkMode
     ? {
-        solid: '#FBBF24',
-        onSolid: '#3B2600',
-        fill: '#FBBF24',
-        text: '#FBBF24',
-        soft: 'rgba(251, 191, 36, 0.15)',
-        softHover: 'rgba(251, 191, 36, 0.24)',
-        border: 'rgba(251, 191, 36, 0.38)',
+        solid: '#F2BE54',
+        onSolid: '#2B1B00',
+        fill: '#F2BE54',
+        text: '#F2BE54',
+        soft: 'rgba(242, 190, 84, 0.14)',
+        softHover: 'rgba(242, 190, 84, 0.22)',
+        border: 'rgba(242, 190, 84, 0.36)',
       }
     : {
-        solid: '#D97706',
-        onSolid: paper,
-        fill: '#D97706',
-        text: '#92400E',
-        soft: 'rgba(217, 119, 6, 0.10)',
-        softHover: 'rgba(217, 119, 6, 0.18)',
-        border: 'rgba(217, 119, 6, 0.32)',
+        solid: '#D99B26',
+        onSolid: ink,
+        fill: '#B87414',
+        text: '#8F580A',
+        soft: 'rgba(184, 116, 20, 0.11)',
+        softHover: 'rgba(184, 116, 20, 0.18)',
+        border: 'rgba(184, 116, 20, 0.32)',
       };
 
   const crimson = darkMode
     ? {
-        solid: '#FB7185',
-        onSolid: '#3D0713',
-        fill: '#FB7185',
-        text: '#FB7185',
-        soft: 'rgba(251, 113, 133, 0.16)',
-        softHover: 'rgba(251, 113, 133, 0.25)',
-        border: 'rgba(251, 113, 133, 0.40)',
+        solid: '#F4728A',
+        onSolid: '#3B0713',
+        fill: '#F4728A',
+        text: '#F4728A',
+        soft: 'rgba(244, 114, 138, 0.16)',
+        softHover: 'rgba(244, 114, 138, 0.25)',
+        border: 'rgba(244, 114, 138, 0.40)',
       }
     : {
-        solid: '#E11D48',
+        solid: '#C81E45',
         onSolid: paper,
-        fill: '#E11D48',
-        text: '#BE123C',
-        soft: 'rgba(225, 29, 72, 0.10)',
-        softHover: 'rgba(225, 29, 72, 0.18)',
-        border: 'rgba(225, 29, 72, 0.32)',
+        fill: '#C81E45',
+        text: '#A61739',
+        soft: 'rgba(200, 30, 69, 0.11)',
+        softHover: 'rgba(200, 30, 69, 0.18)',
+        border: 'rgba(200, 30, 69, 0.32)',
       };
 
   const neutral = darkMode
@@ -142,38 +143,38 @@ export const buildTokens = (darkMode) => {
       };
 
   const shadowButton = darkMode
-    ? '0 0 0 0.5px #384963, 0 1px 2px 0 rgba(0, 0, 0, 0.52)'
+    ? 'inset 0 1px 0 0 rgba(226, 240, 255, 0.16), 0 0 0 0.5px rgba(173, 210, 255, 0.22), 0 2px 6px 0 rgba(3, 8, 20, 0.44)'
     : `0 0 0 1px rgba(${shadowInk}, 0.08), 0 1px 2px 0 rgba(${shadowInk}, 0.12)`;
 
   const shadowPrimary = darkMode
-    ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.40), 0 1px 2px 0 rgba(0, 0, 0, 0.52)'
+    ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.42), 0 2px 8px 0 rgba(3, 8, 20, 0.52)'
     : `inset 0 1px 0 0 rgba(255, 255, 255, 0.55), 0 1px 2px 0 rgba(${shadowInk}, 0.14)`;
 
   const shadowCard = darkMode
-    ? '0 0 0 0.5px #283548, 0 1px 2px 0 rgba(0, 0, 0, 0.52), 0 3px 4px -2px rgba(0, 0, 0, 0.42)'
-    : `0 0 0 1px rgba(${shadowInk}, 0.07), 0 1px 2px 0 rgba(${shadowInk}, 0.11), 0 3px 4px -2px rgba(${shadowInk}, 0.08)`;
+    ? 'inset 0 1px 0 0 rgba(226, 240, 255, 0.16), inset 0 0 0 1px rgba(173, 206, 255, 0.13), 0 10px 24px -10px rgba(3, 8, 20, 0.56)'
+    : `inset 0 1px 0 0 rgba(255, 255, 255, 0.92), 0 0 0 1px rgba(${shadowInk}, 0.08), 0 8px 20px -8px rgba(${shadowInk}, 0.12)`;
 
   const shadowCardSelected = darkMode
-    ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.20), 0 0 0 0.5px rgba(255, 255, 255, 0.22), 0 6px 18px -4px rgba(0, 0, 0, 0.58), 0 2px 6px 0 rgba(0, 0, 0, 0.36)'
+    ? 'inset 0 1px 0 0 rgba(226, 240, 255, 0.28), 0 0 0 1px rgba(147, 197, 253, 0.34), 0 12px 28px -8px rgba(3, 8, 20, 0.62)'
     : `inset 0 1px 0 0 rgba(255, 255, 255, 0.96), 0 0 0 1px rgba(${shadowInk}, 0.16), 0 6px 18px -4px rgba(${shadowInk}, 0.14), 0 2px 6px 0 rgba(${shadowInk}, 0.08)`;
 
   const shadowMenu = darkMode
-    ? '0 0 0 0.5px #384963, 0 1px 2px 0 rgba(0, 0, 0, 0.55), 0 4px 8px -4px rgba(0, 0, 0, 0.50)'
+    ? 'inset 0 1px 0 0 rgba(226, 240, 255, 0.24), 0 0 0 1px rgba(173, 210, 255, 0.20), 0 12px 28px -6px rgba(3, 8, 20, 0.64)'
     : `0 0 0 1px rgba(${shadowInk}, 0.08), 0 1px 2px 0 rgba(${shadowInk}, 0.12), 0 4px 8px -4px rgba(${shadowInk}, 0.16)`;
 
   const shadowModal = darkMode
-    ? '0 0 0 0.5px #384963, 0 1px 2px 0 rgba(0, 0, 0, 0.55), 0 6px 8px -4px rgba(0, 0, 0, 0.50)'
+    ? 'inset 0 1px 0 0 rgba(226, 240, 255, 0.24), 0 0 0 1px rgba(173, 210, 255, 0.20), 0 14px 32px -8px rgba(3, 8, 20, 0.66)'
     : `0 0 0 1px rgba(${shadowInk}, 0.07), 0 1px 2px 0 rgba(${shadowInk}, 0.14), 0 6px 8px -4px rgba(${shadowInk}, 0.14)`;
 
   const shadowBadge = darkMode
-    ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.14), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08)'
+    ? 'inset 0 1px 0 0 rgba(226, 240, 255, 0.18), inset 0 0 0 0.5px rgba(173, 210, 255, 0.16)'
     : `inset 0 1px 0 0 rgba(255, 255, 255, 0.85), 0 0 0 1px rgba(${shadowInk}, 0.06)`;
 
   const shadowUpwardSheet = darkMode
-    ? '0 0 0 0.5px #283548, 0 -4px 10px -4px rgba(0, 0, 0, 0.52)'
+    ? 'inset 0 1px 0 0 rgba(226, 240, 255, 0.18), 0 0 0 1px rgba(173, 206, 255, 0.15), 0 -4px 12px -4px rgba(3, 8, 20, 0.58)'
     : `0 0 0 1px rgba(${shadowInk}, 0.08), 0 -4px 10px -4px rgba(${shadowInk}, 0.12)`;
   const shadowUpwardSheetSelected = darkMode
-    ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.20), 0 0 0 0.5px rgba(255, 255, 255, 0.20), 0 -6px 16px -4px rgba(0, 0, 0, 0.56)'
+    ? 'inset 0 1px 0 0 rgba(226, 240, 255, 0.28), 0 0 0 1px rgba(173, 210, 255, 0.28), 0 -6px 18px -4px rgba(3, 8, 20, 0.62)'
     : `inset 0 1px 0 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(${shadowInk}, 0.14), 0 -6px 16px -4px rgba(${shadowInk}, 0.14)`;
 
   return {
@@ -184,68 +185,107 @@ export const buildTokens = (darkMode) => {
     red: crimson,
     neutral,
 
+    font: {
+      sans: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
+      mono: '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    },
+
     /**
      * Tactile control surfaces:
      * - `fill` / `fillHover`: raised secondary buttons, resting pills, triggers
-     *   (white in light so secondary buttons never look disabled; deck + 2 steps in dark).
+     *   (white in light so secondary buttons never look disabled; deep cobalt step in dark).
      * - `thumb`: switch knob stays pure white in both themes so it never reads as a hole.
      * - `disabledBg` / `disabledText`: solid non-glowing disabled primary in dark.
      */
     control: {
-      track: darkMode ? '#273449' : 'rgba(15, 23, 42, 0.20)',
+      track: darkMode ? '#243656' : 'rgba(15, 23, 42, 0.20)',
       thumb: paper,
-      fill: darkMode ? '#1E293B' : paper,
-      fillHover: darkMode ? '#263449' : '#F4F6FA',
-      disabledBg: darkMode ? '#182130' : '#E2E8F0',
-      disabledText: darkMode ? '#94A3B8' : '#526075',
+      fill: darkMode ? '#1D2E4D' : paper,
+      fillHover: darkMode ? '#253A60' : '#F4F6FA',
+      disabledBg: darkMode ? '#131E33' : '#E2E8F0',
+      disabledText: darkMode ? '#98ACC9' : '#526075',
     },
 
     surface: {
-      page: darkMode ? '#0B0F17' : '#F4F6FB',
-      deck: darkMode ? '#111722' : paper,
-      well: darkMode ? '#161F2E' : '#EFF3F8',
-      raised: darkMode ? '#182234' : paper,
-      control: darkMode ? '#1E293B' : paper,
-      hover: darkMode ? '#1A2436' : '#EEF2F7',
-      hoverSoft: darkMode ? 'rgba(255, 255, 255, 0.06)' : '#EEF2F7',
-      selected: darkMode ? '#223047' : '#E5EBF3',
-      subtle: darkMode ? 'rgba(255, 255, 255, 0.03)' : '#F8FAFC',
-      input: darkMode ? '#151E2D' : '#EFF3F8',
-      inputFocus: darkMode ? '#1B2638' : '#E6ECF4',
-      glass: darkMode ? 'rgba(17, 23, 34, 0.95)' : 'rgba(255, 255, 255, 0.96)',
-      navGlass: darkMode ? 'rgba(15, 22, 35, 0.64)' : 'rgba(255, 255, 255, 0.72)',
-      navPill: darkMode ? 'rgba(255, 255, 255, 0.11)' : 'rgba(11, 17, 30, 0.075)',
-      sheetGlass: darkMode ? 'rgba(15, 22, 35, 0.68)' : 'rgba(255, 255, 255, 0.74)',
-      glassWell: darkMode ? 'rgba(255, 255, 255, 0.065)' : 'rgba(11, 17, 30, 0.055)',
-      glassControl: darkMode ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.64)',
-      glassControlHover: darkMode ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.82)',
-      glassDivider: darkMode ? 'rgba(255, 255, 255, 0.11)' : 'rgba(11, 17, 30, 0.09)',
-      headerGlass: darkMode ? 'rgba(11, 15, 23, 0.72)' : 'rgba(244, 246, 251, 0.78)',
+      page: darkMode ? '#0C1322' : '#F2F6FC',
+      deck: darkMode ? '#131E33' : paper,
+      well: darkMode ? '#09101D' : '#E6EEF8',
+      raised: darkMode ? '#192742' : paper,
+      control: darkMode ? '#1D2E4D' : paper,
+      hover: darkMode ? '#1C2B47' : '#EEF2F7',
+      hoverSoft: darkMode ? 'rgba(226, 240, 255, 0.07)' : '#EEF2F7',
+      selected: darkMode ? '#223557' : '#E5EBF3',
+      subtle: darkMode ? 'rgba(226, 240, 255, 0.045)' : '#F8FAFC',
+      input: darkMode ? '#0F182B' : '#EBF1F9',
+      inputFocus: darkMode ? '#142038' : '#E3EAF5',
+      glass: darkMode ? 'rgba(17, 27, 46, 0.84)' : 'rgba(255, 255, 255, 0.88)',
+      navGlass: darkMode ? 'rgba(19, 31, 52, 0.72)' : 'rgba(255, 255, 255, 0.74)',
+      navPill: darkMode ? 'rgba(96, 165, 250, 0.20)' : 'rgba(37, 99, 235, 0.11)',
+      sheetGlass: darkMode ? 'rgba(17, 27, 46, 0.78)' : 'rgba(255, 255, 255, 0.78)',
+      glassSheen: darkMode
+        ? 'linear-gradient(180deg, rgba(226, 240, 255, 0.13) 0%, rgba(226, 240, 255, 0.03) 34%, rgba(255, 255, 255, 0) 100%)'
+        : 'linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.18) 38%, rgba(255, 255, 255, 0) 100%)',
+      cardSheen: darkMode
+        ? 'radial-gradient(ellipse 90% 55% at 50% 0%, rgba(147, 197, 253, 0.10) 0%, transparent 70%)'
+        : 'radial-gradient(ellipse 90% 55% at 50% 0%, rgba(37, 99, 235, 0.05) 0%, transparent 70%)',
+      heroGlow: darkMode
+        ? 'radial-gradient(ellipse 68% 58% at 50% 62%, rgba(96, 165, 250, 0.16) 0%, rgba(96, 165, 250, 0.04) 55%, transparent 100%)'
+        : 'radial-gradient(ellipse 68% 58% at 50% 62%, rgba(37, 99, 235, 0.10) 0%, rgba(37, 99, 235, 0.03) 55%, transparent 100%)',
+      fuelBar: darkMode
+        ? 'linear-gradient(90deg, #3B82F6 0%, #7CB7FF 100%)'
+        : 'linear-gradient(90deg, #1D4ED8 0%, #3B82F6 100%)',
+      glassWell: darkMode ? 'rgba(9, 16, 29, 0.56)' : 'rgba(11, 17, 30, 0.055)',
+      glassControl: darkMode ? 'rgba(226, 240, 255, 0.11)' : 'rgba(255, 255, 255, 0.72)',
+      glassControlHover: darkMode ? 'rgba(226, 240, 255, 0.18)' : 'rgba(255, 255, 255, 0.90)',
+      glassDivider: darkMode ? 'rgba(173, 206, 255, 0.14)' : 'rgba(11, 17, 30, 0.09)',
+      headerGlass: darkMode ? 'rgba(12, 19, 34, 0.78)' : 'rgba(242, 246, 252, 0.80)',
       headerEdgeFade: darkMode
-        ? 'linear-gradient(to bottom, rgba(11, 15, 23, 0.72) 0%, rgba(11, 15, 23, 0.24) 55%, transparent 100%)'
-        : 'linear-gradient(to bottom, rgba(244, 246, 251, 0.78) 0%, rgba(244, 246, 251, 0.26) 55%, transparent 100%)',
+        ? 'linear-gradient(to bottom, rgba(12, 19, 34, 0.78) 0%, rgba(12, 19, 34, 0.28) 55%, transparent 100%)'
+        : 'linear-gradient(to bottom, rgba(242, 246, 252, 0.80) 0%, rgba(242, 246, 252, 0.28) 55%, transparent 100%)',
       edgeFade: darkMode
-        ? 'linear-gradient(to top, rgba(11, 15, 23, 0.72) 0%, rgba(11, 15, 23, 0.28) 55%, transparent 100%)'
-        : 'linear-gradient(to top, rgba(244, 246, 251, 0.78) 0%, rgba(244, 246, 251, 0.30) 55%, transparent 100%)',
-      overlay: 'rgba(17, 23, 34, 0.85)',
+        ? 'linear-gradient(to top, rgba(12, 19, 34, 0.78) 0%, rgba(12, 19, 34, 0.30) 55%, transparent 100%)'
+        : 'linear-gradient(to top, rgba(242, 246, 252, 0.80) 0%, rgba(242, 246, 252, 0.32) 55%, transparent 100%)',
+      overlay: 'rgba(12, 19, 34, 0.88)',
       onOverlay: paper,
-      scrim: darkMode ? 'rgba(2, 6, 23, 0.76)' : `rgba(${shadowInk}, 0.32)`,
-      handle: darkMode ? 'rgba(226, 232, 240, 0.48)' : `rgba(${shadowInk}, 0.22)`,
+      scrim: darkMode ? 'rgba(3, 8, 20, 0.76)' : `rgba(${shadowInk}, 0.32)`,
+      handle: darkMode ? 'rgba(226, 240, 255, 0.44)' : `rgba(${shadowInk}, 0.22)`,
+      cielDeck: darkMode
+        ? 'radial-gradient(circle at 86% 0%, rgba(147, 197, 253, 0.24), transparent 58%), linear-gradient(150deg, #133163 0%, #1B468B 54%, #255EB2 100%)'
+        : 'radial-gradient(circle at 86% 0%, rgba(255, 255, 255, 0.28), transparent 56%), linear-gradient(155deg, #98CAFF 0%, #6FB1FF 52%, #4D94F4 100%)',
+      cielDeckBorder: darkMode ? 'rgba(186, 220, 255, 0.34)' : 'rgba(255, 255, 255, 0.72)',
+      cielDeckHairline: darkMode ? 'rgba(255, 255, 255, 0.18)' : 'rgba(11, 17, 30, 0.12)',
+      cielDeckTrack: darkMode ? 'rgba(6, 16, 36, 0.36)' : 'rgba(11, 30, 63, 0.10)',
+      cielDeckPill: darkMode ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.42)',
+      cielDeckPillBg: darkMode
+        ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.08) 100%)'
+        : 'linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.34) 100%)',
+      cielDeckPillHover: darkMode ? 'rgba(255, 255, 255, 0.20)' : 'rgba(255, 255, 255, 0.58)',
+      cielDeckPillActive: darkMode ? '#EEF5FF' : paper,
+      cielDeckCta: darkMode ? '#EEF5FF' : paper,
+      cielDeckCtaHover: darkMode ? '#FFFFFF' : '#F0F7FF',
+      cielDeckDangerBg: darkMode
+        ? 'linear-gradient(180deg, rgba(244, 114, 138, 0.28) 0%, rgba(244, 114, 138, 0.16) 100%)'
+        : 'linear-gradient(180deg, rgba(225, 29, 72, 0.20) 0%, rgba(225, 29, 72, 0.12) 100%)',
+      cielDeckDangerText: darkMode ? '#FFE4E6' : '#881337',
+      cielDeckSuccessDot: darkMode ? '#4ADE9A' : '#024E3B',
     },
 
-    // Tactile hairline rule: 0.5px in dark (one shade darker so structural lines
-    // never glow), 1px shadow-ink alpha in light. Ring outlines live in `shadow.*`
-    // as box-shadows so layout dimensions never shift a subpixel between themes.
+    // Tactile hairline rule: subtle azure tint in dark (Ciel Twilight rim), shadow-ink alpha in light.
     lineWidth: darkMode ? '0.5px' : '1px',
-    hairline: darkMode ? '#243042' : `rgba(${shadowInk}, 0.09)`,
-    hairlineStrong: darkMode ? '#33435C' : `rgba(${shadowInk}, 0.14)`,
-    focusRing: darkMode ? 'rgba(255, 255, 255, 0.42)' : `rgba(${shadowInk}, 0.42)`,
+    hairline: darkMode ? 'rgba(173, 206, 255, 0.14)' : `rgba(${shadowInk}, 0.09)`,
+    hairlineStrong: darkMode ? 'rgba(173, 206, 255, 0.24)' : `rgba(${shadowInk}, 0.14)`,
+    focusRing: darkMode ? 'rgba(147, 197, 253, 0.50)' : `rgba(${shadowInk}, 0.42)`,
 
     text: {
-      primary: darkMode ? '#F8FAFC' : ink,
-      secondary: darkMode ? '#94A3B8' : '#526075',
-      onGlassSecondary: darkMode ? '#CBD5E1' : '#334155',
+      primary: darkMode ? '#F4F8FF' : ink,
+      secondary: darkMode ? '#98ACC9' : '#526075',
+      onGlassSecondary: darkMode ? '#D6E3F7' : '#334155',
       onBrand: ink,
+      onCielDeck: darkMode ? '#FFFFFF' : ink,
+      onCielDeckMuted: darkMode ? 'rgba(224, 238, 255, 0.84)' : 'rgba(11, 17, 30, 0.86)',
+      onCielDeckSuccess: darkMode ? '#4ADE9A' : '#023E2E',
+      onCielDeckPillActive: darkMode ? '#0B1E3F' : azure[700],
+      onCielDeckCta: darkMode ? '#0B1E3F' : azure[700],
     },
 
     // Print-only ink: a table cell printed on white paper must stay dark
@@ -270,24 +310,39 @@ export const buildTokens = (darkMode) => {
       upwardSheet: shadowUpwardSheet,
       upwardSheetSelected: shadowUpwardSheetSelected,
       floatingNav: darkMode
-        ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.18), inset 0 0 0 0.5px rgba(255, 255, 255, 0.10), 0 10px 28px -6px rgba(0, 0, 0, 0.58), 0 2px 6px 0 rgba(0, 0, 0, 0.32)'
-        : `inset 0 1px 0 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.60), 0 0 0 0.5px rgba(${shadowInk}, 0.07), 0 12px 30px -6px rgba(${shadowInk}, 0.15), 0 2px 6px 0 rgba(${shadowInk}, 0.06)`,
+        ? 'inset 0 1px 0 0 rgba(226, 240, 255, 0.34), inset 0 0 0 1px rgba(173, 210, 255, 0.22), 0 10px 26px -6px rgba(3, 8, 20, 0.62), 0 2px 5px rgba(3, 8, 20, 0.34)'
+        : `inset 0 1px 0 0 rgba(255, 255, 255, 0.96), inset 0 0 0 1px rgba(255, 255, 255, 0.65), 0 0 0 0.5px rgba(${shadowInk}, 0.08), 0 10px 26px -6px rgba(${shadowInk}, 0.16), 0 2px 5px 0 rgba(${shadowInk}, 0.06)`,
       navPill: darkMode
-        ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.16)'
-        : 'inset 0 1px 0 0 rgba(255, 255, 255, 0.75)',
+        ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.24), inset 0 0 0 1px rgba(147, 197, 253, 0.28)'
+        : 'inset 0 1px 0 0 rgba(255, 255, 255, 0.82), inset 0 0 0 1px rgba(37, 99, 235, 0.14)',
       glassSheet: darkMode
-        ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.22), inset 0 0 0 0.5px rgba(255, 255, 255, 0.13), 0 14px 34px -8px rgba(0, 0, 0, 0.62), 0 2px 6px 0 rgba(0, 0, 0, 0.34)'
-        : `inset 0 1px 0 0 rgba(255, 255, 255, 0.98), inset 0 0 0 1px rgba(255, 255, 255, 0.65), 0 0 0 0.5px rgba(${shadowInk}, 0.08), 0 14px 34px -8px rgba(${shadowInk}, 0.16), 0 2px 6px 0 rgba(${shadowInk}, 0.06)`,
+        ? 'inset 0 1px 0 0 rgba(226, 240, 255, 0.36), inset 0 0 0 1px rgba(173, 210, 255, 0.20), 0 16px 36px -8px rgba(3, 8, 20, 0.68), 0 2px 6px 0 rgba(3, 8, 20, 0.36)'
+        : `inset 0 1px 0 0 rgba(255, 255, 255, 0.98), inset 0 0 0 1px rgba(255, 255, 255, 0.72), 0 0 0 0.5px rgba(${shadowInk}, 0.09), 0 14px 34px -8px rgba(${shadowInk}, 0.17), 0 2px 6px 0 rgba(${shadowInk}, 0.06)`,
       glassWell: darkMode
-        ? 'inset 0 0 0 0.5px rgba(255, 255, 255, 0.10)'
-        : `inset 0 0 0 1px rgba(${shadowInk}, 0.06)`,
+        ? 'inset 0 1px 2px rgba(3, 8, 20, 0.45), inset 0 0 0 0.5px rgba(173, 206, 255, 0.14)'
+        : `inset 0 1px 2px rgba(${shadowInk}, 0.08), inset 0 0 0 1px rgba(${shadowInk}, 0.06)`,
       glassControl: darkMode
-        ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.18), inset 0 0 0 0.5px rgba(255, 255, 255, 0.11)'
-        : `inset 0 1px 0 0 rgba(255, 255, 255, 0.92), 0 0 0 1px rgba(${shadowInk}, 0.07), 0 1px 2px 0 rgba(${shadowInk}, 0.05)`,
+        ? 'inset 0 1px 0 0 rgba(226, 240, 255, 0.28), inset 0 0 0 1px rgba(173, 210, 255, 0.18)'
+        : `inset 0 1px 0 0 rgba(255, 255, 255, 0.96), 0 0 0 1px rgba(${shadowInk}, 0.08), 0 1px 2px 0 rgba(${shadowInk}, 0.05)`,
       // Switch thumb & compact tactile marks — crisp ring + tight neutral drop.
       control: darkMode
         ? '0 0 0 0.5px rgba(15, 23, 42, 0.28), 0 1px 2px 0 rgba(0, 0, 0, 0.52)'
         : `0 0 0 1px rgba(${shadowInk}, 0.08), 0 1px 2px 0 rgba(${shadowInk}, 0.16)`,
+      cielDeck: darkMode
+        ? 'inset 0 1px 0 0 rgba(186, 220, 255, 0.28), 0 14px 30px -10px rgba(3, 8, 20, 0.56)'
+        : 'inset 0 1px 0 0 rgba(255, 255, 255, 0.72), 0 14px 30px -12px rgba(37, 99, 235, 0.28)',
+      cielDeckTrack: darkMode
+        ? 'inset 0 1.5px 3px rgba(3, 9, 24, 0.55), inset 0 0 0 1px rgba(186, 220, 255, 0.14)'
+        : 'inset 0 1px 2px rgba(11, 30, 63, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.42)',
+      cielDeckPill: darkMode
+        ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.30), inset 0 0 0 1px rgba(219, 234, 254, 0.20), 0 2px 6px rgba(5, 14, 34, 0.28)'
+        : `inset 0 1px 0 0 rgba(255, 255, 255, 0.88), 0 0 0 0.5px rgba(${shadowInk}, 0.08), 0 2px 5px rgba(${shadowInk}, 0.08)`,
+      cielDeckDanger: darkMode
+        ? 'inset 0 1px 0 0 rgba(255, 228, 232, 0.28), inset 0 0 0 1px rgba(244, 114, 138, 0.36), 0 2px 6px rgba(5, 14, 34, 0.28)'
+        : 'inset 0 1px 0 0 rgba(255, 255, 255, 0.48), 0 0 0 0.5px rgba(190, 18, 60, 0.24)',
+      cielDeckCta: darkMode
+        ? 'inset 0 1px 0 0 #FFFFFF, 0 4px 12px rgba(6, 18, 44, 0.36)'
+        : 'inset 0 1px 0 0 #FFFFFF, 0 3px 10px rgba(11, 30, 63, 0.16)',
     },
 
     // Floating-overlay elevation aliases.
@@ -305,8 +360,8 @@ export const buildTokens = (darkMode) => {
     },
 
     glass: {
-      sheetFilter: 'blur(12px) saturate(160%)',
-      chromeFilter: 'blur(12px) saturate(160%)',
+      sheetFilter: 'blur(20px) saturate(185%)',
+      chromeFilter: 'blur(20px) saturate(185%)',
       contrastBorder: darkMode
         ? '1px solid rgba(255, 255, 255, 0.34)'
         : '1px solid rgba(11, 17, 30, 0.30)',

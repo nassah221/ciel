@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0B0F17" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#F4F6FB" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0C1322" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F2F6FC" media="(prefers-color-scheme: light)" />
     <meta name="description" content="${description}" />
     <link rel="icon" href="favicon.ico" />
     <link rel="apple-touch-icon" href="apple-touch-icon-180x180.png" sizes="180x180" />
@@ -13,29 +13,29 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
     <title>${title}</title>
     <!--${customHead}-->
     <style>
-      /* Boot screen — the dark surface token (surface.page #0B0F17) with a
-         brand-cyan arc (accent.solid #38BDF8), matching theme.tokens and the
+      /* Boot screen — the Ciel Twilight surface token (surface.page #0C1322) with a
+         Sky Azure arc (accent.solid #60A5FA), matching theme.tokens and the
          `theme-color` meta above. Painting the page before the app mounts
          avoids a white flash on a dark install. */
       html,
       body {
-        background: #0b0f17;
+        background: #0c1322;
       }
       @media (prefers-color-scheme: light) {
         html,
         body {
-          background: #f4f6fb;
+          background: #f2f6fc;
         }
         .loader {
           border-color: rgba(11, 17, 30, 0.14);
-          border-right-color: #0284c7;
+          border-right-color: #2563eb;
         }
       }
       .loader {
@@ -47,8 +47,8 @@
         box-sizing: content-box;
         animation: ll 1s infinite linear;
         border-radius: 50%;
-        border: 4px solid rgba(148, 163, 184, 0.22);
-        border-right-color: #38bdf8;
+        border: 4px solid rgba(152, 172, 201, 0.22);
+        border-right-color: #60a5fa;
       }
       @keyframes ll {
         to {

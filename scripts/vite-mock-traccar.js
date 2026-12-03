@@ -10,6 +10,17 @@ import { WebSocketServer } from 'ws';
 const buildDemoState = () => {
   const now = Date.now();
   const iso = (offsetMs) => new Date(now + offsetMs).toISOString();
+  // Keep morning/midday demo trips strictly after PKT (UTC+5) midnight so ActivityRibbon is populated at any hour.
+  const pktOffsetMs = 5 * 3600 * 1000;
+  const pktNow = new Date(now + pktOffsetMs);
+  const pktMidnightUtcMs =
+    Date.UTC(pktNow.getUTCFullYear(), pktNow.getUTCMonth(), pktNow.getUTCDate()) - pktOffsetMs;
+  const elapsedTodayMs = Math.max(20 * 60 * 1000, now - pktMidnightUtcMs);
+  const trip1Start = pktMidnightUtcMs + Math.round(elapsedTodayMs * 0.22);
+  const trip1End = pktMidnightUtcMs + Math.round(elapsedTodayMs * 0.36);
+  const trip2Start = pktMidnightUtcMs + Math.round(elapsedTodayMs * 0.65);
+  const trip2End = Math.max(trip2Start + 10 * 60 * 1000, now - 25 * 60 * 1000);
+  const tIso = (ms) => new Date(ms).toISOString();
 
   return {
     server: {
@@ -23,6 +34,7 @@ const buildDemoState = () => {
       zoom: 16,
       attributes: {
         positionItems: 'speed,power,ignition,dailyDistance,address',
+        speedUnit: 'kmh',
       },
     },
     user: {
@@ -133,11 +145,75 @@ const buildDemoState = () => {
         attributes: { kind: 'savedZone' },
       },
     ],
-    summary: [],
-    events: [],
-    trips: [],
-    stops: [],
-    replayPositions: [],
+    summary: [
+      {
+        deviceId: 1,
+        distance: 18200,
+        endOdometer: 14820400,
+        maxSpeed: 31.3,
+        engineHours: 2940000,
+      },
+    ],
+    events: [
+      { id: 801, deviceId: 1, type: 'ignitionOn', eventTime: tIso(trip1Start) },
+      { id: 802, deviceId: 1, type: 'ignitionOff', eventTime: tIso(trip1End) },
+      { id: 803, deviceId: 1, type: 'ignitionOn', eventTime: tIso(trip2Start) },
+      { id: 804, deviceId: 1, type: 'ignitionOff', eventTime: tIso(trip2End) },
+    ],
+    trips: [
+      {
+        deviceId: 1,
+        startTime: tIso(trip1Start),
+        endTime: tIso(trip1End),
+        distance: 11400,
+        duration: Math.max(60000, trip1End - trip1Start),
+        maxSpeed: 31.3,
+      },
+      {
+        deviceId: 1,
+        startTime: tIso(trip2Start),
+        endTime: tIso(trip2End),
+        distance: 6800,
+        duration: Math.max(60000, trip2End - trip2Start),
+        maxSpeed: 26.5,
+      },
+    ],
+    stops: [
+      {
+        deviceId: 1,
+        startTime: tIso(trip2End),
+        endTime: iso(0),
+        duration: Math.max(60000, now - trip2End),
+      },
+    ],
+    replayPositions: Array.from({ length: 64 }, (_, idx) => {
+      const progress = idx / 63;
+      const fixMs = trip1Start + Math.round(progress * Math.max(600000, trip2End - trip1Start));
+      const parkedSeg = idx < 10 || (idx >= 28 && idx <= 36) || idx > 56;
+      const wave = Math.max(0, Math.sin(((idx - 10) / 46) * Math.PI * 2.2));
+      const speedKnots = parkedSeg ? 0 : Math.round((12 + wave * 20) * 10) / 10;
+      return {
+        id: 1100 + idx,
+        deviceId: 1,
+        latitude: 24.80795 - idx * 0.0007,
+        longitude: 67.03684 + idx * 0.00045,
+        speed: speedKnots,
+        course: 145,
+        address:
+          idx < 32
+            ? 'Tauheed Commercial, Phase 5 DHA, Karachi'
+            : 'Shahrah-e-Faisal Service Rd, Karachi',
+        fixTime: tIso(fixMs),
+        deviceTime: tIso(fixMs),
+        serverTime: tIso(fixMs),
+        attributes: {
+          ignition: !parkedSeg,
+          power: parkedSeg ? 12.6 : 14.1,
+          sat: 18,
+          status: 4294967295,
+        },
+      };
+    }),
   };
 };
 
@@ -695,7 +771,12 @@ export default function viteMockTraccar() {
         return sendJson(res, state.devices.find((d) => d.id === id) || {});
       }
 
-      if (url === '/api/positions') return sendJson(res, state.positions);
+      if (url === '/api/positions') {
+        if ((req.url || '').includes('from=')) {
+          return sendJson(res, state.replayPositions);
+        }
+        return sendJson(res, state.positions);
+      }
       if (url === '/api/geofences') {
         if (method === 'POST') {
           const raw = await readBody(req);

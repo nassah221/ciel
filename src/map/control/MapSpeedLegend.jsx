@@ -46,7 +46,7 @@ const useStyles = makeStyles()((theme) => ({
     display: 'block',
     marginTop: 2,
     color: theme.tokens.text.onGlassSecondary,
-    fontFamily: '"Inter", sans-serif',
+    fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
     fontSize: '0.68rem',
     fontWeight: 600,
     fontVariantNumeric: 'tabular-nums',

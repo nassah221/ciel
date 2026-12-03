@@ -12,7 +12,7 @@ const asDay = (iso) => (iso ? dayjs(iso).startOf('day') : null);
 
 const useStyles = makeStyles()((theme) => ({
   headline: {
-    fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
+    fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
     fontWeight: 800,
     letterSpacing: '-0.025em',
     lineHeight: 1.15,
@@ -20,7 +20,7 @@ const useStyles = makeStyles()((theme) => ({
     color: theme.tokens.text.primary,
   },
   monthLabel: {
-    fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
+    fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
     fontSize: '0.9rem',
     fontWeight: 800,
     letterSpacing: '-0.01em',
@@ -295,16 +295,18 @@ const M3DatePickerModal = ({
             /* Liquid Glass floating card — dialog tier. */
             borderRadius: '24px',
             backgroundColor: tok.surface.sheetGlass,
-            backgroundImage: 'none',
+            backgroundImage: tok.surface.glassSheen,
             backdropFilter: tok.glass.sheetFilter,
             WebkitBackdropFilter: tok.glass.sheetFilter,
             '@media (prefers-reduced-transparency: reduce)': {
               backgroundColor: tok.surface.raised,
+              backgroundImage: 'none',
               backdropFilter: 'none',
               WebkitBackdropFilter: 'none',
             },
             '@media (prefers-contrast: more)': {
               backgroundColor: tok.surface.deck,
+              backgroundImage: 'none',
               backdropFilter: 'none',
               WebkitBackdropFilter: 'none',
               border: tok.glass.contrastBorder,

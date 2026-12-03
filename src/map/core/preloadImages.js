@@ -56,15 +56,15 @@ import smsSvg from '@material-symbols/svg-600/outlined/sms.svg';
  * a white contrast ring fixes both.
  */
 export const MARKER_PALETTE = {
-  info: { fill: '#0284C7', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Ocean Blue' },
-  cobalt: { fill: '#2563EB', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Royal Cobalt' },
-  success: { fill: '#059669', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Emerald' },
-  warning: { fill: '#D97706', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Amber' },
-  error: { fill: '#E11D48', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Crimson' },
-  orange: { fill: '#EA580C', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Burnt Orange' },
-  violet: { fill: '#7C3AED', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Electric Violet' },
-  teal: { fill: '#0D9488', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Deep Teal' },
-  neutral: { fill: '#475569', ring: '#FFFFFF', glyph: '#FFFFFF', label: 'Slate' },
+  info: { fill: '#1E54A8', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Ciel Azure' },
+  cobalt: { fill: '#2563EB', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Stratosphere' },
+  success: { fill: '#0F8A5F', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Nordic Jade' },
+  warning: { fill: '#B87414', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Champagne Gold' },
+  error: { fill: '#C81E45', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Coral Crimson' },
+  orange: { fill: '#D95D1E', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Tangerine' },
+  violet: { fill: '#6D4AFF', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Royal Violet' },
+  teal: { fill: '#0E8A7E', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Seafoam Teal' },
+  neutral: { fill: '#475569', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Slate' },
 };
 
 /**
@@ -174,8 +174,8 @@ export default async () => {
     mapImages[`direction-${color}`] = prepareDirectionPointer(palette.fill, palette.ring);
   });
   mapImages['route-chevron'] = prepareRouteChevron();
-  mapImages['user-heading-cone-dark'] = prepareHeadingCone('#38BDF8');
-  mapImages['user-heading-cone-light'] = prepareHeadingCone('#0284C7');
+  mapImages['user-heading-cone-dark'] = prepareHeadingCone('#60A5FA');
+  mapImages['user-heading-cone-light'] = prepareHeadingCone('#2563EB');
 
   const icons = {};
   await Promise.all(
@@ -191,7 +191,7 @@ export default async () => {
     }
     Object.entries(MARKER_PALETTE).forEach(([color, palette]) => {
       mapImages[`${key}-${color}`] = badge
-        ? prepareRouteBadgeIcon(icon, badge)
+        ? prepareRouteBadgeIcon(icon, badge, key)
         : prepareMedallionIcon(icon, palette.fill, palette.ring, palette.glyph);
     });
   });

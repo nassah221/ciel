@@ -1,0 +1,204 @@
+export const VEHICLE_PRESETS = [
+  {
+    id: 'passo-2017-xls-red',
+    make: 'Toyota',
+    model: 'Passo XLS',
+    year: 2017,
+    colorName: 'Crimson Red',
+    swatch: '#B91C1C',
+    subtitle: 'Passo XLS · 2017 · Crimson Red',
+    shortLabel: 'Passo XLS',
+    tankLiters: 36,
+    avgKmPerL: 15.1,
+    lightSrc: '/vehicles/passo-2017-xls-red.webp',
+    darkSrc: '/vehicles/passo-2017-xls-red.webp',
+  },
+  {
+    id: 'passo-2014-hana-mauve',
+    make: 'Toyota',
+    model: 'Passo +Hana C',
+    year: 2014,
+    colorName: 'Pearlescent Mauve',
+    swatch: '#7E5A7B',
+    subtitle: 'Passo +Hana C · 2014 · Mauve',
+    shortLabel: 'Passo +Hana C',
+    tankLiters: 38,
+    avgKmPerL: 14.6,
+    lightSrc: '/vehicles/passo-2014-hana-mauve.webp',
+    darkSrc: '/vehicles/passo-2014-hana-mauve.webp',
+  },
+  {
+    id: 'honda-city-2017-gray',
+    make: 'Honda',
+    model: 'City',
+    year: 2017,
+    colorName: 'Modern Steel Gray',
+    swatch: '#5A6472',
+    subtitle: 'Honda City · 2017 · Modern Steel',
+    shortLabel: 'Honda City',
+    tankLiters: 40,
+    avgKmPerL: 13.8,
+    lightSrc: '/vehicles/honda-city-2017-gray.webp',
+    darkSrc: '/vehicles/honda-city-2017-gray.webp',
+  },
+  {
+    id: 'honda-city-2014-silver',
+    make: 'Honda',
+    model: 'City',
+    year: 2014,
+    colorName: 'Alabaster Silver',
+    swatch: '#A6B0BD',
+    subtitle: 'Honda City · 2014 · Alabaster Silver',
+    shortLabel: 'Honda City',
+    tankLiters: 42,
+    avgKmPerL: 13.5,
+    lightSrc: '/vehicles/honda-city-2014-silver.webp',
+    darkSrc: '/vehicles/honda-city-2014-silver.webp',
+  },
+  {
+    id: 'suzuki-alto-vxl-white',
+    make: 'Suzuki',
+    model: 'Alto VXL',
+    year: 2022,
+    colorName: 'Pearl White',
+    swatch: '#E8EEF5',
+    subtitle: 'Suzuki Alto VXL · 660cc · Pearl White',
+    shortLabel: 'Suzuki Alto',
+    tankLiters: 27,
+    avgKmPerL: 20.5,
+    lightSrc: '/vehicles/suzuki-alto-vxl-white.webp',
+    darkSrc: '/vehicles/suzuki-alto-vxl-white.webp',
+  },
+  {
+    id: 'suzuki-gr-150',
+    make: 'Suzuki',
+    model: 'GR 150',
+    year: 2023,
+    colorName: 'Jet Black',
+    swatch: '#1E242B',
+    subtitle: 'Suzuki GR 150 · 150cc · Jet Black',
+    shortLabel: 'Suzuki GR 150',
+    tankLiters: 12.5,
+    avgKmPerL: 42,
+    lightSrc: '/vehicles/suzuki-gr-150.webp',
+    darkSrc: '/vehicles/suzuki-gr-150.webp',
+  },
+];
+
+export const VEHICLE_CATALOG = Object.fromEntries(VEHICLE_PRESETS.map((p) => [p.id, p]));
+
+const preloadedImages = new Map();
+
+export const preloadVehicleImage = (src) => {
+  if (!src || typeof window === 'undefined') return null;
+  if (preloadedImages.has(src)) return preloadedImages.get(src);
+  const img = new window.Image();
+  img.decoding = 'async';
+  img.src = src;
+  if (typeof img.decode === 'function') {
+    img.decode().catch(() => {});
+  }
+  preloadedImages.set(src, img);
+  return img;
+};
+
+export const preloadAllVehicleImages = () => {
+  if (typeof window === 'undefined') return;
+  VEHICLE_PRESETS.forEach((preset) => {
+    preloadVehicleImage(preset.lightSrc);
+    if (preset.darkSrc && preset.darkSrc !== preset.lightSrc) {
+      preloadVehicleImage(preset.darkSrc);
+    }
+  });
+};
+
+export const getUserVehicleModelsMap = (user) => {
+  const raw = user?.attributes?.vehicleModels;
+  if (!raw) return {};
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+};
+
+export const getUserVehicleModelValue = (device, user) => {
+  if (!device) return 'auto';
+  const userMap = getUserVehicleModelsMap(user);
+  const userPref = device.id != null ? userMap[String(device.id)] : undefined;
+  if (userPref) return userPref;
+  return device.attributes?.vehicleModel || 'auto';
+};
+
+export const resolveVehiclePreset = (device, user = null) => {
+  if (!device) return null;
+
+  // 1. Per-user, per-device saved preference (takes priority over shared device attributes)
+  const userMap = getUserVehicleModelsMap(user);
+  const userPref = device.id != null ? userMap[String(device.id)] : undefined;
+  if (userPref === 'none') return null;
+  if (userPref && VEHICLE_CATALOG[userPref]) {
+    return VEHICLE_CATALOG[userPref];
+  }
+
+  // 2. Device-level attribute fallback (e.g. set in Settings -> Device)
+  const attr = device.attributes?.vehicleModel;
+  if (attr === 'none') return null;
+  if (attr && VEHICLE_CATALOG[attr]) {
+    return VEHICLE_CATALOG[attr];
+  }
+
+  // 3. Smart tenant & device-name defaults
+  const name = (device.name || '').toLowerCase();
+  const userKey = `${user?.email || ''} ${user?.name || ''}`.toLowerCase();
+  const isGr150 = name.includes('gr-150') || name.includes('gr 150') || name.includes('gr150');
+
+  if (isGr150 && VEHICLE_CATALOG['suzuki-gr-150']) {
+    return VEHICLE_CATALOG['suzuki-gr-150'];
+  }
+  if (name.includes('hana') || (name.includes('member2') && !isGr150)) {
+    return VEHICLE_CATALOG['passo-2014-hana-mauve'];
+  }
+  if (name.includes('member3')) {
+    return VEHICLE_CATALOG['honda-city-2014-silver'];
+  }
+  if (name.includes('member4')) {
+    return VEHICLE_CATALOG['suzuki-alto-vxl-white'];
+  }
+  if (name.includes('passo')) {
+    return VEHICLE_CATALOG['passo-2017-xls-red'];
+  }
+  if (name.includes('alto')) {
+    return VEHICLE_CATALOG['suzuki-alto-vxl-white'];
+  }
+  if (name.includes('city') && name.includes('2014')) {
+    return VEHICLE_CATALOG['honda-city-2014-silver'];
+  }
+  if (name.includes('city')) {
+    return VEHICLE_CATALOG['honda-city-2017-gray'];
+  }
+
+  // Fallback by signed-in tenant if device was renamed
+  if (userKey.includes('member2')) {
+    return VEHICLE_CATALOG['passo-2014-hana-mauve'];
+  }
+  if (userKey.includes('member3')) {
+    return VEHICLE_CATALOG['honda-city-2014-silver'];
+  }
+  if (userKey.includes('member4')) {
+    return VEHICLE_CATALOG['suzuki-alto-vxl-white'];
+  }
+
+  return null;
+};
+
+export const getVehicleImageSrc = (preset, darkMode) => {
+  if (!preset) return null;
+  return darkMode ? preset.darkSrc : preset.lightSrc;
+};
+
+export default VEHICLE_CATALOG;

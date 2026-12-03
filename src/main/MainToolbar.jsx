@@ -33,8 +33,9 @@ import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
 import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
+import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
 import { useTranslation } from '../common/components/LocalizationProvider';
-import { useDeviceReadonly } from '../common/util/permissions';
+import { useDeviceReadonly, useRestriction } from '../common/util/permissions';
 import { mapIconKey, mapIcons } from '../map/core/preloadImages';
 import { map } from '../map/core/MapView';
 import { toMapCoordinates } from '../map/core/mapUtil';
@@ -107,6 +108,7 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       padding: '0 7px',
       borderRadius: 999,
       backgroundColor: devicesOpen ? tok.surface.raised : tok.surface.navGlass,
+      backgroundImage: devicesOpen ? 'none' : tok.surface.glassSheen,
       border: 'none',
       boxShadow: devicesOpen ? tok.shadow.card : tok.shadow.floatingNav,
       backdropFilter: devicesOpen ? 'none' : tok.glass.chromeFilter,
@@ -156,25 +158,75 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       padding: 0,
       borderRadius: 999,
       backgroundColor: tok.surface.navGlass,
+      backgroundImage: tok.surface.glassSheen,
       border: 'none',
       boxShadow: tok.shadow.floatingNav,
       backdropFilter: tok.glass.chromeFilter,
       WebkitBackdropFilter: tok.glass.chromeFilter,
       '@media (prefers-reduced-transparency: reduce)': {
         backgroundColor: tok.surface.deck,
+        backgroundImage: 'none',
         backdropFilter: 'none',
         WebkitBackdropFilter: 'none',
         boxShadow: tok.shadow.card,
       },
       '@media (prefers-contrast: more)': {
         backgroundColor: tok.surface.deck,
+        backgroundImage: 'none',
         backdropFilter: 'none',
         WebkitBackdropFilter: 'none',
         border: tok.glass.contrastBorder,
       },
       color: tok.text.primary,
-      fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
-      maxWidth: '100%',
+      fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
+      maxWidth: 'calc(100% - 102px)',
+      [theme.breakpoints.up('md')]: {
+        maxWidth: 'calc(100% - 52px)',
+      },
+    },
+    singleSettingsBtn: {
+      pointerEvents: 'auto',
+      position: 'relative',
+      width: 40,
+      height: 40,
+      borderRadius: '999px',
+      flexShrink: 0,
+      backgroundColor: tok.surface.navGlass,
+      backgroundImage: tok.surface.glassSheen,
+      '--omp-btn-rest-bg': tok.surface.navGlass,
+      color: tok.text.primary,
+      border: 'none',
+      boxShadow: tok.shadow.floatingNav,
+      backdropFilter: tok.glass.chromeFilter,
+      WebkitBackdropFilter: tok.glass.chromeFilter,
+      '@media (prefers-reduced-transparency: reduce)': {
+        backgroundColor: tok.surface.deck,
+        backgroundImage: 'none',
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+        boxShadow: tok.shadow.card,
+      },
+      '@media (prefers-contrast: more)': {
+        backgroundColor: tok.surface.deck,
+        backgroundImage: 'none',
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+        border: tok.glass.contrastBorder,
+      },
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: 'max(100%, 44px)',
+        height: 'max(100%, 44px)',
+      },
+      transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+      '@media (hover: hover) and (pointer: fine)': {
+        '&:hover': { backgroundColor: tok.surface.hover },
+      },
+      '&:active': { transform: tok.press.icon },
     },
     singleCarMenuTrigger: {
       appearance: 'none',
@@ -268,7 +320,7 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       padding: theme.spacing(0.75, 0),
       maxWidth: 'calc(100vw - 24px)',
       backgroundColor: tok.surface.sheetGlass,
-      backgroundImage: 'none',
+      backgroundImage: tok.surface.glassSheen,
       backdropFilter: tok.glass.sheetFilter,
       WebkitBackdropFilter: tok.glass.sheetFilter,
       '@media (prefers-reduced-transparency: reduce)': {
@@ -315,6 +367,7 @@ const MainToolbar = ({
   const t = useTranslation();
 
   const deviceReadonly = useDeviceReadonly();
+  const readonly = useRestriction('readonly');
 
   const groups = useSelector((state) => state.groups.items);
   const devices = useSelector((state) => state.devices.items);
@@ -737,6 +790,19 @@ const MainToolbar = ({
               />
             </button>
           </div>
+          {!readonly && (
+            <Tooltip title="Settings">
+              <IconButton
+                size="small"
+                className={classes.singleSettingsBtn}
+                data-testid="topbar-settings-btn"
+                aria-label="Open settings"
+                onClick={() => navigate('/settings/preferences')}
+              >
+                <SettingsRoundedIcon sx={{ fontSize: 19 }} />
+              </IconButton>
+            </Tooltip>
+          )}
         </div>
 
         <Menu
@@ -907,6 +973,17 @@ const MainToolbar = ({
                 >
                   <AddRoundedIcon sx={{ fontSize: 20 }} />
                 </Tooltip>
+              </IconButton>
+            )}
+            {!readonly && (
+              <IconButton
+                size="small"
+                className={classes.pillIconBtn}
+                data-testid="topbar-settings-btn"
+                aria-label="Open settings"
+                onClick={() => navigate('/settings/preferences')}
+              >
+                <SettingsRoundedIcon sx={{ fontSize: 19 }} />
               </IconButton>
             )}
           </>
