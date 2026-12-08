@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "cameraSpec": "30-deg elevated 3/4 front-left isometric studio view facing bottom-left; uniform solid #FFFFFF light backdrop; Apple Vision foreground lift + interior-RGB edge decontamination into universal transparent WebP",
+  "cameraSpec": "90mm f/11 telephoto studio lens, 24-deg elevated 3/4 front-left studio view facing bottom-left; spotless infinite #FFFFFF cyclorama with three-point silk-scrim & cool rim lighting; Apple Vision foreground lift + interior-RGB edge decontamination into 840w universal transparent WebP (synced to Android drawable-nodpi)",
   "vehicles": [
     {
       "id": "passo-2017-xls-red",
@@ -43,6 +43,26 @@
       "avgKmPerL": 13.5
     },
     {
+      "id": "toyota-corolla-2017-white",
+      "make": "Toyota",
+      "model": "Corolla Altis",
+      "year": 2017,
+      "colorName": "Super White",
+      "swatch": "#EEF2F6",
+      "tankLiters": 55,
+      "avgKmPerL": 12.5
+    },
+    {
+      "id": "toyota-corolla-2012-white",
+      "make": "Toyota",
+      "model": "Corolla GLi",
+      "year": 2012,
+      "colorName": "Super White",
+      "swatch": "#EEF2F6",
+      "tankLiters": 55,
+      "avgKmPerL": 12.2
+    },
+    {
       "id": "suzuki-alto-vxl-white",
       "make": "Suzuki",
       "model": "Alto VXL",
@@ -53,6 +73,16 @@
       "avgKmPerL": 20.5
     },
     {
+      "id": "suzuki-alto-2012-silver",
+      "make": "Suzuki",
+      "model": "Alto VXR",
+      "year": 2012,
+      "colorName": "Silky Silver",
+      "swatch": "#B4BCC6",
+      "tankLiters": 35,
+      "avgKmPerL": 14.5
+    },
+    {
       "id": "suzuki-gr-150",
       "make": "Suzuki",
       "model": "GR 150",
@@ -61,6 +91,16 @@
       "swatch": "#1E242B",
       "tankLiters": 12.5,
       "avgKmPerL": 42
+    },
+    {
+      "id": "united-crr-150-grey",
+      "make": "United",
+      "model": "CRR 150",
+      "year": 2024,
+      "colorName": "Gunmetal Grey",
+      "swatch": "#4B525A",
+      "tankLiters": 13,
+      "avgKmPerL": 38
     }
   ]
 }
