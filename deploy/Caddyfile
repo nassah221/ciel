@@ -10,5 +10,11 @@
     -Server
   }
 
+  handle_path /app/* {
+    root * /srv/app
+    header /latest.json Cache-Control "no-cache, max-age=0"
+    file_server
+  }
+
   reverse_proxy 127.0.0.1:8082
 }

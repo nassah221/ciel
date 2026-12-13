@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # ============================================================================
-# Full VPS Bootstrap & Migration Script for Traccar + Sinotrack ST-906L Stack
+# Full VPS Bootstrap & Migration Script for Ciel Fleet Stack
 # Provisions a brand-new Ubuntu VPS from zero to production in one command:
 #   1. Uploads Docker Compose, Caddyfile, templates, data, scripts, & .env
 #   2. Renders conf/traccar.xml from traccar.xml.example + TRACCAR_PUSH_KEY
 #   3. Starts Traccar + Caddy containers & extracts stock web bundle backup (web-stock/)
-#   4. Builds & deploys custom Sinotrack-modernized UI bundle (web-custom/)
+#   4. Builds & deploys custom Ciel Web UI bundle (web-custom/)
 #   5. Runs bootstrap-traccar-config.py to seed all JEXL attributes, commands, & prefs
 #   6. Installs & starts systemd fuel & history-retention services
 # ============================================================================
@@ -71,7 +71,7 @@ ssh $SSH_OPTS "$SSH_HOST" "
   cd $REMOTE_DIR && docker compose up -d
 "
 
-echo "==> 5. Building and deploying custom Sinotrack-modernized Web UI..."
+echo "==> 5. Building and deploying custom Ciel Web UI..."
 "$REPO_ROOT/deploy/deploy-ui.sh"
 
 echo "==> 6. Waiting for Traccar REST API and running bootstrap-traccar-config.py..."

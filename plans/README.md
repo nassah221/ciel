@@ -1,4 +1,4 @@
-# Animation Improvement Plans (`traccar-sinotrack`)
+# Animation Improvement Plans (`ciel`)
 
 Base commit: `870a3768`  
 Scope: High-leverage card & main touch-surface motion fixes (`#1–#7`, `#9–#12`), additive M3 Expressive craft (`O1`, `O2`), plus EventsDrawer reveal fix (`010`), Preferences Accordion border-flicker fix (`011`), and smooth MapLibre vehicle cursor interpolation (`012`).  

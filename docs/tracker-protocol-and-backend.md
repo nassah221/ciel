@@ -33,6 +33,8 @@
   - `member2@traccar.local` (`id=3`, `administrator: false`): linked **only** to `GR-150` (`id=2`) and `Member2 Passo` (`id=6`). Migrated in place from `legacy-member@traccar.local` (same `id`, same password hash, same permissions).
   - `member3@traccar.local` (`id=4`, `administrator: false`, `deviceLimit: 0`): linked **only** to `Member3` (`id=7`, `7000000007`).
   - `member4@traccar.local` (`id=5`, `administrator: false`, `deviceLimit: 0`): linked **only** to `Member4` (`id=8`, `7000000008`).
+  - `member5@traccar.local` (`id=8`, `administrator: false`, `deviceLimit: 0`): linked **only** to `Alto` (`id=9`, `19100000001`, `model: "MV710G"`, `decoder.timezone: "UTC"`, `trackerProtocol: "jt808"`, `trackerModel: "mv710g"`, `vehicleModel: "suzuki-alto-2012-silver"`).
+  - Top-level non-admin vehicle owners receive `userLimit: 5` so they can create and manage up to 5 shared driver accounts themselves; created shared drivers remain strictly at `userLimit: 0, deviceLimit: 0`.
   - Never run a loop in `bootstrap-traccar-config.py` that links all users to all devices or grants admin to tenant accounts.
 - **Non-Admin Notification Toggling:**
   - Notification rules are seeded with `always: false` and linked to users (`tc_user_notification`) and devices (`tc_device_notification`).

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0C1322" />
+    <title>Ciel — Native Android App</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --page: #0C1322;
+        --deck: #131E33;
+        --well: #09101D;
+        --accent: #60A5FA;
+        --on-accent: #081830;
+        --accent-soft: rgba(96, 165, 250, 0.16);
+        --accent-border: rgba(96, 165, 250, 0.44);
+        --emerald: #4ADE9A;
+        --hairline: rgba(173, 206, 255, 0.14);
+        --text: #F1F5F9;
+        --muted: #94A3B8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(96, 165, 250, 0.14), transparent 70%),
+          var(--page);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .card {
+        width: 100%;
+        max-width: 460px;
+        background: var(--deck);
+        border: 1px solid var(--hairline);
+        border-radius: 16px;
+        padding: 22px;
+        box-shadow: inset 0 1px 0 rgba(226, 240, 255, 0.16), 0 16px 36px -12px rgba(3, 8, 20, 0.65);
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .badge-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: var(--well);
+        border: 1px solid var(--hairline);
+        display: grid;
+        place-items: center;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.25rem;
+        letter-spacing: -0.02em;
+      }
+      .sub {
+        margin: 2px 0 0;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      .pill {
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        background: var(--accent-soft);
+        border: 1px solid var(--accent-border);
+        color: var(--accent);
+        white-space: nowrap;
+      }
+      .well {
+        margin-top: 16px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        background: var(--well);
+        font-size: 0.82rem;
+        color: var(--muted);
+        display: grid;
+        gap: 6px;
+        font-variant-numeric: tabular-nums;
+      }
+      .well strong {
+        color: var(--text);
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.72rem;
+        word-break: break-all;
+      }
+      .cta {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-top: 16px;
+        width: 100%;
+        height: 46px;
+        border-radius: 12px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 800;
+        font-size: 0.95rem;
+        text-decoration: none;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      }
+      .cta[aria-disabled="true"] {
+        opacity: 0.5;
+        pointer-events: none;
+      }
+      .steps {
+        margin: 18px 0 0;
+        padding-top: 14px;
+        border-top: 1px solid var(--hairline);
+        font-size: 0.8rem;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .steps ol {
+        margin: 6px 0 0;
+        padding-left: 18px;
+      }
+      .changelog {
+        margin: 12px 0 0;
+        padding-left: 18px;
+        font-size: 0.82rem;
+        color: var(--text);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="header">
+        <div class="brand">
+          <div class="badge-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3L20 20L12 16.2L4 20L12 3Z" fill="#60A5FA" />
+            </svg>
+          </div>
+          <div>
+            <h1>Ciel for Android</h1>
+            <p class="sub">Direct APK release · No Play Store needed</p>
+          </div>
+        </div>
+        <span class="pill" id="version-pill">Checking…</span>
+      </div>
+
+      <div class="well">
+        <div>Size: <strong id="apk-size">—</strong> · Released: <strong id="released-at">—</strong></div>
+        <div class="mono">SHA-256: <span id="apk-sha">—</span></div>
+      </div>
+
+      <ul class="changelog" id="changelog"></ul>
+
+      <a class="cta" id="download-btn" href="./latest.json" aria-disabled="true">
+        Download Ciel APK
+      </a>
+
+      <section class="steps">
+        <strong>First-time install on Android (2 steps):</strong>
+        <ol>
+          <li>Tap <strong>Download Ciel APK</strong> above and open the finished file.</li>
+          <li>When prompted, tap <strong>Settings → Allow from this source</strong> once; future updates install directly from inside Ciel.</li>
+        </ol>
+      </section>
+    </main>
+
+    <script>
+      (async () => {
+        const pill = document.getElementById('version-pill');
+        const sizeEl = document.getElementById('apk-size');
+        const dateEl = document.getElementById('released-at');
+        const shaEl = document.getElementById('apk-sha');
+        const logEl = document.getElementById('changelog');
+        const btn = document.getElementById('download-btn');
+        try {
+          const res = await fetch('./latest.json', { cache: 'no-store' });
+          if (!res.ok) throw new Error('Manifest unavailable');
+          const m = await res.json();
+          pill.textContent = `v${m.versionName || '0.0.1'}`;
+          sizeEl.textContent = m.sizeBytes ? `${(m.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : '—';
+          dateEl.textContent = m.releasedAt ? new Date(m.releasedAt).toLocaleDateString() : '—';
+          shaEl.textContent = m.sha256 || '—';
+          (m.changelog || []).forEach((item) => {
+            const li = document.createElement('li');
+            li.textContent = item;
+            logEl.appendChild(li);
+          });
+          if (m.apkUrl) {
+            btn.href = m.apkUrl;
+            btn.removeAttribute('aria-disabled');
+          }
+        } catch {
+          pill.textContent = 'Pending first build';
+          btn.textContent = 'No APK published yet';
+        }
+      })();
+    </script>
+  </body>
+</html>

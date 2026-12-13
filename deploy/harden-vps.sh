@@ -83,7 +83,8 @@ ufw allow 22/tcp comment 'SSH'
 ufw allow 80/tcp comment 'Caddy ACME HTTP'
 ufw allow 443/tcp comment 'Caddy HTTPS'
 ufw allow 443/udp comment 'Caddy HTTP/3'
-ufw allow 5013/tcp comment 'SinoTrack ST-906L H02'
+ufw allow 5013/tcp comment 'ST-906L H02 Tracker'
+ufw allow 5015/tcp comment 'MiCODUS Huabao JT808 Tracker'
 ufw allow 5055/tcp comment 'OsmAnd GPS protocol'
 ufw delete allow 8082/tcp >/dev/null 2>&1 || true
 ufw route delete allow proto tcp to any port 8082 >/dev/null 2>&1 || true

@@ -1,6 +1,6 @@
-# Traccar + Sinotrack ST-906L Modernized Fleet Stack
+# Ciel — Self-Hosted Vehicle Telemetry & Fleet Stack
 
-Self-hosted, 100% reproducible **Traccar 6.17.0 + Sinotrack ST-906L (`*HQ` / `h02`)** stack with:
+Self-hosted, 100% reproducible **Ciel** stack (Traccar 6.17.0 + H02/JT808 trackers + PWA + Native Android) with:
 
 1. **Material 3 Expressive Web & Mobile UI** (Google Maps-style pure-`translateY` draggable bottom sheet, 100% configurable `Popup Info` grid with **Daily Distance**, live `Parked · <duration>` / `Driving · <duration>` badge + expandable timeline, 4-state dynamic map pins, 1Password/Android Autofill login, dedicated Account page).
 2. **Zero-Hardcoded-Config Provisioning (`deploy/`)** (all hostnames, credentials, and push keys live in `deploy/.env`; 1-command VPS bootstrap via `./deploy/bootstrap-vps.sh` and idempotent REST API database provisioning via `deploy/bootstrap-traccar-config.py`).
@@ -12,7 +12,7 @@ Self-hosted, 100% reproducible **Traccar 6.17.0 + Sinotrack ST-906L (`*HQ` / `h0
 | Path                                            | Description                                                                                                                                                                                 |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/` & `public/`                              | Custom `traccar-web` React 19 + MUI + MapLibre frontend source                                                                                                                              |
-| `src/common/components/SinotrackStatusCard.jsx` | Pure-`translateY` draggable bottom sheet, configurable `positionItems` 2-col grid, `Daily Distance`, `Parked/Driving` duration pill + expandable timeline, 1-tap `Cut Fuel / Restore` modal |
+| `src/common/components/StatusCard.jsx` | Pure-`translateY` draggable bottom sheet, configurable `positionItems` 2-col grid, `Daily Distance`, `Parked/Driving` duration pill + expandable timeline, 1-tap `Cut Fuel / Restore` modal |
 | `src/main/MainPage.jsx` & `MainToolbar.jsx`     | Auto-select primary vehicle on load, unified floating search pill with status-ringed vehicle avatar, floating Center-on-Car button                                                          |
 | `src/main/DeviceRow.jsx`                        | Vehicle list rows with tonal squircle avatars, live voltage badge, and compact age                                                                                                          |
 | `src/map/MapPositionMarkers.jsx`                | True 4-state dynamic map pins (Grey = Offline, Red = Fuel Cut, Green = Driving/ACC On, Blue = Parked)                                                                                       |
@@ -113,6 +113,6 @@ ssh root@<VPS> 'cd /root/traccar && docker compose stop traccar
 
 ```bash
 /root/traccar/toggle-web.sh stock    # Switch to 100% stock upstream Traccar UI
-/root/traccar/toggle-web.sh custom   # Switch to custom Sinotrack-modernized UI
+/root/traccar/toggle-web.sh custom   # Switch to custom Ciel Web UI
 /root/traccar/toggle-web.sh status   # Check active UI mode
 ```

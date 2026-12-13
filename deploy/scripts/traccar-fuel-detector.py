@@ -200,7 +200,7 @@ class OsmFuelLookup:
         req = urllib.request.Request(
             OVERPASS_URL,
             data=data,
-            headers={"User-Agent": "traccar-sinotrack-fuel-detector/1.0"},
+            headers={"User-Agent": "ciel-fuel-detector/1.0"},
         )
         try:
             with urllib.request.urlopen(req, timeout=OVERPASS_TIMEOUT_SEC) as resp:

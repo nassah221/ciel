@@ -8,6 +8,7 @@ services:
       # Web UI bound strictly to localhost; public TLS terminates in Caddy.
       - "127.0.0.1:8082:8082"
       - "5013:5013"
+      - "5015:5015"
       - "5055:5055"
     volumes:
       - ./data:/opt/traccar/data
@@ -34,6 +35,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy-data:/data
       - ./caddy-config:/config
+      - ./app:/srv/app:ro
     security_opt:
       - no-new-privileges:true
     mem_limit: 128m

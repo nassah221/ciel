@@ -1,6 +1,6 @@
-# Traccar + Sinotrack ST-906L Modernized Fleet Stack
+# Ciel — Self-Hosted Vehicle Telemetry & Fleet Stack
 
-Self-hosted, 100% reproducible **Traccar 6 + Sinotrack ST-906L (`*HQ` / `h02`)** stack with:
+Self-hosted, 100% reproducible **Ciel** stack (Traccar 6 + H02/JT808 trackers + PWA + Native Android) with:
 1. **Material 3 Expressive Web & Mobile UI** (Google Maps-style pure-`translateY` draggable bottom sheet, 100% configurable `Popup Info` grid with **Daily Distance**, live `Parked · <duration>` / `Driving · <duration>` badge + expandable timeline, 4-state dynamic map pins, 1Password/Android Autofill login, dedicated Account page).
 2. **Zero-Hardcoded-Config Provisioning (`deploy/`)** (all hostnames, credentials, and push keys live in `deploy/.env`; 1-command VPS bootstrap via `./deploy/bootstrap-vps.sh` and idempotent REST API database provisioning via `deploy/bootstrap-traccar-config.py`).
 

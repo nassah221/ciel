@@ -46,7 +46,8 @@ from zoneinfo import ZoneInfo
 
 POLL_SEC = 20
 DEFAULT_TZ = "Asia/Karachi"
-FUEL_CUT_MASK = 134217728   # bit 27 cleared -> relay engaged
+FUEL_CUT_MASK = 134217728   # bit 27 cleared -> relay engaged (h02)
+JT808_FUEL_CUT_MASK = 1024  # bit 10 set -> relay engaged (jt808 / MiCODUS)
 ACC_OFF_COOLDOWN_SEC = 120  # settle time required after an observed drive
 DEFAULT_DAYS = [0, 1, 2, 3, 4, 5, 6]
 
@@ -129,10 +130,16 @@ def evaluate_window(now_dt, cut_time_str, restore_time_str, active_days):
 
 
 def is_fuel_cut(position):
-    """Relay engaged? bit 27 (134217728) cleared on the h02 status word."""
+    """Relay engaged? Protocol-aware check across h02 (bit 27 cleared) and jt808/huabao (bit 10 set or blocked=True)."""
     if not position:
         return False
-    status = (position.get("attributes") or {}).get("status")
+    attrs = position.get("attributes") or {}
+    if attrs.get("blocked") is True:
+        return True
+    proto = (position.get("protocol") or "").lower()
+    status = attrs.get("status")
+    if proto in ("jt808", "huabao", "gt06"):
+        return isinstance(status, int) and (status & JT808_FUEL_CUT_MASK) != 0
     return isinstance(status, int) and (status & FUEL_CUT_MASK) == 0
 
 
@@ -378,11 +385,16 @@ def _dev(status="online", did=1):
     return {"id": did, "name": f"dev{did}", "status": status, "attributes": {}}
 
 
-def _pos(ignition=False, speed=0.0, status=None, valid=True, did=1):
+def _pos(ignition=False, speed=0.0, status=None, valid=True, did=1, protocol=None, blocked=None):
     attrs = {"ignition": ignition}
     if status is not None:
         attrs["status"] = status
-    return {"deviceId": did, "valid": valid, "speed": speed, "attributes": attrs}
+    if blocked is not None:
+        attrs["blocked"] = blocked
+    pos = {"deviceId": did, "valid": valid, "speed": speed, "attributes": attrs}
+    if protocol is not None:
+        pos["protocol"] = protocol
+    return pos
 
 
 def _dt(y, m, d, hh, mm, ss=0, tz="Asia/Karachi"):
@@ -554,6 +566,23 @@ def self_test():
     fake_tc.fail = False
     poll_once(fake_tc, {})
     ok(len(fake_tc.sent) == 2 and len(fake_tc.puts) == 1, "next tick retries send_command and saves schedule")
+
+    print("jt808 / MiCODUS — protocol-aware relay & bitmask isolation")
+    ok(not is_fuel_cut(_pos(protocol="jt808", status=0x00000042, blocked=False)),
+       "jt808 normal armed (0x42) is NOT fuel cut")
+    ok(not is_fuel_cut(_pos(protocol="jt808", status=0x00010042)),
+       "jt808 door open (0x10042) is NOT fuel cut")
+    ok(is_fuel_cut(_pos(protocol="jt808", status=0x00000442)),
+       "jt808 bit 10 set (0x442) IS fuel cut")
+    ok(is_fuel_cut(_pos(protocol="jt808", blocked=True)),
+       "jt808 blocked=True without status IS fuel cut")
+    rt = {"saw_acc_on": False, "acc_off_since": None}
+    new, action = decide_device(
+        _dt(2026, 10, 21, 0, 0), _dev(), _pos(protocol="jt808", status=0x00000042, blocked=False),
+        _base_sched(cutTime="00:00"), rt,
+    )
+    ok(action == "engineStop" and new["state"] == "cut_active",
+       "jt808 parked in cut window triggers engineStop (not false-adopted)")
 
     print(f"\nPASS — {checks}/{checks} assertions")
     return 0
