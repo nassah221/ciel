@@ -18,6 +18,7 @@ import Battery20Icon from '@mui/icons-material/Battery20Rounded';
 import BatteryCharging20Icon from '@mui/icons-material/BatteryCharging20Rounded';
 import ErrorIcon from '@mui/icons-material/ErrorOutlineRounded';
 import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
+import PowerOffRoundedIcon from '@mui/icons-material/PowerOffRounded';
 import { devicesActions } from '../store';
 import {
   formatAgeShort,
@@ -26,6 +27,7 @@ import {
   formatStatus,
   isFuelCutPosition,
 } from '../common/util/formatter';
+import { resolvePowerState } from '../common/util/powerState';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { mapIconKey, mapIcons } from '../map/core/preloadImages';
 import { useAdministrator } from '../common/util/permissions';
@@ -149,13 +151,9 @@ const DeviceRow = ({ devices, index, style }) => {
     );
   };
 
-  const voltage =
-    position?.attributes?.power != null
-      ? Number(position.attributes.power)
-      : position?.attributes?.io7 != null
-        ? Number(position.attributes.io7) / 10.0
-        : null;
-  const isLowVoltage = voltage != null && voltage < 12.0;
+  const powerState = resolvePowerState(position);
+  const { voltage, backupPct, isPowerCut, rowPillLabel } = powerState;
+  const isLowVoltage = !isPowerCut && voltage != null && voltage < 12.0;
 
   return (
     <div style={style}>
@@ -226,7 +224,7 @@ const DeviceRow = ({ devices, index, style }) => {
                 </Box>
               </Tooltip>
             )}
-            {voltage != null && (
+            {(isPowerCut || voltage != null) && (
               <Box
                 sx={{
                   display: 'inline-flex',
@@ -236,10 +234,16 @@ const DeviceRow = ({ devices, index, style }) => {
                   py: 0.5,
                   borderRadius: '999px',
                   border: 'none',
-                  backgroundColor: isLowVoltage
-                    ? theme.tokens.amber.soft
-                    : theme.tokens.emerald.soft,
-                  color: isLowVoltage ? theme.tokens.amber.text : theme.tokens.emerald.text,
+                  backgroundColor: isPowerCut
+                    ? theme.tokens.crimson.soft
+                    : isLowVoltage
+                      ? theme.tokens.amber.soft
+                      : theme.tokens.emerald.soft,
+                  color: isPowerCut
+                    ? theme.tokens.crimson.text
+                    : isLowVoltage
+                      ? theme.tokens.amber.text
+                      : theme.tokens.emerald.text,
                   boxShadow: theme.tokens.shadow.badge,
                   fontVariantNumeric: 'tabular-nums',
                   fontWeight: 700,
@@ -248,48 +252,66 @@ const DeviceRow = ({ devices, index, style }) => {
                   flexShrink: 0,
                 }}
               >
-                <BoltRoundedIcon sx={{ fontSize: 16 }} />
-                {voltage.toFixed(1)}
-                <span style={{ fontWeight: 500, fontSize: '0.66rem', opacity: 0.85 }}>{' V'}</span>
+                {isPowerCut ? (
+                  <>
+                    <PowerOffRoundedIcon sx={{ fontSize: 15 }} />
+                    {rowPillLabel}
+                  </>
+                ) : (
+                  <>
+                    <BoltRoundedIcon sx={{ fontSize: 16 }} />
+                    {voltage.toFixed(1)}
+                    <span style={{ fontWeight: 500, fontSize: '0.66rem', opacity: 0.85 }}>
+                      {' V'}
+                    </span>
+                  </>
+                )}
               </Box>
             )}
-            {position.attributes.hasOwnProperty('batteryLevel') && (
-              <Tooltip
-                title={`${t('positionBatteryLevel')}: ${formatPercentage(position.attributes.batteryLevel)}`}
-              >
-                <Box
-                  component="span"
-                  role="img"
-                  aria-label={`${t('positionBatteryLevel')}: ${formatPercentage(position.attributes.batteryLevel)}`}
-                  sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: 28,
-                    height: 28,
-                    borderRadius: '8px',
-                  }}
+            {!(isPowerCut && backupPct != null) &&
+              position.attributes.hasOwnProperty('batteryLevel') && (
+                <Tooltip
+                  title={`${t('positionBatteryLevel')}: ${formatPercentage(position.attributes.batteryLevel)}`}
                 >
-                  {(position.attributes.batteryLevel > 70 &&
-                    (position.attributes.charge ? (
-                      <BatteryChargingFullIcon sx={{ fontSize: 18 }} className={classes.success} />
-                    ) : (
-                      <BatteryFullIcon sx={{ fontSize: 18 }} className={classes.success} />
-                    ))) ||
-                    (position.attributes.batteryLevel > 30 &&
+                  <Box
+                    component="span"
+                    role="img"
+                    aria-label={`${t('positionBatteryLevel')}: ${formatPercentage(position.attributes.batteryLevel)}`}
+                    sx={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: 28,
+                      height: 28,
+                      borderRadius: '8px',
+                    }}
+                  >
+                    {(position.attributes.batteryLevel > 70 &&
                       (position.attributes.charge ? (
-                        <BatteryCharging60Icon sx={{ fontSize: 18 }} className={classes.warning} />
+                        <BatteryChargingFullIcon
+                          sx={{ fontSize: 18 }}
+                          className={classes.success}
+                        />
                       ) : (
-                        <Battery60Icon sx={{ fontSize: 18 }} className={classes.warning} />
+                        <BatteryFullIcon sx={{ fontSize: 18 }} className={classes.success} />
                       ))) ||
-                    (position.attributes.charge ? (
-                      <BatteryCharging20Icon sx={{ fontSize: 18 }} className={classes.error} />
-                    ) : (
-                      <Battery20Icon sx={{ fontSize: 18 }} className={classes.error} />
-                    ))}
-                </Box>
-              </Tooltip>
-            )}
+                      (position.attributes.batteryLevel > 30 &&
+                        (position.attributes.charge ? (
+                          <BatteryCharging60Icon
+                            sx={{ fontSize: 18 }}
+                            className={classes.warning}
+                          />
+                        ) : (
+                          <Battery60Icon sx={{ fontSize: 18 }} className={classes.warning} />
+                        ))) ||
+                      (position.attributes.charge ? (
+                        <BatteryCharging20Icon sx={{ fontSize: 18 }} className={classes.error} />
+                      ) : (
+                        <Battery20Icon sx={{ fontSize: 18 }} className={classes.error} />
+                      ))}
+                  </Box>
+                </Tooltip>
+              )}
           </Box>
         )}
       </ListItemButton>

@@ -171,6 +171,12 @@ const EventsDrawer = ({ open, onClose }) => {
       if (isParkWatch(gf)) return 'Park Watch Triggered';
       return gf?.name ? `Left ${gf.name}` : 'Zone Exited';
     }
+    if (event.type === 'alarm') {
+      const alarmKey = event.attributes?.alarm;
+      if (alarmKey === 'door') return 'Door Opened';
+      if (alarmKey === 'movement') return 'Movement Alert';
+      if (alarmKey === 'sos') return 'SOS Emergency';
+    }
     return formatNotificationTitle(t, {
       type: event.type,
       attributes: {

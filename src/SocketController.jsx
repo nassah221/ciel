@@ -36,6 +36,9 @@ const ALARM_BADGES = {
   shock: 'Shock Alarm',
   lowBattery: 'Backup Battery Low',
   lowPower: 'Car Battery Weak',
+  door: 'Door Opened',
+  movement: 'Movement Alert',
+  sos: 'SOS Emergency',
 };
 
 const alarmEventType = (alarm) => {
@@ -49,6 +52,12 @@ const alarmEventType = (alarm) => {
       return 'lowBattery';
     case 'lowPower':
       return 'lowPower';
+    case 'door':
+      return 'door';
+    case 'movement':
+      return 'movement';
+    case 'sos':
+      return 'sos';
     default:
       return alarm || 'alarm';
   }

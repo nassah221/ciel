@@ -17,6 +17,7 @@ import {
   IconButton,
   OutlinedInput,
   Dialog,
+  DialogTitle,
   DialogContent,
   DialogActions,
   Switch,
@@ -126,7 +127,7 @@ const statusPillStyle = (tok, tone) => ({
   fontSize: '0.66rem',
   fontWeight: 700,
   backgroundColor: tone === 'paused' ? tok.amber.soft : tok.emerald.soft,
-  border: 'none',
+  border: `1px solid ${tone === 'paused' ? tok.amber.border : tok.emerald.border}`,
   boxShadow: tok.shadow.badge,
   color: tone === 'paused' ? tok.amber.text : tok.emerald.text,
   whiteSpace: 'nowrap',
@@ -153,13 +154,6 @@ const disclosureOuterStyle = (tok, open, extraTransition = '') => ({
 const disclosureInnerStyle = {
   overflow: 'hidden',
   minHeight: 0,
-};
-
-const disclosureBodyStyle = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-  paddingBlock: 6,
 };
 
 const LinkedDevicesCard = ({ user, setItem, dispatch }) => {
@@ -374,7 +368,10 @@ const SharedDriversCard = ({ user }) => {
   const tok = useTheme().tokens;
   const t = useTranslation();
   const devices = useSelector((state) => state.devices.items);
-  const primaryDevice = Object.values(devices)[0];
+  const deviceList = Object.values(devices || {});
+  const primaryDevice = deviceList[0];
+  const userLimit = Number(user.userLimit || 0);
+  const hasLimit = !user.administrator && userLimit > 0;
   const [drivers, setDrivers] = useState([]);
   const [commands, setCommands] = useState([]);
   const [passwords, setPasswords] = useState({});
@@ -383,7 +380,14 @@ const SharedDriversCard = ({ user }) => {
   const [addOpen, setAddOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [expandedDriverId, setExpandedDriverId] = useState(null);
-  const [draft, setDraft] = useState({ name: '', email: '', password: '', allowCommands: false });
+  const [draft, setDraft] = useState({
+    name: '',
+    email: '',
+    password: '',
+    allowCommands: false,
+    deviceIds: [],
+  });
+  const atLimit = hasLimit && drivers.length >= userLimit;
 
   useEffect(() => {
     let cancelled = false;
@@ -471,18 +475,43 @@ const SharedDriversCard = ({ user }) => {
     try {
       await saveDriver(driver, { password });
       setPasswords((prev) => ({ ...prev, [driver.id]: '' }));
+      setStatus(`Updated password for ${driver.name || driver.email}`);
     } finally {
       setBusy(false);
     }
   });
 
+  const openAdd = () => {
+    setDraft({
+      name: '',
+      email: '',
+      password: '',
+      allowCommands: false,
+      deviceIds: deviceList.map((device) => device.id),
+    });
+    setAddOpen(true);
+  };
+
   const closeAdd = () => {
     setAddOpen(false);
-    setDraft({ name: '', email: '', password: '', allowCommands: false });
+    setDraft({ name: '', email: '', password: '', allowCommands: false, deviceIds: [] });
+  };
+
+  const toggleDraftDevice = (deviceId) => {
+    setDraft((prev) => {
+      const exists = prev.deviceIds.includes(deviceId);
+      if (exists && prev.deviceIds.length === 1) return prev;
+      return {
+        ...prev,
+        deviceIds: exists
+          ? prev.deviceIds.filter((id) => id !== deviceId)
+          : [...prev.deviceIds, deviceId],
+      };
+    });
   };
 
   const handleCreate = useCatch(async () => {
-    if (!draft.name.trim() || !draft.email.trim() || !draft.password) return;
+    if (!draft.name.trim() || !draft.email.trim() || !draft.password || atLimit) return;
     setCreating(true);
     try {
       const response = await fetchOrThrow('api/users', {
@@ -496,6 +525,8 @@ const SharedDriversCard = ({ user }) => {
           deviceReadonly: !draft.allowCommands,
           limitCommands: !draft.allowCommands,
           disableReports: false,
+          userLimit: 0,
+          deviceLimit: 0,
           map: user.map || 'googleRoad',
           attributes: {
             activeMapStyles:
@@ -510,13 +541,20 @@ const SharedDriversCard = ({ user }) => {
         }),
       });
       const created = await response.json();
-      if (primaryDevice?.id) {
-        await fetchOrThrow('api/permissions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: created.id, deviceId: primaryDevice.id }),
-        });
-      }
+      const targetDeviceIds = draft.deviceIds.length
+        ? draft.deviceIds
+        : primaryDevice?.id
+          ? [primaryDevice.id]
+          : [];
+      await Promise.all(
+        targetDeviceIds.map((deviceId) =>
+          fetchOrThrow('api/permissions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: created.id, deviceId }),
+          }),
+        ),
+      );
       const [notifs, computedAttrs, geofences] = await Promise.all([
         fetchOrThrow('api/notifications')
           .then((r) => r.json())
@@ -558,24 +596,49 @@ const SharedDriversCard = ({ user }) => {
       }
       const users = await (await fetchOrThrow('api/users')).json();
       setDrivers(users.filter((entry) => entry.id !== user.id));
-      setStatus(`${created.name} can now access ${primaryDevice?.name || 'your vehicle'}`);
+      const sharedNames = targetDeviceIds.map((id) => devices?.[id]?.name).filter(Boolean);
+      const vehicleLabel =
+        sharedNames.length > 1
+          ? `${sharedNames.length} vehicles`
+          : sharedNames[0] || primaryDevice?.name || 'your vehicle';
+      setStatus(`${created.name} can now access ${vehicleLabel}`);
       closeAdd();
     } finally {
       setCreating(false);
     }
   });
 
+  const dividerRule = `${tok.lineWidth} solid ${tok.hairline}`;
+
   return (
-    <div style={cardShell(tok, expandedDriverId != null)}>
+    <div style={cardShell(tok, false)}>
       <div style={cardHeaderStyle}>
         <div style={cardTitleRowStyle}>
-          <GroupRoundedIcon style={{ fontSize: 17, color: tok.accent.text }} />
+          <GroupRoundedIcon style={{ fontSize: 17, color: tok.accent.text, flexShrink: 0 }} />
           <span style={cardTitleStyle(tok)}>Shared Drivers</span>
+          {hasLimit && drivers.length > 0 && (
+            <span
+              style={{
+                borderRadius: 999,
+                padding: '1px 8px',
+                fontSize: '0.66rem',
+                fontWeight: 700,
+                backgroundColor: tok.accent.soft,
+                border: `1px solid ${tok.accent.border}`,
+                color: tok.accent.text,
+                fontVariantNumeric: 'tabular-nums',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {`${drivers.length} / ${userLimit}`}
+            </span>
+          )}
         </div>
         <Button
           disableElevation
           size="small"
-          onClick={() => setAddOpen(true)}
+          disabled={atLimit}
+          onClick={openAdd}
           startIcon={<PersonAddAlt1RoundedIcon style={{ fontSize: 16 }} />}
           sx={{
             ...touchTarget,
@@ -591,261 +654,328 @@ const SharedDriversCard = ({ user }) => {
             fontSize: '0.75rem',
             whiteSpace: 'nowrap',
             '@media (hover: hover) and (pointer: fine)': {
-              '&:hover': { backgroundColor: tok.accent.fill },
+              '&:hover:not(:disabled)': { backgroundColor: tok.accent.fill },
             },
             '&:active:not(:disabled)': { transform: tok.press.button },
+            '&.Mui-disabled': {
+              backgroundColor: tok.control.disabledBg,
+              color: tok.control.disabledText,
+              boxShadow: 'none',
+              opacity: 1,
+            },
           }}
         >
-          Add Driver
+          {atLimit ? 'Limit Reached' : 'Add Driver'}
         </Button>
       </div>
-      {drivers.map((driver) => {
-        const allowCommands = driverHasCommands(driver);
-        const isExpanded = expandedDriverId === driver.id;
-        return (
-          <div
-            key={driver.id}
-            style={{
-              borderRadius: '8px',
-              padding: '12px',
-              backgroundColor: isExpanded ? tok.surface.raised : tok.surface.well,
-              boxShadow: isExpanded ? tok.shadow.cardSelected : 'none',
-              transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-            }}
-          >
-            <Box
-              role="button"
-              tabIndex={0}
-              aria-expanded={isExpanded}
-              onClick={() => setExpandedDriverId(isExpanded ? null : driver.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setExpandedDriverId(isExpanded ? null : driver.id);
-                }
-              }}
-              sx={{
+
+      {drivers.length === 0 ? (
+        <div
+          style={{
+            borderTop: dividerRule,
+            paddingTop: 10,
+            fontSize: '0.76rem',
+            lineHeight: 1.45,
+            color: tok.text.secondary,
+          }}
+        >
+          No shared drivers yet. Add family or a driver to share live location and optional fuel
+          cutoff access.
+        </div>
+      ) : (
+        drivers.map((driver) => {
+          const allowCommands = driverHasCommands(driver);
+          const isExpanded = expandedDriverId === driver.id;
+          return (
+            <div
+              key={driver.id}
+              style={{
+                borderTop: dividerRule,
+                paddingTop: 10,
                 display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                cursor: 'pointer',
-                minWidth: 0,
-                mx: '-6px',
-                px: '6px',
-                borderRadius: '8px',
-                transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                '@media (hover: hover) and (pointer: fine)': {
-                  '&:hover': { backgroundColor: tok.surface.hover },
-                },
-                '&:active': { transform: tok.press.card },
+                flexDirection: 'column',
               }}
             >
-              <div
-                style={{
-                  flexShrink: 0,
-                  minWidth: 64,
+              <Box
+                role="button"
+                tabIndex={0}
+                aria-expanded={isExpanded}
+                onClick={() => setExpandedDriverId(isExpanded ? null : driver.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setExpandedDriverId(isExpanded ? null : driver.id);
+                  }
+                }}
+                sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'flex-start',
+                  gap: '10px',
+                  cursor: 'pointer',
+                  minWidth: 0,
+                  mx: '-6px',
+                  px: '6px',
+                  py: '2px',
+                  borderRadius: '8px',
+                  transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                  '@media (hover: hover) and (pointer: fine)': {
+                    '&:hover': { backgroundColor: tok.surface.hover },
+                  },
+                  '&:active': { transform: tok.press.card },
                 }}
               >
-                <span style={statusPillStyle(tok, driver.disabled ? 'paused' : 'active')}>
-                  {driver.disabled ? 'Disabled' : 'Active'}
-                </span>
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
                 <div
                   style={{
-                    fontSize: 13.5,
-                    fontWeight: 700,
-                    color: tok.text.primary,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    minWidth: 64,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-start',
                   }}
                 >
-                  {driver.name}
+                  <span style={statusPillStyle(tok, driver.disabled ? 'paused' : 'active')}>
+                    {driver.disabled ? 'Disabled' : 'Active'}
+                  </span>
                 </div>
-                <div
-                  style={{
-                    fontSize: 11.5,
-                    color: tok.text.secondary,
-                    marginTop: 1,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {driver.email} · {allowCommands ? 'Fuel Cut' : 'View Only'}
-                </div>
-              </div>
-              {isExpanded ? (
-                <ExpandLessRoundedIcon
-                  style={{ fontSize: 16, color: tok.text.secondary, marginRight: -4 }}
-                />
-              ) : (
-                <ExpandMoreRoundedIcon
-                  style={{ fontSize: 16, color: tok.text.secondary, marginRight: -4 }}
-                />
-              )}
-            </Box>
-            <div style={disclosureOuterStyle(tok, isExpanded)} inert={!isExpanded}>
-              <div style={disclosureInnerStyle}>
-                <div style={disclosureBodyStyle}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <div
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
+                      fontSize: 13.5,
+                      fontWeight: 700,
+                      color: tok.text.primary,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    <span style={{ fontSize: 13, fontWeight: 600, color: tok.text.primary }}>
-                      Account Enabled
-                    </span>
-                    <Switch
-                      checked={!driver.disabled}
-                      disabled={busy}
-                      onChange={(e) => handleAccountToggle(driver, e.target.checked)}
-                      slotProps={{
-                        input: {
-                          'aria-label': `Account enabled for ${driver.name || driver.email}`,
-                        },
-                      }}
-                      sx={switchTouchTarget}
-                    />
+                    {driver.name}
                   </div>
                   <div
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
+                      fontSize: 11.5,
+                      color: tok.text.secondary,
+                      marginTop: 1,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    <span style={{ fontSize: 13, fontWeight: 600, color: tok.text.primary }}>
-                      Fuel Cut
-                    </span>
-                    <Switch
-                      checked={allowCommands}
-                      disabled={busy}
-                      onChange={(e) => handleCommandsToggle(driver, e.target.checked)}
-                      slotProps={{
-                        input: {
-                          'aria-label': `Fuel cut permission for ${driver.name || driver.email}`,
-                        },
-                      }}
-                      sx={switchTouchTarget}
-                    />
+                    {`${driver.email} · ${allowCommands ? 'Fuel Cut' : 'View Only'}`}
                   </div>
-                  <Box
-                    sx={{
-                      height: 36,
-                      borderRadius: '12px',
-                      padding: '3px',
-                      backgroundColor: tok.surface.input,
+                </div>
+                {isExpanded ? (
+                  <ExpandLessRoundedIcon
+                    style={{
+                      fontSize: 16,
+                      color: tok.text.secondary,
+                      marginRight: -4,
+                      flexShrink: 0,
+                    }}
+                  />
+                ) : (
+                  <ExpandMoreRoundedIcon
+                    style={{
+                      fontSize: 16,
+                      color: tok.text.secondary,
+                      marginRight: -4,
+                      flexShrink: 0,
+                    }}
+                  />
+                )}
+              </Box>
+              <div style={disclosureOuterStyle(tok, isExpanded)} inert={!isExpanded}>
+                <div style={disclosureInnerStyle}>
+                  <div
+                    style={{
+                      marginTop: 10,
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      backgroundColor: tok.surface.well,
                       display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
-                      '&:focus-within': { boxShadow: `0 0 0 2px ${tok.focusRing}` },
+                      flexDirection: 'column',
+                      gap: '10px',
                     }}
                   >
-                    <input
-                      type="password"
-                      aria-label={`New password for ${driver.name || driver.email}`}
-                      value={passwords[driver.id] || ''}
-                      onChange={(e) =>
-                        setPasswords((prev) => ({ ...prev, [driver.id]: e.target.value }))
-                      }
-                      placeholder="New password"
+                    <div
                       style={{
-                        flex: 1,
-                        minWidth: 0,
-                        height: 28,
-                        borderRadius: '8px',
-                        border: 'none',
-                        background: 'transparent',
-                        color: tok.text.primary,
-                        fontSize: 12,
-                        padding: '0 6px',
-                        outline: 'none',
-                      }}
-                    />
-                    <Button
-                      disableElevation
-                      size="small"
-                      disabled={busy || !(passwords[driver.id] || '').trim()}
-                      onClick={() => handlePassword(driver)}
-                      sx={{
-                        ...touchTarget,
-                        flexShrink: 0,
-                        height: 28,
-                        minHeight: 28,
-                        padding: '0 10px',
-                        borderRadius: '8px',
-                        backgroundColor: tok.accent.solid,
-                        color: tok.accent.onSolid,
-                        boxShadow: tok.shadow.primary,
-                        fontWeight: 700,
-                        fontSize: '0.7rem',
-                        '@media (hover: hover) and (pointer: fine)': {
-                          '&:hover': { backgroundColor: tok.accent.fill },
-                        },
-                        '&:active:not(:disabled)': { transform: tok.press.button },
-                        '&.Mui-disabled': {
-                          backgroundColor: tok.control.disabledBg,
-                          color: tok.control.disabledText,
-                          boxShadow: 'none',
-                          opacity: 1,
-                        },
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
                       }}
                     >
-                      Set Password
-                    </Button>
-                  </Box>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 700, color: tok.text.primary }}>
+                          Account Enabled
+                        </div>
+                        <div style={{ fontSize: 11, color: tok.text.secondary, marginTop: 1 }}>
+                          Can sign in and view live location
+                        </div>
+                      </div>
+                      <Switch
+                        checked={!driver.disabled}
+                        disabled={busy}
+                        onChange={(e) => handleAccountToggle(driver, e.target.checked)}
+                        slotProps={{
+                          input: {
+                            'aria-label': `Account enabled for ${driver.name || driver.email}`,
+                          },
+                        }}
+                        sx={switchTouchTarget}
+                      />
+                    </div>
+                    <div
+                      style={{
+                        borderTop: dividerRule,
+                        paddingTop: 10,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 700, color: tok.text.primary }}>
+                          Fuel Cut Access
+                        </div>
+                        <div style={{ fontSize: 11, color: tok.text.secondary, marginTop: 1 }}>
+                          Allow remote immobilizer commands
+                        </div>
+                      </div>
+                      <Switch
+                        checked={allowCommands}
+                        disabled={busy}
+                        onChange={(e) => handleCommandsToggle(driver, e.target.checked)}
+                        slotProps={{
+                          input: {
+                            'aria-label': `Fuel cut permission for ${driver.name || driver.email}`,
+                          },
+                        }}
+                        sx={switchTouchTarget}
+                      />
+                    </div>
+                    <div style={{ borderTop: dividerRule, paddingTop: 10 }}>
+                      <Box
+                        sx={{
+                          height: 36,
+                          borderRadius: '12px',
+                          padding: '3px',
+                          backgroundColor: tok.surface.input,
+                          border: dividerRule,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                          '&:focus-within': { boxShadow: `0 0 0 2px ${tok.focusRing}` },
+                        }}
+                      >
+                        <input
+                          type="password"
+                          aria-label={`New password for ${driver.name || driver.email}`}
+                          value={passwords[driver.id] || ''}
+                          onChange={(e) =>
+                            setPasswords((prev) => ({ ...prev, [driver.id]: e.target.value }))
+                          }
+                          placeholder="Set new password"
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            height: 28,
+                            borderRadius: '8px',
+                            border: 'none',
+                            background: 'transparent',
+                            color: tok.text.primary,
+                            fontSize: 12,
+                            padding: '0 8px',
+                            outline: 'none',
+                          }}
+                        />
+                        <Button
+                          disableElevation
+                          size="small"
+                          disabled={busy || !(passwords[driver.id] || '').trim()}
+                          onClick={() => handlePassword(driver)}
+                          sx={{
+                            ...touchTarget,
+                            flexShrink: 0,
+                            height: 28,
+                            minHeight: 28,
+                            padding: '0 10px',
+                            borderRadius: '8px',
+                            backgroundColor: tok.control.fill,
+                            color: tok.accent.text,
+                            boxShadow: tok.shadow.button,
+                            fontWeight: 700,
+                            fontSize: '0.72rem',
+                            '@media (hover: hover) and (pointer: fine)': {
+                              '&:hover:not(:disabled)': { backgroundColor: tok.control.fillHover },
+                            },
+                            '&:active:not(:disabled)': { transform: tok.press.button },
+                            '&.Mui-disabled': {
+                              backgroundColor: tok.control.disabledBg,
+                              color: tok.control.disabledText,
+                              boxShadow: 'none',
+                              opacity: 1,
+                            },
+                          }}
+                        >
+                          Update
+                        </Button>
+                      </Box>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        );
-      })}
-      <div
-        style={{
-          ...disclosureOuterStyle(
-            tok,
-            Boolean(status),
-            `margin-top ${status ? tok.motion.duration.slow : tok.motion.duration.swap}ms ${tok.motion.easing}`,
-          ),
-          marginTop: status ? 0 : -12,
-        }}
-        inert={!status}
-      >
-        <div style={disclosureInnerStyle}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              borderTop: `${tok.lineWidth} solid ${tok.hairline}`,
-              paddingTop: 8,
-              fontSize: '0.66rem',
-              color: tok.text.secondary,
-            }}
-          >
-            <CheckCircleRoundedIcon style={{ fontSize: 13, color: tok.emerald.text }} />
-            {status}
-          </div>
-        </div>
-      </div>
-      <Dialog open={addOpen} onClose={closeAdd} fullWidth maxWidth="xs">
-        <DialogContent
-          style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 20 }}
+          );
+        })
+      )}
+
+      {status && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            borderTop: dividerRule,
+            paddingTop: 10,
+            fontSize: '0.7rem',
+            color: tok.text.secondary,
+          }}
         >
-          <div style={{ fontSize: 15, fontWeight: 700, color: tok.text.primary }}>Add Driver</div>
+          <CheckCircleRoundedIcon
+            style={{ fontSize: 14, color: tok.emerald.text, flexShrink: 0 }}
+          />
+          <span>{status}</span>
+        </div>
+      )}
+
+      <Dialog open={addOpen} onClose={closeAdd} fullWidth maxWidth="xs">
+        <DialogTitle
+          sx={{
+            px: 3,
+            pt: 2.5,
+            pb: 1.25,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            fontSize: '0.95rem',
+            fontWeight: 800,
+          }}
+        >
+          <PersonAddAlt1RoundedIcon sx={{ fontSize: 18, color: tok.accent.text }} />
+          Add Shared Driver
+        </DialogTitle>
+        <DialogContent
+          sx={{
+            px: 3,
+            pt: '4px !important',
+            pb: 1.75,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.5,
+          }}
+        >
           <TextField
             label="Name"
             value={draft.name}
@@ -863,23 +993,94 @@ const SharedDriversCard = ({ user }) => {
             value={draft.password}
             onChange={(e) => setDraft({ ...draft, password: e.target.value })}
           />
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={draft.allowCommands}
-                onChange={(e) => setDraft({ ...draft, allowCommands: e.target.checked })}
-              />
-            }
-            label="Fuel Cut"
-          />
+          {deviceList.length > 1 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: tok.text.secondary }}>
+                Vehicles
+              </span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {deviceList.map((device) => {
+                  const selected = draft.deviceIds.includes(device.id);
+                  return (
+                    <Box
+                      key={device.id}
+                      component="button"
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => toggleDraftDevice(device.id)}
+                      sx={{
+                        ...touchTarget,
+                        appearance: 'none',
+                        cursor: 'pointer',
+                        height: 32,
+                        px: 1.5,
+                        borderRadius: '999px',
+                        fontFamily: 'inherit',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        border: selected ? `1px solid ${tok.accent.border}` : 'none',
+                        backgroundColor: selected ? tok.accent.soft : tok.control.fill,
+                        color: selected ? tok.accent.text : tok.text.secondary,
+                        boxShadow: selected ? 'none' : tok.shadow.button,
+                        transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
+                        '@media (hover: hover) and (pointer: fine)': {
+                          '&:hover': {
+                            backgroundColor: selected
+                              ? tok.accent.softHover
+                              : tok.control.fillHover,
+                          },
+                        },
+                        '&:active': { transform: tok.press.button },
+                      }}
+                    >
+                      {device.name}
+                    </Box>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              padding: '10px 12px',
+              borderRadius: '12px',
+              backgroundColor: tok.surface.well,
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: tok.text.primary }}>
+                Fuel Cut Access
+              </div>
+              <div style={{ fontSize: 11, color: tok.text.secondary, marginTop: 1 }}>
+                Allow remote immobilizer commands
+              </div>
+            </div>
+            <Switch
+              checked={draft.allowCommands}
+              onChange={(e) => setDraft({ ...draft, allowCommands: e.target.checked })}
+              slotProps={{ input: { 'aria-label': 'Fuel Cut Access' } }}
+              sx={switchTouchTarget}
+            />
+          </div>
         </DialogContent>
-        <DialogActions sx={{ px: '24px', pb: '20px', pt: '4px' }}>
+        <DialogActions sx={{ px: 3, pb: 2.5, pt: 0.5, gap: 1 }}>
           <Button
             onClick={closeAdd}
             sx={{
+              ...touchTarget,
+              height: 34,
+              minHeight: 34,
+              px: 2,
+              borderRadius: '999px',
               backgroundColor: tok.control.fill,
               color: tok.text.primary,
               boxShadow: tok.shadow.button,
+              fontWeight: 700,
+              fontSize: '0.78rem',
               '@media (hover: hover) and (pointer: fine)': {
                 '&:hover': { backgroundColor: tok.control.fillHover },
               },
@@ -893,6 +1094,28 @@ const SharedDriversCard = ({ user }) => {
             disableElevation
             onClick={handleCreate}
             disabled={creating || !draft.name.trim() || !draft.email.trim() || !draft.password}
+            sx={{
+              ...touchTarget,
+              height: 34,
+              minHeight: 34,
+              px: 2.25,
+              borderRadius: '999px',
+              backgroundColor: tok.accent.solid,
+              color: tok.accent.onSolid,
+              boxShadow: tok.shadow.primary,
+              fontWeight: 700,
+              fontSize: '0.78rem',
+              '@media (hover: hover) and (pointer: fine)': {
+                '&:hover:not(:disabled)': { backgroundColor: tok.accent.fill },
+              },
+              '&:active:not(:disabled)': { transform: tok.press.button },
+              '&.Mui-disabled': {
+                backgroundColor: tok.control.disabledBg,
+                color: tok.control.disabledText,
+                boxShadow: 'none',
+                opacity: 1,
+              },
+            }}
           >
             {creating ? 'Adding...' : 'Add Driver'}
           </Button>

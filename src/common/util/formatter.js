@@ -202,7 +202,15 @@ export const formatNotificationTitle = (t, notification, includeId) => {
 export const isFuelCutPosition = (position) => {
   const attrs = position?.attributes;
   if (!attrs) return false;
+  if (attrs.blocked === true) return true;
   const rawStatus = attrs.status;
+  const proto = String(position?.protocol || '').toLowerCase();
+  if (proto === 'jt808' || proto === 'huabao' || proto === 'gt06') {
+    return (
+      (typeof rawStatus === 'number' && (rawStatus & 1024) !== 0) ||
+      (typeof attrs.Status === 'string' && attrs.Status.includes('FUEL CUT'))
+    );
+  }
   return (
     (typeof rawStatus === 'number' && (rawStatus & 134217728) === 0) ||
     (typeof attrs.Status === 'string' && attrs.Status.includes('FUEL CUT'))
