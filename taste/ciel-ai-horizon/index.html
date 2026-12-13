@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Ciel AI Horizon</title>
+<style>
+  :root { --canvas: #e9ecf2; --canvas-ink: #5a6578; --canvas-ink-strong: #0b111e; }
+  :root {
+    --taste-ground: #f6f8fc;
+    --taste-ground-dark: #0c1322;
+    --taste-card: #ffffff;
+    --taste-card-dark: #131e33;
+    --taste-ink: #0b111e;
+    --taste-ink-soft: #526075;
+    --taste-line: rgba(11, 17, 30, 0.08);
+    --taste-accent: #2563eb;
+    --taste-accent-hi: #96c4ff;
+    --taste-energy-emerald: #4ade9a;
+    --taste-energy-amber: #f2be54;
+    --taste-energy-crimson: #f4728a;
+    --taste-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --taste-radius-deck: 26px;
+    --taste-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · CIEL AI HORIZON
+Source:   Uploaded Ciel 852 / Vola E6 / Alto H4 / Aera M4 board + Google AI-Era visual identity (source.jpg is the reference: not committed, remove it before sharing)
+Feels:    porcelain studio lightness with hue-shifted sky energy, whisper-light frosted glass and additive live telemetry
+Rules:    - Porcelain daylight #ffffff on #f6f8fc, twilight #131e33 on #0c1322; zero #05080f black walls or #38bdf8 cyan
+          - Monumental split KPIs 34-38px weight 300 tracking -0.03em; all live numerals tabular-nums
+          - Hue-shifted sky deck: #e8f3ff -> #96c4ff -> #5a96ff daylight; #132b57 -> #244a8e -> #3a72d4 twilight
+          - Additive luminance only on active states: Sky+Emerald (moving/armed), Sky+Amber (refuel), Crimson (alert)
+          - Whisper-light frosted strips blur(20px) saturate(185%) with 1px specular top rim and 500+ glass labels
+          - Radii: 26px sky deck, 14px nested glass inset, 12px well, 999px floating nav and detached circular FAB
+Swaps:    Google Sans / SF Pro -> Geist (400-700, locally bundled across Traccar PWA and Android)
+Avoid:    flat opaque card walls, cyan #38bdf8, indigo, heavy drop shadows, rainbow gradients on resting chrome
+-->
+
+<template id="source" data-name="Source · Ciel 852 reference + Google AI-Era craft" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-card); color: var(--taste-ink); font: 13px/18px var(--taste-sans); }
+    .wrap { padding: 20px; }
+    img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--taste-line); }
+    .cap { margin-top: 10px; color: var(--taste-ink-soft); font-size: 12px; }
+  </style>
+  <div class="wrap">
+    <img src="source.jpg" alt="Uploaded Ciel 852 / Vola E6 / Alto H4 / Aera M4 reference" />
+    <div class="cap">Reference board (local only) married with Google AI-Era hue-shifting luminance, additive energy &amp; directional momentum.</div>
+  </div>
+</template>
+
+<template id="palette" data-name="Palette · porcelain daylight, twilight slate & hue-shifted sky energy" data-w="680">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px var(--taste-sans); }
+    .wrap { padding: 26px; display: grid; gap: 18px; }
+    .strip { display: flex; height: 92px; border-radius: 12px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .ladder { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .step { border-radius: 10px; padding: 10px; height: 56px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 12px 14px; }
+    .keys i { display: block; width: 14px; height: 14px; border-radius: 4px; margin-bottom: 6px; outline: 1px solid var(--taste-line); }
+    .role { color: var(--taste-ink-soft); font-size: 12px; }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:44;background:#ffffff"></div>
+      <div style="flex:18;background:#0c1322"></div>
+      <div style="flex:14;background:#60a5fa"></div>
+      <div style="flex:10;background:#2563eb"></div>
+      <div style="flex:6;background:#4ade9a"></div>
+      <div style="flex:4;background:#f2be54"></div>
+      <div style="flex:4;background:#f4728a"></div>
+    </div>
+    <div class="ladder">
+      <div class="step" style="background:#133163;color:#e8f3ff">#133163</div>
+      <div class="step" style="background:#2563eb;color:#ffffff">#2563EB</div>
+      <div class="step" style="background:#60a5fa;color:#081830">#60A5FA</div>
+      <div class="step" style="background:#96c4ff;color:#081830">#96C4FF</div>
+      <div class="step" style="background:#e8f3ff;color:#0b111e;outline:1px solid rgba(11,17,30,0.08)">#E8F3FF</div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#ffffff"></i>#FFFFFF<div class="role">porcelain hero · 44%</div></div>
+      <div><i style="background:#0c1322"></i>#0C1322<div class="role">twilight canvas · 18%</div></div>
+      <div><i style="background:#60a5fa"></i>#60A5FA<div class="role">sky azure · 14%</div></div>
+      <div><i style="background:#2563eb"></i>#2563EB<div class="role">daylight accent · 10%</div></div>
+      <div><i style="background:#4ade9a"></i>#4ADE9A<div class="role">moving / watch · 6%</div></div>
+      <div><i style="background:#f2be54"></i>#F2BE54<div class="role">refuel energy · 4%</div></div>
+      <div><i style="background:#f4728a"></i>#F4728A<div class="role">alert / cut · 4%</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Geist editorial light + tabular semibold" data-w="580">
+  <style>
+    :host { display: block; background: var(--taste-card); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 26px; display: grid; grid-template-columns: auto 1fr; gap: 6px 24px; align-items: end; }
+    .aa { font-size: 112px; line-height: 0.82; letter-spacing: -0.04em; font-weight: 300; }
+    .set { font-size: 14px; line-height: 21px; color: var(--taste-ink-soft); word-break: break-all; font-variant-numeric: tabular-nums; }
+    .weights { grid-column: 1 / -1; margin-top: 18px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--taste-line); font-size: 19px; font-variant-numeric: tabular-nums; }
+    .weights span { font-size: 12px; font-weight: 400; color: var(--taste-ink-soft); }
+    .name { grid-column: 1 / -1; margin-top: 12px; font-size: 12px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 · 12:00:12 AM</div>
+    <div class="weights">
+      <div style="font-weight:300">58 km/h · 310 km <span>300 · monumental split KPI</span></div>
+      <div style="font-weight:500">Shahrah-e-Faisal, Clifton <span>500 · glass &amp; mist labels</span></div>
+      <div style="font-weight:600">Toyota Corolla 2017 · 12.6 V <span>600 · card titles &amp; active metrics</span></div>
+      <div style="font-weight:700">CIEL LIVE DECK <span>700 · micro eyebrows</span></div>
+    </div>
+    <div class="name">Geist (bundled Web + Android) — swaps Google Sans / SF Pro cleanly; zero Inter or mono bloat.</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · monumental split KPI to micro eyebrow" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-card); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 230px; align-items: baseline; gap: 20px; padding: 14px 26px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 24px; }
+    .row:last-child { padding-bottom: 24px; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+  </style>
+  <div class="row"><span style="font: 300 38px/40px var(--taste-sans); letter-spacing: -0.03em; font-variant-numeric: tabular-nums">58 <span style="font-size:18px;color:var(--taste-ink-soft)">km/h</span></span><span class="label">split KPI · 300 · 38/40 · −0.03em</span></div>
+  <div class="row"><span style="font: 400 24px/28px var(--taste-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums">18.4 <span style="font-size:13px;color:var(--taste-ink-soft)">km</span></span><span class="label">deck metric · 400 · 24/28 · −0.02em</span></div>
+  <div class="row"><span style="font: 600 17px/22px var(--taste-sans); letter-spacing: -0.015em">Toyota Corolla 2017</span><span class="label">hero title · 600 · 17/22 · −0.015em</span></div>
+  <div class="row"><span style="font: 500 13px/18px var(--taste-sans); color: var(--taste-ink-soft)">Parked · 7h 52m · 12:00:12 AM</span><span class="label">glass meta · 500 · 13/18 · tnum</span></div>
+  <div class="row"><span style="font: 700 12px/15px var(--taste-sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--taste-accent)">CIEL HORIZON DECK · ARMED</span><span class="label">eyebrow · 700 · 12/15 · +0.08em</span></div>
+</template>
+
+<template id="signature" data-name="Signature · Luminous Horizon Sky Deck × Additive Energy" data-w="880">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .grid { padding: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .deck { position: relative; border-radius: 26px; padding: 18px; overflow: hidden; }
+    .day {
+      background:
+        radial-gradient(circle at 86% 6%, rgba(74, 222, 154, 0.24), transparent 48%),
+        linear-gradient(152deg, #edf5ff 0%, #a5cbff 48%, #5e9bff 100%);
+      color: #0b111e;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.92), inset 0 0 0 1px rgba(255,255,255,0.68), 0 16px 34px -12px rgba(37,99,235,0.28);
+    }
+    .twi {
+      background:
+        radial-gradient(circle at 86% 6%, rgba(74, 222, 154, 0.22), transparent 50%),
+        linear-gradient(152deg, #132b57 0%, #20498f 50%, #346fd0 100%);
+      color: #f4f8ff;
+      box-shadow: inset 0 1px 0 rgba(226,240,255,0.34), inset 0 0 0 1px rgba(147,197,253,0.26), 0 18px 36px -12px rgba(3,8,20,0.66);
+    }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; opacity: 0.78; }
+    .title { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; margin-top: 2px; }
+    .circle { width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; font-size: 14px; font-weight: 600; }
+    .day .circle { background: rgba(255,255,255,0.72); box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgba(11,17,30,0.08); color: #1d4ed8; }
+    .twi .circle { background: rgba(255,255,255,0.14); box-shadow: inset 0 1px 0 rgba(255,255,255,0.28); color: #eef5ff; }
+    .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; padding-bottom: 12px; border-bottom: 1px solid rgba(127,150,190,0.24); }
+    .lbl { font-size: 12px; font-weight: 600; opacity: 0.75; }
+    .val { font-size: 20px; font-weight: 400; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 1px; }
+    .val small { font-size: 12px; opacity: 0.78; }
+    .bot { display: grid; grid-template-columns: 1fr 1.35fr; gap: 12px; align-items: center; margin-top: 12px; }
+    .mini { font-size: 12px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+    .lens { border-radius: 14px; padding: 10px 12px; backdrop-filter: blur(18px) saturate(180%); }
+    .day .lens { background: rgba(255,255,255,0.44); box-shadow: inset 0 1px 0 rgba(255,255,255,0.82), inset 0 0 0 1px rgba(255,255,255,0.45); }
+    .twi .lens { background: rgba(9,16,29,0.34); box-shadow: inset 0 1px 0 rgba(226,240,255,0.24), inset 0 0 0 1px rgba(173,206,255,0.18); }
+    .track { height: 6px; border-radius: 999px; background: rgba(127,150,190,0.24); overflow: hidden; margin-top: 6px; }
+    .fill { width: 68%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, rgba(96,165,250,0.35) 0%, #60a5fa 58%, #4ade9a 100%); }
+  </style>
+  <div class="grid">
+    <div class="deck day">
+      <div class="top">
+        <div><div class="eyebrow">Ciel Horizon · Porcelain</div><div class="title">Shahrah-e-Faisal · Moving</div></div>
+        <div class="circle">↗</div>
+      </div>
+      <div class="cols">
+        <div><div class="lbl">Trip</div><div class="val">18.4<small> km</small></div></div>
+        <div><div class="lbl">Speed</div><div class="val">58<small> km/h</small></div></div>
+        <div><div class="lbl">Battery</div><div class="val">14.2<small> V</small></div></div>
+      </div>
+      <div class="bot">
+        <div class="mini"><strong>Park Watch</strong><br/>Auto-arms on stop<br/>Range <strong>310 km</strong></div>
+        <div class="lens">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600"><span>Momentum</span><span>72% Fuel</span></div>
+          <div class="track"><div class="fill"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="deck twi">
+      <div class="top">
+        <div><div class="eyebrow">Ciel Horizon · Twilight</div><div class="title">Shahrah-e-Faisal · Moving</div></div>
+        <div class="circle">↗</div>
+      </div>
+      <div class="cols">
+        <div><div class="lbl">Trip</div><div class="val">18.4<small> km</small></div></div>
+        <div><div class="lbl">Speed</div><div class="val">58<small> km/h</small></div></div>
+        <div><div class="lbl">Battery</div><div class="val">14.2<small> V</small></div></div>
+      </div>
+      <div class="bot">
+        <div class="mini"><strong>Park Watch</strong><br/>Auto-arms on stop<br/>Range <strong>310 km</strong></div>
+        <div class="lens">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600"><span>Momentum</span><span>72% Fuel</span></div>
+          <div class="track"><div class="fill"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="status-strip" data-name="Component · whisper-light frosted activity strip & directional momentum" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-card); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 24px; display: grid; gap: 12px; }
+    .strip { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; padding: 12px 16px; border-radius: 16px; background: #f6f8fc; border: 1px solid rgba(11,17,30,0.07); font-variant-numeric: tabular-nums; }
+    .row1 { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; }
+    .dot { width: 7px; height: 7px; border-radius: 999px; }
+    .bar { flex: 1; height: 4px; border-radius: 999px; background: rgba(11,17,30,0.08); overflow: hidden; }
+    .bar > i { display: block; height: 100%; border-radius: 999px; }
+    .right { text-align: right; font-size: 12px; font-weight: 500; color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div class="row1"><span class="dot" style="background:#0c7d55"></span><span>Live Trip · 58 km/h</span><span class="bar"><i style="width:74%;background:linear-gradient(90deg,rgba(37,99,235,0.22),#2563eb 72%,#4ade9a 100%)"></i></span></div>
+      <div class="right">12:00:12 AM · Clifton → PECHS</div>
+    </div>
+    <div class="strip">
+      <div class="row1"><span class="dot" style="background:#2563eb"></span><span>Park Watch Armed</span><span class="bar"><i style="width:45%;background:linear-gradient(90deg,rgba(37,99,235,0.18),#2563eb)"></i></span></div>
+      <div class="right">120m Fence · 0 Alerts</div>
+    </div>
+    <div class="strip">
+      <div class="row1"><span class="dot" style="background:#d99b26"></span><span>Pump Stop Detected</span><span class="bar"><i style="width:86%;background:linear-gradient(90deg,rgba(242,190,84,0.24),#f2be54)"></i></span></div>
+      <div class="right">PSO DHA Phase 6 · Rs 5k Ready</div>
+    </div>
+  </div>
+</template>
+
+<template id="nav-chrome" data-name="Component · airy floating pill nav + detached circular FAB" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 24px; display: grid; gap: 14px; }
+    .bar-row { display: flex; align-items: center; gap: 10px; padding: 14px; border-radius: 18px; }
+    .bar-row.dark { background: #0c1322; color: #f4f8ff; }
+    .bar-row.light { background: #eef3fa; color: #0b111e; }
+    .pill { flex: 1; height: 54px; border-radius: 999px; padding: 4px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; backdrop-filter: blur(20px) saturate(185%); }
+    .light .pill { background: rgba(255,255,255,0.78); box-shadow: inset 0 1px 0 #fff, 0 8px 24px -8px rgba(11,17,30,0.14); }
+    .dark .pill { background: rgba(19,31,52,0.76); box-shadow: inset 0 1px 0 rgba(226,240,255,0.28), 0 10px 26px -8px rgba(3,8,20,0.62); }
+    .tab { border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 500; transition: transform 140ms var(--taste-ease); }
+    .tab:active { transform: scale(0.96); }
+    .light .tab.on { background: #ffffff; color: #1d4ed8; font-weight: 600; box-shadow: 0 2px 6px rgba(11,17,30,0.08), inset 0 0 0 1px rgba(37,99,235,0.16); }
+    .dark .tab.on { background: linear-gradient(180deg, rgba(96,165,250,0.34), rgba(37,99,235,0.22)); color: #f4f8ff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(226,240,255,0.4), inset 0 0 0 1px rgba(147,197,253,0.38); }
+    .fab { width: 54px; height: 54px; border-radius: 999px; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+    .light .fab { background: rgba(255,255,255,0.88); color: #1d4ed8; box-shadow: inset 0 1px 0 #fff, 0 8px 22px -6px rgba(11,17,30,0.16); }
+    .dark .fab { background: rgba(19,31,52,0.82); color: #93c5fd; box-shadow: inset 0 1px 0 rgba(226,240,255,0.28), 0 10px 24px -6px rgba(3,8,20,0.62); }
+  </style>
+  <div class="wrap">
+    <div class="bar-row light">
+      <div class="pill"><div class="tab on">Map</div><div class="tab">Trips</div><div class="tab">Garage</div></div>
+      <div class="fab">Go</div>
+    </div>
+    <div class="bar-row dark">
+      <div class="pill"><div class="tab on">Map</div><div class="tab">Trips</div><div class="tab">Garage</div></div>
+      <div class="fab">Go</div>
+    </div>
+  </div>
+</template>
+
+<template id="motion" data-name="Motion · directional momentum & additive energy pulse" data-w="600">
+  <style>
+    :host { display: block; background: #0c1322; color: #f4f8ff; font-family: var(--taste-sans); }
+    .wrap { padding: 24px; display: grid; gap: 16px; }
+    .stage { position: relative; height: 84px; border-radius: 16px; background: #131e33; border: 1px solid rgba(173,206,255,0.16); overflow: hidden; display: flex; align-items: center; padding: 0 20px; justify-content: space-between; }
+    .aura { position: absolute; right: 16px; width: 120px; height: 56px; border-radius: 999px; background: radial-gradient(circle, rgba(96,165,250,0.34), rgba(74,222,154,0.26) 55%, transparent 78%); filter: blur(10px); animation: pulse 2.8s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+    .beam { position: relative; width: 220px; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+    .beam i { display: block; width: 65%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, transparent, #60a5fa 65%, #4ade9a 100%); animation: sweep 2.4s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+    .btn { justify-self: start; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(173,206,255,0.28); background: rgba(255,255,255,0.08); color: #f4f8ff; font: 500 12px/1 var(--taste-sans); cursor: pointer; }
+    .paused .aura, .paused .beam i { animation-play-state: paused; }
+    @keyframes pulse { 0%, 100% { opacity: 0.55; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.06); } }
+    @keyframes sweep { 0% { transform: translateX(-60%); } 100% { transform: translateX(155%); } }
+    @media (prefers-reduced-motion: reduce) {
+      .aura, .beam i { animation: none !important; opacity: 0.9; transform: none; }
+    }
+  </style>
+  <div class="wrap" id="motion-box">
+    <div class="stage">
+      <div class="aura"></div>
+      <div>
+        <div style="font-size:12px;font-weight:600;margin-bottom:8px">Directional Momentum &amp; Live Aura</div>
+        <div class="beam"><i></i></div>
+      </div>
+      <div style="position:relative;font-size:12px;font-weight:600;color:#4ade9a">58 km/h</div>
+    </div>
+    <button class="btn" type="button" id="toggle-motion">Pause motion</button>
+  </div>
+</template>
+
+<template id="application" data-name="Application · Ciel Garage Security & Immobilizer Deck" data-w="540">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 24px; }
+    .card { border-radius: 26px; padding: 18px; background: linear-gradient(155deg, #ffffff 0%, #eef5ff 100%); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(11,17,30,0.07), 0 14px 30px -12px rgba(11,17,30,0.12); display: grid; gap: 14px; }
+    .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: #e6eef8; }
+    .seg span { text-align: center; padding: 7px 0; border-radius: 8px; font-size: 12px; font-weight: 500; color: #526075; }
+    .seg span.on { background: #ffffff; color: #1d4ed8; font-weight: 600; box-shadow: 0 1px 3px rgba(11,17,30,0.08); }
+    .split { display: flex; justify-content: space-between; align-items: baseline; font-variant-numeric: tabular-nums; }
+    .kpi { font-size: 32px; font-weight: 300; letter-spacing: -0.03em; }
+    .cta { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 14px; background: rgba(200,30,69,0.08); border: 1px solid rgba(200,30,69,0.22); color: #a61739; font-size: 12.5px; font-weight: 600; }
+    .btn { padding: 7px 14px; border-radius: 999px; background: #c81e45; color: #fff; font-size: 12px; font-weight: 600; }
+  </style>
+  <div class="wrap">
+    <div class="card">
+      <div class="seg"><span class="on">Security</span><span>Fuel</span><span>Relay</span></div>
+      <div class="split">
+        <div><div style="font-size:12px;font-weight:600;color:#526075">RELAY STATE</div><div class="kpi">Armed</div></div>
+        <div style="text-align:right"><div style="font-size:12px;font-weight:600;color:#526075">LOCK VOLTAGE</div><div class="kpi">12.6 <small style="font-size:14px;color:#526075">V</small></div></div>
+      </div>
+      <div class="cta"><span>Biometric guard required to cut fuel</span><span class="btn">Cut Fuel</span></div>
+    </div>
+  </div>
+</template>
+
+<script>
+taste.setup('motion', (root) => {
+  const box = root.getElementById('motion-box')
+  const btn = root.getElementById('toggle-motion')
+  const onClick = () => {
+    const paused = box.classList.toggle('paused')
+    btn.textContent = paused ? 'Resume motion' : 'Pause motion'
+  }
+  btn.addEventListener('click', onClick)
+  return () => btn.removeEventListener('click', onClick)
+})
+</script>
+</body>
+</html>

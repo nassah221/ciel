@@ -25,3 +25,14 @@ yarn-error.log*
 __pycache__/
 *.pyc
 .gridlines/
+
+# Android native app
+android/.gradle/
+android/**/build/
+android/local.properties
+android/app/google-services.json
+android/app/src/main/res/drawable-nodpi/vehicle_*.webp
+android/.idea/
+*.jks
+*.keystore
+taste/**/source.jpg
