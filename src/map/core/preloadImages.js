@@ -7,7 +7,10 @@ import {
   prepareGlyphOverlay,
   prepareHeadingCone,
   prepareRouteChevron,
+  prepareEmptyGlyph,
+  prepareTopDownVehicleMarker,
 } from './mapUtil';
+import { VEHICLE_PRESETS } from '../../common/util/vehicleModels';
 
 import backgroundSvg from '../../resources/images/background.svg';
 import animalSvg from '@material-symbols/svg-600/outlined/pets.svg';
@@ -56,29 +59,27 @@ import smsSvg from '@material-symbols/svg-600/outlined/sms.svg';
  * a white contrast ring fixes both.
  */
 export const MARKER_PALETTE = {
-  info: { fill: '#1E54A8', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Ciel Azure' },
-  cobalt: { fill: '#2563EB', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Stratosphere' },
-  success: { fill: '#0F8A5F', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Nordic Jade' },
-  warning: { fill: '#B87414', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Champagne Gold' },
-  error: { fill: '#C81E45', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Coral Crimson' },
-  orange: { fill: '#D95D1E', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Tangerine' },
-  violet: { fill: '#6D4AFF', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Royal Violet' },
-  teal: { fill: '#0E8A7E', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Seafoam Teal' },
-  neutral: { fill: '#475569', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Slate' },
+  info: { fill: '#3B82F6', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Sky Azure' },
+  twilight: { fill: '#1E4E9E', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Deep Cobalt' },
+  cobalt: { fill: '#4B6488', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Glacier Slate' },
+  success: { fill: '#16A372', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Nordic Jade' },
+  warning: { fill: '#D99B26', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Champagne Gold' },
+  error: { fill: '#D43356', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Coral Crimson' },
+  neutral: { fill: '#526480', ring: '#E8F3FF', glyph: '#FFFFFF', label: 'Twilight Slate' },
 };
 
 /**
- * OKLCH perceptually paired Parked → Driving color themes (ΔH 130°–175°).
- * Every custom color keeps unmistakable at-a-glance Parked vs. Driving state
- * without stealing Crimson alarm semantics for normal driving.
+ * Ciel perceptually paired Parked -> Driving medallion presets.
+ * Keeps existing preset IDs (`auto`, `info`, `cobalt`, `success`, `warning`,
+ * `error`) backwards compatible while unifying every map orb with Ciel tones.
  */
 export const VEHICLE_COLOR_THEMES = [
-  { id: 'auto', label: 'Auto', parked: 'info', driving: 'success' },
-  { id: 'info', label: 'Ocean', parked: 'info', driving: 'warning' },
-  { id: 'cobalt', label: 'Cobalt', parked: 'cobalt', driving: 'orange' },
-  { id: 'success', label: 'Emerald', parked: 'success', driving: 'violet' },
-  { id: 'warning', label: 'Amber', parked: 'warning', driving: 'cobalt' },
-  { id: 'error', label: 'Crimson', parked: 'error', driving: 'teal' },
+  { id: 'auto', label: 'Ciel Default', parked: 'info', driving: 'success' },
+  { id: 'info', label: 'Twilight Gold', parked: 'twilight', driving: 'warning' },
+  { id: 'cobalt', label: 'Arctic Steel', parked: 'cobalt', driving: 'info' },
+  { id: 'success', label: 'Nordic Jade', parked: 'success', driving: 'warning' },
+  { id: 'warning', label: 'Champagne', parked: 'warning', driving: 'info' },
+  { id: 'error', label: 'Crimson Pearl', parked: 'error', driving: 'success' },
 ];
 
 export const getVehicleColorTheme = (colorId) =>
@@ -176,6 +177,22 @@ export default async () => {
   mapImages['route-chevron'] = prepareRouteChevron();
   mapImages['user-heading-cone-dark'] = prepareHeadingCone('#60A5FA');
   mapImages['user-heading-cone-light'] = prepareHeadingCone('#2563EB');
+  mapImages['empty-glyph'] = prepareEmptyGlyph();
+
+  await Promise.all(
+    VEHICLE_PRESETS.filter((preset) => preset.topDarkSrc || preset.topSrc).map((preset) =>
+      loadImage(preset.topDarkSrc || preset.topSrc)
+        .then((img) => {
+          mapImages[`vehicle-top-${preset.id}-idle`] = prepareTopDownVehicleMarker(img, {
+            state: 'idle',
+          });
+          mapImages[`vehicle-top-${preset.id}-active`] = prepareTopDownVehicleMarker(img, {
+            state: 'active',
+          });
+        })
+        .catch(() => {}),
+    ),
+  );
 
   const icons = {};
   await Promise.all(

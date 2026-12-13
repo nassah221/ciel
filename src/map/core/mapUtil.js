@@ -344,6 +344,141 @@ export const prepareRouteBadgeIcon = (icon, fillHex, kind) => {
   return context.getImageData(0, 0, canvas.width, canvas.height);
 };
 
+export const prepareEmptyGlyph = () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 2;
+  canvas.height = 2;
+  return canvas.getContext('2d').getImageData(0, 0, 2, 2);
+};
+
+// Studio orthographic top-down vehicle marker pointing strictly North (0 deg),
+// Prepares a clean top-down vehicle marker for MapLibre with subtle ambient
+// grounding and feathered ACC-reactive headlamp + tail-lamp glow (no compass bezel).
+export const prepareTopDownVehicleMarker = (image, { state = 'idle', active = false } = {}) => {
+  const mode = state || (active ? 'active' : 'idle');
+  const isLit = mode === 'active' || mode === 'moving';
+
+  const dpr = devicePixelRatio;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(size * dpr);
+  canvas.height = Math.round(size * dpr);
+  canvas.style.width = `${size}px`;
+  canvas.style.height = `${size}px`;
+
+  const context = canvas.getContext('2d');
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2 + (isLit ? 4 * dpr : 0);
+
+  // 1. Subtle soft ambient halo so the vehicle stays legible on any map tile
+  const haloR = 34 * dpr;
+  const halo = context.createRadialGradient(cx, cy, 8 * dpr, cx, cy, haloR);
+  if (isLit) {
+    halo.addColorStop(0, 'rgba(96, 165, 250, 0.16)');
+    halo.addColorStop(0.55, 'rgba(74, 222, 154, 0.06)');
+    halo.addColorStop(1, 'rgba(96, 165, 250, 0)');
+  } else {
+    halo.addColorStop(0, 'rgba(11, 15, 23, 0.42)');
+    halo.addColorStop(0.6, 'rgba(96, 165, 250, 0.06)');
+    halo.addColorStop(1, 'rgba(11, 15, 23, 0)');
+  }
+  context.beginPath();
+  context.arc(cx, cy, haloR, 0, Math.PI * 2);
+  context.fillStyle = halo;
+  context.fill();
+
+  // 2. Subtle Gaussian-feathered twin forward headlight glow (ACC On)
+  if (isLit) {
+    const beamLen = 36 * dpr;
+    const beamSpread = 16 * dpr;
+    [-8.5 * dpr, 8.5 * dpr].forEach((offsetX) => {
+      const lx = cx + offsetX;
+      const ly = cy - 18 * dpr;
+      const g = context.createRadialGradient(
+        lx,
+        ly,
+        1.5 * dpr,
+        lx + offsetX * 0.45,
+        ly - beamLen * 0.5,
+        beamLen,
+      );
+      g.addColorStop(0, 'rgba(232, 244, 255, 0.34)');
+      g.addColorStop(0.35, 'rgba(154, 198, 255, 0.12)');
+      g.addColorStop(1, 'rgba(96, 165, 250, 0)');
+      context.save();
+      context.filter = `blur(${4 * dpr}px)`;
+      context.beginPath();
+      context.moveTo(lx - 3.5 * dpr, ly);
+      context.lineTo(lx - beamSpread, ly - beamLen);
+      context.quadraticCurveTo(lx, ly - beamLen - 5 * dpr, lx + beamSpread, ly - beamLen);
+      context.lineTo(lx + 3.5 * dpr, ly);
+      context.closePath();
+      context.fillStyle = g;
+      context.fill();
+      context.restore();
+    });
+
+    // 3. Subtle rear ruby tail-lamp glow alongside headlamps when ACC On
+    const rubyWash = context.createRadialGradient(
+      cx,
+      cy + 21 * dpr,
+      2 * dpr,
+      cx,
+      cy + 24 * dpr,
+      20 * dpr,
+    );
+    rubyWash.addColorStop(0, 'rgba(255, 42, 68, 0.24)');
+    rubyWash.addColorStop(0.5, 'rgba(220, 24, 52, 0.08)');
+    rubyWash.addColorStop(1, 'rgba(184, 15, 40, 0)');
+    context.beginPath();
+    context.arc(cx, cy + 22 * dpr, 20 * dpr, 0, Math.PI * 2);
+    context.fillStyle = rubyWash;
+    context.fill();
+  }
+
+  // 4. Grounded top-down vehicle silhouette
+  const targetHeight = 48 * dpr;
+  const aspect = image.width / Math.max(1, image.height);
+  const drawHeight = targetHeight;
+  const drawWidth = targetHeight * aspect;
+
+  context.save();
+  context.shadowColor = 'rgba(0, 0, 0, 0.62)';
+  context.shadowBlur = 6 * dpr;
+  context.shadowOffsetY = 2 * dpr;
+  context.drawImage(image, cx - drawWidth / 2, cy - drawHeight / 2, drawWidth, drawHeight);
+  context.restore();
+
+  // 5. Subtle on-car headlamp & tail-lamp cores (ACC On)
+  if (isLit) {
+    [-8.5 * dpr, 8.5 * dpr].forEach((ox) => {
+      const hx = cx + ox;
+      const hy = cy - drawHeight * 0.41;
+      const led = context.createRadialGradient(hx, hy, 0.5 * dpr, hx, hy, 4.5 * dpr);
+      led.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+      led.addColorStop(0.45, 'rgba(218, 238, 255, 0.55)');
+      led.addColorStop(1, 'rgba(147, 197, 253, 0)');
+      context.beginPath();
+      context.arc(hx, hy, 4.5 * dpr, 0, Math.PI * 2);
+      context.fillStyle = led;
+      context.fill();
+
+      const tx = cx + ox;
+      const ty = cy + drawHeight * 0.44;
+      const tail = context.createRadialGradient(tx, ty, 0.5 * dpr, tx, ty, 4.5 * dpr);
+      tail.addColorStop(0, 'rgba(255, 130, 146, 0.88)');
+      tail.addColorStop(0.45, 'rgba(255, 36, 62, 0.5)');
+      tail.addColorStop(1, 'rgba(220, 20, 44, 0)');
+      context.beginPath();
+      context.arc(tx, ty, 4.5 * dpr, 0, Math.PI * 2);
+      context.fillStyle = tail;
+      context.fill();
+    });
+  }
+
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+};
+
 const DIRECTION_SIZE = 56;
 
 // Ciel Precision Medallion + detached orbital heading chevron pointing North (-PI/2),

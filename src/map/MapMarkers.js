@@ -1,4 +1,5 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import * as maplibregl from 'maplibre-gl';
 import { useTheme } from '@mui/material/styles';
 import { useMediaQuery } from '@mui/material';
 import { map } from './core/MapView';
@@ -10,6 +11,36 @@ import { findFonts, toMapCoordinates } from './core/mapUtil';
 
 const onMouseEnter = () => (map.getCanvas().style.cursor = 'pointer');
 const onMouseLeave = () => (map.getCanvas().style.cursor = '');
+
+const RADAR_STYLE_ID = 'ciel-radar-pulse-style';
+const ensureRadarStyle = () => {
+  if (typeof document === 'undefined' || document.getElementById(RADAR_STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = RADAR_STYLE_ID;
+  style.textContent = `
+@keyframes cielRadarPulse {
+  0% { transform: scale(0.44); opacity: 0; }
+  10% { transform: scale(0.56); opacity: 0.22; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.ciel-radar-pulse-wrap {
+  pointer-events: none;
+  contain: layout style paint;
+}
+.ciel-radar-pulse-ring {
+  border-radius: 50%;
+  box-sizing: border-box;
+  pointer-events: none;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: cielRadarPulse 4200ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ciel-radar-pulse-ring { animation: none; opacity: 0; }
+}
+`;
+  document.head.appendChild(style);
+};
 
 const MapMarkers = ({
   markers,
@@ -84,9 +115,9 @@ const MapMarkers = ({
           'text-field': '{title}',
           'text-allow-overlap': true,
           'text-anchor': 'bottom',
-          'text-offset': [0, -2.35 * iconScale],
+          'text-offset': [0, -2.55 * iconScale],
           'text-font': findFonts(map),
-          'text-size': 12,
+          'text-size': 11.5,
           'symbol-sort-key': ['get', 'id'],
         }
       : {
@@ -99,9 +130,9 @@ const MapMarkers = ({
       ? {
           paint: {
             'text-color': theme.tokens.text.primary,
-            'text-halo-color': theme.tokens.surface.deck,
-            'text-halo-width': 2,
-            'text-halo-blur': 0.5,
+            'text-halo-color': 'rgba(13, 16, 23, 0.92)',
+            'text-halo-width': 2.5,
+            'text-halo-blur': 0.6,
           },
         }
       : {}),
@@ -189,6 +220,83 @@ const MapMarkers = ({
     paused: smooth?.paused,
     isScrubbing: smooth?.isScrubbing,
   });
+
+  // Pure GPU-composited CSS radar ripple on active (ACC On) vehicle markers.
+  // Replaces the previous 60fps `map.setPaintProperty` rAF loop which forced full-screen
+  // MapLibre WebGL redraws + `backdrop-filter` re-blurs on StatusCard every single frame.
+  const pulseMarkersRef = useRef(new Map());
+
+  useEffect(() => {
+    const active = pulseMarkersRef.current;
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const pulsing =
+      direction && !reduced ? markers.filter((m) => Boolean(m.pulse)).slice(0, 8) : [];
+
+    if (pulsing.length > 0) {
+      ensureRadarStyle();
+    }
+
+    const keepIds = new Set();
+    const sizePx = Math.round(100 * iconScale);
+
+    for (let i = 0; i < pulsing.length; i += 1) {
+      const m = pulsing[i];
+      const key = String(m.id ?? i);
+      keepIds.add(key);
+      const color = m.pulseColor || '#60A5FA';
+      const coords = toMapCoordinates(m.longitude, m.latitude);
+      let entry = active.get(key);
+      if (!entry) {
+        const wrap = document.createElement('div');
+        wrap.className = 'ciel-radar-pulse-wrap';
+        const ring = document.createElement('div');
+        ring.className = 'ciel-radar-pulse-ring';
+        wrap.appendChild(ring);
+        const marker = new maplibregl.Marker({
+          element: wrap,
+          anchor: 'center',
+          pitchAlignment: 'map',
+        })
+          .setLngLat(coords)
+          .addTo(map);
+        entry = { marker, ring, sizePx: 0, color: '' };
+        active.set(key, entry);
+      } else {
+        entry.marker.setLngLat(coords);
+      }
+      if (entry.sizePx !== sizePx) {
+        entry.ring.style.width = `${sizePx}px`;
+        entry.ring.style.height = `${sizePx}px`;
+        entry.sizePx = sizePx;
+      }
+      if (entry.color !== color) {
+        entry.ring.style.border = `1px solid ${color}`;
+        entry.ring.style.backgroundColor = `color-mix(in srgb, ${color} 16%, transparent)`;
+        entry.color = color;
+      }
+    }
+
+    for (const [key, entry] of active.entries()) {
+      if (!keepIds.has(key)) {
+        entry.marker.remove();
+        active.delete(key);
+      }
+    }
+  }, [direction, iconScale, markers]);
+
+  useEffect(() => {
+    const active = pulseMarkersRef.current;
+    return () => {
+      for (const entry of active.values()) {
+        entry.marker.remove();
+      }
+      active.clear();
+    };
+  }, []);
 
   return null;
 };
