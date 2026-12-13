@@ -21,6 +21,7 @@
  * Usage: `npm run test:smoke` (or `node scripts/smoke-test.mjs`).
  * Exits non-zero and prints every failure.
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -895,6 +896,292 @@ phase('graphite-slate UI chrome & vehicle cutout grounding');
     ok('StatusCard and GaragePage use bottom-masked tire shadows (no drop-shadow())');
   } else {
     bad('vehicle drop-shadow ban', `found drop-shadow() in: ${dropHits.join(', ')}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 13 — design tokens, CSS & HTML contract
+// ---------------------------------------------------------------------------
+phase('design tokens, CSS & HTML contract');
+{
+  const bannedHex = /#(?:38BDF8|0284C7|05080F|0C1322|131E33|192742|1D2E4D|09101D)\b/gi;
+  const bannedFont = /\b(?:DM Sans|Plus Jakarta Sans|Geist Mono|IBM Plex Mono)\b|['"]Inter['"]/g;
+  for (const rel of ['index.html', 'public/styles.css']) {
+    const raw = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    const hexHits = [...raw.matchAll(bannedHex)].map((m) => m[0]);
+    const fontHits = [...raw.matchAll(bannedFont)].map((m) => m[0]);
+    if (hexHits.length === 0 && fontHits.length === 0) {
+      ok(`${rel}: zero banned hexes or fonts`);
+    } else {
+      bad(`${rel}: banned tokens`, JSON.stringify({ hexHits, fontHits }));
+    }
+  }
+
+  const stylesCss = fs.readFileSync(path.join(ROOT, 'public/styles.css'), 'utf8');
+  const cssContracts = [
+    '--page-max-width: 680px',
+    '--card-gap: 12px',
+    '--card-radius: 16px',
+    '-webkit-tap-highlight-color: transparent',
+    'overscroll-behavior: none',
+    '@media (hover: none)',
+  ];
+  for (const needle of cssContracts) {
+    if (stylesCss.includes(needle)) ok(`styles.css includes ${needle}`);
+    else bad(`styles.css missing ${needle}`);
+  }
+
+  const { buildTokens } = await load('src/common/theme/tokens.js');
+  const darkTok = buildTokens(true);
+  const lightTok = buildTokens(false);
+  if (
+    darkTok.surface.page === '#0D1017' &&
+    darkTok.surface.well === '#0F1219' &&
+    darkTok.surface.deck === '#151922' &&
+    darkTok.surface.raised === '#1B202C' &&
+    darkTok.surface.control === '#1F2533' &&
+    darkTok.accent.solid === '#60A5FA' &&
+    lightTok.accent.solid === '#2563EB' &&
+    darkTok.surface.cardSheen === 'none' &&
+    darkTok.font.sans.startsWith('"Geist"') &&
+    darkTok.motion?.spring?.expressive &&
+    darkTok.motion?.spring?.expressiveFast &&
+    darkTok.motion?.spring?.standard
+  ) {
+    ok('tokens.js preserves smoked graphite-slate ladder, Sky Azure, Geist, and M3 springs');
+  } else {
+    bad('tokens.js contract mismatch');
+  }
+
+  const componentsSrc = fs.readFileSync(path.join(ROOT, 'src/common/theme/components.js'), 'utf8');
+  if (
+    componentsSrc.includes('disableRipple: true') &&
+    componentsSrc.includes("margin: '0 !important'")
+  ) {
+    ok('components.js disables MUI touch ripples and locks MuiAccordion margin');
+  } else {
+    bad('components.js missing disableRipple or MuiAccordion margin lock');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 14 — map zoom policy & native dark basemap contract
+// ---------------------------------------------------------------------------
+phase('map zoom policy & native dark basemap');
+{
+  const { MAP_ZOOM_CONTEXT, MAP_ZOOM_OPEN_MAX, MAP_ZOOM_FOLLOW_MAX, openingZoom, followZoom } =
+    await load('src/map/core/mapZoom.js');
+  if (
+    MAP_ZOOM_CONTEXT === 16 &&
+    MAP_ZOOM_OPEN_MAX === 16 &&
+    MAP_ZOOM_FOLLOW_MAX === 17 &&
+    openingZoom(20) === 16 &&
+    openingZoom(null) === 16 &&
+    followZoom(20) === 17 &&
+    followZoom(12) === 12
+  ) {
+    ok('mapZoom.js enforces z16 opening cap and z17 follow cap without yanking wide views');
+  } else {
+    bad('mapZoom.js policy mismatch');
+  }
+
+  const mapStylesSrc = stripComments(
+    fs.readFileSync(path.join(ROOT, 'src/map/core/useMapStyles.js'), 'utf8'),
+  );
+  if (mapStylesSrc.includes('GOOGLE_NIGHT_APISTYLE') && !/invert\s*\(\s*1/i.test(mapStylesSrc)) {
+    ok('useMapStyles.js uses GOOGLE_NIGHT_APISTYLE and zero raster invert(1)');
+  } else {
+    bad('useMapStyles.js dark basemap contract');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 15 — vehicle catalog, Web<->Android parity & lamp optics invariants
+// ---------------------------------------------------------------------------
+phase('vehicle catalog, Web<->Android parity & lamp optics');
+{
+  const { VEHICLE_PRESETS } = await load('src/common/util/vehicleModels.js');
+  const srcFields = ['lightSrc', 'darkSrc', 'litSrc', 'brakeSrc', 'topSrc', 'topDarkSrc'];
+  for (const preset of VEHICLE_PRESETS) {
+    for (const field of srcFields) {
+      const rel = preset[field];
+      if (!rel) continue;
+      const diskPath = path.join(ROOT, 'public', rel.replace(/^\//, ''));
+      if (fs.existsSync(diskPath)) ok(`${preset.id}.${field} exists`);
+      else bad(`${preset.id}.${field}`, `missing asset at ${diskPath}`);
+    }
+    if (preset.optics?.side) {
+      for (const [k, coords] of Object.entries(preset.optics.side)) {
+        if (
+          Array.isArray(coords) &&
+          coords.length === 2 &&
+          coords.every((v) => typeof v === 'number' && v >= 0 && v <= 1)
+        ) {
+          ok(`${preset.id}.optics.side.${k} normalized`);
+        } else {
+          bad(`${preset.id}.optics.side.${k}`, JSON.stringify(coords));
+        }
+      }
+    }
+  }
+
+  const webDir = path.join(ROOT, 'public/vehicles');
+  const androidDir = path.join(ROOT, 'android/app/src/main/res/drawable-nodpi');
+  const gradleSrc = fs.readFileSync(path.join(ROOT, 'android/app/build.gradle.kts'), 'utf8');
+  if (
+    gradleSrc.includes('syncVehicleAssets') &&
+    gradleSrc.includes('../public/vehicles') &&
+    gradleSrc.includes('drawable-nodpi')
+  ) {
+    ok('android/app/build.gradle.kts auto-syncs public/vehicles/*.webp via syncVehicleAssets');
+  } else {
+    bad('android/app/build.gradle.kts missing syncVehicleAssets task');
+  }
+  const hasSyncedAndroidAssets =
+    fs.existsSync(androidDir) &&
+    fs.readdirSync(androidDir).some((f) => f.startsWith('vehicle_') && f.endsWith('.webp'));
+  if (hasSyncedAndroidAssets) {
+    const webps = fs
+      .readdirSync(webDir)
+      .filter((f) => f.endsWith('.webp'))
+      .sort();
+    for (const name of webps) {
+      const androidName = `vehicle_${name.replace(/\.webp$/, '').replace(/-/g, '_')}.webp`;
+      const webBytes = fs.readFileSync(path.join(webDir, name));
+      const andPath = path.join(androidDir, androidName);
+      if (!fs.existsSync(andPath)) {
+        bad(`Android cutout ${androidName}`, `missing mirror for public/vehicles/${name}`);
+        continue;
+      }
+      const h1 = crypto.createHash('sha256').update(webBytes).digest('hex');
+      const h2 = crypto.createHash('sha256').update(fs.readFileSync(andPath)).digest('hex');
+      if (h1 === h2) ok(`Web<->Android cutout parity: ${name}`);
+      else bad(`Android cutout ${androidName}`, `SHA-256 differs from public/vehicles/${name}`);
+    }
+  }
+
+  const lampFogSrc = stripComments(
+    fs.readFileSync(path.join(ROOT, 'src/common/util/lampFog.js'), 'utf8'),
+  );
+  if (
+    lampFogSrc.includes('LAMP_FOG_BAKE_H = 360') &&
+    !/\bctx\.filter\b/.test(lampFogSrc) &&
+    !lampFogSrc.includes('toDataURL(')
+  ) {
+    ok('lampFog.js keeps fixed 360px bake height with zero ctx.filter or toDataURL');
+  } else {
+    bad('lampFog.js invariant failed');
+  }
+
+  for (const rel of ['src/common/components/StatusCard.jsx', 'src/other/GaragePage.jsx']) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    if (src.includes('CardLampBack') && src.includes('CardLampFront')) {
+      ok(`${rel} shares CardLampBack/CardLampFront from LampFog`);
+    } else {
+      bad(`${rel} missing shared LampFog imports`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 16 — ST-906L protocol, Traccar config & multi-tenant isolation
+// ---------------------------------------------------------------------------
+phase('ST-906L protocol, traccar.xml & multi-tenant safety');
+{
+  const traccarXml = fs.readFileSync(path.join(ROOT, 'deploy/traccar.xml.example'), 'utf8');
+  for (const entry of [
+    '<entry key="h02.ack">true</entry>',
+    '<entry key="web.cacheControl">no-cache</entry>',
+    '<entry key="coordinates.filter">true</entry>',
+    '<entry key="coordinates.minError">25</entry>',
+    'AUTO_SERVER=TRUE',
+  ]) {
+    if (traccarXml.includes(entry)) ok(`traccar.xml.example includes ${entry}`);
+    else bad(`traccar.xml.example missing ${entry}`);
+  }
+
+  const bootstrapPy = fs.readFileSync(
+    path.join(ROOT, 'deploy/bootstrap-traccar-config.py'),
+    'utf8',
+  );
+  if (!/new\s*\(/.test(bootstrapPy)) {
+    ok('bootstrap-traccar-config.py avoids JEXL new(...) constructors');
+  } else {
+    bad('bootstrap-traccar-config.py contains forbidden JEXL new(...)');
+  }
+  const notifLines = bootstrapPy.split('\n').filter((l) => l.includes('"notificators":'));
+  if (notifLines.length >= 6 && notifLines.every((l) => l.includes('"always": False'))) {
+    ok(
+      `bootstrap-traccar-config.py sets always=False on all ${notifLines.length} notification rules`,
+    );
+  } else {
+    bad('bootstrap-traccar-config.py notification always=False invariant');
+  }
+
+  const cmdPanelSrc = fs.readFileSync(
+    path.join(ROOT, 'src/common/components/TrackerCommandPanel.jsx'),
+    'utf8',
+  );
+  if (
+    cmdPanelSrc.includes('onCmd: (pw) => `886${pw}`') &&
+    cmdPanelSrc.includes('offCmd: (pw) => `887${pw}`') &&
+    cmdPanelSrc.includes('const minSec = which === 1 ? 5 : 10')
+  ) {
+    ok('TrackerCommandPanel.jsx preserves 886/887 ACCSMS polarity and minSec >= 5/10 guard');
+  } else {
+    bad('TrackerCommandPanel.jsx protocol guard mismatch');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 17 — Android Play Protect permission hygiene
+// ---------------------------------------------------------------------------
+phase('Android Play Protect permission hygiene');
+{
+  const manifest = fs.readFileSync(
+    path.join(ROOT, 'android/app/src/main/AndroidManifest.xml'),
+    'utf8',
+  );
+  const forbiddenPerms = [
+    'ACCESS_BACKGROUND_LOCATION',
+    'READ_SMS',
+    'CALL_PHONE',
+    'QUERY_ALL_PACKAGES',
+  ];
+  const found = forbiddenPerms.filter((perm) => manifest.includes(perm));
+  if (found.length === 0) {
+    ok('AndroidManifest.xml contains zero high-risk Play Protect permissions');
+  } else {
+    bad('AndroidManifest.xml forbidden permissions', found.join(', '));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 18 — secret hygiene in tracked docs & deploy examples
+// ---------------------------------------------------------------------------
+phase('secret hygiene in tracked docs and deploy templates');
+{
+  const docTargets = [
+    'AGENTS.md',
+    'README.md',
+    'deploy/.env.example',
+    'deploy/traccar.xml.example',
+  ];
+  const docsDir = path.join(ROOT, 'docs');
+  if (fs.existsSync(docsDir)) {
+    for (const f of walk(docsDir)) docTargets.push(path.relative(ROOT, f));
+  }
+  const secretPattern = /-----BEGIN [A-Z ]*PRIVATE KEY-----|AIza[0-9A-Za-z\-_]{35}/;
+  const hits = [];
+  for (const rel of docTargets) {
+    const p = path.join(ROOT, rel);
+    if (!fs.existsSync(p)) continue;
+    if (secretPattern.test(fs.readFileSync(p, 'utf8'))) hits.push(rel);
+  }
+  if (hits.length === 0) {
+    ok(`tracked docs/templates (${docTargets.length} files) contain zero raw keys`);
+  } else {
+    bad('secret hygiene', `found raw key pattern in: ${hits.join(', ')}`);
   }
 }
 

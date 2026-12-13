@@ -298,7 +298,7 @@ export const prepareRouteBadgeIcon = (icon, fillHex, kind) => {
     context.shadowOffsetY = 1.2 * dpr;
     context.beginPath();
     context.arc(center, center, 8.5 * dpr, 0, 2 * Math.PI);
-    context.fillStyle = '#0C1322';
+    context.fillStyle = '#0D1017';
     context.fill();
     context.restore();
 
@@ -325,7 +325,7 @@ export const prepareRouteBadgeIcon = (icon, fillHex, kind) => {
   context.shadowOffsetY = 1.2 * dpr;
   context.beginPath();
   context.arc(center, center, 9 * dpr, 0, 2 * Math.PI);
-  context.fillStyle = '#0C1322';
+  context.fillStyle = '#0D1017';
   context.fill();
   context.restore();
 

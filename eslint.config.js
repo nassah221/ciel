@@ -4,6 +4,7 @@ import { configs as importConfigs } from 'eslint-plugin-import-x';
 import reactHooks from 'eslint-plugin-react-hooks';
 import prettierRecommended from 'eslint-plugin-prettier/recommended';
 import globals from 'globals';
+import cielPlugin from './scripts/eslint-ciel-rules.js';
 
 export default [
   {
@@ -34,6 +35,7 @@ export default [
     },
     plugins: {
       'react-hooks': reactHooks,
+      ciel: cielPlugin,
     },
     settings: {
       'import-x/resolver': {
@@ -58,6 +60,45 @@ export default [
         'warn',
         { additionalHooks: '(useCatchCallback|useAsyncTask)$' },
       ],
+      'ciel/no-banned-palette-or-fonts': 'error',
+      'ciel/no-unscoped-hover': 'error',
+      'ciel/no-mobile-flicker-apis': 'error',
+    },
+  },
+  {
+    files: [
+      'src/common/components/**/*.{js,jsx}',
+      'src/main/**/*.{js,jsx}',
+      'src/other/**/*.{js,jsx}',
+      'src/reports/**/*.{js,jsx}',
+      'src/settings/**/*.{js,jsx}',
+      'src/login/**/*.{js,jsx}',
+    ],
+    rules: {
+      'ciel/no-hardcoded-hex': 'error',
+    },
+  },
+  {
+    files: ['src/map/**/*.{js,jsx}'],
+    rules: {
+      'ciel/no-map-raster-invert': 'error',
+    },
+  },
+  {
+    files: ['src/common/components/ActivityRibbon.jsx', 'src/other/ReplayPage.jsx'],
+    rules: {
+      'ciel/no-scrubber-min-stub': 'error',
+    },
+  },
+  {
+    files: ['scripts/**/*.{js,mjs}'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      'ciel/no-banned-palette-or-fonts': 'off',
     },
   },
   prettierRecommended,
