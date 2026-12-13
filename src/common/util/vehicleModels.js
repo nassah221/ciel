@@ -11,7 +11,18 @@ export const VEHICLE_PRESETS = [
     tankLiters: 36,
     avgKmPerL: 15.1,
     lightSrc: '/vehicles/passo-2017-xls-red.webp',
-    darkSrc: '/vehicles/passo-2017-xls-red.webp',
+    darkSrc: '/vehicles/passo-2017-xls-red-dark.webp',
+    litSrc: '/vehicles/passo-2017-xls-red-lit.webp',
+    brakeSrc: '/vehicles/passo-2017-xls-red-brake.webp',
+    topSrc: '/vehicles/passo-2017-xls-red-top.webp',
+    topDarkSrc: '/vehicles/passo-2017-xls-red-top-dark.webp',
+    optics: {
+      side: {
+        hl1: [0.0714, 0.4681],
+        hl2: [0.3752, 0.5032],
+        brake: [0.9554, 0.3288],
+      },
+    },
   },
   {
     id: 'passo-2014-hana-mauve',
@@ -56,6 +67,34 @@ export const VEHICLE_PRESETS = [
     darkSrc: '/vehicles/honda-city-2014-silver.webp',
   },
   {
+    id: 'toyota-corolla-2017-white',
+    make: 'Toyota',
+    model: 'Corolla Altis',
+    year: 2017,
+    colorName: 'Super White',
+    swatch: '#EEF2F6',
+    subtitle: 'Toyota Corolla Altis · 2017 · Super White',
+    shortLabel: 'Corolla Altis',
+    tankLiters: 55,
+    avgKmPerL: 12.5,
+    lightSrc: '/vehicles/toyota-corolla-2017-white.webp',
+    darkSrc: '/vehicles/toyota-corolla-2017-white.webp',
+  },
+  {
+    id: 'toyota-corolla-2012-white',
+    make: 'Toyota',
+    model: 'Corolla GLi',
+    year: 2012,
+    colorName: 'Super White',
+    swatch: '#EEF2F6',
+    subtitle: 'Toyota Corolla GLi · 2012 · Super White',
+    shortLabel: 'Corolla GLi',
+    tankLiters: 55,
+    avgKmPerL: 12.2,
+    lightSrc: '/vehicles/toyota-corolla-2012-white.webp',
+    darkSrc: '/vehicles/toyota-corolla-2012-white.webp',
+  },
+  {
     id: 'suzuki-alto-vxl-white',
     make: 'Suzuki',
     model: 'Alto VXL',
@@ -68,6 +107,22 @@ export const VEHICLE_PRESETS = [
     avgKmPerL: 20.5,
     lightSrc: '/vehicles/suzuki-alto-vxl-white.webp',
     darkSrc: '/vehicles/suzuki-alto-vxl-white.webp',
+    litSrc: '/vehicles/suzuki-alto-vxl-white-lit.webp',
+    topSrc: '/vehicles/suzuki-alto-vxl-white-top.webp',
+  },
+  {
+    id: 'suzuki-alto-2012-silver',
+    make: 'Suzuki',
+    model: 'Alto VXR',
+    year: 2012,
+    colorName: 'Silky Silver',
+    swatch: '#B4BCC6',
+    subtitle: 'Suzuki Alto VXR · 2012 · Silky Silver',
+    shortLabel: 'Suzuki Alto VXR',
+    tankLiters: 35,
+    avgKmPerL: 14.5,
+    lightSrc: '/vehicles/suzuki-alto-2012-silver.webp',
+    darkSrc: '/vehicles/suzuki-alto-2012-silver.webp',
   },
   {
     id: 'suzuki-gr-150',
@@ -82,6 +137,20 @@ export const VEHICLE_PRESETS = [
     avgKmPerL: 42,
     lightSrc: '/vehicles/suzuki-gr-150.webp',
     darkSrc: '/vehicles/suzuki-gr-150.webp',
+  },
+  {
+    id: 'united-crr-150-grey',
+    make: 'United',
+    model: 'CRR 150',
+    year: 2024,
+    colorName: 'Gunmetal Grey',
+    swatch: '#4B525A',
+    subtitle: 'United CRR 150 · 150cc · Gunmetal Grey',
+    shortLabel: 'United CRR 150',
+    tankLiters: 13,
+    avgKmPerL: 38,
+    lightSrc: '/vehicles/united-crr-150-grey.webp',
+    darkSrc: '/vehicles/united-crr-150-grey.webp',
   },
 ];
 
@@ -109,6 +178,9 @@ export const preloadAllVehicleImages = () => {
     if (preset.darkSrc && preset.darkSrc !== preset.lightSrc) {
       preloadVehicleImage(preset.darkSrc);
     }
+    if (preset.litSrc) preloadVehicleImage(preset.litSrc);
+    if (preset.brakeSrc) preloadVehicleImage(preset.brakeSrc);
+    if (preset.topSrc) preloadVehicleImage(preset.topSrc);
   });
 };
 
@@ -169,6 +241,12 @@ export const resolveVehiclePreset = (device, user = null) => {
   if (name.includes('member4')) {
     return VEHICLE_CATALOG['suzuki-alto-vxl-white'];
   }
+  if (
+    name.includes('member5') ||
+    (name.includes('alto') && (name.includes('2012') || userKey.includes('member5')))
+  ) {
+    return VEHICLE_CATALOG['suzuki-alto-2012-silver'];
+  }
   if (name.includes('passo')) {
     return VEHICLE_CATALOG['passo-2017-xls-red'];
   }
@@ -181,6 +259,15 @@ export const resolveVehiclePreset = (device, user = null) => {
   if (name.includes('city')) {
     return VEHICLE_CATALOG['honda-city-2017-gray'];
   }
+  if (name.includes('corolla') && name.includes('2012')) {
+    return VEHICLE_CATALOG['toyota-corolla-2012-white'];
+  }
+  if (name.includes('corolla') || name.includes('altis') || name.includes('grande')) {
+    return VEHICLE_CATALOG['toyota-corolla-2017-white'];
+  }
+  if (name.includes('crr') || name.includes('ccr') || name.includes('united')) {
+    return VEHICLE_CATALOG['united-crr-150-grey'];
+  }
 
   // Fallback by signed-in tenant if device was renamed
   if (userKey.includes('member2')) {
@@ -192,13 +279,19 @@ export const resolveVehiclePreset = (device, user = null) => {
   if (userKey.includes('member4')) {
     return VEHICLE_CATALOG['suzuki-alto-vxl-white'];
   }
+  if (userKey.includes('member5')) {
+    return VEHICLE_CATALOG['suzuki-alto-2012-silver'];
+  }
 
   return null;
 };
 
-export const getVehicleImageSrc = (preset, darkMode) => {
+export const getVehicleImageSrc = (preset, darkMode, { lit = false } = {}) => {
   if (!preset) return null;
+  if (lit && preset.litSrc) return preset.litSrc;
   return darkMode ? preset.darkSrc : preset.lightSrc;
 };
+
+export const getVehicleTopImageSrc = (preset) => preset?.topSrc || null;
 
 export default VEHICLE_CATALOG;

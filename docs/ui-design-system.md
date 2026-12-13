@@ -31,32 +31,33 @@ Each exposes `solid` (graphic fill), `onSolid`, `fill`, `text`, `soft` (tinted c
 | `crimson` | Coral-Crimson  | `#F4728A`               | `#C81E45`     | `#A61739`    |
 | `neutral` | Slate Neutral  | `#94A3B8`               | `#64748B`     | `#526075`    |
 
-### Ciel Twilight Surfaces, Specular Frost & Tactile Controls (`src/common/theme/tokens.js`)
+### Smoked Graphite-Slate Surfaces, Restrained Glass & Tactile Controls (`src/common/theme/tokens.js`)
 
 `surface.page` · `surface.deck` · `surface.well` · `surface.raised` · `surface.control` / `control.fill` ·
 `surface.hover` · `surface.hoverSoft` · `surface.selected` · `surface.subtle` · `surface.input` / `surface.inputFocus` ·
-`surface.glass` · `surface.navGlass` · `surface.sheetGlass` · `surface.glassSheen` · `surface.cardSheen`.
+`surface.glass` · `surface.navGlass` · `surface.sheetGlass` · `surface.glassSheen` · `surface.cardSheen` (`'none'`).
 
-- **Complementary Twilight Dark Surfaces (never harsh obsidian `#05080F`):** Dark surfaces use luminous deep slate-navy steps (`page #0C1322`, `well #09101D`, `deck #131E33`, `raised #192742`, `control #1D2E4D`) so dark mode feels airy and cohesive alongside Sky Azure and pearl card highlights.
-- **Specular Frosted Glass & Carved Segmented Decks:** Floating frosted surfaces (`sheetGlass`, `navGlass`, top-left vehicle selector pill, pop-up menus, dialogs, bottom sheets, geofence sheets) emit top specular catchlights via `glassSheen` + `cardSheen` and crisp inner highlight rims. Multi-mode tracks (e.g., Garage `Security | Fuel | Relay`) sit inside a recessed `surface.well` track with a specular active pill (`shadow.cielDeckPill`) instead of flat buttons.
+- **Smoked Graphite-Slate Dark Surfaces (never harsh obsidian `#05080F` and never blue-tinted slate-navy `#0C1322`/`#131E33`):** Dark surfaces step cleanly across neutral graphite-slate (`page #0D1017`, `well #0F1219`, `deck #151922`, `raised #1B202C`, `control #1F2533`) with clean achromatic hairlines (`rgba(255, 255, 255, 0.08)`), letting active vehicle optics and the sole primary CTA carry luminance without blue/cyan rim noise.
+- **Restrained Smoked Glass & Carved Segmented Decks:** Floating frosted surfaces (`sheetGlass`, `navGlass`, top-left vehicle selector pill, pop-up menus, dialogs, bottom sheets, geofence sheets) use `blur(18px) saturate(128%)` (`tokens.glass.sheetFilter` / `chromeFilter`) and achromatic hairlines — never glowy blue/cyan glass specular rims or gradient borders on nav tabs. Multi-mode tracks (e.g., Garage `Security | Fuel | Relay`) sit inside a recessed `surface.well` track with a clean active pill (`shadow.cielDeckPill`) instead of flat buttons.
 - **Controls rise; fields and wells sink:**
-  - Secondary buttons, resting pills, date steppers, and transport circles use `control.fill` (`#FFFFFF` in light; `#1D2E4D` in dark) + `shadow.button` (`border: 'none'`).
+  - Secondary buttons, resting pills, date steppers, and transport circles use `control.fill` (`#FFFFFF` in light; `#1F2533` in dark) + `shadow.button` (`border: 'none'`).
   - Text/number inputs (`MuiOutlinedInput`) sink into `surface.input` and deepen on focus (`surface.inputFocus`) with a `2px` `focusRing` on `.MuiOutlinedInput-notchedOutline`.
   - `MuiSwitch` keeps a crisp white thumb (`control.thumb = #FFFFFF`) in **both** light and dark themes.
-- **Crisp borderless shadow ladder (`tokens.shadow`):** Shadows combine subtle glass specular rim highlights with crisp ink/sky outlines (`box-shadow`) and zero double CSS borders (`border: 'none'` wherever `shadow.*` supplies the edge).
+- **Crisp borderless shadow ladder (`tokens.shadow`):** Shadows combine clean achromatic `1px` inset hairlines with tight neutral drop shadows (`box-shadow`) and zero double CSS borders (`border: 'none'` wherever `shadow.*` supplies the edge).
 
 ---
 
 ## 1. Core Visual & Anti-Slop Principles (`ui-taste`)
 
 - **Surface Palette:**
-  - `Sheet Deck` (`surface.deck`): `#131E33` (dark) / `#FFFFFF` (light), `16px` radius. Edge comes from `tokens.shadow.card` (or frosted `sheetGlass` + `glassSheen` on floating sheets).
-  - `Instrument Well` (`surface.well`): `#09101D` (dark) / `#E6EEF8` (light), `8px` radius, recessed inside decks and divided cleanly by `tokens.lineWidth` + `tokens.hairline`.
+  - `Sheet Deck` (`surface.deck`): `#151922` (dark) / `#FFFFFF` (light), `16px` radius. Edge comes from `tokens.shadow.card` (or frosted `sheetGlass` + `shadow.glassSheet` on floating sheets).
+  - `Instrument Well` (`surface.well`): `#0F1219` (dark) / `#EEF2F8` (light), `8px`–`12px` radius, recessed inside decks and divided cleanly by `tokens.lineWidth` + `tokens.hairline`.
   - **Semantic Accents:** Sky Azure (`#60A5FA` / `#2563EB`), Nordic Jade (`#4ADE9A` / `#0C7D55`), Champagne Gold (`#F2BE54` / `#D99B26`), Coral-Crimson (`#F4728A` / `#C81E45`).
+  - **Vehicle Cutouts & Lamp Lighting:** 3/4 45° studio heroes grounded by bottom-36% masked silhouette tire shadows (never `filter: drop-shadow(...)` or floor ellipses), dark-studio relit cutouts (`*-dark.webp`), and GPU-baked volumetric lamp fog + ray-guided edge catchlights (see [`.agents/skills/volumetric-lamp-lighting/SKILL.md`](../.agents/skills/volumetric-lamp-lighting/SKILL.md)).
 - **Typography & Numerals:**
-  - **`Geist`** (`"Geist", -apple-system, BlinkMacSystemFont, sans-serif`, `700–800`, `-0.02em` headings/titles; clean UI copy).
-  - **`Geist Mono`** (`"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace`, `font-variant-numeric: tabular-nums`) for telemetry subtitles, timestamps, voltages, odometer/trip counters, and clock labels.
-  - **Banned fonts:** Never use `IBM Plex Mono`, `DM Sans`, `Plus Jakarta Sans`, or `Inter`.
+  - **`Geist`** (`"Geist", -apple-system, BlinkMacSystemFont, sans-serif`, `400–800`, `-0.02em` headings/titles; clean UI copy and `font-variant-numeric: tabular-nums` for telemetry subtitles, timestamps, voltages, odometer/trip counters, and clock labels).
+  - **System Mono (`tokens.font.mono`):** `ui-monospace, SFMono-Regular, Menlo, monospace` reserved strictly for raw identifiers/code rather than UI telemetry prose.
+  - **Banned fonts:** Never use `Geist Mono`, `IBM Plex Mono`, `DM Sans`, `Plus Jakarta Sans`, or `Inter`.
   - Fluid container-relative sizing (`containerType: 'inline-size'`, `clamp(min, Xcqi, max)`) so cards scale cleanly from `275px` panes to `430px+` phones and desktop.
 - **Strict Anti-Slop Bans:**
   - **No Unicode/emoji icons:** Always use `@mui/icons-material` / `@material-symbols/svg-600/outlined` vector icons.

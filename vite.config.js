@@ -61,7 +61,8 @@ export default defineConfig(() => ({
       manifest: {
         short_name: '${title}',
         name: '${description}',
-        theme_color: '${colorPrimary}',
+        theme_color: '#0C1322',
+        background_color: '#0C1322',
         icons: [
           {
             src: 'pwa-64x64.png',

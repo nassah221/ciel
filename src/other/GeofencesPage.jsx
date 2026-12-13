@@ -1185,7 +1185,6 @@ const GeofencesPage = () => {
                 WebkitBackdropFilter: tok.glass.chromeFilter,
                 color: tok.accent.onGlassText,
                 boxShadow: tok.shadow.floatingNav,
-                fontFamily: tok.font?.mono,
                 fontSize: '0.7rem',
                 fontWeight: 600,
                 whiteSpace: 'nowrap',

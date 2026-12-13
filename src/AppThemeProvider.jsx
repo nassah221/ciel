@@ -32,8 +32,27 @@ const AppThemeProvider = ({ children }) => {
 
   // Keep the browser/PWA chrome (status bar, address bar) on the page surface.
   useEffect(() => {
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', pageColor);
+    const metas = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
+    let primaryMeta = metas[0];
+    if (!primaryMeta) {
+      primaryMeta = document.createElement('meta');
+      primaryMeta.setAttribute('name', 'theme-color');
+      document.head.appendChild(primaryMeta);
+    }
+    metas.slice(1).forEach((el) => el.remove());
+    primaryMeta.removeAttribute('media');
+    primaryMeta.setAttribute('content', pageColor);
+
+    document.documentElement.style.backgroundColor = pageColor;
+    document.body.style.backgroundColor = pageColor;
+
+    // Android WebView/Chrome already insets the viewport below the status bar
+    // while still exposing env(safe-area-inset-top), causing double top spacing.
+    if (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)) {
+      document.documentElement.style.setProperty('--safe-top', '0px');
+    } else {
+      document.documentElement.style.removeProperty('--safe-top');
+    }
   }, [pageColor]);
 
   return (

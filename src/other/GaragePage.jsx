@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -32,7 +32,15 @@ import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
 
 import BottomMenu from '../common/components/BottomMenu';
 import FuelLogSheet from '../common/components/FuelLogSheet';
+import {
+  CardLampBack,
+  CardLampFront,
+  LAMP_SHOW_BRAKE_ENV,
+  LAMP_SHOW_LENS_ENV,
+  LAMP_SHOW_REDUCED_ENV,
+} from '../common/components/LampFog';
 import VehicleModelPicker from '../common/components/VehicleModelPicker';
+import { computeCardLampMetrics } from '../common/util/lampFog';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { useCatch } from '../reactHelper';
 import { devicesActions, messagesActions, sessionActions } from '../store';
@@ -57,6 +65,7 @@ import {
   isPositionInsideGeofence,
   parseCircleArea,
 } from '../common/util/geofenceTypes';
+import { triggerHaptic } from '../common/util/haptics';
 import { useDeviceReadonly, useRestriction } from '../common/util/permissions';
 import useFeatures from '../common/util/useFeatures';
 import {
@@ -116,10 +125,123 @@ const GaragePage = () => {
   const position = deviceId ? positions[deviceId] : null;
   const vehiclePreset = resolveVehiclePreset(device, user);
   const carImgSrc = getVehicleImageSrc(vehiclePreset, darkMode);
+  const carLitSrc = vehiclePreset?.litSrc || null;
+  const carBrakeSrc = vehiclePreset?.brakeSrc || null;
+  const sideOptics = vehiclePreset?.optics?.side || null;
+  const supportsLightShow = Boolean(sideOptics && carLitSrc);
 
   useEffect(() => {
     if (carImgSrc) preloadVehicleImage(carImgSrc);
-  }, [carImgSrc]);
+    if (carLitSrc) preloadVehicleImage(carLitSrc);
+    if (carBrakeSrc) preloadVehicleImage(carBrakeSrc);
+  }, [carImgSrc, carLitSrc, carBrakeSrc]);
+
+  const heroCardRef = useRef(null);
+  const carRigRef = useRef(null);
+  const carImgRef = useRef(null);
+  const tapTimesRef = useRef([]);
+  const lightShowTimerRef = useRef(null);
+  const [lightShowRunId, setLightShowRunId] = useState(0);
+  const [lightShowActive, setLightShowActive] = useState(false);
+  const [opticBox, setOpticBox] = useState({
+    cardW: 342,
+    cardH: 312,
+    hl1X: 58,
+    hl1Y: 146,
+    hl2X: 138,
+    hl2Y: 152,
+    brakeX: 292,
+    brakeY: 124,
+    carCx: 171,
+    carCy: 150,
+    carRx: 112,
+    carRy: 56,
+  });
+
+  const opticCar = useMemo(
+    () => ({
+      cx: opticBox.carCx,
+      cy: opticBox.carCy,
+      rx: opticBox.carRx,
+      ry: opticBox.carRy,
+    }),
+    [opticBox.carCx, opticBox.carCy, opticBox.carRx, opticBox.carRy],
+  );
+
+  const measureOpticBox = useCallback(() => {
+    const cardEl = heroCardRef.current;
+    const rigEl = carRigRef.current;
+    if (!cardEl || !rigEl || !sideOptics) return;
+    const next = computeCardLampMetrics(
+      cardEl.getBoundingClientRect(),
+      rigEl.getBoundingClientRect(),
+      carImgRef.current,
+      sideOptics,
+      'center',
+    );
+    if (!next) return;
+    setOpticBox((prev) =>
+      prev.cardW === next.cardW &&
+      prev.cardH === next.cardH &&
+      prev.hl1X === next.hl1X &&
+      prev.hl1Y === next.hl1Y &&
+      prev.hl2X === next.hl2X &&
+      prev.hl2Y === next.hl2Y &&
+      prev.brakeX === next.brakeX &&
+      prev.brakeY === next.brakeY
+        ? prev
+        : next,
+    );
+  }, [sideOptics]);
+
+  useLayoutEffect(() => {
+    if (!supportsLightShow) return undefined;
+    measureOpticBox();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measureOpticBox);
+    if (heroCardRef.current) observer.observe(heroCardRef.current);
+    if (carRigRef.current) observer.observe(carRigRef.current);
+    return () => observer.disconnect();
+  }, [supportsLightShow, measureOpticBox, deviceId, carImgSrc]);
+
+  useEffect(
+    () => () => {
+      if (lightShowTimerRef.current) window.clearTimeout(lightShowTimerRef.current);
+    },
+    [],
+  );
+
+  // Stop any running Easter Egg show cleanly when switching devices or presets
+  useEffect(() => {
+    if (lightShowTimerRef.current) {
+      window.clearTimeout(lightShowTimerRef.current);
+      lightShowTimerRef.current = null;
+    }
+    tapTimesRef.current = [];
+    setLightShowActive(false);
+  }, [deviceId, vehiclePreset?.id]);
+
+  const handleHeroCarTap = () => {
+    if (!supportsLightShow) return;
+    const now = Date.now();
+    const recent = tapTimesRef.current.filter((ts) => now - ts < 900);
+    recent.push(now);
+    tapTimesRef.current = recent;
+    if (recent.length >= 3) {
+      tapTimesRef.current = [];
+      triggerHaptic('confirm');
+      measureOpticBox();
+      if (lightShowTimerRef.current) window.clearTimeout(lightShowTimerRef.current);
+      setLightShowActive(true);
+      setLightShowRunId((prev) => prev + 1);
+      lightShowTimerRef.current = window.setTimeout(() => {
+        setLightShowActive(false);
+        lightShowTimerRef.current = null;
+      }, 5050);
+    } else {
+      triggerHaptic('selection');
+    }
+  };
 
   const ledger = useMemo(() => getFuelLedger(device), [device]);
   const stats = useMemo(() => computeFuelStats(ledger.entries), [ledger.entries]);
@@ -358,7 +480,7 @@ const GaragePage = () => {
       style={{ '--page-header-inset': '0px' }}
       sx={{
         backgroundColor: tok.surface.page,
-        paddingTop: desktop ? '18px' : 'max(14px, env(safe-area-inset-top, 14px))',
+        paddingTop: desktop ? '18px' : 'max(14px, var(--safe-top, 14px))',
       }}
     >
       <div className="page-card-stack">
@@ -525,6 +647,7 @@ const GaragePage = () => {
                   width: 36,
                   height: 36,
                   flexShrink: 0,
+                  '--omp-btn-rest-bg': tok.surface.navGlass,
                   backgroundColor: tok.surface.navGlass,
                   backgroundImage: tok.surface.glassSheen,
                   backdropFilter: tok.glass.chromeFilter,
@@ -573,23 +696,47 @@ const GaragePage = () => {
           </Paper>
         ) : (
           <>
-            {/* Open Studio Hero + Range Bar + Signature Ciel Sky-Blue Control Deck */}
+            {/* 3/4 Studio Showroom Hero Card (Smoked Graphite Glass + 5s Triple-Tap Light Show Easter Egg) */}
             <Paper
+              ref={heroCardRef}
               elevation={0}
+              data-testid="garage-easter-egg-stage"
+              data-light-show={lightShowActive ? 'true' : 'false'}
               sx={{
+                position: 'relative',
+                overflow: 'hidden',
                 p: 2,
-                borderRadius: '16px',
-                backgroundColor: tok.surface.deck,
-                backgroundImage: tok.surface.cardSheen,
-                boxShadow: tok.shadow.card,
+                borderRadius: '24px',
+                backgroundColor: tok.surface.sheetGlass,
+                backgroundImage: tok.surface.glassSheen,
+                backdropFilter: tok.glass.sheetFilter,
+                WebkitBackdropFilter: tok.glass.sheetFilter,
+                boxShadow: tok.shadow.glassSheet,
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 1.5,
               }}
             >
+              {/* Layer 0: Shared GPU-composited back volumetric fog + top-left corner graze for 5s Light Show */}
+              {supportsLightShow && lightShowActive && (
+                <CardLampBack
+                  key={`vol-back-${lightShowRunId}`}
+                  metrics={opticBox}
+                  car={opticCar}
+                  darkMode={darkMode}
+                  hasBrake={Boolean(carBrakeSrc)}
+                  lampsOn
+                  mode="show"
+                  ease={ease}
+                  testId="garage-volumetric-light"
+                />
+              )}
+
               {/* Editorial Fuel Range Header */}
               <Box
                 sx={{
+                  position: 'relative',
+                  zIndex: 1,
                   display: 'flex',
                   alignItems: 'flex-start',
                   justifyContent: 'space-between',
@@ -668,9 +815,11 @@ const GaragePage = () => {
                 </Box>
               </Box>
 
-              {/* Unobstructed Dual-Theme Car Canvas (NO R/S/F overlay circles) */}
+              {/* Unobstructed 3/4 Studio Car Canvas (Triple-Tap Easter Egg on supported presets) */}
               <Box
                 sx={{
+                  position: 'relative',
+                  zIndex: 1,
                   width: '100%',
                   display: 'flex',
                   flexDirection: 'column',
@@ -679,37 +828,138 @@ const GaragePage = () => {
                 }}
               >
                 <Box
+                  ref={carRigRef}
+                  component={supportsLightShow ? 'button' : 'div'}
+                  type={supportsLightShow ? 'button' : undefined}
+                  data-testid="garage-car-stage-target"
+                  aria-label={
+                    supportsLightShow
+                      ? `${vehiclePreset?.subtitle || device.name} — tap 3 times for light show`
+                      : undefined
+                  }
+                  onClick={supportsLightShow ? handleHeroCarTap : undefined}
                   sx={{
+                    position: 'relative',
+                    appearance: 'none',
+                    border: 'none',
+                    background: 'transparent',
+                    padding: 0,
+                    margin: 0,
+                    outline: 'none',
                     width: '100%',
-                    maxWidth: 268,
+                    maxWidth: 272,
                     aspectRatio: '16 / 10',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
+                    cursor: supportsLightShow ? 'pointer' : 'default',
                     opacity: carSwapping ? 0.45 : 1,
                     filter: carSwapping ? 'blur(2px)' : 'none',
                     transform: carSwapping ? 'scale(0.98)' : 'scale(1)',
                     transition: `opacity 180ms ${ease}, filter 180ms ${ease}, transform 180ms ${ease}`,
+                    WebkitTapHighlightColor: 'transparent',
+                    ...(supportsLightShow && {
+                      '&:active': { transform: 'scale(0.985)' },
+                    }),
                   }}
                 >
                   {carImgSrc ? (
-                    <Box
-                      component="img"
-                      data-testid="garage-hero-car-img"
-                      src={carImgSrc}
-                      alt={vehiclePreset?.subtitle || device.name}
-                      draggable={false}
-                      sx={{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'contain',
-                        filter: darkMode
-                          ? 'drop-shadow(0 12px 16px rgba(3, 8, 20, 0.48))'
-                          : 'drop-shadow(0 8px 14px rgba(11, 17, 30, 0.16))',
-                        pointerEvents: 'none',
-                        userSelect: 'none',
-                      }}
-                    />
+                    <>
+                      {/* Bottom-masked exact silhouette tire contact shadow (zero roof halo) */}
+                      <Box
+                        component="img"
+                        src={carImgSrc}
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        sx={{
+                          position: 'absolute',
+                          inset: 0,
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'contain',
+                          transform: 'translate3d(0, 4px, 0)',
+                          filter: 'brightness(0) blur(4.5px)',
+                          opacity: darkMode ? 0.54 : 0.2,
+                          WebkitMaskImage:
+                            'linear-gradient(to bottom, transparent 64%, rgba(0, 0, 0, 0.45) 78%, black 92%)',
+                          maskImage:
+                            'linear-gradient(to bottom, transparent 64%, rgba(0, 0, 0, 0.45) 78%, black 92%)',
+                          pointerEvents: 'none',
+                          userSelect: 'none',
+                        }}
+                      />
+                      <Box
+                        ref={carImgRef}
+                        component="img"
+                        data-testid="garage-hero-car-img"
+                        src={carImgSrc}
+                        alt={vehiclePreset?.subtitle || device.name}
+                        draggable={false}
+                        onLoad={measureOpticBox}
+                        sx={{
+                          position: 'relative',
+                          zIndex: 1,
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'contain',
+                          pointerEvents: 'none',
+                          userSelect: 'none',
+                        }}
+                      />
+                      {supportsLightShow && lightShowActive && carLitSrc && (
+                        <Box
+                          key={`lit-${lightShowRunId}`}
+                          component="img"
+                          src={carLitSrc}
+                          alt=""
+                          aria-hidden="true"
+                          data-testid="garage-headlights-overlay"
+                          draggable={false}
+                          sx={{
+                            position: 'absolute',
+                            inset: 0,
+                            zIndex: 2,
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'contain',
+                            pointerEvents: 'none',
+                            userSelect: 'none',
+                            opacity: 0,
+                            animation: `${LAMP_SHOW_LENS_ENV} 5000ms ${ease} forwards`,
+                            '@media (prefers-reduced-motion: reduce)': {
+                              animation: `${LAMP_SHOW_REDUCED_ENV} 5000ms ease-in-out forwards`,
+                            },
+                          }}
+                        />
+                      )}
+                      {supportsLightShow && lightShowActive && carBrakeSrc && (
+                        <Box
+                          key={`brake-${lightShowRunId}`}
+                          component="img"
+                          src={carBrakeSrc}
+                          alt=""
+                          aria-hidden="true"
+                          data-testid="garage-brake-overlay"
+                          draggable={false}
+                          sx={{
+                            position: 'absolute',
+                            inset: 0,
+                            zIndex: 2,
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'contain',
+                            pointerEvents: 'none',
+                            userSelect: 'none',
+                            opacity: 0,
+                            animation: `${LAMP_SHOW_BRAKE_ENV} 5000ms ${ease} forwards`,
+                            '@media (prefers-reduced-motion: reduce)': {
+                              animation: `${LAMP_SHOW_REDUCED_ENV} 5000ms ease-in-out forwards`,
+                            },
+                          }}
+                        />
+                      )}
+                    </>
                   ) : (
                     <Box
                       sx={{
@@ -734,10 +984,10 @@ const GaragePage = () => {
                   <Box
                     sx={{
                       width: '100%',
-                      height: 8,
+                      height: 7,
                       p: '1px',
                       borderRadius: '999px',
-                      backgroundColor: tok.surface.well,
+                      backgroundColor: tok.surface.atmosphericWell,
                       boxShadow: tok.shadow.glassWell,
                       overflow: 'hidden',
                     }}
@@ -747,7 +997,7 @@ const GaragePage = () => {
                         height: '100%',
                         width: `${estRemainingPct}%`,
                         borderRadius: '999px',
-                        background: tok.surface.fuelBar,
+                        background: tok.surface.momentumFillActive,
                         transition: `width 280ms ${ease}`,
                       }}
                     />
@@ -843,422 +1093,455 @@ const GaragePage = () => {
                 </Box>
               </Box>
 
-              {/* Signature Ciel Sky-Blue Control Deck */}
+              {/* Layer 3: Shared foreground bumper/tail veil + curved corner arcs & edge bleeds */}
+              {supportsLightShow && lightShowActive && (
+                <CardLampFront
+                  key={`vol-front-${lightShowRunId}`}
+                  metrics={opticBox}
+                  car={opticCar}
+                  darkMode={darkMode}
+                  hasBrake={Boolean(carBrakeSrc)}
+                  lampsOn
+                  showLeftBleed
+                  mode="show"
+                  ease={ease}
+                  testId="garage-ray-lighting"
+                />
+              )}
+            </Paper>
+
+            {/* Unified Smoked-Glass Control Deck (Security | Fuel | Relay) */}
+            <Paper
+              elevation={0}
+              data-testid="garage-ciel-deck"
+              sx={{
+                borderRadius: '24px',
+                p: 1.75,
+                backgroundColor: tok.surface.sheetGlass,
+                backgroundImage: tok.surface.glassSheen,
+                backdropFilter: tok.glass.sheetFilter,
+                WebkitBackdropFilter: tok.glass.sheetFilter,
+                boxShadow: tok.shadow.glassSheet,
+                color: tok.text.primary,
+              }}
+            >
+              {/* Carved Smoked-Glass Segmented Mode Switcher */}
               <Box
-                data-testid="garage-ciel-deck"
                 sx={{
-                  borderRadius: '20px',
-                  p: 1.5,
-                  background: tok.surface.cielDeck,
-                  boxShadow: tok.shadow.cielDeck,
-                  border: `1px solid ${tok.surface.cielDeckBorder}`,
-                  color: tok.text.onCielDeck,
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                  gap: '4px',
+                  p: '4px',
+                  borderRadius: '999px',
+                  backgroundColor: tok.surface.segTrack,
+                  boxShadow: tok.shadow.segTrack,
+                  mb: 1.35,
                 }}
               >
-                {/* Carved Smoked-Glass Segmented Mode Switcher */}
-                <Box
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                    gap: '4px',
-                    p: '4px',
-                    borderRadius: '999px',
-                    backgroundColor: tok.surface.cielDeckTrack,
-                    boxShadow: tok.shadow.cielDeckTrack,
-                    mb: 1.25,
-                  }}
-                >
-                  {DECK_MODES.map(({ id, label, Icon }) => {
-                    const active = deckMode === id;
-                    return (
-                      <Box
-                        key={id}
-                        component="button"
-                        type="button"
-                        data-testid={`garage-deck-tab-${id}`}
-                        aria-pressed={active}
-                        onClick={() => handleSelectDeckMode(id)}
-                        sx={{
-                          appearance: 'none',
-                          border: 'none',
-                          margin: 0,
-                          py: '6px',
-                          borderRadius: '999px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '5px',
-                          fontFamily: 'inherit',
-                          fontSize: '0.74rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          backgroundColor: active ? tok.surface.cielDeckPillActive : 'transparent',
-                          color: active ? tok.text.onCielDeckPillActive : tok.text.onCielDeckMuted,
-                          boxShadow: active ? tok.shadow.cielDeckCta : 'none',
-                          transition: `background-color ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
-                          '&:active': { transform: tok.press.button },
-                        }}
-                      >
-                        <Icon sx={{ fontSize: 14, flexShrink: 0 }} />
-                        <span>{label}</span>
-                      </Box>
-                    );
-                  })}
-                </Box>
+                {DECK_MODES.map(({ id, label, Icon }) => {
+                  const active = deckMode === id;
+                  return (
+                    <Box
+                      key={id}
+                      component="button"
+                      type="button"
+                      data-testid={`garage-deck-tab-${id}`}
+                      aria-pressed={active}
+                      onClick={() => handleSelectDeckMode(id)}
+                      sx={{
+                        appearance: 'none',
+                        border: 'none',
+                        margin: 0,
+                        py: '6px',
+                        borderRadius: '999px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '5px',
+                        fontFamily: 'inherit',
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        backgroundColor: active ? tok.surface.skyGlassLens : 'transparent',
+                        color: active ? tok.text.onSkyGlassLens : tok.text.secondary,
+                        boxShadow: active ? tok.shadow.skyGlassLens : 'none',
+                        transition: `background-color ${fast}ms ${ease}, color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                        '&:active': { transform: tok.press.button },
+                      }}
+                    >
+                      <Icon sx={{ fontSize: 14, flexShrink: 0 }} />
+                      <span>{label}</span>
+                    </Box>
+                  );
+                })}
+              </Box>
 
-                {/* Dynamic Deck Body with Blur Crossfade */}
-                <Box
-                  data-testid="garage-deck-body"
-                  sx={{
-                    minHeight: 86,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    gap: 1,
-                    opacity: deckSwapping ? 0.35 : 1,
-                    filter: deckSwapping ? 'blur(2px)' : 'none',
-                    transition: `opacity 180ms ${ease}, filter 180ms ${ease}`,
-                  }}
-                >
-                  {deckMode === 'security' && (
-                    <>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 1,
-                        }}
-                      >
-                        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
-                          <ShieldRoundedIcon
-                            sx={{
-                              fontSize: 16,
-                              color: watchBreached
-                                ? tok.crimson.text
-                                : activeParkWatch
-                                  ? tok.amber.text
-                                  : tok.text.onCielDeck,
-                            }}
-                          />
-                          <Typography sx={{ fontSize: '0.78rem', fontWeight: 700 }}>
-                            {activeParkWatch
-                              ? watchBreached
-                                ? 'Park Watch Triggered'
-                                : `Park Watch Active · ${formatRadiusLabel(activeRadiusM)}`
-                              : 'Park Watch Off'}
-                          </Typography>
-                        </Box>
-                        {activeParkWatch && !readonly && !deviceReadonly && (
-                          <Box
-                            component="button"
-                            type="button"
-                            disabled={busyWatch}
-                            onClick={handleDisarmWatch}
-                            sx={{
-                              appearance: 'none',
-                              border: 'none',
-                              px: 1.25,
-                              py: 0.4,
-                              borderRadius: '999px',
-                              backgroundColor: tok.surface.cielDeckPillActive,
-                              color: tok.text.onCielDeckPillActive,
-                              boxShadow: tok.shadow.cielDeckCta,
-                              fontFamily: 'inherit',
-                              fontSize: '0.7rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              '&:active': { transform: tok.press.button },
-                            }}
-                          >
-                            Disarm
-                          </Box>
-                        )}
+              {/* Dynamic Deck Body with Blur Crossfade */}
+              <Box
+                data-testid="garage-deck-body"
+                sx={{
+                  minHeight: 82,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: 1.1,
+                  opacity: deckSwapping ? 0.35 : 1,
+                  filter: deckSwapping ? 'blur(2px)' : 'none',
+                  transition: `opacity 180ms ${ease}, filter 180ms ${ease}`,
+                }}
+              >
+                {deckMode === 'security' && (
+                  <>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                      }}
+                    >
+                      <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+                        <ShieldRoundedIcon
+                          sx={{
+                            fontSize: 16,
+                            color: watchBreached
+                              ? tok.crimson.text
+                              : activeParkWatch
+                                ? tok.emerald.text
+                                : tok.text.secondary,
+                          }}
+                        />
+                        <Typography sx={{ fontSize: '0.78rem', fontWeight: 700 }}>
+                          {activeParkWatch
+                            ? watchBreached
+                              ? 'Park Watch Triggered'
+                              : `Park Watch Active · ${formatRadiusLabel(activeRadiusM)}`
+                            : 'Park Watch Off'}
+                        </Typography>
                       </Box>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        {PARK_WATCH_RADII.map((r) => {
-                          const selected = Boolean(activeParkWatch && activeRadiusM === r);
-                          return (
-                            <Box
-                              key={r}
-                              component="button"
-                              type="button"
-                              disabled={!position || busyWatch || readonly || deviceReadonly}
-                              onClick={() => handleArmRadius(r)}
-                              sx={{
-                                appearance: 'none',
-                                border: 'none',
-                                flex: 1,
-                                height: 32,
-                                borderRadius: '999px',
-                                background: selected
-                                  ? tok.surface.cielDeckPillActive
-                                  : tok.surface.cielDeckPillBg,
-                                boxShadow: selected
-                                  ? tok.shadow.cielDeckCta
-                                  : tok.shadow.cielDeckPill,
-                                color: selected
-                                  ? tok.text.onCielDeckPillActive
-                                  : tok.text.onCielDeck,
-                                fontFamily: 'inherit',
-                                fontSize: '0.72rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
-                                '@media (hover: hover) and (pointer: fine)': {
-                                  '&:hover:not(:disabled)': { filter: 'brightness(1.08)' },
-                                },
-                                '&:active:not(:disabled)': { transform: tok.press.button },
-                                '&:disabled': { opacity: 0.45, cursor: 'default' },
-                              }}
-                            >
-                              {formatRadiusLabel(r)}
-                            </Box>
-                          );
-                        })}
+                      {activeParkWatch && !readonly && !deviceReadonly && (
                         <Box
                           component="button"
                           type="button"
-                          onClick={() => navigate('/geofences')}
+                          disabled={busyWatch}
+                          onClick={handleDisarmWatch}
                           sx={{
                             appearance: 'none',
                             border: 'none',
-                            px: 1.35,
-                            height: 32,
+                            px: 1.25,
+                            py: 0.4,
                             borderRadius: '999px',
-                            background: tok.surface.cielDeckPillBg,
-                            boxShadow: tok.shadow.cielDeckPill,
-                            color: tok.text.onCielDeck,
+                            backgroundColor: tok.surface.glassControl,
+                            color: tok.text.primary,
+                            boxShadow: tok.shadow.glassControl,
                             fontFamily: 'inherit',
-                            fontSize: '0.72rem',
+                            fontSize: '0.7rem',
                             fontWeight: 700,
-                            whiteSpace: 'nowrap',
                             cursor: 'pointer',
-                            transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
+                            transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
                             '@media (hover: hover) and (pointer: fine)': {
-                              '&:hover': { filter: 'brightness(1.08)' },
+                              '&:hover:not(:disabled)': {
+                                backgroundColor: tok.surface.glassControlHover,
+                              },
                             },
                             '&:active': { transform: tok.press.button },
                           }}
                         >
-                          Zones
+                          Disarm
                         </Box>
-                      </Box>
-                    </>
-                  )}
-
-                  {deckMode === 'fuel' && (
-                    <>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 1,
-                        }}
-                      >
-                        <Typography
-                          sx={{
-                            fontSize: '0.76rem',
-                            fontWeight: 700,
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          {`Month: ${
-                            stats.thisMonthPkr > 0 ? formatPkrCompact(stats.thisMonthPkr) : 'Rs. 0'
-                          }`}
-                        </Typography>
-                        <Typography
-                          sx={{
-                            fontSize: '0.72rem',
-                            fontWeight: 600,
-                            color: tok.text.onCielDeckMuted,
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          {stats.avgCostPerKm
-                            ? `Rs ${stats.avgCostPerKm.toFixed(1)} / km`
-                            : '— / km'}
-                        </Typography>
-                      </Box>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Box
-                          component="button"
-                          type="button"
-                          data-testid="garage-log-refuel-btn"
-                          disabled={readonly || deviceReadonly}
-                          onClick={() =>
-                            ledger.pending.length > 0
-                              ? openPendingSheet(ledger.pending[0])
-                              : openManualSheet()
-                          }
-                          sx={{
-                            appearance: 'none',
-                            border: 'none',
-                            flex: 1,
-                            height: 34,
-                            borderRadius: '999px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 0.5,
-                            backgroundColor: tok.surface.cielDeckPillActive,
-                            color: tok.text.onCielDeckPillActive,
-                            boxShadow: tok.shadow.cielDeckCta,
-                            fontFamily: 'inherit',
-                            fontSize: '0.76rem',
-                            fontWeight: 800,
-                            cursor: 'pointer',
-                            transition: `transform ${fast}ms ${ease}`,
-                            '&:active:not(:disabled)': { transform: tok.press.button },
-                            '&:disabled': { opacity: 0.45, cursor: 'default' },
-                          }}
-                        >
-                          <AddRoundedIcon sx={{ fontSize: 16 }} />
-                          <span>
-                            {ledger.pending.length > 0
-                              ? `Log ${ledger.pending[0].stationName || 'Pending'}`
-                              : 'Log Fill-up'}
-                          </span>
-                        </Box>
-                      </Box>
-                    </>
-                  )}
-
-                  {deckMode === 'relay' && (
-                    <>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 1,
-                        }}
-                      >
-                        <Typography sx={{ fontSize: '0.76rem', fontWeight: 700 }}>
-                          {isFuelCut ? 'Immobilizer Engaged' : 'Starter Relay · Fuel OK'}
-                        </Typography>
-                        <Typography
-                          sx={{
-                            fontSize: '0.72rem',
-                            fontWeight: 600,
-                            color: tok.text.onCielDeckMuted,
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          {fuelSchedule?.enabled
-                            ? `Curfew ${fuelSchedule.cutTime}–${fuelSchedule.restoreTime}`
-                            : batt != null
-                              ? `Backup ${batt}%`
-                              : 'Curfew Off'}
-                        </Typography>
-                      </Box>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Box
-                          component="button"
-                          type="button"
-                          disabled={deviceReadonly || readonly || limitCommands}
-                          onClick={() => setConfirmFuelModal(true)}
-                          sx={{
-                            appearance: 'none',
-                            border: 'none',
-                            flex: 1,
-                            height: 34,
-                            px: 1.25,
-                            borderRadius: '999px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 0.5,
-                            background: isFuelCut
-                              ? tok.emerald.solid
-                              : tok.surface.cielDeckDangerBg,
-                            boxShadow: isFuelCut ? tok.shadow.button : tok.shadow.cielDeckDanger,
-                            color: isFuelCut ? tok.emerald.onSolid : tok.surface.cielDeckDangerText,
-                            fontFamily: 'inherit',
-                            fontSize: '0.73rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            '&:active:not(:disabled)': { transform: tok.press.button },
-                            '&:disabled': { opacity: 0.45, cursor: 'default' },
-                          }}
-                        >
-                          <PowerSettingsNewRoundedIcon sx={{ fontSize: 15 }} />
-                          <span>{isFuelCut ? 'Restore' : 'Cut Fuel'}</span>
-                        </Box>
-
-                        {!deviceReadonly && !limitCommands && (
+                      )}
+                    </Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.85 }}>
+                      {PARK_WATCH_RADII.map((r) => {
+                        const selected = Boolean(activeParkWatch && activeRadiusM === r);
+                        return (
                           <Box
+                            key={r}
                             component="button"
                             type="button"
-                            onClick={() => navigate(`/settings/device/${deviceId}/command`)}
+                            disabled={!position || busyWatch || readonly || deviceReadonly}
+                            onClick={() => handleArmRadius(r)}
                             sx={{
                               appearance: 'none',
                               border: 'none',
                               flex: 1,
                               height: 34,
-                              px: 1.25,
-                              borderRadius: '999px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 0.5,
-                              background: tok.surface.cielDeckPillBg,
-                              boxShadow: tok.shadow.cielDeckPill,
-                              color: tok.text.onCielDeck,
+                              borderRadius: '12px',
+                              backgroundColor: selected
+                                ? tok.accent.soft
+                                : tok.surface.atmosphericPill,
+                              boxShadow: selected ? tok.shadow.navPill : tok.shadow.glassControl,
+                              color: selected ? tok.accent.text : tok.text.primary,
                               fontFamily: 'inherit',
-                              fontSize: '0.73rem',
+                              fontSize: '0.72rem',
                               fontWeight: 700,
+                              fontVariantNumeric: 'tabular-nums',
                               cursor: 'pointer',
-                              transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
+                              transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}`,
                               '@media (hover: hover) and (pointer: fine)': {
-                                '&:hover': { filter: 'brightness(1.08)' },
+                                '&:hover:not(:disabled)': {
+                                  backgroundColor: selected
+                                    ? tok.accent.softHover
+                                    : tok.surface.atmosphericPillHover,
+                                },
                               },
-                              '&:active': { transform: tok.press.button },
+                              '&:active:not(:disabled)': { transform: tok.press.button },
+                              '&:disabled': { opacity: 0.45, cursor: 'default' },
                             }}
                           >
-                            <SettingsRemoteRoundedIcon sx={{ fontSize: 15 }} />
-                            <span>ST-906L</span>
+                            {formatRadiusLabel(r)}
                           </Box>
-                        )}
-
-                        {position && (
-                          <Box
-                            component="button"
-                            type="button"
-                            onClick={() => navigate(`/position/${position.id}`)}
-                            sx={{
-                              appearance: 'none',
-                              border: 'none',
-                              height: 34,
-                              px: 1.25,
-                              borderRadius: '999px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 0.5,
-                              background: tok.surface.cielDeckPillBg,
-                              boxShadow: tok.shadow.cielDeckPill,
-                              color: tok.text.onCielDeck,
-                              fontFamily: 'inherit',
-                              fontSize: '0.73rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
-                              '@media (hover: hover) and (pointer: fine)': {
-                                '&:hover': { filter: 'brightness(1.08)' },
-                              },
-                              '&:active': { transform: tok.press.button },
-                            }}
-                          >
-                            <InfoRoundedIcon sx={{ fontSize: 15 }} />
-                            <span>Info</span>
-                          </Box>
-                        )}
+                        );
+                      })}
+                      <Box
+                        component="button"
+                        type="button"
+                        onClick={() => navigate('/geofences')}
+                        sx={{
+                          appearance: 'none',
+                          border: 'none',
+                          px: 1.4,
+                          height: 34,
+                          borderRadius: '12px',
+                          backgroundColor: tok.surface.atmosphericPill,
+                          boxShadow: tok.shadow.glassControl,
+                          color: tok.text.primary,
+                          fontFamily: 'inherit',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                          cursor: 'pointer',
+                          transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}`,
+                          '@media (hover: hover) and (pointer: fine)': {
+                            '&:hover': { backgroundColor: tok.surface.atmosphericPillHover },
+                          },
+                          '&:active': { transform: tok.press.button },
+                        }}
+                      >
+                        Zones
                       </Box>
-                    </>
-                  )}
-                </Box>
+                    </Box>
+                  </>
+                )}
+
+                {deckMode === 'fuel' && (
+                  <>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                      }}
+                    >
+                      <Typography
+                        sx={{
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {`Month: ${
+                          stats.thisMonthPkr > 0 ? formatPkrCompact(stats.thisMonthPkr) : 'Rs. 0'
+                        }`}
+                      </Typography>
+                      <Typography
+                        sx={{
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          color: tok.text.secondary,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {stats.avgCostPerKm ? `Rs ${stats.avgCostPerKm.toFixed(1)} / km` : '— / km'}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Box
+                        component="button"
+                        type="button"
+                        data-testid="garage-log-refuel-btn"
+                        disabled={readonly || deviceReadonly}
+                        onClick={() =>
+                          ledger.pending.length > 0
+                            ? openPendingSheet(ledger.pending[0])
+                            : openManualSheet()
+                        }
+                        sx={{
+                          appearance: 'none',
+                          border: 'none',
+                          flex: 1,
+                          height: 36,
+                          borderRadius: '12px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 0.5,
+                          background: tok.surface.atmosphericCta,
+                          color: tok.text.onAtmosphericCta,
+                          boxShadow: tok.shadow.primary,
+                          fontFamily: 'inherit',
+                          fontSize: '0.76rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
+                          '@media (hover: hover) and (pointer: fine)': {
+                            '&:hover:not(:disabled)': { filter: 'brightness(1.06)' },
+                          },
+                          '&:active:not(:disabled)': { transform: tok.press.button },
+                          '&:disabled': { opacity: 0.45, cursor: 'default' },
+                        }}
+                      >
+                        <AddRoundedIcon sx={{ fontSize: 16 }} />
+                        <span>
+                          {ledger.pending.length > 0
+                            ? `Log ${ledger.pending[0].stationName || 'Pending'}`
+                            : 'Log Fill-up'}
+                        </span>
+                      </Box>
+                    </Box>
+                  </>
+                )}
+
+                {deckMode === 'relay' && (
+                  <>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                      }}
+                    >
+                      <Typography sx={{ fontSize: '0.78rem', fontWeight: 700 }}>
+                        {isFuelCut ? 'Immobilizer Engaged' : 'Starter Relay · Fuel OK'}
+                      </Typography>
+                      <Typography
+                        sx={{
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          color: tok.text.secondary,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {fuelSchedule?.enabled
+                          ? `Curfew ${fuelSchedule.cutTime}–${fuelSchedule.restoreTime}`
+                          : batt != null
+                            ? `Backup ${batt}%`
+                            : 'Curfew Off'}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.85 }}>
+                      <Box
+                        component="button"
+                        type="button"
+                        disabled={deviceReadonly || readonly || limitCommands}
+                        onClick={() => setConfirmFuelModal(true)}
+                        sx={{
+                          appearance: 'none',
+                          border: 'none',
+                          flex: 1,
+                          height: 36,
+                          px: 1.25,
+                          borderRadius: '12px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 0.5,
+                          backgroundColor: isFuelCut
+                            ? tok.emerald.solid
+                            : tok.surface.atmosphericDangerBg,
+                          boxShadow: isFuelCut ? tok.shadow.button : tok.shadow.badge,
+                          color: isFuelCut ? tok.emerald.onSolid : tok.crimson.text,
+                          fontFamily: 'inherit',
+                          fontSize: '0.73rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}`,
+                          '@media (hover: hover) and (pointer: fine)': {
+                            '&:hover:not(:disabled)': {
+                              backgroundColor: isFuelCut ? tok.emerald.fill : tok.crimson.softHover,
+                            },
+                          },
+                          '&:active:not(:disabled)': { transform: tok.press.button },
+                          '&:disabled': { opacity: 0.45, cursor: 'default' },
+                        }}
+                      >
+                        <PowerSettingsNewRoundedIcon sx={{ fontSize: 15 }} />
+                        <span>{isFuelCut ? 'Restore' : 'Cut Fuel'}</span>
+                      </Box>
+
+                      {!deviceReadonly && !limitCommands && (
+                        <Box
+                          component="button"
+                          type="button"
+                          onClick={() => navigate(`/settings/device/${deviceId}/command`)}
+                          sx={{
+                            appearance: 'none',
+                            border: 'none',
+                            flex: 1,
+                            height: 36,
+                            px: 1.25,
+                            borderRadius: '12px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 0.5,
+                            backgroundColor: tok.surface.atmosphericPill,
+                            boxShadow: tok.shadow.glassControl,
+                            color: tok.text.primary,
+                            fontFamily: 'inherit',
+                            fontSize: '0.73rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}`,
+                            '@media (hover: hover) and (pointer: fine)': {
+                              '&:hover': { backgroundColor: tok.surface.atmosphericPillHover },
+                            },
+                            '&:active': { transform: tok.press.button },
+                          }}
+                        >
+                          <SettingsRemoteRoundedIcon sx={{ fontSize: 15 }} />
+                          <span>ST-906L</span>
+                        </Box>
+                      )}
+
+                      {position && (
+                        <Box
+                          component="button"
+                          type="button"
+                          onClick={() => navigate(`/position/${position.id}`)}
+                          sx={{
+                            appearance: 'none',
+                            border: 'none',
+                            height: 36,
+                            px: 1.35,
+                            borderRadius: '12px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 0.5,
+                            backgroundColor: tok.surface.atmosphericPill,
+                            boxShadow: tok.shadow.glassControl,
+                            color: tok.text.primary,
+                            fontFamily: 'inherit',
+                            fontSize: '0.73rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}`,
+                            '@media (hover: hover) and (pointer: fine)': {
+                              '&:hover': { backgroundColor: tok.surface.atmosphericPillHover },
+                            },
+                            '&:active': { transform: tok.press.button },
+                          }}
+                        >
+                          <InfoRoundedIcon sx={{ fontSize: 15 }} />
+                          <span>Info</span>
+                        </Box>
+                      )}
+                    </Box>
+                  </>
+                )}
               </Box>
             </Paper>
 
@@ -1395,9 +1678,9 @@ const GaragePage = () => {
             <Paper
               elevation={0}
               sx={{
-                borderRadius: '16px',
-                backgroundColor: tok.surface.deck,
-                backgroundImage: tok.surface.cardSheen,
+                borderRadius: '20px',
+                backgroundColor: tok.surface.sheetGlass,
+                backgroundImage: tok.surface.glassSheen,
                 boxShadow: tok.shadow.card,
                 overflow: 'hidden',
               }}

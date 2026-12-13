@@ -159,11 +159,12 @@ const inferInitialTab = (pathname, searchParams) => {
   return 'trips';
 };
 
-const TripMetricCell = ({ label, value, unit, divider }) => (
+const TripMetricCell = ({ label, value, unit, divider, first = false }) => (
   <Box
     aria-label={`${label}: ${value}${unit ? ` ${unit}` : ''}`}
     sx={{
-      px: '10px',
+      pl: first ? 0 : '10px',
+      pr: '8px',
       minWidth: 0,
       borderRight: divider || 'none',
     }}
@@ -1641,9 +1642,9 @@ const CombinedReportPage = () => {
                       px: 1,
                       borderRadius: '999px',
                       border: 'none',
-                      backgroundColor: active ? tok.accent.soft : tok.control.fill,
-                      color: active ? tok.accent.text : 'text.secondary',
-                      boxShadow: active ? tok.shadow.badge : tok.shadow.button,
+                      background: active ? tok.surface.skyGlassLens : tok.control.fill,
+                      color: active ? tok.text.onSkyGlassLens : 'text.secondary',
+                      boxShadow: active ? tok.shadow.skyGlassLens : tok.shadow.button,
                       fontFamily: 'inherit',
                       fontSize: '0.72rem',
                       fontWeight: active ? 700 : 600,
@@ -1651,8 +1652,10 @@ const CombinedReportPage = () => {
                       transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                       '@media (hover: hover) and (pointer: fine)': {
                         '&:hover': {
-                          backgroundColor: active ? tok.accent.softHover : tok.control.fillHover,
-                          color: active ? tok.accent.text : 'text.primary',
+                          background: active
+                            ? tok.surface.skyGlassLensHover
+                            : tok.control.fillHover,
+                          color: active ? tok.text.onSkyGlassLens : 'text.primary',
                         },
                       },
                       '&:active': {
@@ -1736,7 +1739,6 @@ const CombinedReportPage = () => {
               </Box>
               <Typography
                 sx={{
-                  fontFamily: tok.font?.mono,
                   fontSize: '0.66rem',
                   color: tok.text.onCielDeckMuted,
                   mt: 0.5,
@@ -1781,7 +1783,6 @@ const CombinedReportPage = () => {
                 </Typography>
                 <Typography
                   sx={{
-                    fontFamily: tok.font?.mono,
                     fontSize: '0.64rem',
                     color: tok.text.onCielDeckMuted,
                     mt: 0.5,
@@ -1825,7 +1826,6 @@ const CombinedReportPage = () => {
                 </Typography>
                 <Typography
                   sx={{
-                    fontFamily: tok.font?.mono,
                     fontSize: '0.64rem',
                     color: tok.text.onCielDeckMuted,
                     mt: 0.5,
@@ -1863,7 +1863,6 @@ const CombinedReportPage = () => {
                 </Typography>
                 <Typography
                   sx={{
-                    fontFamily: tok.font?.mono,
                     fontSize: '0.64rem',
                     color: tok.text.onCielDeckMuted,
                     mt: 0.5,
@@ -1996,7 +1995,6 @@ const CombinedReportPage = () => {
                       >
                         <Typography
                           sx={{
-                            fontFamily: tok.font?.mono,
                             fontWeight: 600,
                             fontSize: '0.78rem',
                             color: tok.text.secondary,
@@ -2112,21 +2110,21 @@ const CombinedReportPage = () => {
                           gridTemplateColumns: 'minmax(0, 1fr) auto',
                           alignItems: 'center',
                           columnGap: '10px',
-                          pt: 0.5,
+                          mt: 0.5,
+                          pt: 1.1,
+                          borderTop: divider,
                         }}
                       >
                         <Box
                           data-testid="trip-metric-well"
                           sx={{
                             minWidth: 0,
-                            borderRadius: '8px',
-                            backgroundColor: tok.surface.well,
                             display: 'grid',
                             gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                            py: '7px',
                           }}
                         >
                           <TripMetricCell
+                            first
                             label="Time"
                             value={formatDurationMs(trip.duration)}
                             divider={divider}
@@ -2714,9 +2712,9 @@ const CombinedReportPage = () => {
                           px: 1.5,
                           borderRadius: '999px',
                           border: 'none',
-                          backgroundColor: active ? tok.accent.soft : tok.control.fill,
-                          color: active ? tok.accent.text : 'text.secondary',
-                          boxShadow: active ? tok.shadow.badge : tok.shadow.button,
+                          background: active ? tok.surface.skyGlassLens : tok.control.fill,
+                          color: active ? tok.text.onSkyGlassLens : 'text.secondary',
+                          boxShadow: active ? tok.shadow.skyGlassLens : tok.shadow.button,
                           fontFamily: 'inherit',
                           fontSize: '0.72rem',
                           fontWeight: active ? 700 : 600,
@@ -2725,10 +2723,10 @@ const CombinedReportPage = () => {
                           transition: `transform ${tok.motion.duration.fast}ms ${tok.motion.easing}, background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
                           '@media (hover: hover) and (pointer: fine)': {
                             '&:hover': {
-                              backgroundColor: active
-                                ? tok.accent.softHover
+                              background: active
+                                ? tok.surface.skyGlassLensHover
                                 : tok.control.fillHover,
-                              color: active ? tok.accent.text : 'text.primary',
+                              color: active ? tok.text.onSkyGlassLens : 'text.primary',
                             },
                           },
                           '&:active': { transform: tok.press.button },

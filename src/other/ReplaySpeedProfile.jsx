@@ -151,7 +151,6 @@ const ReplaySpeedProfile = ({
         </Typography>
         <Typography
           sx={{
-            fontFamily: tok.font?.mono,
             fontSize: '0.66rem',
             fontWeight: 600,
             color: tok.text.secondary,

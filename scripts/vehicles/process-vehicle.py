@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Dual-theme shadow-preserving vehicle cutout pipeline for Traccar SinoTrack.
+Dual-theme shadow-preserving vehicle cutout pipeline for Ciel.
 
 Takes a matched light-studio render (on #FFFFFF) and dark-studio render (on #0D1422)
 and outputs transparent WebP cutouts that preserve natural floor shadows without

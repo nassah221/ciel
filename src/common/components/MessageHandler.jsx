@@ -1,14 +1,12 @@
 import {
   Box,
   Typography,
-  IconButton,
   Button,
   Link,
   Dialog,
   DialogContent,
   DialogContentText,
   DialogActions,
-  useMediaQuery,
   useTheme,
 } from '@mui/material';
 import CloseRounded from '@mui/icons-material/CloseRounded';
@@ -89,7 +87,7 @@ const renderEventIcon = (eventType, severity) => {
 };
 
 const renderToastIcon = (severity, message, iconHint) => {
-  const sx = { fontSize: 18 };
+  const sx = { fontSize: 14 };
   if (iconHint === 'update') return <SystemUpdateAltRounded sx={sx} />;
   if (severity === 'success') return <CheckCircleRounded sx={sx} />;
   if (severity === 'error') return <ErrorOutlineRounded sx={sx} />;
@@ -101,17 +99,28 @@ const renderToastIcon = (severity, message, iconHint) => {
 const CloseAction = ({ onClose }) => {
   const tok = useTheme().tokens;
   return (
-    <IconButton
-      size="small"
+    <Box
+      component="button"
+      type="button"
       aria-label="Dismiss"
       onClick={onClose}
       sx={{
         position: 'relative',
-        width: 28,
-        height: 28,
-        borderRadius: '8px',
+        appearance: 'none',
+        border: 'none',
+        backgroundColor: 'transparent',
+        p: 0,
+        m: 0,
+        width: 24,
+        height: 24,
+        borderRadius: '50%',
         color: tok.text.secondary,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        cursor: 'pointer',
         flexShrink: 0,
+        transition: `background-color ${tok.motion.duration.fast}ms ${tok.motion.easing}, color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
         '&::after': {
           content: '""',
           position: 'absolute',
@@ -123,15 +132,15 @@ const CloseAction = ({ onClose }) => {
         },
         '@media (hover: hover) and (pointer: fine)': {
           '&:hover': {
-            backgroundColor: tok.surface.hover,
+            backgroundColor: tok.surface.hoverSoft,
             color: tok.text.primary,
           },
         },
         '&:active:not(:disabled)': { transform: tok.press.icon },
       }}
     >
-      <CloseRounded sx={{ fontSize: 16 }} />
-    </IconButton>
+      <CloseRounded sx={{ fontSize: 14 }} />
+    </Box>
   );
 };
 
@@ -145,24 +154,42 @@ const HeadsUpAlertCard = ({ item, displayMessage, onDismiss }) => {
     <Box
       data-testid="heads-up-alert-card"
       sx={{
-        borderRadius: '16px',
-        backgroundColor: tok.surface.deck,
+        borderRadius: '20px',
+        mx: 'auto',
+        backgroundColor: tok.surface.sheetGlass,
+        backgroundImage: tok.surface.glassSheen,
+        backdropFilter: tok.glass.chromeFilter,
+        WebkitBackdropFilter: tok.glass.chromeFilter,
         border: 'none',
-        boxShadow: tok.shadow.modal,
-        p: '12px 14px',
+        boxShadow: tok.shadow.glassSheet,
+        p: '10px 12px',
         display: 'flex',
         alignItems: 'center',
-        gap: 1.5,
+        gap: 1.25,
         width: { xs: 'calc(100vw - 24px)', sm: 380 },
         maxWidth: 420,
+        '@media (prefers-reduced-transparency: reduce)': {
+          backgroundColor: tok.surface.deck,
+          backgroundImage: 'none',
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+          boxShadow: tok.shadow.modal,
+        },
+        '@media (prefers-contrast: more)': {
+          backgroundColor: tok.surface.deck,
+          backgroundImage: 'none',
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+          border: tok.glass.contrastBorder,
+        },
       }}
     >
       <Box
         data-testid="notification-icon-well"
         sx={{
-          width: 40,
-          height: 40,
-          borderRadius: '10px',
+          width: 36,
+          height: 36,
+          borderRadius: '50%',
           backgroundColor: tone.soft,
           color: tone.text,
           display: 'flex',
@@ -174,12 +201,13 @@ const HeadsUpAlertCard = ({ item, displayMessage, onDismiss }) => {
         {iconElement}
       </Box>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.85, flexWrap: 'wrap' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
           <Typography
             sx={{
-              fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
+              fontFamily: tok.font?.sans,
               fontSize: '0.82rem',
               fontWeight: 800,
+              letterSpacing: '-0.015em',
               color: 'text.primary',
             }}
           >
@@ -188,15 +216,15 @@ const HeadsUpAlertCard = ({ item, displayMessage, onDismiss }) => {
           {item.badge && (
             <Box
               sx={{
-                px: 0.85,
+                px: 0.9,
                 py: 0.2,
-                borderRadius: '6px',
+                borderRadius: '999px',
                 backgroundColor: tone.soft,
                 color: tone.text,
                 border: 'none',
                 boxShadow: tok.shadow.badge,
                 fontSize: '0.66rem',
-                fontWeight: 800,
+                fontWeight: 700,
                 lineHeight: 1.3,
               }}
             >
@@ -207,7 +235,7 @@ const HeadsUpAlertCard = ({ item, displayMessage, onDismiss }) => {
             <Typography
               sx={{
                 ml: 'auto',
-                fontSize: '0.7rem',
+                fontSize: '0.68rem',
                 fontWeight: 600,
                 color: 'text.secondary',
                 fontVariantNumeric: 'tabular-nums',
@@ -219,7 +247,7 @@ const HeadsUpAlertCard = ({ item, displayMessage, onDismiss }) => {
         </Box>
         <Typography
           sx={{
-            mt: 0.35,
+            mt: 0.25,
             fontSize: '0.75rem',
             fontWeight: 500,
             color: 'text.secondary',
@@ -254,24 +282,42 @@ const ActionToastCard = ({
     <Box
       data-testid="action-toast-card"
       sx={{
-        borderRadius: '12px',
-        backgroundColor: tok.surface.deck,
+        borderRadius: '999px',
+        mx: 'auto',
+        backgroundColor: tok.surface.navGlass,
+        backgroundImage: tok.surface.glassSheen,
+        backdropFilter: tok.glass.chromeFilter,
+        WebkitBackdropFilter: tok.glass.chromeFilter,
         border: 'none',
-        boxShadow: tok.shadow.card,
-        p: '6px 10px 6px 6px',
-        display: 'flex',
+        boxShadow: tok.shadow.floatingNav,
+        p: '6px 8px 6px 6px',
+        display: 'inline-flex',
         alignItems: 'center',
-        gap: 1.25,
-        minWidth: 260,
-        maxWidth: { xs: 'calc(100vw - 24px)', sm: 420 },
+        gap: 1,
+        width: 'fit-content',
+        maxWidth: { xs: 'calc(100vw - 24px)', sm: 400 },
+        '@media (prefers-reduced-transparency: reduce)': {
+          backgroundColor: tok.surface.deck,
+          backgroundImage: 'none',
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+          boxShadow: tok.shadow.modal,
+        },
+        '@media (prefers-contrast: more)': {
+          backgroundColor: tok.surface.deck,
+          backgroundImage: 'none',
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+          border: tok.glass.contrastBorder,
+        },
       }}
     >
       <Box
         data-testid="toast-icon-well"
         sx={{
-          width: 32,
-          height: 32,
-          borderRadius: '8px',
+          width: 24,
+          height: 24,
+          borderRadius: '50%',
           backgroundColor: tone.soft,
           color: tone.text,
           display: 'flex',
@@ -286,8 +332,8 @@ const ActionToastCard = ({
         sx={{
           fontSize: '0.78rem',
           fontWeight: 700,
+          letterSpacing: '-0.01em',
           color: 'text.primary',
-          flex: 1,
           minWidth: 0,
         }}
       >
@@ -360,7 +406,6 @@ const ActionToastCard = ({
 
 const MessageHandler = () => {
   const theme = useTheme();
-  const isCompactNav = useMediaQuery(theme.breakpoints.down('md'));
   const dispatch = useDispatch();
   const t = useTranslation();
 
@@ -390,7 +435,6 @@ const MessageHandler = () => {
             ? null
             : snackBarDurationShortMs;
       const duration = rawDuration === null ? Infinity : rawDuration;
-      const toasterId = isEventCard ? 'events' : 'toasts';
 
       const handleCleanup = () => {
         clearToastAction(item.actionId);
@@ -424,7 +468,7 @@ const MessageHandler = () => {
         },
         {
           id: item.id,
-          toasterId,
+          toasterId: 'notifications',
           duration,
           onDismiss: handleCleanup,
           onAutoClose: handleCleanup,
@@ -433,43 +477,26 @@ const MessageHandler = () => {
     });
   }, [messages, dispatch, t]);
 
-  const mobileBottomOffset = `calc(${theme.dimensions.floatingNavHeight + 12}px + ${theme.dimensions.floatingNavBottomCss})`;
-  const bottomOffset = isCompactNav ? mobileBottomOffset : '20px';
-
   return (
     <>
       <Toaster
-        id="events"
-        containerAriaLabel="Vehicle alerts"
+        id="notifications"
+        containerAriaLabel="Notifications"
         position="top-center"
         theme={theme.palette.mode}
         visibleToasts={3}
-        gap={10}
+        gap={8}
         swipeDirections={['top', 'left', 'right']}
-        offset={{ top: '16px' }}
+        offset={{ top: '14px' }}
         mobileOffset={{
-          top: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+          top: 'calc(var(--safe-top, 0px) + 12px)',
           left: '12px',
           right: '12px',
         }}
-        toastOptions={{ unstyled: true }}
-        style={{ zIndex: theme.zIndex.snackbar + 50 }}
-      />
-      <Toaster
-        id="toasts"
-        containerAriaLabel="Action notifications"
-        position="bottom-center"
-        theme={theme.palette.mode}
-        visibleToasts={3}
-        gap={10}
-        swipeDirections={['bottom', 'left', 'right']}
-        offset={{ bottom: bottomOffset }}
-        mobileOffset={{
-          bottom: mobileBottomOffset,
-          left: '12px',
-          right: '12px',
+        toastOptions={{
+          unstyled: true,
+          style: { width: '100%', display: 'flex', justifyContent: 'center' },
         }}
-        toastOptions={{ unstyled: true }}
         style={{ zIndex: theme.zIndex.snackbar + 50 }}
       />
       <Dialog

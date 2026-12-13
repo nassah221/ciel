@@ -485,7 +485,6 @@ const PendingRefuelBanner = ({
                       <Box
                         component="span"
                         sx={{
-                          fontFamily: tok.font?.mono,
                           fontSize: '0.68rem',
                           fontWeight: 600,
                           color: tok.amber.text,

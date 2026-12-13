@@ -52,7 +52,6 @@ const LiquidSegmentedBar = ({
 }) => {
   const theme = useTheme();
   const tok = theme.tokens;
-  const isDark = theme.palette.mode === 'dark';
 
   const trackRef = useRef(null);
   const lensRef = useRef(null);
@@ -465,8 +464,8 @@ const LiquidSegmentedBar = ({
         alignItems: 'center',
         p: '4px',
         borderRadius: '999px',
-        backgroundColor: tok.surface.well,
-        boxShadow: tok.shadow.glassWell,
+        backgroundColor: tok.surface.segTrack,
+        boxShadow: tok.shadow.segTrack,
         border: 'none',
         touchAction: 'none',
         userSelect: 'none',
@@ -485,8 +484,8 @@ const LiquidSegmentedBar = ({
           left: 0,
           width: 0,
           borderRadius: '999px',
-          backgroundColor: isDark ? tok.surface.navPill : tok.control.fill,
-          boxShadow: isDark ? tok.shadow.navPill : tok.shadow.button,
+          background: tok.surface.skyGlassLens,
+          boxShadow: tok.shadow.skyGlassLens,
           pointerEvents: 'none',
           opacity: 0,
           transformOrigin: 'left center',
@@ -529,7 +528,7 @@ const LiquidSegmentedBar = ({
               borderRadius: '999px',
               border: 'none',
               backgroundColor: 'transparent',
-              color: active ? tok.accent.onGlassText : tok.text.secondary,
+              color: active ? tok.text.onSkyGlassLens : tok.text.secondary,
               fontFamily: 'inherit',
               fontSize,
               fontWeight: active ? 800 : 600,
@@ -540,7 +539,7 @@ const LiquidSegmentedBar = ({
               transition: `color ${tok.motion.duration.fast}ms ${tok.motion.easing}, transform ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
               '@media (hover: hover) and (pointer: fine)': {
                 '&:hover': {
-                  color: active ? tok.accent.onGlassText : tok.text.primary,
+                  color: active ? tok.text.onSkyGlassLens : tok.text.primary,
                 },
               },
               '&::after': {

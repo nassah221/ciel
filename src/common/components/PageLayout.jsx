@@ -188,7 +188,7 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
 
   const contentRef = useRef(null);
   const headerRef = useRef(null);
-  const [headerHeight, setHeaderHeight] = useState(() => (isSettingsSection ? 108 : 56));
+  const [headerHeight, setHeaderHeight] = useState(() => (isSettingsSection ? 100 : 48));
 
   useLayoutEffect(() => {
     if (desktop) {
@@ -286,7 +286,11 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
           elevation={0}
         >
           <Toolbar
-            sx={{ px: 'var(--page-pad-x, 14px)', minHeight: 52, justifyContent: 'space-between' }}
+            sx={{
+              px: 'var(--page-pad-x, 14px)',
+              minHeight: { xs: 46, sm: 48 },
+              justifyContent: 'space-between',
+            }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
               {showMobileBack && (
@@ -303,19 +307,6 @@ const PageLayout = ({ menu, breadcrumbs, children }) => {
               )}
               <PageTitle breadcrumbs={breadcrumbs} />
             </Box>
-            {!isSettingsSection && !readonly && (
-              <IconButton
-                color="inherit"
-                edge="end"
-                data-testid="topbar-settings-btn"
-                aria-label="Open settings"
-                title="Settings"
-                sx={{ width: MIN_TAP_SIZE, height: MIN_TAP_SIZE, mr: -1 }}
-                onClick={() => navigate('/settings/preferences')}
-              >
-                <SettingsRoundedIcon sx={{ fontSize: 21 }} />
-              </IconButton>
-            )}
           </Toolbar>
           {isSettingsSection && (
             <Box

@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -33,6 +33,7 @@ import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
 import StraightenRoundedIcon from '@mui/icons-material/StraightenRounded';
 import LockRoundedIcon from '@mui/icons-material/LockRounded';
+import PowerOffRoundedIcon from '@mui/icons-material/PowerOffRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import ShareRoundedIcon from '@mui/icons-material/ShareRounded';
 import StreetviewRoundedIcon from '@mui/icons-material/StreetviewRounded';
@@ -41,8 +42,10 @@ import AddLocationAltRoundedIcon from '@mui/icons-material/AddLocationAltRounded
 
 import ActivityRibbon from './ActivityRibbon';
 import FuelLogSheet from './FuelLogSheet';
+import { CardLampBack, CardLampFront } from './LampFog';
 import PendingRefuelBanner from './PendingRefuelBanner';
 import TelemetryNumber from './TelemetryNumber';
+import { computeCardLampMetrics } from '../util/lampFog';
 import {
   getVehicleImageSrc,
   preloadVehicleImage,
@@ -59,6 +62,7 @@ import { useDeviceReadonly, useRestriction } from '../util/permissions';
 import { useCatch } from '../../reactHelper';
 import { useAttributePreference } from '../util/preferences';
 import { formatAgeShort, formatCourse, isFuelCutPosition } from '../util/formatter';
+import { resolvePowerState } from '../util/powerState';
 import { formatDurationMs } from '../util/duration';
 import {
   distanceFromMeters,
@@ -84,11 +88,18 @@ import {
   parseCircleArea,
 } from '../util/geofenceTypes';
 import { devicesActions, messagesActions } from '../../store';
-import { animateSpring, project, rubberband } from '../util/fluidPhysics';
+import { animateSpring, animateSpringWAAPI, project, rubberband } from '../util/fluidPhysics';
 import { triggerHaptic } from '../util/haptics';
 
 /** Milliseconds elapsed since an ISO timestamp (Infinity when missing). */
 const msSince = (time) => (time ? Date.now() - new Date(time).getTime() : Infinity);
+
+/** Hermite smoothstep for seamless non-overlapping scrub bands. */
+const smoothstep = (edge0, edge1, x) => {
+  if (edge1 === edge0) return x >= edge1 ? 1 : 0;
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+};
 
 /** Vertical camera offset so the vehicle stays centered above the card on mobile & desktop. */
 const sheetCameraOffset = (isCollapsed) =>
@@ -131,19 +142,6 @@ const CARDINAL_WORDS = {
   SW: 'South-West',
   W: 'West',
   NW: 'North-West',
-};
-
-const estimateBatterySoc = (voltage) => {
-  if (voltage == null) return null;
-  if (voltage >= 12.65) return 100;
-  if (voltage >= 12.55) return 90;
-  if (voltage >= 12.45) return 80;
-  if (voltage >= 12.35) return 70;
-  if (voltage >= 12.25) return 60;
-  if (voltage >= 12.15) return 50;
-  if (voltage >= 12.05) return 40;
-  if (voltage >= 11.95) return 25;
-  return 15;
 };
 
 const getStartOfDayISO = (timeZone = 'Asia/Karachi') => {
@@ -208,6 +206,13 @@ const formatTimestampNice = (time, timeZone = 'Asia/Karachi') => {
 
 const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
   const t = theme.tokens;
+  const isDark = theme.palette.mode === 'dark';
+  const cardInnerRim = isDark
+    ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 1px 0 0 rgba(255, 255, 255, 0.13), inset 0 18px 34px -22px rgba(255, 255, 255, 0.065)'
+    : 'inset 0 0 0 1px rgba(11, 17, 30, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.85)';
+  const cardOuterDrop = isDark
+    ? '0 18px 42px -10px rgba(0, 0, 0, 0.74), 0 2px 6px 0 rgba(0, 0, 0, 0.36)'
+    : '0 14px 34px -8px rgba(11, 17, 30, 0.15), 0 2px 6px 0 rgba(11, 17, 30, 0.05)';
   const desktopCardWidth = 'clamp(368px, 32vw, 424px)';
   // One easing curve + one duration set for the whole card (docs §2).
   const motion = {
@@ -241,7 +246,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
     cursor: 'pointer',
     textDecoration: 'none',
     boxSizing: 'border-box',
-    transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
+    transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
     // M3 optical compensation: a 24×24 viewBox glyph carries ~2.1px of
     // transparent left sidebearing, so leftEdgeToInk would exceed
     // rightEdgeAfterText without pulling the icon left.
@@ -288,7 +293,24 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         width: 'auto',
       },
     },
+    cardOuterShadow: {
+      position: 'absolute',
+      inset: 0,
+      borderRadius: 24,
+      pointerEvents: 'none',
+      zIndex: 0,
+      contain: 'layout style',
+      boxShadow: cardOuterDrop,
+      '@media (prefers-reduced-transparency: reduce)': {
+        boxShadow: t.shadow.modal,
+      },
+      '@media (prefers-contrast: more)': {
+        boxShadow: 'none',
+      },
+    },
     card: {
+      position: 'relative',
+      zIndex: 1,
       pointerEvents: 'auto',
       containerType: 'inline-size',
       touchAction: 'none',
@@ -296,8 +318,18 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       '& button, & a': {
         touchAction: 'none',
       },
+      // Pause decorative infinite ambient drift during active sheet drag/spring so 100% GPU
+      // compositor budget goes to locked 120fps tracking.
+      '&[data-sheet-morphing="true"] [data-ambient-anim="true"]': {
+        animationPlayState: 'paused !important',
+      },
       backgroundColor: t.surface.sheetGlass,
       backgroundImage: t.surface.glassSheen,
+      // Pin sheen to a fixed top-anchored 360px height so collapsing to Mini Peek never
+      // compresses the bottom gradient stop onto the 76px pill (zero color shift on settle).
+      backgroundSize: '100% 360px',
+      backgroundPosition: 'top left',
+      backgroundRepeat: 'no-repeat',
       [theme.breakpoints.up('md')]: {
         width: desktopCardWidth,
         maxWidth: '94vw',
@@ -307,13 +339,13 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         backdropFilter: t.glass.sheetFilter,
         WebkitBackdropFilter: t.glass.sheetFilter,
         border: 'none',
-        boxShadow: t.shadow.glassSheet,
+        boxShadow: cardInnerRim,
         '@media (prefers-reduced-transparency: reduce)': {
           backgroundColor: t.surface.deck,
           backgroundImage: 'none',
           backdropFilter: 'none',
           WebkitBackdropFilter: 'none',
-          boxShadow: t.shadow.modal,
+          boxShadow: cardInnerRim,
         },
         '@media (prefers-contrast: more)': {
           backgroundColor: t.surface.deck,
@@ -333,13 +365,13 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         backdropFilter: t.glass.sheetFilter,
         WebkitBackdropFilter: t.glass.sheetFilter,
         border: 'none',
-        boxShadow: t.shadow.glassSheet,
+        boxShadow: cardInnerRim,
         '@media (prefers-reduced-transparency: reduce)': {
           backgroundColor: t.surface.deck,
           backgroundImage: 'none',
           backdropFilter: 'none',
           WebkitBackdropFilter: 'none',
-          boxShadow: t.shadow.modal,
+          boxShadow: cardInnerRim,
         },
         '@media (prefers-contrast: more)': {
           backgroundColor: t.surface.deck,
@@ -357,12 +389,12 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       border: 'none',
       background: 'transparent',
       width: '100%',
-      minHeight: 28,
+      minHeight: 18,
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      paddingTop: 11,
-      paddingBottom: 11,
+      paddingTop: 7,
+      paddingBottom: 5,
       touchAction: 'none',
       cursor: 'grab',
       '&::after': {
@@ -371,7 +403,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         left: 0,
         right: 0,
         top: -14,
-        bottom: -4,
+        bottom: -6,
       },
       '&:active': {
         cursor: 'grabbing',
@@ -433,7 +465,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         WebkitBackdropFilter: 'none',
         border: t.glass.contrastBorder,
       },
-      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
           backgroundColor: t.surface.hover,
@@ -483,7 +515,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         WebkitBackdropFilter: 'none',
         border: t.glass.contrastBorder,
       },
-      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
           backgroundColor: t.surface.hover,
@@ -504,13 +536,13 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
     },
     header: {
       position: 'relative',
-      zIndex: 1,
+      zIndex: 2,
       display: 'flex',
       flexDirection: 'column',
-      gap: 'clamp(4px, 1.5cqi, 8px)',
-      padding: '0 clamp(10px, 4cqi, 18px) clamp(8px, 2cqi, 8px)',
+      gap: 'clamp(2px, 0.8cqi, 4px)',
+      padding: '2px clamp(12px, 3.8cqi, 16px) 6px',
       [theme.breakpoints.up('md')]: {
-        paddingTop: 14,
+        paddingTop: 12,
       },
       touchAction: 'none',
       cursor: 'grab',
@@ -539,7 +571,7 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       // keep resting fill on touch hover so the chip never goes see-through
       '--omp-btn-rest-bg': t.surface.glassControl,
       boxShadow: t.shadow.glassControl,
-      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, box-shadow ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
+      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
       '@media (hover: hover)': {
         '&:hover': {
           backgroundColor: t.surface.glassControlHover,
@@ -567,10 +599,6 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       flexShrink: 0,
     },
     addressText: {
-      fontSize: 'clamp(0.68rem, 3.4cqi, 0.88rem)',
-      lineHeight: 1.35,
-      fontWeight: 600,
-      color: t.text.primary,
       minWidth: 0,
       flex: 1,
     },
@@ -582,9 +610,9 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       gap: 8,
     },
     content: {
-      padding: 'clamp(4px, 0.6cqi, 4px) clamp(10px, 4cqi, 18px) clamp(8px, 2cqi, 8px)',
+      padding: '0 clamp(12px, 3.8cqi, 16px) 6px',
       '&:last-child': {
-        paddingBottom: 'clamp(8px, 2cqi, 8px)',
+        paddingBottom: '6px',
       },
     },
     stateDetailBox: {
@@ -826,10 +854,15 @@ const StatusCard = ({
   const deviceImage = device?.attributes?.deviceImage;
   const vehiclePreset = resolveVehiclePreset(device, user);
   const vehicleThumbSrc = getVehicleImageSrc(vehiclePreset, theme.palette.mode === 'dark');
+  const vehicleLitSrc = vehiclePreset?.litSrc || null;
+  const vehicleBrakeSrc = vehiclePreset?.brakeSrc || null;
+  const sideOptics = vehiclePreset?.optics?.side || null;
 
   useEffect(() => {
     if (vehicleThumbSrc) preloadVehicleImage(vehicleThumbSrc);
-  }, [vehicleThumbSrc]);
+    if (vehicleLitSrc) preloadVehicleImage(vehicleLitSrc);
+    if (vehicleBrakeSrc) preloadVehicleImage(vehicleBrakeSrc);
+  }, [vehicleThumbSrc, vehicleLitSrc, vehicleBrakeSrc]);
   const geofences = useSelector((state) => state.geofences.items);
 
   const positionAttributes = usePositionAttributes(t);
@@ -848,21 +881,160 @@ const StatusCard = ({
   const menuOpenedAtRef = useRef(0);
   const [collapsed, setCollapsed] = useState(false);
   const [expandedFull, setExpandedFull] = useState(false);
-  const showVehicleThumb = Boolean(vehicleThumbSrc && !collapsed);
+  const [sheetMorphing, setSheetMorphing] = useState(false);
+  const isExpandedLayout = !collapsed || sheetMorphing;
+  const showVehicleThumb = Boolean(vehicleThumbSrc && isExpandedLayout);
+  const lastCardWidthRef = useRef(0);
+  const lastRigTopRef = useRef(null);
+  const measureLampMetrics = useCallback(
+    (force = false) => {
+      if (
+        !force &&
+        (dragRef.current.active ||
+          morphRef.current.active ||
+          cancelSpringRef.current ||
+          cancelAddrExpandSpringRef.current ||
+          closingRef.current)
+      ) {
+        return;
+      }
+      const cardEl = cardRef.current;
+      const rigEl = vehicleRigRef.current;
+      if (!cardEl || !rigEl) return;
+      const cardRect = cardEl.getBoundingClientRect();
+      const rigRect = rigEl.getBoundingClientRect();
+      const next = computeCardLampMetrics(
+        cardRect,
+        rigRect,
+        vehicleImgRef.current,
+        sideOptics,
+        'right',
+      );
+      if (!next) return;
+      lastCardWidthRef.current = next.cardW;
+      lastRigTopRef.current = Math.round(rigRect.top - cardRect.top);
+      setLampMetrics((prev) => {
+        if (
+          prev.cardW === next.cardW &&
+          Math.abs(prev.hl1X - next.hl1X) <= 1.5 &&
+          Math.abs(prev.hl1Y - next.hl1Y) <= 1.5 &&
+          Math.abs(prev.hl2X - next.hl2X) <= 1.5 &&
+          Math.abs(prev.hl2Y - next.hl2Y) <= 1.5 &&
+          Math.abs(prev.brakeX - next.brakeX) <= 1.5 &&
+          Math.abs(prev.brakeY - next.brakeY) <= 1.5 &&
+          Math.abs(prev.carCx - next.carCx) <= 1.5 &&
+          Math.abs(prev.carCy - next.carCy) <= 1.5 &&
+          Math.abs(prev.carRx - next.carRx) <= 1.5 &&
+          Math.abs(prev.carRy - next.carRy) <= 1.5
+        ) {
+          return prev;
+        }
+        return next;
+      });
+    },
+    [sideOptics],
+  );
+
+  useLayoutEffect(() => {
+    if (!showVehicleThumb) return undefined;
+    measureLampMetrics();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver((entries) => {
+      if (
+        dragRef.current.active ||
+        morphRef.current.active ||
+        cancelSpringRef.current ||
+        cancelAddrExpandSpringRef.current ||
+        closingRef.current
+      ) {
+        return;
+      }
+      const cardEl = cardRef.current;
+      const rigEl = vehicleRigRef.current;
+      const rigChanged = entries.some((entry) => entry.target === rigEl);
+      if (!rigChanged && cardEl && rigEl) {
+        const cardRect = cardEl.getBoundingClientRect();
+        const rigRect = rigEl.getBoundingClientRect();
+        const nextWidth = Math.round(cardRect.width);
+        const nextRigTop = Math.round(rigRect.top - cardRect.top);
+        if (
+          lastCardWidthRef.current !== 0 &&
+          Math.abs(nextWidth - lastCardWidthRef.current) < 1 &&
+          lastRigTopRef.current !== null &&
+          Math.abs(nextRigTop - lastRigTopRef.current) < 1
+        ) {
+          return;
+        }
+      }
+      measureLampMetrics();
+    });
+    if (cardRef.current) observer.observe(cardRef.current);
+    if (vehicleRigRef.current) observer.observe(vehicleRigRef.current);
+    return () => observer.disconnect();
+  }, [showVehicleThumb, measureLampMetrics, deviceId, vehicleThumbSrc]);
   const [entered, setEntered] = useState(false);
   const [closing, setClosing] = useState(false);
   const [followMode, setFollowMode] = useState(true);
   const [userLocFocused, setUserLocFocused] = useState(false);
   const { coords: userCoords, status: userLocStatus, requestLocation } = useUserLocation();
   const sheetWrapRef = useRef(null);
+  const cardShadowRef = useRef(null);
   const cardRef = useRef(null);
+  const cardBottomRimRef = useRef(null);
+  const lampBottomEdgeRef = useRef(null);
+  const handleWrapRef = useRef(null);
+  const pendingBannerWrapRef = useRef(null);
+  const headerMediaRef = useRef(null);
+  const titleRef = useRef(null);
+  const peekOverlayRef = useRef(null);
+  const peekTitleMeasureRef = useRef(null);
+  const peekPillGhostRef = useRef(null);
+  const peekMoreGhostRef = useRef(null);
+  const peekStripGhostRef = useRef(null);
+  const rayLightingRef = useRef(null);
+  const vehicleRigRef = useRef(null);
+  const vehicleImgRef = useRef(null);
+  const [lampMetrics, setLampMetrics] = useState({
+    cardW: 0,
+    hl1X: 219,
+    hl1Y: 59,
+    hl2X: 263,
+    hl2Y: 62,
+    brakeX: 348,
+    brakeY: 47,
+    carCx: 290,
+    carCy: 56,
+    carRx: 66,
+    carRy: 32,
+  });
+  const lampCar = useMemo(
+    () => ({
+      cx: lampMetrics.carCx,
+      cy: lampMetrics.carCy,
+      rx: lampMetrics.carRx,
+      ry: lampMetrics.carRy,
+    }),
+    [lampMetrics.carCx, lampMetrics.carCy, lampMetrics.carRx, lampMetrics.carRy],
+  );
   const addressWrapRef = useRef(null);
   const addressInnerRef = useRef(null);
   const bodyWrapRef = useRef(null);
   const bodyInnerRef = useRef(null);
   const extraWrapRef = useRef(null);
   const extraInnerRef = useRef(null);
+  const vehicleThumbWrapRef = useRef(null);
+  const lampAtmosphereRef = useRef(null);
+  const stateBadgeWrapRef = useRef(null);
+  const stateBadgeRef = useRef(null);
+  const peekMoreBtnRef = useRef(null);
+  const zoneBadgeRef = useRef(null);
+  const metaCaptionRef = useRef(null);
+  const instrumentWellRef = useRef(null);
+  const actionRowRef = useRef(null);
+  const peekStripRef = useRef(null);
   const settleTimerRef = useRef(null);
+  const pendingMorphStartRef = useRef(null);
+  const pendingMorphSettleRef = useRef(null);
   const cancelSpringRef = useRef(null);
   const cancelAddrExpandSpringRef = useRef(null);
   const pendingAddrFromHRef = useRef(null);
@@ -871,6 +1043,16 @@ const StatusCard = ({
   const prevDeviceIdRef = useRef(null);
   const detentRef = useRef({ collapsed: false, expandedFull: false });
   detentRef.current = { collapsed, expandedFull };
+  const morphRef = useRef({
+    active: false,
+    p: 1,
+    expH: 360,
+    peekH: 76,
+    travel: 284,
+    bannerH: 0,
+    titleScalePeek: 0.84,
+    titleDyPeek: 0,
+  });
   const dragRef = useRef({
     active: false,
     locked: false,
@@ -888,6 +1070,8 @@ const StatusCard = ({
     startBodyH: 210,
     startExtraH: 0,
     startTranslateY: 0,
+    startP: 1,
+    dragOriginY: 0,
   });
   const suppressClickUntilRef = useRef(0);
   const moveRafRef = useRef(0);
@@ -934,20 +1118,483 @@ const StatusCard = ({
     return { coreFullH, extraFullH, addressFullH };
   }, [hasExtraMetrics]);
 
-  const cancelActiveSpring = useCallback(() => {
-    let hadActive = false;
-    if (cancelSpringRef.current) {
-      cancelSpringRef.current();
-      cancelSpringRef.current = null;
-      hadActive = true;
+  const clearMorphStyles = useCallback(() => {
+    if (sheetWrapRef.current) {
+      // Keep transition disabled while resetting transform so resting CSS `sheetMotion`
+      // never animates the newly-collapsed card back from +travel px.
+      sheetWrapRef.current.style.transition = 'none';
+      sheetWrapRef.current.style.transform = '';
+      sheetWrapRef.current.style.willChange = 'auto';
     }
-    if (cancelAddrExpandSpringRef.current) {
-      cancelAddrExpandSpringRef.current();
-      cancelAddrExpandSpringRef.current = null;
-      hadActive = true;
+    if (cardRef.current) {
+      cardRef.current.removeAttribute('data-sheet-morphing');
+      cardRef.current.style.clipPath = '';
+      cardRef.current.style.transform = '';
+      cardRef.current.style.transformOrigin = '';
+      cardRef.current.style.willChange = 'auto';
+      cardRef.current.style.height = '';
+      cardRef.current.style.overflow = '';
     }
-    return hadActive;
+    if (cardShadowRef.current) {
+      cardShadowRef.current.style.bottom = '';
+      cardShadowRef.current.style.transform = '';
+      cardShadowRef.current.style.transformOrigin = '';
+      cardShadowRef.current.style.willChange = 'auto';
+    }
+    if (cardBottomRimRef.current) {
+      cardBottomRimRef.current.style.transform = '';
+      cardBottomRimRef.current.style.opacity = '0';
+    }
+    if (lampBottomEdgeRef.current) {
+      lampBottomEdgeRef.current.style.transform = '';
+    }
+    if (pendingBannerWrapRef.current) {
+      pendingBannerWrapRef.current.style.opacity = '';
+    }
+    if (headerMediaRef.current) {
+      headerMediaRef.current.style.transform = '';
+    }
+    if (titleRef.current) {
+      titleRef.current.style.transform = '';
+    }
+    if (vehicleThumbWrapRef.current) {
+      vehicleThumbWrapRef.current.style.opacity = '';
+      vehicleThumbWrapRef.current.style.transform = '';
+    }
+    if (lampAtmosphereRef.current) {
+      lampAtmosphereRef.current.style.opacity = '';
+    }
+    if (rayLightingRef.current) {
+      rayLightingRef.current.style.opacity = '';
+    }
+    if (metaCaptionRef.current) {
+      metaCaptionRef.current.style.opacity = '';
+      metaCaptionRef.current.style.transform = '';
+    }
+    if (addressWrapRef.current) {
+      addressWrapRef.current.style.transform = '';
+    }
+    if (bodyInnerRef.current) {
+      bodyInnerRef.current.style.opacity = '';
+      bodyInnerRef.current.style.transform = '';
+    }
+    if (peekOverlayRef.current) {
+      peekOverlayRef.current.style.visibility = 'hidden';
+    }
+    if (peekPillGhostRef.current) {
+      peekPillGhostRef.current.style.opacity = '0';
+      peekPillGhostRef.current.style.transform = '';
+    }
+    if (peekMoreGhostRef.current) {
+      peekMoreGhostRef.current.style.opacity = '0';
+    }
+    if (peekStripGhostRef.current) {
+      peekStripGhostRef.current.style.opacity = '0';
+      peekStripGhostRef.current.style.transform = '';
+    }
+    if (sheetWrapRef.current) {
+      // Flush transform: 0 with transition: none before restoring CSS transitions.
+      void sheetWrapRef.current.offsetWidth;
+      sheetWrapRef.current.style.transition = '';
+    }
   }, []);
+
+  const cancelActiveSpring = useCallback(
+    ({ preserveMorph = false } = {}) => {
+      let hadActive = false;
+      if (cancelSpringRef.current) {
+        cancelSpringRef.current();
+        cancelSpringRef.current = null;
+        hadActive = true;
+      }
+      if (cancelAddrExpandSpringRef.current) {
+        cancelAddrExpandSpringRef.current();
+        cancelAddrExpandSpringRef.current = null;
+        hadActive = true;
+      }
+      if (!preserveMorph) {
+        morphRef.current.active = false;
+        pendingMorphStartRef.current = null;
+        pendingMorphSettleRef.current = null;
+        clearMorphStyles();
+      }
+      return hadActive;
+    },
+    [clearMorphStyles],
+  );
+
+  // Single source of truth for Expanded (p = 1) <-> Mini Peek (p = 0) choreography.
+  // Writes ONLY compositor properties (transform, opacity, clip-path) — zero layout thrash,
+  // zero backdrop-filter reallocation, and 100% reversible at any slow-drag speed.
+  const applyScrubProgress = useCallback(
+    (rawP) => {
+      const m = morphRef.current;
+      m.p = rawP;
+      const p = Math.max(0, Math.min(1, rawP));
+      const { expH, travel, bannerH, titleScalePeek, titleDyPeek } = m;
+      const delta = (1 - p) * travel;
+      const bannerShiftY = bannerH > 0 ? -bannerH * (1 - p) : 0;
+
+      if (rawP < 0) {
+        const downPx = rubberband(-rawP * travel, 180, 0.5);
+        if (sheetWrapRef.current) {
+          sheetWrapRef.current.style.transition = 'none';
+          sheetWrapRef.current.style.transform = `translate3d(0, ${(travel + downPx).toFixed(2)}px, 0)`;
+        }
+        if (cardRef.current) {
+          cardRef.current.style.transform = '';
+          cardRef.current.style.clipPath = `inset(0px 0px ${travel.toFixed(2)}px 0px round 24px)`;
+        }
+        if (cardShadowRef.current) {
+          cardShadowRef.current.style.bottom = `${travel.toFixed(2)}px`;
+          cardShadowRef.current.style.transform = '';
+        }
+        if (cardBottomRimRef.current) {
+          cardBottomRimRef.current.style.transform = `translate3d(0, ${(-travel).toFixed(2)}px, 0)`;
+          cardBottomRimRef.current.style.opacity = '1';
+        }
+        if (lampBottomEdgeRef.current) {
+          lampBottomEdgeRef.current.style.transform = `translate3d(0, ${(-travel).toFixed(2)}px, 0)`;
+        }
+      } else if (rawP > 1) {
+        const overPx = rubberband((rawP - 1) * travel, 180, 0.45);
+        const stretch = 1 + overPx / Math.max(260, expH * 2.4);
+        if (sheetWrapRef.current) {
+          sheetWrapRef.current.style.transition = 'none';
+          sheetWrapRef.current.style.transform = `translate3d(0, ${(-overPx * 0.35).toFixed(2)}px, 0)`;
+        }
+        if (cardRef.current) {
+          cardRef.current.style.clipPath = 'none';
+          cardRef.current.style.transformOrigin = 'bottom center';
+          cardRef.current.style.transform = `scaleY(${stretch.toFixed(4)})`;
+        }
+        if (cardShadowRef.current) {
+          cardShadowRef.current.style.bottom = '0px';
+          cardShadowRef.current.style.transformOrigin = 'bottom center';
+          cardShadowRef.current.style.transform = `scaleY(${stretch.toFixed(4)})`;
+        }
+        if (cardBottomRimRef.current) {
+          cardBottomRimRef.current.style.opacity = '0';
+        }
+        if (lampBottomEdgeRef.current) {
+          lampBottomEdgeRef.current.style.transform = '';
+        }
+      } else {
+        if (sheetWrapRef.current) {
+          sheetWrapRef.current.style.transition = 'none';
+          sheetWrapRef.current.style.transform = `translate3d(0, ${delta.toFixed(2)}px, 0)`;
+        }
+        if (cardRef.current) {
+          cardRef.current.style.transform = '';
+          cardRef.current.style.clipPath =
+            delta > 0.25 ? `inset(0px 0px ${delta.toFixed(2)}px 0px round 24px)` : 'none';
+        }
+        if (cardShadowRef.current) {
+          cardShadowRef.current.style.bottom = `${delta.toFixed(2)}px`;
+          cardShadowRef.current.style.transform = '';
+        }
+        if (cardBottomRimRef.current) {
+          cardBottomRimRef.current.style.transform = `translate3d(0, ${(-delta).toFixed(2)}px, 0)`;
+          cardBottomRimRef.current.style.opacity = delta > 0.5 ? '1' : '0';
+        }
+        if (lampBottomEdgeRef.current) {
+          lampBottomEdgeRef.current.style.transform =
+            delta > 0.25 ? `translate3d(0, ${(-delta).toFixed(2)}px, 0)` : '';
+        }
+      }
+
+      if (pendingBannerWrapRef.current && bannerH > 0) {
+        pendingBannerWrapRef.current.style.opacity = smoothstep(0.55, 1, p).toFixed(3);
+      }
+      if (headerMediaRef.current && bannerH > 0) {
+        headerMediaRef.current.style.transform = `translate3d(0, ${bannerShiftY.toFixed(2)}px, 0)`;
+      }
+
+      // Lead (shared anchor): title smoothly scales & aligns between Expanded and Mini Peek
+      if (titleRef.current && vehicleThumbSrc) {
+        const t = 1 - p;
+        const sc = 1 - (1 - titleScalePeek) * t;
+        titleRef.current.style.transform = `translate3d(0, ${(titleDyPeek * t).toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
+      }
+
+      // Expanded support group (clears cleanly by p = 0.36-0.40 BEFORE Mini Peek enters at p = 0.34,
+      // eliminating overlap between vehicle cutout / More button and address / body / peek strip).
+      const carVis = smoothstep(0.38, 0.96, p);
+      if (vehicleThumbWrapRef.current) {
+        const carT = 1 - carVis;
+        vehicleThumbWrapRef.current.style.opacity = carVis.toFixed(3);
+        vehicleThumbWrapRef.current.style.transform = `translate3d(${(10 * carT).toFixed(2)}px, ${(3 * carT).toFixed(2)}px, 0) scale(${(1 - 0.06 * carT).toFixed(4)})`;
+      }
+
+      // Decoration (optical interior car fog only — card-edge catchlights stay static/lit!)
+      const fogVis = smoothstep(0.38, 0.94, p);
+      if (lampAtmosphereRef.current) {
+        lampAtmosphereRef.current.style.opacity = fogVis.toFixed(3);
+      }
+      if (rayLightingRef.current) {
+        rayLightingRef.current.style.opacity = fogVis.toFixed(3);
+      }
+
+      // Support (Row 1): liveness caption clears cleanly before Mini Peek pill enters
+      const metaVis = smoothstep(0.4, 0.88, p);
+      if (metaCaptionRef.current) {
+        metaCaptionRef.current.style.opacity = metaVis.toFixed(3);
+        metaCaptionRef.current.style.transform = `translate3d(0, ${(-4 * (1 - metaVis)).toFixed(2)}px, 0)`;
+      }
+
+      // Support (Row 2): address + zone pill clears cleanly before 1-line peek strip enters
+      const addrVis = smoothstep(0.38, 0.86, p);
+      if (addressWrapRef.current) {
+        addressWrapRef.current.style.opacity = addrVis.toFixed(3);
+        addressWrapRef.current.style.transform = `translate3d(0, ${(-4 * (1 - addrVis)).toFixed(2)}px, 0)`;
+      }
+
+      // Support (carried as ONE unified block — clears before Mini Peek strip so lower deck
+      // never bleeds behind collapsed text)
+      const bodyVis = smoothstep(0.36, 0.88, p);
+      if (bodyInnerRef.current) {
+        bodyInnerRef.current.style.opacity = bodyVis.toFixed(3);
+        bodyInnerRef.current.style.transform = `translate3d(0, ${(bannerShiftY + 8 * (1 - bodyVis)).toFixed(2)}px, 0)`;
+      }
+
+      // Mini Peek support group: enters TOGETHER below p = 0.34 (no stagger on high-frequency UI)
+      const showPeekOverlay = p < 0.36;
+      if (peekOverlayRef.current) {
+        peekOverlayRef.current.style.visibility = showPeekOverlay ? 'visible' : 'hidden';
+      }
+      if (showPeekOverlay) {
+        const peekVis = smoothstep(0.66, 1.0, 1 - p);
+        if (peekPillGhostRef.current) {
+          peekPillGhostRef.current.style.opacity = peekVis.toFixed(3);
+          peekPillGhostRef.current.style.transform = `translate3d(0, ${(4 * (1 - peekVis)).toFixed(2)}px, 0) scale(${(0.96 + 0.04 * peekVis).toFixed(4)})`;
+        }
+        if (peekMoreGhostRef.current) {
+          peekMoreGhostRef.current.style.opacity = peekVis.toFixed(3);
+        }
+        if (peekStripGhostRef.current) {
+          peekStripGhostRef.current.style.opacity = peekVis.toFixed(3);
+          peekStripGhostRef.current.style.transform = `translate3d(0, ${(4 * (1 - peekVis)).toFixed(2)}px, 0)`;
+        }
+      }
+    },
+    [vehicleThumbSrc],
+  );
+
+  const initMorphGeometry = useCallback(
+    ({ fromCollapsed, peekHOverride = null, initialP }) => {
+      if (bodyWrapRef.current) {
+        bodyWrapRef.current.style.transition = 'none';
+        bodyWrapRef.current.style.height = 'auto';
+      }
+      if (addressWrapRef.current) {
+        addressWrapRef.current.style.transition = 'none';
+        addressWrapRef.current.style.height = 'auto';
+        addressWrapRef.current.style.opacity = '1';
+      }
+      if (extraWrapRef.current) {
+        extraWrapRef.current.style.transition = 'none';
+        extraWrapRef.current.style.height = '0px';
+        extraWrapRef.current.style.opacity = '0';
+      }
+
+      const expH = cardRef.current?.getBoundingClientRect().height || 360;
+      const bannerH = pendingBannerWrapRef.current?.getBoundingClientRect().height || 0;
+      let peekH = peekHOverride || 76;
+      if (!fromCollapsed) {
+        const handleH = handleWrapRef.current?.getBoundingClientRect().height || 0;
+        const overlayH = peekOverlayRef.current?.getBoundingClientRect().height || 58;
+        peekH = Math.min(expH - 20, Math.max(54, handleH + overlayH));
+      }
+
+      let titleScalePeek = 1;
+      let titleDyPeek = 0;
+      if (vehicleThumbSrc && titleRef.current && peekTitleMeasureRef.current) {
+        const tr = titleRef.current.getBoundingClientRect();
+        const pr = peekTitleMeasureRef.current.getBoundingClientRect();
+        if (tr.height > 0 && pr.height > 0) {
+          titleScalePeek = Math.min(1, Math.max(0.75, pr.height / tr.height));
+          titleDyPeek = pr.top - tr.top;
+        } else {
+          titleScalePeek = 0.84;
+        }
+      }
+
+      morphRef.current = {
+        active: true,
+        p: initialP,
+        expH,
+        peekH,
+        travel: Math.max(1, expH - peekH),
+        bannerH,
+        titleScalePeek,
+        titleDyPeek,
+      };
+
+      if (cardRef.current) {
+        cardRef.current.setAttribute('data-sheet-morphing', 'true');
+        cardRef.current.style.willChange = 'clip-path';
+      }
+      if (sheetWrapRef.current) {
+        sheetWrapRef.current.style.transition = 'none';
+        sheetWrapRef.current.style.willChange = 'transform';
+      }
+      if (cardShadowRef.current) {
+        cardShadowRef.current.style.willChange = 'transform';
+      }
+
+      applyScrubProgress(initialP);
+      if (fromCollapsed && lastCardWidthRef.current === 0) {
+        measureLampMetrics(true);
+      }
+      return morphRef.current;
+    },
+    [applyScrubProgress, measureLampMetrics, vehicleThumbSrc],
+  );
+
+  const finalizeSettledDom = useCallback(
+    (targetCollapsed) => {
+      if (addressWrapRef.current) {
+        addressWrapRef.current.style.transition = '';
+        addressWrapRef.current.style.height = targetCollapsed ? '0px' : 'auto';
+        addressWrapRef.current.style.opacity = targetCollapsed ? '0' : '1';
+      }
+      if (extraWrapRef.current) {
+        extraWrapRef.current.style.transition = '';
+        extraWrapRef.current.style.height = '0px';
+        extraWrapRef.current.style.opacity = '0';
+      }
+      if (bodyWrapRef.current) {
+        bodyWrapRef.current.style.transition = '';
+        bodyWrapRef.current.style.height = targetCollapsed ? '0px' : 'auto';
+      }
+      clearMorphStyles();
+      if (
+        !targetCollapsed &&
+        lastCardWidthRef.current === 0 &&
+        typeof requestAnimationFrame !== 'undefined'
+      ) {
+        requestAnimationFrame(() => measureLampMetrics());
+      }
+    },
+    [clearMorphStyles, measureLampMetrics],
+  );
+
+  const settleMorphToDetent = useCallback(
+    (targetCollapsed) => {
+      morphRef.current.active = false;
+      morphRef.current.p = targetCollapsed ? 0 : 1;
+      if (targetCollapsed === detentRef.current.collapsed && !sheetMorphing) {
+        finalizeSettledDom(targetCollapsed);
+        return;
+      }
+      pendingMorphSettleRef.current = { targetCollapsed };
+      if (targetCollapsed) {
+        setStatusExpanded(false);
+        setAddressExpanded(false);
+        setExpandedFull(false);
+      }
+      setCollapsed(targetCollapsed);
+      setSheetMorphing(false);
+    },
+    [finalizeSettledDom, sheetMorphing],
+  );
+
+  const startMorphSpringLoop = useCallback(
+    (targetCollapsed, velocityPxPerSec = 0, fromDrag = false) => {
+      if (cancelSpringRef.current) {
+        cancelSpringRef.current();
+        cancelSpringRef.current = null;
+      }
+      const toP = targetCollapsed ? 0 : 1;
+      const fromP = morphRef.current.p;
+      const travel = Math.max(1, morphRef.current.travel);
+      const vp = -velocityPxPerSec / travel;
+      const hasMomentum = fromDrag && Math.abs(velocityPxPerSec) > 80;
+      // /gestures rule: subtle bounce ONLY on drag flicks (force applied);
+      // tap/programmatic toggles are critically damped (zero bounce).
+      const dampingRatio = fromDrag ? (hasMomentum ? 0.85 : 0.93) : 1.0;
+      const response = fromDrag ? 0.23 : targetCollapsed ? 0.24 : 0.26;
+      let settled = false;
+      const cancel = animateSpring({
+        from: fromP,
+        to: toP,
+        velocity: vp,
+        dampingRatio,
+        response,
+        precision: 0.002,
+        velocityPrecision: 0.02,
+        onUpdate: (nextP) => {
+          applyScrubProgress(nextP);
+        },
+        onComplete: () => {
+          settled = true;
+          cancelSpringRef.current = null;
+          settleMorphToDetent(targetCollapsed);
+        },
+      });
+      if (!settled) {
+        cancelSpringRef.current = cancel;
+      }
+    },
+    [applyScrubProgress, settleMorphToDetent],
+  );
+
+  const runMorphSpring = useCallback(
+    (targetCollapsed, velocityPxPerSec = 0, { fromDrag = false } = {}) => {
+      if (!morphRef.current.active) {
+        if (detentRef.current.collapsed === targetCollapsed) return;
+        if (detentRef.current.collapsed) {
+          const peekH = cardRef.current?.getBoundingClientRect().height || 76;
+          pendingMorphStartRef.current = {
+            mode: 'spring',
+            peekH,
+            initialP: 0,
+            targetCollapsed,
+            velocityPxPerSec,
+            fromDrag,
+          };
+          setSheetMorphing(true);
+          return;
+        }
+        initMorphGeometry({ fromCollapsed: false, initialP: 1 });
+      }
+      startMorphSpringLoop(targetCollapsed, velocityPxPerSec, fromDrag);
+    },
+    [initMorphGeometry, startMorphSpringLoop],
+  );
+
+  // Synchronous pre-paint commits for morph entry from Mini Peek and settle cleanup
+  // (zero flash, zero flushSync).
+  useLayoutEffect(() => {
+    if (sheetMorphing && pendingMorphStartRef.current) {
+      const req = pendingMorphStartRef.current;
+      pendingMorphStartRef.current = null;
+      initMorphGeometry({
+        fromCollapsed: true,
+        peekHOverride: req.peekH,
+        initialP: req.initialP,
+      });
+      if (req.mode === 'spring') {
+        startMorphSpringLoop(req.targetCollapsed, req.velocityPxPerSec, req.fromDrag);
+      } else if (req.mode === 'drag' && dragRef.current.active) {
+        const travel = Math.max(1, morphRef.current.travel);
+        const liveRawP =
+          dragRef.current.startP - (dragRef.current.lastY - dragRef.current.dragOriginY) / travel;
+        applyScrubProgress(liveRawP);
+      }
+    } else if (!sheetMorphing && pendingMorphSettleRef.current) {
+      const req = pendingMorphSettleRef.current;
+      pendingMorphSettleRef.current = null;
+      finalizeSettledDom(req.targetCollapsed);
+    }
+  }, [
+    sheetMorphing,
+    collapsed,
+    initMorphGeometry,
+    startMorphSpringLoop,
+    applyScrubProgress,
+    finalizeSettledDom,
+  ]);
 
   const animateSheetSpring = useCallback(
     ({
@@ -963,6 +1610,7 @@ const StatusCard = ({
       curBodyWrapH,
       curTranslateY,
       isBodyHeightChanging,
+      onSettled,
     }) => {
       const finalizeDetentStyles = () => {
         if (dragRef.current.locked) return;
@@ -984,6 +1632,14 @@ const StatusCard = ({
           sheetWrapRef.current.style.transition = '';
           sheetWrapRef.current.style.transform = '';
           sheetWrapRef.current.style.willChange = 'auto';
+        }
+        onSettled?.();
+        if (
+          !nextCollapsed &&
+          lastCardWidthRef.current === 0 &&
+          typeof requestAnimationFrame !== 'undefined'
+        ) {
+          requestAnimationFrame(() => measureLampMetrics());
         }
       };
 
@@ -1041,104 +1697,120 @@ const StatusCard = ({
       const hasMomentum = Math.abs(velocityPxPerSec) > 40;
       let settled = false;
 
-      const cancel = animateSpring({
-        from,
-        to,
-        velocity: -velocityPxPerSec,
-        dampingRatio: hasMomentum ? 0.85 : 0.94,
-        response: 0.22,
-        precision: 0.5,
-        velocityPrecision: 8,
-        onUpdate: (x) => {
-          const progress = span !== 0 ? (x - from) / span : 1;
-          if (springMode === 'body') {
-            if (x < 0) {
-              if (bodyWrapRef.current) bodyWrapRef.current.style.height = '0px';
-              if (addressWrapRef.current) {
-                addressWrapRef.current.style.height = '0px';
-                addressWrapRef.current.style.opacity = '0';
-              }
-              if (extraWrapRef.current) {
-                extraWrapRef.current.style.height = '0px';
-                extraWrapRef.current.style.opacity = '0';
-              }
-              if (sheetWrapRef.current) {
-                sheetWrapRef.current.style.transform = `translateY(${(-x).toFixed(2)}px)`;
-              }
-            } else {
-              if (sheetWrapRef.current) {
-                sheetWrapRef.current.style.transform = 'translateY(0px)';
-              }
-              if (bodyWrapRef.current) {
-                bodyWrapRef.current.style.height = `${x.toFixed(2)}px`;
-              }
-              if (addressWrapRef.current) {
-                const nextAddrH = Math.max(0, curAddrH + (targetAddrH - curAddrH) * progress);
-                const addrOpacity =
-                  addressFullH > 0
-                    ? Math.max(0, Math.min(1, (nextAddrH / addressFullH) * 1.4))
-                    : nextCollapsed
-                      ? 0
-                      : 1;
-                addressWrapRef.current.style.height = `${nextAddrH.toFixed(2)}px`;
-                addressWrapRef.current.style.opacity = `${addrOpacity.toFixed(3)}`;
-              }
-              if (extraWrapRef.current && curExtraH !== targetExtraH) {
-                const nextExtraH = Math.max(0, curExtraH + (targetExtraH - curExtraH) * progress);
-                const extraOpacity =
-                  extraFullH > 0
-                    ? Math.max(0, Math.min(1, nextExtraH / Math.max(1, extraFullH * 0.65)))
-                    : 0;
-                extraWrapRef.current.style.height = `${nextExtraH.toFixed(2)}px`;
-                extraWrapRef.current.style.opacity = `${extraOpacity.toFixed(3)}`;
-              }
-            }
-          } else if (springMode === 'extra') {
-            const clampedExtraH = Math.max(0, x);
-            if (extraWrapRef.current) {
-              extraWrapRef.current.style.height = `${clampedExtraH.toFixed(2)}px`;
-              extraWrapRef.current.style.opacity =
-                extraFullH > 0
-                  ? `${Math.min(1, clampedExtraH / Math.max(1, extraFullH * 0.65)).toFixed(3)}`
-                  : '0';
-            }
-            if (curTranslateY !== 0 && sheetWrapRef.current) {
-              const p = Math.min(1, Math.max(0, progress));
-              sheetWrapRef.current.style.transform = `translateY(${(curTranslateY * (1 - p)).toFixed(2)}px)`;
-            }
-          } else if (springMode === 'addr') {
-            const clampedAddrH = Math.max(0, x);
-            if (addressWrapRef.current) {
-              addressWrapRef.current.style.height = `${clampedAddrH.toFixed(2)}px`;
-              addressWrapRef.current.style.opacity =
-                addressFullH > 0
-                  ? `${Math.min(1, (clampedAddrH / addressFullH) * 1.4).toFixed(3)}`
-                  : nextCollapsed
-                    ? '0'
-                    : '1';
-            }
-          } else if (springMode === 'translate') {
-            if (sheetWrapRef.current) {
-              sheetWrapRef.current.style.transform = `translateY(${(-x).toFixed(2)}px)`;
-            }
-          }
-        },
-        onComplete: () => {
-          settled = true;
-          cancelSpringRef.current = null;
-          finalizeDetentStyles();
-        },
-      });
+      const cancel =
+        springMode === 'translate' && sheetWrapRef.current
+          ? animateSpringWAAPI(sheetWrapRef.current, {
+              from,
+              to: 0,
+              velocity: -velocityPxPerSec,
+              dampingRatio: hasMomentum ? 0.85 : 1.0,
+              response: 0.22,
+              precision: 0.5,
+              velocityPrecision: 8,
+              buildTransform: (x) => `translate3d(0, ${(-x).toFixed(2)}px, 0)`,
+              onComplete: () => {
+                settled = true;
+                cancelSpringRef.current = null;
+                finalizeDetentStyles();
+              },
+            })
+          : animateSpring({
+              from,
+              to,
+              velocity: -velocityPxPerSec,
+              dampingRatio: hasMomentum ? 0.85 : 1.0,
+              response: 0.22,
+              precision: 0.5,
+              velocityPrecision: 8,
+              onUpdate: (x) => {
+                const progress = span !== 0 ? (x - from) / span : 1;
+                if (springMode === 'body') {
+                  if (x < 0) {
+                    if (bodyWrapRef.current) bodyWrapRef.current.style.height = '0px';
+                    if (addressWrapRef.current) {
+                      addressWrapRef.current.style.height = '0px';
+                      addressWrapRef.current.style.opacity = '0';
+                    }
+                    if (extraWrapRef.current) {
+                      extraWrapRef.current.style.height = '0px';
+                      extraWrapRef.current.style.opacity = '0';
+                    }
+                    if (sheetWrapRef.current) {
+                      sheetWrapRef.current.style.transform = `translate3d(0, ${(-x).toFixed(2)}px, 0)`;
+                    }
+                  } else {
+                    if (sheetWrapRef.current) {
+                      sheetWrapRef.current.style.transform = 'translate3d(0, 0px, 0)';
+                    }
+                    if (bodyWrapRef.current) {
+                      bodyWrapRef.current.style.height = `${x.toFixed(2)}px`;
+                    }
+                    if (addressWrapRef.current) {
+                      const nextAddrH = Math.max(0, curAddrH + (targetAddrH - curAddrH) * progress);
+                      const addrOpacity =
+                        addressFullH > 0
+                          ? Math.max(0, Math.min(1, (nextAddrH / addressFullH) * 1.4))
+                          : nextCollapsed
+                            ? 0
+                            : 1;
+                      addressWrapRef.current.style.height = `${nextAddrH.toFixed(2)}px`;
+                      addressWrapRef.current.style.opacity = `${addrOpacity.toFixed(3)}`;
+                    }
+                    if (extraWrapRef.current && curExtraH !== targetExtraH) {
+                      const nextExtraH = Math.max(
+                        0,
+                        curExtraH + (targetExtraH - curExtraH) * progress,
+                      );
+                      const extraOpacity =
+                        extraFullH > 0
+                          ? Math.max(0, Math.min(1, nextExtraH / Math.max(1, extraFullH * 0.65)))
+                          : 0;
+                      extraWrapRef.current.style.height = `${nextExtraH.toFixed(2)}px`;
+                      extraWrapRef.current.style.opacity = `${extraOpacity.toFixed(3)}`;
+                    }
+                  }
+                } else if (springMode === 'extra') {
+                  const clampedExtraH = Math.max(0, x);
+                  if (extraWrapRef.current) {
+                    extraWrapRef.current.style.height = `${clampedExtraH.toFixed(2)}px`;
+                    extraWrapRef.current.style.opacity =
+                      extraFullH > 0
+                        ? `${Math.min(1, clampedExtraH / Math.max(1, extraFullH * 0.65)).toFixed(3)}`
+                        : '0';
+                  }
+                  if (curTranslateY !== 0 && sheetWrapRef.current) {
+                    const p = Math.min(1, Math.max(0, progress));
+                    sheetWrapRef.current.style.transform = `translate3d(0, ${(curTranslateY * (1 - p)).toFixed(2)}px, 0)`;
+                  }
+                } else if (springMode === 'addr') {
+                  const clampedAddrH = Math.max(0, x);
+                  if (addressWrapRef.current) {
+                    addressWrapRef.current.style.height = `${clampedAddrH.toFixed(2)}px`;
+                    addressWrapRef.current.style.opacity =
+                      addressFullH > 0
+                        ? `${Math.min(1, (clampedAddrH / addressFullH) * 1.4).toFixed(3)}`
+                        : nextCollapsed
+                          ? '0'
+                          : '1';
+                  }
+                }
+              },
+              onComplete: () => {
+                settled = true;
+                cancelSpringRef.current = null;
+                finalizeDetentStyles();
+              },
+            });
 
       if (!settled) {
         cancelSpringRef.current = cancel;
       }
     },
-    [],
+    [measureLampMetrics],
   );
 
   const applyDetentStyles = useCallback(
-    (nextCollapsed, nextExpandedFull, animate = true, velocityPxPerSec = 0) => {
+    (nextCollapsed, nextExpandedFull, animate = true, velocityPxPerSec = 0, onSettled = null) => {
       cancelActiveSpring();
       clearTimeout(settleTimerRef.current);
       settleTimerRef.current = null;
@@ -1167,6 +1839,7 @@ const StatusCard = ({
           bodyWrapRef.current.style.transition = '';
           bodyWrapRef.current.style.height = nextCollapsed ? '0px' : 'auto';
         }
+        onSettled?.();
         return;
       }
 
@@ -1175,7 +1848,9 @@ const StatusCard = ({
       const curBodyWrapH = bodyWrapRef.current?.offsetHeight ?? 0;
       let curTranslateY = 0;
       if (sheetWrapRef.current?.style.transform) {
-        const match = sheetWrapRef.current.style.transform.match(/translateY\(([-\d.]+)px\)/);
+        const match = sheetWrapRef.current.style.transform.match(
+          /translate(?:3d\(\s*0(?:px)?,\s*|Y\()([-\d.]+)px/,
+        );
         if (match) curTranslateY = Number(match[1]) || 0;
       }
       const isBodyHeightChanging =
@@ -1196,9 +1871,30 @@ const StatusCard = ({
         curBodyWrapH,
         curTranslateY,
         isBodyHeightChanging,
+        onSettled,
       });
     },
     [cancelActiveSpring, measureSheetHeights, hasExtraMetrics, animateSheetSpring],
+  );
+
+  const expandFromPeek = useCallback(
+    (nextExpandedFull = false, velocityPxPerSec = 0) => {
+      if (!detentRef.current.collapsed && !morphRef.current.active) {
+        setExpandedFull(nextExpandedFull);
+        applyDetentStyles(false, nextExpandedFull, true, velocityPxPerSec);
+        return;
+      }
+      runMorphSpring(false, velocityPxPerSec, { fromDrag: false });
+    },
+    [applyDetentStyles, runMorphSpring],
+  );
+
+  const collapseToPeekAnimated = useCallback(
+    (velocityPxPerSec = 0) => {
+      if (detentRef.current.collapsed && !morphRef.current.active) return;
+      runMorphSpring(true, velocityPxPerSec, { fromDrag: false });
+    },
+    [runMorphSpring],
   );
 
   useEffect(
@@ -1218,6 +1914,7 @@ const StatusCard = ({
     dismissTimerRef.current = null;
     closingRef.current = false;
     setClosing(false);
+    setSheetMorphing(false);
     setCollapsed(false);
     setExpandedFull(false);
     setStatusExpanded(false);
@@ -1391,25 +2088,19 @@ const StatusCard = ({
         sheetWrapRef.current.style.willChange = 'auto';
       }
       setClosing(false);
-      setCollapsed(false);
-      setExpandedFull(false);
       setFollowMode(true);
       setEntered(true);
-      applyDetentStyles(false, false, true);
+      expandFromPeek(false, 0);
     };
     window.addEventListener('traccar-expand-sheet', onExpandSheet);
     return () => window.removeEventListener('traccar-expand-sheet', onExpandSheet);
-  }, [applyDetentStyles]);
+  }, [expandFromPeek]);
 
   // Auto-collapse to Peek bar when user pans the map or enters Measure Mode
   useEffect(() => {
     const collapseToPeek = () => {
       setFollowMode(false);
-      setStatusExpanded(false);
-      setAddressExpanded(false);
-      setExpandedFull(false);
-      setCollapsed(true);
-      applyDetentStyles(true, false, true);
+      collapseToPeekAnimated(0);
     };
     window.addEventListener('traccar-collapse-sheet', collapseToPeek);
     if (map) {
@@ -1421,7 +2112,7 @@ const StatusCard = ({
         map.off('dragstart', collapseToPeek);
       }
     };
-  }, [applyDetentStyles]);
+  }, [collapseToPeekAnimated]);
 
   // Camera lock when Follow Mode is active (sheet-aware offset keeps car centered above sheet)
   useEffect(() => {
@@ -1446,7 +2137,7 @@ const StatusCard = ({
     if (sheetWrapRef.current) {
       sheetWrapRef.current.style.willChange = 'transform';
       sheetWrapRef.current.style.transition = `transform ${fast}ms ${ease}`;
-      sheetWrapRef.current.style.transform = `translateY(calc(100% + 84px + ${theme.dimensions.floatingNavBottomCss}))`;
+      sheetWrapRef.current.style.transform = `translate3d(0, calc(100% + 84px + ${theme.dimensions.floatingNavBottomCss}), 0)`;
     }
     setClosing(true);
     dismissTimerRef.current = setTimeout(() => {
@@ -1455,12 +2146,14 @@ const StatusCard = ({
     }, fast);
   }, [cancelActiveSpring, ease, fast, onClose, theme.dimensions.floatingNavBottomCss]);
 
-  // Whole-card pointer physics with 6px vertical drag-slop disambiguation
-  // Scrubs sheet height 1:1 via DOM refs at 120fps while keeping bottom 100% anchored to navbar.
+  // Whole-card pointer physics with 6px vertical drag-slop disambiguation.
+  // Scrubs the entire sheet 1:1 on the GPU compositor (transform + clip-path + opacity)
+  // with zero per-frame layout mutations while keeping bottom 100% anchored to navbar.
   const beginPointerTrack = (clientX, clientY, target, touchId = null) => {
     if (closingRef.current) return false;
     if (target?.closest?.('input, textarea, select, [data-no-drag]')) return false;
-    const interruptedSpring = cancelActiveSpring();
+    const wasMorphing = morphRef.current.active;
+    const interruptedSpring = cancelActiveSpring({ preserveMorph: wasMorphing });
     clearTimeout(settleTimerRef.current);
     settleTimerRef.current = null;
     const { coreFullH, extraFullH, addressFullH } = measureSheetHeights();
@@ -1471,36 +2164,12 @@ const StatusCard = ({
         ? 0
         : coreFullH;
     const startBodyH = Math.min(coreFullH, Math.max(0, rawBodyWrapH - startExtraH));
-    const startAddrH = addressWrapRef.current
-      ? addressWrapRef.current.offsetHeight
-      : collapsed
-        ? 0
-        : addressFullH;
     let startTranslateY = 0;
-    if (sheetWrapRef.current?.style.transform) {
-      const match = sheetWrapRef.current.style.transform.match(/translateY\(([-\d.]+)px\)/);
+    if (!wasMorphing && sheetWrapRef.current?.style.transform) {
+      const match = sheetWrapRef.current.style.transform.match(
+        /translate(?:3d\(\s*0(?:px)?,\s*|Y\()([-\d.]+)px/,
+      );
       if (match) startTranslateY = Number(match[1]) || 0;
-    }
-
-    // Interruptibility rule (/gestures): if the user catches the sheet mid-transition,
-    // freeze in-flight transitions at their live computed pixel heights so
-    // the card never jumps or continues animating under the finger.
-    const hasInlineTransition = (el) =>
-      Boolean(el && el.style.transition && el.style.transition !== 'none');
-    if (
-      addressWrapRef.current &&
-      (interruptedSpring || hasInlineTransition(addressWrapRef.current))
-    ) {
-      addressWrapRef.current.style.transition = '';
-      addressWrapRef.current.style.height = `${startAddrH}px`;
-    }
-    if (extraWrapRef.current && (interruptedSpring || hasInlineTransition(extraWrapRef.current))) {
-      extraWrapRef.current.style.transition = '';
-      extraWrapRef.current.style.height = `${startExtraH}px`;
-    }
-    if (bodyWrapRef.current && (interruptedSpring || hasInlineTransition(bodyWrapRef.current))) {
-      bodyWrapRef.current.style.transition = '';
-      bodyWrapRef.current.style.height = startExtraH > 2 ? 'auto' : `${startBodyH}px`;
     }
 
     const inExtraScroll = Boolean(
@@ -1515,7 +2184,7 @@ const StatusCard = ({
       touchId,
       mode: null,
       inExtraScroll,
-      interruptedSpring,
+      interruptedSpring: interruptedSpring || wasMorphing,
       startX: clientX,
       startY: clientY,
       lastY: clientY,
@@ -1526,6 +2195,8 @@ const StatusCard = ({
       startBodyH,
       startExtraH,
       startTranslateY,
+      startP: wasMorphing ? morphRef.current.p : collapsed ? 0 : 1,
+      dragOriginY: clientY,
     };
     return true;
   };
@@ -1558,12 +2229,12 @@ const StatusCard = ({
         }
         st.locked = true;
         if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'transform';
-        if (expandedFull || st.startExtraH > 2) {
+        if (!morphRef.current.active && (expandedFull || st.startExtraH > 2)) {
           st.mode = 'extra';
-        } else if (collapsed || st.startBodyH < st.coreFullH - 2) {
-          st.mode = 'collapse';
+        } else if (!morphRef.current.active && !collapsed && dy < 0 && hasExtraMetrics) {
+          st.mode = 'extra';
         } else {
-          st.mode = dy < 0 ? 'extra' : 'collapse';
+          st.mode = 'collapse';
         }
       } else {
         return;
@@ -1575,10 +2246,9 @@ const StatusCard = ({
     if (st.mode === 'extra') {
       if (sheetWrapRef.current && sheetWrapRef.current.style.transform) {
         sheetWrapRef.current.style.transition = 'none';
-        sheetWrapRef.current.style.transform = 'translateY(0px)';
+        sheetWrapRef.current.style.transform = 'translate3d(0, 0px, 0)';
       }
       if (extraWrapRef.current) {
-        // Half Expand <-> Full Expand: bodyWrapRef stays 'auto' so the button row stays locked.
         if (bodyWrapRef.current) {
           bodyWrapRef.current.style.transition = 'none';
           bodyWrapRef.current.style.height = 'auto';
@@ -1594,51 +2264,43 @@ const StatusCard = ({
           st.extraFullH > 0
             ? `${Math.min(1, liveExtraH / Math.max(1, st.extraFullH * 0.65))}`
             : '0';
-      } else if (bodyWrapRef.current) {
-        // No extra configured metrics: rubber-band upward overshoot past Default 4-Cell.
-        const upwardOvershoot = Math.max(0, -dy);
-        bodyWrapRef.current.style.transition = 'none';
-        bodyWrapRef.current.style.height = `${st.coreFullH + rubberband(upwardOvershoot, 180, 0.5)}px`;
       }
     } else {
-      // Half Expand <-> Collapsed (Mini Peek): extraWrapRef stays 0, bodyWrapRef + addressWrapRef scrub 0..full
-      if (extraWrapRef.current) {
-        extraWrapRef.current.style.transition = 'none';
-        extraWrapRef.current.style.height = '0px';
-        extraWrapRef.current.style.opacity = '0';
+      // Pure GPU compositor scrub (Expanded p=1 <-> Mini Peek p=0)
+      if (collapsed && !morphRef.current.active) {
+        if (dy >= 0) {
+          // Pulling DOWN on resting Mini Peek -> direct 1:1 dismiss drag (zero extra mounts)
+          if (sheetWrapRef.current) {
+            sheetWrapRef.current.style.transition = 'none';
+            sheetWrapRef.current.style.transform = `translate3d(0, ${(st.startTranslateY + dy).toFixed(2)}px, 0)`;
+          }
+          return;
+        }
+        // Dragging UP from resting Mini Peek -> mount full card pinned at p = 0 before paint
+        if (!pendingMorphStartRef.current) {
+          const peekH = cardRef.current?.getBoundingClientRect().height || 76;
+          pendingMorphStartRef.current = {
+            mode: 'drag',
+            peekH,
+            initialP: 0,
+            targetCollapsed: false,
+            velocityPxPerSec: 0,
+            fromDrag: true,
+          };
+          st.startP = 0;
+          st.dragOriginY = st.startY;
+          setSheetMorphing(true);
+        }
+        return;
+      } else if (!collapsed && !morphRef.current.active) {
+        initMorphGeometry({ fromCollapsed: false, initialP: 1 });
+        st.startP = 1;
+        st.dragOriginY = st.startY;
       }
-      const rawBody = st.startBodyH - st.startTranslateY - dy;
-      if (addressWrapRef.current) {
-        const addrProgress =
-          st.coreFullH > 0 ? Math.max(0, Math.min(1, rawBody / st.coreFullH)) : 1;
-        addressWrapRef.current.style.transition = 'none';
-        addressWrapRef.current.style.height = `${addrProgress * st.addressFullH}px`;
-        addressWrapRef.current.style.opacity = `${Math.min(1, addrProgress * 1.4)}`;
-      }
-      if (rawBody < 0) {
-        if (bodyWrapRef.current) {
-          bodyWrapRef.current.style.transition = 'none';
-          bodyWrapRef.current.style.height = '0px';
-        }
-        if (sheetWrapRef.current) {
-          const pullDown = collapsed ? -rawBody : rubberband(-rawBody, 180, 0.5);
-          sheetWrapRef.current.style.transition = 'none';
-          sheetWrapRef.current.style.transform = `translateY(${pullDown}px)`;
-        }
-      } else {
-        if (sheetWrapRef.current && sheetWrapRef.current.style.transform) {
-          sheetWrapRef.current.style.transition = 'none';
-          sheetWrapRef.current.style.transform = 'translateY(0px)';
-        }
-        if (bodyWrapRef.current) {
-          const liveBodyH =
-            rawBody > st.coreFullH
-              ? st.coreFullH + rubberband(rawBody - st.coreFullH, 180, 0.5)
-              : rawBody;
-          bodyWrapRef.current.style.transition = 'none';
-          bodyWrapRef.current.style.height = `${liveBodyH}px`;
-        }
-      }
+
+      const travel = Math.max(1, morphRef.current.travel);
+      const rawP = st.startP - (clientY - st.dragOriginY) / travel;
+      applyScrubProgress(rawP);
     }
   };
 
@@ -1688,13 +2350,13 @@ const StatusCard = ({
     const projectedDeltaH = project(-vyPxPerSec, 0.996);
 
     if (!wasLocked) {
-      if (
+      if (morphRef.current.active) {
+        runMorphSpring(morphRef.current.p < 0.5, 0, { fromDrag: false });
+      } else if (
         collapsed &&
         !target?.closest?.('button, a, input, [role="button"], [data-sheet-handle]')
       ) {
-        setCollapsed(false);
-        setExpandedFull(false);
-        applyDetentStyles(false, false, true);
+        expandFromPeek(false, 0);
       } else if (interruptedSpring) {
         applyDetentStyles(detentRef.current.collapsed, detentRef.current.expandedFull, true);
       }
@@ -1704,51 +2366,56 @@ const StatusCard = ({
     // Suppress synthetic click that browsers fire right after dragging on a button/link
     suppressClickUntilRef.current = performance.now() + 260;
 
-    let nextCollapsed;
-    let nextExpandedFull;
-
     if (mode === 'extra') {
-      nextCollapsed = false;
       const liveExtraH = Math.max(0, Math.min(st.extraFullH, st.startExtraH - dy));
       const projectedExtraH = liveExtraH + projectedDeltaH;
-      if (expandedFull) {
-        nextExpandedFull = !(dy > 16 || vyPxPerSec > 110 || projectedExtraH < st.extraFullH * 0.65);
-      } else {
-        nextExpandedFull =
-          hasExtraMetrics &&
+      const nextExpandedFull = expandedFull
+        ? !(dy > 16 || vyPxPerSec > 110 || projectedExtraH < st.extraFullH * 0.65)
+        : hasExtraMetrics &&
           (dy < -16 || vyPxPerSec < -110 || projectedExtraH > st.extraFullH * 0.25);
+      if (nextExpandedFull !== expandedFull) {
+        triggerHaptic('snap');
       }
-    } else {
-      nextExpandedFull = false;
-      const liveBodyH = Math.max(
-        0,
-        Math.min(st.coreFullH, st.startBodyH - st.startTranslateY - dy),
-      );
-      const projectedBodyH = liveBodyH + projectedDeltaH;
-      if (collapsed) {
-        if (dy > 24 || vyPxPerSec > 120) {
-          triggerAnimatedDismiss();
-          return;
-        }
-        nextCollapsed = !(dy < -14 || vyPxPerSec < -140 || projectedBodyH > st.coreFullH * 0.25);
-      } else {
-        nextCollapsed = Boolean(
-          dy > 18 || vyPxPerSec > 140 || projectedBodyH < st.coreFullH * 0.75,
-        );
-        if (nextCollapsed) {
-          setStatusExpanded(false);
-          setAddressExpanded(false);
-        }
-      }
+      setExpandedFull(nextExpandedFull);
+      applyDetentStyles(false, nextExpandedFull, true, vyPxPerSec);
+      return;
     }
 
-    if (nextCollapsed !== collapsed || nextExpandedFull !== expandedFull) {
+    // Direct downward drag on resting Mini Peek -> dismiss or snap back via WAAPI spring
+    if (collapsed && !morphRef.current.active && !pendingMorphStartRef.current) {
+      if (dy > 24 || vyPxPerSec > 120) {
+        triggerAnimatedDismiss();
+        return;
+      }
+      applyDetentStyles(true, false, true, vyPxPerSec);
+      return;
+    }
+
+    // Morph scrub release: decide target detent using both distance AND velocity projection
+    const travel = Math.max(1, morphRef.current.travel);
+    const liveP = morphRef.current.active
+      ? morphRef.current.p
+      : Math.max(0, Math.min(1, st.startP - (endY - st.dragOriginY) / travel));
+    const projectedP = liveP + projectedDeltaH / travel;
+    const nextCollapsed = collapsed
+      ? !(dy < -18 || vyPxPerSec < -140 || projectedP > 0.3)
+      : Boolean(dy > 20 || vyPxPerSec > 140 || projectedP < 0.7);
+
+    if (nextCollapsed !== collapsed) {
       triggerHaptic('snap');
     }
-
-    setCollapsed(nextCollapsed);
-    setExpandedFull(nextExpandedFull);
-    applyDetentStyles(nextCollapsed, nextExpandedFull, true, vyPxPerSec);
+    if (pendingMorphStartRef.current) {
+      pendingMorphStartRef.current = {
+        ...pendingMorphStartRef.current,
+        mode: 'spring',
+        initialP: liveP,
+        targetCollapsed: nextCollapsed,
+        velocityPxPerSec: vyPxPerSec,
+        fromDrag: true,
+      };
+      return;
+    }
+    runMorphSpring(nextCollapsed, vyPxPerSec, { fromDrag: true });
   };
 
   const handleTouchStart = (e) => {
@@ -1791,8 +2458,12 @@ const StatusCard = ({
     st.locked = false;
     st.mode = null;
     st.samples = [];
-    if (wasLocked) {
-      applyDetentStyles(detentRef.current.collapsed, detentRef.current.expandedFull, true);
+    if (wasLocked || morphRef.current.active) {
+      if (morphRef.current.active) {
+        runMorphSpring(detentRef.current.collapsed, 0, { fromDrag: false });
+      } else {
+        applyDetentStyles(detentRef.current.collapsed, detentRef.current.expandedFull, true);
+      }
     }
   };
 
@@ -1845,9 +2516,12 @@ const StatusCard = ({
   }, []);
 
   const handleCenterOnCar = () => {
-    setCollapsed(false);
     setUserLocFocused(false);
-    applyDetentStyles(false, expandedFull, true);
+    if (detentRef.current.collapsed || (morphRef.current.active && morphRef.current.p < 0.5)) {
+      expandFromPeek(expandedFull, 0);
+    } else {
+      applyDetentStyles(false, expandedFull, true);
+    }
     if (position && map) {
       map.easeTo({
         center: toMapCoordinates(position.longitude, position.latitude),
@@ -2004,32 +2678,39 @@ const StatusCard = ({
     recentIgnitionOffMs < recentIgnitionOnMs;
   const isMoving = ignition || (position?.speed || 0) > 1 || withinShortAccOffGrace;
 
-  // Re-measure the sheet when a geofence surface appears/disappears so the
+  const powerState = resolvePowerState(position);
+  const { voltage, backupPct: batt, isPowerCut, isBackupLow, estSoc } = powerState;
+  const energyMode =
+    isFuelCut || isPowerCut ? 'alert' : activeParkWatch ? 'watch' : isMoving ? 'moving' : 'idle';
+  const statusMetaColor = energyMode === 'alert' ? tok.crimson.text : tok.text.onGlassSecondary;
+
+  // Re-measure the sheet when a geofence or alert surface appears/disappears so the
   // resting detents stay exact (no phantom gap under the action row).
   useEffect(() => {
-    if (dragRef.current.active || closingRef.current) return;
+    if (
+      dragRef.current.active ||
+      morphRef.current.active ||
+      closingRef.current ||
+      cancelSpringRef.current ||
+      pendingMorphStartRef.current ||
+      pendingMorphSettleRef.current
+    ) {
+      return;
+    }
     applyDetentStyles(detentRef.current.collapsed, detentRef.current.expandedFull, true);
   }, [
     hasParkWatch,
     hasCurrentZone,
     isMoving,
+    isPowerCut,
     todayTrips.length,
-    showVehicleThumb,
     pendingRefuels.length,
     applyDetentStyles,
   ]);
 
-  const voltage =
-    attrs.power != null ? Number(attrs.power) : attrs.io7 != null ? Number(attrs.io7) / 10.0 : null;
   const sat = attrs.sat != null ? Number(attrs.sat) : attrs.io5 != null ? Number(attrs.io5) : null;
   const rssi =
     attrs.rssi != null ? Number(attrs.rssi) : attrs.io6 != null ? Number(attrs.io6) : null;
-  const batt =
-    attrs.batteryLevel != null
-      ? Number(attrs.batteryLevel)
-      : attrs.io8 != null
-        ? Number(attrs.io8)
-        : null;
   const totalDist = attrs.totalDistance ?? position?.totalDistance ?? 0;
 
   // Live Daily Distance: today's summary distance + any new odometer delta since summary was fetched
@@ -2131,20 +2812,19 @@ const StatusCard = ({
             };
 
   // Smart Car Battery / Alternator Diagnosis (cross-checks voltage with ignition state)
-  const estSoc = estimateBatterySoc(voltage);
   const voltageTone = (() => {
+    if (isPowerCut) {
+      return {
+        fg: tok.crimson.text,
+        tag: 'Unplugged',
+        sub: batt != null ? `Tracker ${batt}% backup` : 'External power disconnected',
+      };
+    }
     if (voltage == null) {
       return {
         fg: tok.neutral.text,
         tag: '—',
         sub: null,
-      };
-    }
-    if (voltage < 5.0) {
-      return {
-        fg: tok.crimson.text,
-        tag: 'Power Cut',
-        sub: 'External power disconnected',
       };
     }
     if (ignition) {
@@ -2263,14 +2943,20 @@ const StatusCard = ({
             <div className={classes.metricLabel}>Car Battery</div>
             <div className={classes.cellValueRow}>
               <div className={classes.metricPrimary} style={{ color: voltageTone.fg }}>
-                <TelemetryNumber
-                  value={voltage}
-                  format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
-                />{' '}
-                <span className={classes.metricUnit}>V</span>
+                {isPowerCut ? (
+                  'Unplugged'
+                ) : (
+                  <>
+                    <TelemetryNumber
+                      value={voltage}
+                      format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+                    />{' '}
+                    <span className={classes.metricUnit}>V</span>
+                  </>
+                )}
               </div>
               <span className={classes.cellBadge} style={{ color: voltageTone.fg }}>
-                {voltageTone.tag}
+                {isPowerCut ? 'Power Cut' : voltageTone.tag}
               </span>
             </div>
             {voltageTone.sub && <div className={classes.cellSubLabel}>{voltageTone.sub}</div>}
@@ -2500,8 +3186,8 @@ const StatusCard = ({
   const linkParts = [];
   if (sat != null) linkParts.push(`${sat} sat`);
   if (signalPct != null) linkParts.push(`${signalPct}% GSM`);
-  if (batt != null && (batt < 95 || (voltage != null && voltage < 5))) {
-    linkParts.push(`${batt}% batt`);
+  if (batt != null && (batt < 95 || isPowerCut)) {
+    linkParts.push(`${batt}% backup`);
   }
 
   // Keyboard Escape dismisses StatusCard when no modal/menu is open.
@@ -2527,19 +3213,13 @@ const StatusCard = ({
   }, [device, hidden, confirmFuelModal, anchorEl, fuelLogPending, triggerAnimatedDismiss]);
 
   const handleCycleSheetDetent = () => {
-    if (collapsed) {
-      setCollapsed(false);
-      setExpandedFull(false);
-      applyDetentStyles(false, false, true);
+    if (collapsed || (morphRef.current.active && morphRef.current.p < 0.5)) {
+      expandFromPeek(false, 0);
     } else if (!expandedFull && hasExtraMetrics) {
       setExpandedFull(true);
       applyDetentStyles(false, true, true);
     } else {
-      setCollapsed(true);
-      setExpandedFull(false);
-      setStatusExpanded(false);
-      setAddressExpanded(false);
-      applyDetentStyles(true, false, true);
+      collapseToPeekAnimated(0);
     }
   };
 
@@ -2648,41 +3328,73 @@ const StatusCard = ({
     />
   );
 
-  const addressWraps = showVehicleThumb || addressExpanded;
+  const hasVehicleThumb = Boolean(vehicleThumbSrc);
+  const edgeLampsOn = Boolean(hasVehicleThumb && ignition);
+  const fogLampsOn = Boolean(showVehicleThumb && ignition);
+  const addressWraps = hasVehicleThumb || addressExpanded;
+  const inlineZoneBadge = Boolean(hasVehicleThumb && currentZone && isExpandedLayout);
   const zoneBadge = currentZone && (
     <Box
+      ref={zoneBadgeRef}
       component="button"
       type="button"
+      className="no-drag"
       data-testid="current-zone-badge"
       title={currentZone.name}
-      onClick={() => navigate(`/geofences?id=${currentZone.id}`)}
+      onClick={(e) => {
+        e.stopPropagation();
+        navigate(`/geofences?id=${currentZone.id}`);
+      }}
       sx={{
         position: 'relative',
         display: 'inline-flex',
         alignItems: 'center',
-        alignSelf: !showVehicleThumb && addressExpanded ? 'flex-start' : 'center',
-        maxWidth: showVehicleThumb ? '100%' : '45%',
+        gap: hasVehicleThumb ? '2.5px' : '3px',
+        verticalAlign: hasVehicleThumb ? 'middle' : undefined,
+        alignSelf: hasVehicleThumb ? undefined : addressWraps ? 'flex-start' : 'center',
+        mr: hasVehicleThumb ? '5px' : 0,
+        mt: hasVehicleThumb ? '-1.5px' : addressWraps ? '1px' : 0,
+        maxWidth: hasVehicleThumb ? 'min(100%, 124px)' : '42%',
         minWidth: 0,
         overflow: 'hidden',
-        minHeight: 24,
-        px: '7px',
-        py: '1px',
+        height: hasVehicleThumb ? 15.5 : undefined,
+        minHeight: hasVehicleThumb ? 15.5 : 20,
+        px: hasVehicleThumb ? '5.5px' : '8px',
+        py: hasVehicleThumb ? 0 : '2px',
         borderRadius: '999px',
         border: 'none',
         backgroundColor: tok.accent.soft,
         color: tok.accent.onGlassText,
         boxShadow: tok.shadow.badge,
-        fontSize: '0.68rem',
+        fontSize: hasVehicleThumb ? '0.61rem' : '0.67rem',
+        lineHeight: 1,
         fontWeight: 700,
+        letterSpacing: '0.01em',
         whiteSpace: 'nowrap',
         flexShrink: 1,
         cursor: 'pointer',
         fontFamily: 'inherit',
-        transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+        transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
         '@media (hover: hover) and (pointer: fine)': {
           '&:hover': { backgroundColor: tok.accent.softHover },
         },
         '&:active:not(:disabled)': { transform: tok.press.button },
+        // Compositor-only Sky Azure headlamp specular glint (zero box-shadow repaint)
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          inset: 0,
+          borderRadius: 'inherit',
+          pointerEvents: 'none',
+          backgroundImage: darkMode
+            ? 'linear-gradient(108deg, rgba(96, 165, 250, 0) 22%, rgba(96, 165, 250, 0.16) 70%, rgba(165, 212, 255, 0.30) 100%)'
+            : 'linear-gradient(108deg, rgba(37, 99, 235, 0) 24%, rgba(59, 130, 246, 0.12) 74%, rgba(37, 99, 235, 0.22) 100%)',
+          boxShadow: darkMode
+            ? 'inset -1px 0.75px 0 rgba(165, 212, 255, 0.46)'
+            : 'inset -1px 0.75px 0 rgba(59, 130, 246, 0.34)',
+          opacity: inlineZoneBadge && ignition ? 1 : 0,
+          transition: sheetMorphing ? 'none' : `opacity ${ignition ? 340 : 180}ms ${ease}`,
+        },
         '&::after': {
           content: '""',
           position: 'absolute',
@@ -2694,6 +3406,12 @@ const StatusCard = ({
         },
       }}
     >
+      {hasVehicleThumb && (
+        <PlaceRoundedIcon
+          aria-hidden="true"
+          sx={{ fontSize: 10.5, flexShrink: 0, ml: '-1.5px', opacity: 0.92 }}
+        />
+      )}
       <Box
         component="span"
         dir="auto"
@@ -2713,25 +3431,56 @@ const StatusCard = ({
   const addressSection = position && showAddress && (
     <div
       ref={addressWrapRef}
-      inert={collapsed}
+      inert={!isExpandedLayout}
       style={{
         overflow: 'hidden',
+        contain: 'layout style',
         minWidth: 0,
         width: '100%',
-        pointerEvents: collapsed ? 'none' : 'auto',
+        pointerEvents: isExpandedLayout ? 'auto' : 'none',
       }}
     >
       <div ref={addressInnerRef} style={{ minWidth: 0, width: '100%' }}>
         <div
           className={classes.addressRow}
-          style={{ alignItems: addressWraps ? 'flex-start' : 'center' }}
+          style={{
+            alignItems: addressWraps ? 'flex-start' : 'center',
+            gap: 6,
+            paddingTop: hasVehicleThumb ? 0 : 1,
+            paddingBottom: hasVehicleThumb ? 0 : 1,
+            minHeight: hasVehicleThumb ? 20 : 24,
+          }}
         >
-          <span className={classes.addressDot} style={{ marginTop: addressWraps ? '0.42em' : 0 }} />
+          {!inlineZoneBadge && (
+            <PlaceRoundedIcon
+              aria-hidden="true"
+              sx={{
+                fontSize: 13.5,
+                color: tok.accent.onGlassText,
+                flexShrink: 0,
+                ml: '-2px',
+                mt: addressWraps ? '2.5px' : 0,
+              }}
+            />
+          )}
           <Box
-            component="button"
-            type="button"
+            component={hasVehicleThumb ? 'div' : 'button'}
+            type={hasVehicleThumb ? undefined : 'button'}
+            role={hasVehicleThumb ? 'button' : undefined}
+            tabIndex={hasVehicleThumb ? (collapsed ? -1 : 0) : undefined}
             className={cx(classes.addressText, 'no-drag')}
             onClick={handleAddressTap}
+            onKeyDown={
+              hasVehicleThumb
+                ? (e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleAddressTap();
+                    }
+                  }
+                : undefined
+            }
             aria-expanded={Boolean(addressExpanded)}
             title={addressCopied ? 'Address copied' : 'Tap to expand and copy address'}
             aria-label="Expand and copy vehicle address"
@@ -2742,13 +3491,17 @@ const StatusCard = ({
               background: 'transparent',
               padding: 0,
               margin: 0,
-              minHeight: 24,
+              minHeight: hasVehicleThumb ? 20 : 24,
               textAlign: 'left',
               fontFamily: 'inherit',
-              fontSize: showVehicleThumb ? 'clamp(0.74rem, 3.15cqi, 0.84rem)' : 'inherit',
-              lineHeight: showVehicleThumb ? 1.32 : 'inherit',
-              fontWeight: showVehicleThumb ? 500 : 'inherit',
-              color: 'inherit',
+              fontSize: hasVehicleThumb
+                ? 'clamp(0.69rem, 2.8cqi, 0.75rem)'
+                : 'clamp(0.73rem, 3.05cqi, 0.81rem)',
+              lineHeight: hasVehicleThumb ? 1.44 : 1.34,
+              fontWeight: hasVehicleThumb ? (darkMode ? 500 : 550) : 500,
+              letterSpacing: hasVehicleThumb ? '0.004em' : undefined,
+              color: addressExpanded ? tok.text.primary : tok.text.onGlassSecondary,
+              opacity: addressExpanded ? 1 : darkMode ? 0.92 : 0.95,
               cursor: 'pointer',
               userSelect: 'text',
               display: 'flex',
@@ -2759,6 +3512,11 @@ const StatusCard = ({
               overflow: 'visible',
               gap: 0.75,
               whiteSpace: addressWraps ? 'normal' : 'nowrap',
+              '&:focus-visible': {
+                outline: `2px solid ${tok.focusRing}`,
+                outlineOffset: 2,
+                borderRadius: '4px',
+              },
               '&::after': {
                 content: '""',
                 position: 'absolute',
@@ -2787,12 +3545,12 @@ const StatusCard = ({
                       overflowWrap: 'anywhere',
                       wordBreak: 'break-word',
                     }
-                  : showVehicleThumb
+                  : hasVehicleThumb
                     ? {
                         position: 'relative',
                         zIndex: 1,
                         display: '-webkit-box',
-                        WebkitLineClamp: 2,
+                        WebkitLineClamp: 3,
                         WebkitBoxOrient: 'vertical',
                         flex: '1 1 auto',
                         minWidth: 0,
@@ -2818,6 +3576,7 @@ const StatusCard = ({
                       }
               }
             >
+              {hasVehicleThumb && isExpandedLayout && zoneBadge}
               <AddressValue
                 latitude={position.latitude}
                 longitude={position.longitude}
@@ -2835,6 +3594,7 @@ const StatusCard = ({
               />
             )}
           </Box>
+          {!hasVehicleThumb && isExpandedLayout && zoneBadge}
           <Box
             component="span"
             role="status"
@@ -2853,25 +3613,38 @@ const StatusCard = ({
           >
             {addressCopied ? 'Address copied' : ''}
           </Box>
-          {!showVehicleThumb && zoneBadge}
         </div>
-        {showVehicleThumb && zoneBadge && (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              pl: '14px',
-              pt: '2px',
-              pb: '2px',
-              minWidth: 0,
-            }}
-          >
-            {zoneBadge}
-          </Box>
-        )}
       </div>
     </div>
   );
+
+  const peekSummaryNode = position
+    ? (() => {
+        const peekItems = [
+          userDistanceAway,
+          Number(speedVal) > 0 ? `${speedVal} ${speedUnitStr}` : null,
+          powerState.peekLabel,
+          currentZone ? currentZone.name : null,
+          position.address ||
+            (Number.isFinite(position.latitude) && Number.isFinite(position.longitude)
+              ? `${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}`
+              : null),
+        ].filter(Boolean);
+        if (!isPowerCut || !powerState.peekLabel) {
+          return peekItems.join(' · ');
+        }
+        return peekItems.map((item, idx) => (
+          <span key={`${item}-${idx}`}>
+            {idx > 0 ? ' · ' : ''}
+            {item === powerState.peekLabel ? (
+              <span style={{ color: tok.crimson.text, fontWeight: 700 }}>{item}</span>
+            ) : (
+              item
+            )}
+          </span>
+        ));
+      })()
+    : null;
 
   return (
     <>
@@ -2882,7 +3655,8 @@ const StatusCard = ({
             aria-hidden={hidden || undefined}
             sx={{
               position: 'relative',
-              transform: `translateY(${sheetTranslateY})`,
+              transform: `translate3d(0, ${sheetTranslateY}, 0)`,
+              willChange: !entered || closing || hidden ? 'transform' : 'auto',
               opacity: hidden ? 0 : 1,
               pointerEvents: hidden ? 'none' : undefined,
               transition: sheetMotion,
@@ -2919,6 +3693,9 @@ const StatusCard = ({
               </IconButton>
             </Tooltip>
 
+            {/* GPU-composited outer drop shadow sibling (scales cleanly via scaleY during clip-path morph) */}
+            <Box ref={cardShadowRef} aria-hidden="true" className={classes.cardOuterShadow} />
+
             {/* Entire Card surface is draggable with 6px vertical drag-slop disambiguation */}
             <Card
               ref={cardRef}
@@ -2931,7 +3708,59 @@ const StatusCard = ({
               onMouseDown={handleMouseDown}
               onClickCapture={handleClickCapture}
             >
+              {/* Moving 1px bottom glass rim cap locked to the bottom clip-path edge during morph */}
+              <Box
+                ref={cardBottomRimRef}
+                aria-hidden="true"
+                sx={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 28,
+                  borderBottomLeftRadius: 24,
+                  borderBottomRightRadius: 24,
+                  pointerEvents: 'none',
+                  zIndex: 4,
+                  opacity: 0,
+                  boxShadow: darkMode
+                    ? 'inset 0 -1px 0 0 rgba(255, 255, 255, 0.09), inset 1px 0 0 0 rgba(255, 255, 255, 0.06), inset -1px 0 0 0 rgba(255, 255, 255, 0.06)'
+                    : 'inset 0 -1px 0 0 rgba(11, 17, 30, 0.08), inset 1px 0 0 0 rgba(11, 17, 30, 0.05), inset -1px 0 0 0 rgba(11, 17, 30, 0.05)',
+                  WebkitMaskImage: 'linear-gradient(to top, black 0%, black 58%, transparent 100%)',
+                  maskImage: 'linear-gradient(to top, black 0%, black 58%, transparent 100%)',
+                }}
+              />
+              {/* Layer 0: Shared GPU-composited back volumetric lamp fog + persistent top-left corner graze */}
+              <CardLampBack
+                metrics={lampMetrics}
+                car={lampCar}
+                darkMode={darkMode}
+                hasBrake={Boolean(vehicleBrakeSrc)}
+                lampsOn={fogLampsOn}
+                edgeLampsOn={edgeLampsOn}
+                ease={ease}
+                immediate={sheetMorphing || collapsed}
+                fogRef={lampAtmosphereRef}
+                fogOpacity={showVehicleThumb ? 1 : 0}
+              />
+
+              {/* Layer 3: Shared foreground bumper/tail veil + persistent ray-guided card-edge catchlights */}
+              <CardLampFront
+                metrics={lampMetrics}
+                car={lampCar}
+                darkMode={darkMode}
+                hasBrake={Boolean(vehicleBrakeSrc)}
+                lampsOn={fogLampsOn}
+                edgeLampsOn={edgeLampsOn}
+                showLeftBleed={hasVehicleThumb}
+                ease={ease}
+                immediate={sheetMorphing || collapsed}
+                fogRef={rayLightingRef}
+                bottomEdgeRef={lampBottomEdgeRef}
+                fogOpacity={showVehicleThumb ? 1 : 0}
+              />
               <button
+                ref={handleWrapRef}
                 type="button"
                 data-sheet-handle="true"
                 className={classes.sheetHandleWrap}
@@ -2955,52 +3784,245 @@ const StatusCard = ({
                 <div className={classes.sheetHandle} />
               </button>
 
-              {!collapsed && !readonly && !deviceReadonly && (
-                <PendingRefuelBanner
-                  flush
-                  pendingRefuels={pendingRefuels}
-                  onLog={(item) => setFuelLogPending(item)}
-                  onDismiss={handleDismissPendingRefuel}
-                />
+              {isExpandedLayout && !readonly && !deviceReadonly && (
+                <div ref={pendingBannerWrapRef}>
+                  <PendingRefuelBanner
+                    flush
+                    pendingRefuels={pendingRefuels}
+                    onLog={(item) => setFuelLogPending(item)}
+                    onDismiss={handleDismissPendingRefuel}
+                  />
+                </div>
               )}
 
               <CardMedia
+                ref={headerMediaRef}
                 className={cx(deviceImage && classes.media)}
                 image={deviceImage && `api/media/${device.uniqueId}/${deviceImage}`}
               >
-                <div className={classes.header}>
-                  {/* Option B: Full Asymmetric Split Header (Left = Name + Meta + Address, Right = Unobstructed Flush Car) */}
+                <div
+                  className={classes.header}
+                  style={showVehicleThumb && !statusExpanded ? { gap: 0 } : undefined}
+                >
+                  {/* Pixel-matched Mini Peek scrub overlay: hidden at rest, cross-fades cleanly
+                      at p < 0.44 during slow drag or spring morph so 0px jumps on settle */}
+                  {isExpandedLayout && position && (
+                    <Box
+                      ref={peekOverlayRef}
+                      aria-hidden="true"
+                      sx={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        padding: 'inherit',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 'clamp(2px, 0.8cqi, 4px)',
+                        pointerEvents: 'none',
+                        visibility: 'hidden',
+                        zIndex: 3,
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          display: 'grid',
+                          gridTemplateColumns: 'minmax(0, 1fr) auto',
+                          alignItems: 'center',
+                          gap: 1,
+                          minHeight: 28,
+                          width: '100%',
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            flexDirection: 'row',
+                            flexWrap: 'nowrap',
+                            alignItems: 'center',
+                            columnGap: 'clamp(6px, 2cqi, 8px)',
+                            minWidth: 0,
+                          }}
+                        >
+                          <Typography
+                            ref={peekTitleMeasureRef}
+                            component="span"
+                            variant="subtitle1"
+                            dir="auto"
+                            sx={{
+                              margin: 0,
+                              visibility: 'hidden',
+                              flexShrink: 1,
+                              minWidth: 0,
+                              maxWidth: '100%',
+                              fontWeight: 700,
+                              lineHeight: 1.14,
+                              fontSize: 'clamp(0.94rem, 4.6cqi, 1.24rem)',
+                              letterSpacing: '-0.025em',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {device.name}
+                          </Typography>
+                          {hasVehicleThumb && (
+                            <Box
+                              ref={peekPillGhostRef}
+                              sx={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                pl: 'clamp(8px, 2.4cqi, 10px)',
+                                pr: 'clamp(5px, 1.8cqi, 7px)',
+                                minHeight: 24,
+                                borderRadius: 999,
+                                backgroundColor: stateBadge.bg,
+                                color: stateBadge.fg,
+                                boxShadow: tok.shadow.badge,
+                                fontSize: 'clamp(0.68rem, 2.85cqi, 0.74rem)',
+                                fontWeight: 600,
+                                letterSpacing: '0.005em',
+                                whiteSpace: 'nowrap',
+                                flexShrink: 0,
+                                transformOrigin: 'left center',
+                                opacity: 0,
+                              }}
+                            >
+                              <span>{stateBadge.label}</span>
+                              {stateBadge.duration && (
+                                <>
+                                  <Box component="span" sx={{ opacity: 0.45 }}>
+                                    ·
+                                  </Box>
+                                  <Box
+                                    component="span"
+                                    sx={{
+                                      fontWeight: 500,
+                                      opacity: 0.86,
+                                      fontVariantNumeric: 'tabular-nums',
+                                    }}
+                                  >
+                                    {stateBadge.duration}
+                                  </Box>
+                                </>
+                              )}
+                              <KeyboardArrowDownRoundedIcon
+                                sx={{ fontSize: 14.5, ml: '1px', mr: '-1px', opacity: 0.72 }}
+                              />
+                            </Box>
+                          )}
+                        </Box>
+                        {hasVehicleThumb && (
+                          <Box
+                            ref={peekMoreGhostRef}
+                            sx={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: 999,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: tok.text.onGlassSecondary,
+                              backgroundColor: tok.surface.glassControl,
+                              boxShadow: tok.shadow.glassControl,
+                              opacity: 0,
+                            }}
+                          >
+                            <MoreVertRoundedIcon sx={{ fontSize: 19 }} />
+                          </Box>
+                        )}
+                      </Box>
+                      <div
+                        ref={peekStripGhostRef}
+                        className={classes.metaRow}
+                        style={{ opacity: 0 }}
+                      >
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 0.75,
+                            color: tok.text.onGlassSecondary,
+                            minWidth: 0,
+                            flex: 1,
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              width: 8,
+                              height: 8,
+                              borderRadius: '50%',
+                              backgroundColor: isFreshFix ? tok.emerald.solid : tok.amber.solid,
+                              flexShrink: 0,
+                            }}
+                          />
+                          <Typography
+                            variant="caption"
+                            sx={{
+                              color: tok.text.onGlassSecondary,
+                              fontSize: 'clamp(0.68rem, 2.95cqi, 0.76rem)',
+                              fontWeight: 600,
+                              fontVariantNumeric: 'tabular-nums',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {peekSummaryNode}
+                          </Typography>
+                        </Box>
+                      </div>
+                    </Box>
+                  )}
+                  {/* Option A Open Stage Split Header (Left = Name + Live line + State pill, Right = Optical 3/4 Studio Hero, Full-width Location Strip below) */}
                   <Box
                     sx={{
                       display: 'grid',
-                      gridTemplateColumns: showVehicleThumb
-                        ? 'minmax(0, 1fr) auto'
-                        : 'minmax(0, 1fr) auto',
+                      gridTemplateColumns: 'minmax(0, 1fr) auto',
                       alignItems: 'center',
-                      gap: 1,
+                      gap: showVehicleThumb ? 'clamp(8px, 2.5cqi, 12px)' : 1,
                       width: '100%',
                     }}
                   >
-                    <Box sx={{ minWidth: 0 }}>
+                    <Box
+                      sx={{
+                        minWidth: 0,
+                        ...(showVehicleThumb && {
+                          alignSelf: 'center',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '5px',
+                        }),
+                      }}
+                    >
                       <Box
                         sx={{
                           display: 'flex',
+                          flexDirection: 'row',
+                          flexWrap: showVehicleThumb ? 'wrap' : 'nowrap',
                           alignItems: 'center',
-                          gap: 'clamp(6px, 2cqi, 8px)',
+                          columnGap: 'clamp(6px, 2cqi, 8px)',
+                          rowGap: showVehicleThumb ? '3px' : 0,
                           minWidth: 0,
                         }}
                       >
                         <Typography
+                          ref={titleRef}
                           component="h1"
                           variant="subtitle1"
                           dir="auto"
                           sx={{
                             margin: 0,
-                            fontWeight: 800,
-                            lineHeight: 1.12,
+                            flexShrink: 1,
+                            minWidth: 0,
+                            maxWidth: '100%',
+                            transformOrigin: 'left top',
+                            fontWeight: 700,
+                            lineHeight: 1.14,
                             fontSize: showVehicleThumb
-                              ? 'clamp(1.14rem, 5.4cqi, 1.38rem)'
-                              : 'clamp(0.92rem, 4.6cqi, 1.28rem)',
+                              ? 'clamp(1.18rem, 5.4cqi, 1.36rem)'
+                              : 'clamp(0.94rem, 4.6cqi, 1.24rem)',
                             letterSpacing: '-0.025em',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -3010,35 +4032,108 @@ const StatusCard = ({
                           {device.name}
                         </Typography>
 
-                        {showVehicleThumb && (
+                        {showVehicleThumb && position && (
                           <Box
-                            component="span"
+                            ref={metaCaptionRef}
                             sx={{
-                              width: 8,
-                              height: 8,
-                              borderRadius: '50%',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              minWidth: 0,
+                              maxWidth: '100%',
                               flexShrink: 0,
-                              backgroundColor: isFreshFix ? tok.emerald.solid : tok.amber.solid,
+                              pt: '1px',
                             }}
-                          />
+                          >
+                            <Box
+                              component="span"
+                              sx={{
+                                width: 6.5,
+                                height: 6.5,
+                                borderRadius: '50%',
+                                flexShrink: 0,
+                                backgroundColor:
+                                  device?.status === 'offline'
+                                    ? tok.neutral.solid
+                                    : isFreshFix
+                                      ? tok.emerald.solid
+                                      : tok.amber.solid,
+                              }}
+                            />
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                color: statusMetaColor,
+                                fontSize: 'clamp(0.71rem, 3cqi, 0.77rem)',
+                                fontWeight: 500,
+                                fontVariantNumeric: 'tabular-nums',
+                                lineHeight: 1.2,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                minWidth: 0,
+                              }}
+                            >
+                              {device?.status === 'offline'
+                                ? `Offline · ${formatAgeShort(position.fixTime)}`
+                                : isFuelCut
+                                  ? formatAgeShort(position.fixTime)
+                                  : isPowerCut
+                                    ? `Power cut · ${formatAgeShort(position.fixTime)}`
+                                    : activeParkWatch
+                                      ? `Watch · ${formatAgeShort(position.fixTime)}`
+                                      : isFreshFix
+                                        ? `${
+                                            fixAgeSec < 15
+                                              ? 'Live'
+                                              : fixAgeSec < 60
+                                                ? `Live · ${fixAgeSec}s`
+                                                : `Live · ${Math.round(fixAgeSec / 60)}m`
+                                          }${userDistanceAway ? ` · ${userDistanceAway}` : ''}`
+                                        : `${formatAgeShort(position.fixTime)}${
+                                            userDistanceAway ? ` · ${userDistanceAway}` : ''
+                                          }`}
+                            </Typography>
+                          </Box>
                         )}
 
-                        {!showVehicleThumb && (
+                        <Box
+                          ref={stateBadgeWrapRef}
+                          aria-hidden={showVehicleThumb || undefined}
+                          sx={
+                            !showVehicleThumb
+                              ? {
+                                  display: 'inline-flex',
+                                  flexShrink: 0,
+                                  transformOrigin: 'left center',
+                                }
+                              : {
+                                  position: 'absolute',
+                                  left: 0,
+                                  top: 0,
+                                  width: 0,
+                                  height: 0,
+                                  overflow: 'hidden',
+                                  opacity: 0,
+                                  visibility: 'hidden',
+                                  pointerEvents: 'none',
+                                }
+                          }
+                        >
                           <Box
+                            ref={stateBadgeRef}
                             component="button"
                             type="button"
                             className="no-drag"
+                            data-testid="statuscard-state-pill"
+                            tabIndex={showVehicleThumb ? -1 : 0}
                             aria-label={`${stateBadge.label}${
                               stateBadge.duration ? ` ${stateBadge.duration}` : ''
                             } — tap for timeline details`}
                             aria-expanded={statusExpanded}
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (collapsed) {
-                                setCollapsed(false);
-                                setStatusExpanded(true);
-                                applyDetentStyles(false, false, true);
-                              } else {
+                              if (!showVehicleThumb) {
                                 setStatusExpanded((prev) => !prev);
                               }
                             }}
@@ -3051,18 +4146,18 @@ const StatusCard = ({
                               position: 'relative',
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: 'clamp(3px, 1.4cqi, 6px)',
-                              pl: 'clamp(6px, 2.4cqi, 9px)',
-                              pr: 'clamp(5px, 2cqi, 8px)',
-                              py: 0.5,
+                              gap: '4px',
+                              pl: 'clamp(8px, 2.4cqi, 10px)',
+                              pr: 'clamp(5px, 1.8cqi, 7px)',
+                              py: 0,
                               minHeight: 24,
                               borderRadius: 999,
                               backgroundColor: stateBadge.bg,
                               color: stateBadge.fg,
                               fontFamily: 'inherit',
-                              fontSize: 'clamp(0.66rem, 2.8cqi, 0.74rem)',
-                              fontWeight: 700,
-                              letterSpacing: '0.01em',
+                              fontSize: 'clamp(0.68rem, 2.85cqi, 0.74rem)',
+                              fontWeight: 600,
+                              letterSpacing: '0.005em',
                               whiteSpace: 'nowrap',
                               flexShrink: 0,
                               // 44px touch target without enlarging the visual pill
@@ -3075,7 +4170,7 @@ const StatusCard = ({
                                 width: 'max(100%, 44px)',
                                 height: 'max(100%, 44px)',
                               },
-                              transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                              transition: `background-color ${fast}ms ${ease}, color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
                               '@media (hover: hover) and (pointer: fine)': {
                                 '&:hover': {
                                   filter: 'brightness(1.04)',
@@ -3086,47 +4181,38 @@ const StatusCard = ({
                               },
                             }}
                           >
-                            <span>
-                              {stateBadge.label}
-                              {stateBadge.duration ? ` · ${stateBadge.duration}` : ''}
-                            </span>
+                            <span>{stateBadge.label}</span>
+                            {stateBadge.duration && (
+                              <>
+                                <Box component="span" sx={{ opacity: 0.45 }}>
+                                  ·
+                                </Box>
+                                <Box
+                                  component="span"
+                                  sx={{
+                                    fontWeight: 500,
+                                    opacity: 0.86,
+                                    fontVariantNumeric: 'tabular-nums',
+                                  }}
+                                >
+                                  {stateBadge.duration}
+                                </Box>
+                              </>
+                            )}
                             <KeyboardArrowDownRoundedIcon
                               sx={{
-                                fontSize: 16,
-                                ml: 0.1,
-                                mr: -0.2,
+                                fontSize: 14.5,
+                                ml: '1px',
+                                mr: '-1px',
+                                opacity: 0.72,
                                 transition: `transform ${fast}ms ${ease}`,
                                 transform: statusExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
                               }}
                             />
                           </Box>
-                        )}
+                        </Box>
                       </Box>
-
-                      {showVehicleThumb && position && (
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            display: 'block',
-                            mt: '4px',
-                            mb: '2px',
-                            fontFamily: tok.font?.mono,
-                            color: tok.accent.onGlassText,
-                            fontSize: 'clamp(0.65rem, 2.75cqi, 0.72rem)',
-                            fontWeight: 500,
-                            fontVariantNumeric: 'tabular-nums',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                          }}
-                        >
-                          {`${isFreshFix ? 'Live' : 'Updated'} · ${formatAgeShort(position.fixTime)}${
-                            userDistanceAway ? ` · ${userDistanceAway}` : ''
-                          }`}
-                        </Typography>
-                      )}
-
-                      {showVehicleThumb && addressSection}
+                      {hasVehicleThumb && addressSection}
                     </Box>
 
                     <Box
@@ -3139,9 +4225,10 @@ const StatusCard = ({
                     >
                       {vehicleThumbSrc && (
                         <Box
+                          ref={vehicleThumbWrapRef}
                           sx={
                             showVehicleThumb
-                              ? { display: 'inline-flex' }
+                              ? { display: 'inline-flex', transformOrigin: 'right center' }
                               : {
                                   position: 'absolute',
                                   right: 0,
@@ -3168,6 +4255,8 @@ const StatusCard = ({
                               type="button"
                               className="no-drag"
                               data-testid="statuscard-vehicle-thumb"
+                              data-vehicle-lit={vehicleLitSrc && ignition ? 'true' : 'false'}
+                              data-vehicle-moving={isMoving ? 'true' : 'false'}
                               aria-label={`Open ${vehiclePreset?.shortLabel || 'vehicle'} in Garage`}
                               tabIndex={showVehicleThumb ? 0 : -1}
                               onClick={() => {
@@ -3178,13 +4267,15 @@ const StatusCard = ({
                                 background: 'transparent',
                                 padding: 0,
                                 margin: 0,
+                                my: '-4px',
+                                mr: '-3px',
                                 cursor: 'pointer',
                                 position: 'relative',
                                 display: 'inline-flex',
                                 alignItems: 'center',
-                                justifyContent: 'center',
-                                width: 'clamp(120px, 34cqi, 146px)',
-                                height: 'clamp(82px, 23.5cqi, 98px)',
+                                justifyContent: 'flex-end',
+                                width: 'clamp(132px, 38cqi, 156px)',
+                                height: 'clamp(74px, 20.5cqi, 88px)',
                                 borderRadius: 2,
                                 flexShrink: 0,
                                 transition: `transform ${fast}ms ${ease}`,
@@ -3202,25 +4293,112 @@ const StatusCard = ({
                                 },
                               }}
                             >
+                              {/* Dual-layer pixel-locked vehicle rig: grounded 3-tire contact shadow + ambient-wrapped base + headlamp/brake overlays */}
                               <Box
-                                component="img"
-                                src={vehicleThumbSrc}
-                                alt={vehiclePreset?.subtitle || device.name}
-                                draggable={false}
-                                loading="eager"
-                                decoding="sync"
-                                fetchPriority="high"
+                                ref={vehicleRigRef}
                                 sx={{
+                                  position: 'relative',
+                                  zIndex: 1,
                                   width: '100%',
                                   height: '100%',
-                                  objectFit: 'contain',
-                                  filter: darkMode
-                                    ? 'drop-shadow(0 10px 14px rgba(3, 8, 20, 0.56))'
-                                    : 'drop-shadow(0 8px 12px rgba(11, 17, 30, 0.20))',
                                   pointerEvents: 'none',
                                   userSelect: 'none',
                                 }}
-                              />
+                              >
+                                {/* Exact silhouette-derived tire contact shadow masked strictly to bottom 36% (zero roof halo, zero clunky ellipses) */}
+                                <Box
+                                  component="img"
+                                  src={vehicleThumbSrc}
+                                  alt=""
+                                  aria-hidden="true"
+                                  draggable={false}
+                                  sx={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'contain',
+                                    objectPosition: 'right center',
+                                    transform: 'translate3d(0, 3px, 0)',
+                                    filter: 'brightness(0) blur(3.5px)',
+                                    opacity: darkMode ? 0.52 : 0.22,
+                                    WebkitMaskImage:
+                                      'linear-gradient(to bottom, transparent 64%, rgba(0, 0, 0, 0.45) 78%, black 92%)',
+                                    maskImage:
+                                      'linear-gradient(to bottom, transparent 64%, rgba(0, 0, 0, 0.45) 78%, black 92%)',
+                                    pointerEvents: 'none',
+                                    userSelect: 'none',
+                                  }}
+                                />
+                                <Box
+                                  ref={vehicleImgRef}
+                                  component="img"
+                                  src={vehicleThumbSrc}
+                                  alt={vehiclePreset?.subtitle || device.name}
+                                  draggable={false}
+                                  loading="eager"
+                                  decoding="sync"
+                                  fetchPriority="high"
+                                  onLoad={measureLampMetrics}
+                                  sx={{
+                                    position: 'relative',
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'contain',
+                                    objectPosition: 'right center',
+                                    pointerEvents: 'none',
+                                    userSelect: 'none',
+                                  }}
+                                />
+                                {vehicleLitSrc && (
+                                  <Box
+                                    component="img"
+                                    src={vehicleLitSrc}
+                                    alt=""
+                                    aria-hidden="true"
+                                    data-testid="vehicle-headlights-overlay"
+                                    draggable={false}
+                                    loading="eager"
+                                    decoding="sync"
+                                    sx={{
+                                      position: 'absolute',
+                                      inset: 0,
+                                      width: '100%',
+                                      height: '100%',
+                                      objectFit: 'contain',
+                                      objectPosition: 'right center',
+                                      opacity: ignition ? 1 : 0,
+                                      transition: `opacity ${ignition ? 300 : 180}ms ${ease}`,
+                                      pointerEvents: 'none',
+                                      userSelect: 'none',
+                                    }}
+                                  />
+                                )}
+                                {vehicleBrakeSrc && (
+                                  <Box
+                                    component="img"
+                                    src={vehicleBrakeSrc}
+                                    alt=""
+                                    aria-hidden="true"
+                                    data-testid="vehicle-brake-overlay"
+                                    draggable={false}
+                                    loading="eager"
+                                    decoding="sync"
+                                    sx={{
+                                      position: 'absolute',
+                                      inset: 0,
+                                      width: '100%',
+                                      height: '100%',
+                                      objectFit: 'contain',
+                                      objectPosition: 'right center',
+                                      opacity: ignition ? 1 : 0,
+                                      transition: `opacity ${ignition ? 220 : 140}ms ${ease}`,
+                                      pointerEvents: 'none',
+                                      userSelect: 'none',
+                                    }}
+                                  />
+                                )}
+                              </Box>
                             </Box>
                           </Tooltip>
                         </Box>
@@ -3228,6 +4406,7 @@ const StatusCard = ({
 
                       {!showVehicleThumb && (
                         <IconButton
+                          ref={peekMoreBtnRef}
                           size="small"
                           className={cx(classes.headerIconBtn, 'no-drag')}
                           aria-label="More vehicle actions"
@@ -3256,18 +4435,17 @@ const StatusCard = ({
                   </Box>
 
                   {/* Smoothly Animated Status Timeline Drawer */}
-                  {position && (
+                  {position && (isExpandedLayout || statusExpanded) && (
                     <div
-                      inert={!(statusExpanded && !collapsed)}
+                      inert={!statusExpanded}
                       style={{
                         display: 'grid',
-                        gridTemplateRows: statusExpanded && !collapsed ? '1fr' : '0fr',
-                        opacity: statusExpanded && !collapsed ? 1 : 0,
-                        pointerEvents: statusExpanded && !collapsed ? 'auto' : 'none',
-                        transition:
-                          statusExpanded && !collapsed
-                            ? `grid-template-rows ${base}ms ${ease}, opacity ${fast}ms ${ease}`
-                            : `grid-template-rows ${fast}ms ${ease}, opacity ${tok.motion.duration.exit}ms ${ease}`,
+                        gridTemplateRows: statusExpanded ? '1fr' : '0fr',
+                        opacity: statusExpanded ? 1 : 0,
+                        pointerEvents: statusExpanded ? 'auto' : 'none',
+                        transition: statusExpanded
+                          ? `grid-template-rows ${base}ms ${ease}, opacity ${fast}ms ${ease}`
+                          : `grid-template-rows ${fast}ms ${ease}, opacity ${tok.motion.duration.exit}ms ${ease}`,
                       }}
                     >
                       <div style={{ overflow: 'hidden', minHeight: 0 }}>
@@ -3340,12 +4518,12 @@ const StatusCard = ({
                     </div>
                   )}
 
-                  {/* Row 2: Promoted Primary Address Line (when header thumb is hidden/collapsed) */}
-                  {!showVehicleThumb && addressSection}
+                  {/* Full-Width Location Strip (when no studio thumb is configured) */}
+                  {!hasVehicleThumb && addressSection}
 
                   {/* Row 3: Streamlined Link & Freshness Strip (1-line summary when collapsed, or when no studio thumb) */}
-                  {position && (collapsed || !showVehicleThumb) && (
-                    <div className={classes.metaRow}>
+                  {position && (!isExpandedLayout || !hasVehicleThumb) && (
+                    <div ref={peekStripRef} className={classes.metaRow}>
                       <Box
                         sx={{
                           display: 'flex',
@@ -3377,27 +4555,15 @@ const StatusCard = ({
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {collapsed
-                            ? [
-                                userDistanceAway,
-                                Number(speedVal) > 0 ? `${speedVal} ${speedUnitStr}` : null,
-                                voltage != null ? `${voltage.toFixed(1)} V` : null,
-                                currentZone ? currentZone.name : null,
-                                position.address ||
-                                  (Number.isFinite(position.latitude) &&
-                                  Number.isFinite(position.longitude)
-                                    ? `${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}`
-                                    : null),
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')
+                          {!isExpandedLayout
+                            ? peekSummaryNode
                             : `${isFreshFix ? 'Live' : 'Updated'} · ${formatAgeShort(
                                 position.fixTime,
                               )}${userDistanceAway ? ` · ${userDistanceAway}` : ''}`}
                         </Typography>
                       </Box>
 
-                      {!collapsed && linkParts.length > 0 && (
+                      {isExpandedLayout && linkParts.length > 0 && (
                         <Typography
                           variant="caption"
                           sx={{
@@ -3422,164 +4588,335 @@ const StatusCard = ({
               <div
                 ref={bodyWrapRef}
                 style={{
+                  position: 'relative',
+                  zIndex: 2,
                   overflow: 'hidden',
+                  contain: 'layout style',
                 }}
               >
                 <div ref={bodyInnerRef}>
-                  {position && (isFuelCut || activeParkWatch || todayTrips.length > 0) && (
-                    <CardContent className={classes.content}>
-                      <Collapse in={Boolean(isFuelCut)} timeout={240}>
-                        <Box
-                          sx={{
-                            mb: 1,
-                            px: 1,
-                            py: 0.5,
-                            borderRadius: '8px',
-                            backgroundColor: tok.crimson.soft,
-                            color: tok.crimson.text,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 0.5,
-                            fontWeight: 700,
-                            fontSize: '0.75rem',
-                          }}
-                        >
-                          <LockRoundedIcon sx={{ fontSize: 16 }} />
-                          <span>Immobilizer engaged — fuel supply cut</span>
-                        </Box>
-                      </Collapse>
-
-                      {activeParkWatch && (
-                        <Box
-                          data-testid="park-watch-banner"
-                          sx={{
-                            mb: todayTrips.length > 0 ? 1 : 0,
-                            px: 1.25,
-                            py: 0.85,
-                            borderRadius: '10px',
-                            backgroundColor: parkWatchBreached ? tok.crimson.soft : tok.amber.soft,
-                            boxShadow: tok.shadow.badge,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 1,
-                          }}
-                        >
-                          <ShieldRoundedIcon
-                            sx={{
-                              fontSize: 17,
-                              color: parkWatchBreached ? tok.crimson.text : tok.amber.text,
-                              flexShrink: 0,
-                            }}
-                          />
-                          <Box sx={{ minWidth: 0, flex: 1 }}>
-                            <Box
-                              sx={{
-                                fontSize: '0.76rem',
-                                fontWeight: 800,
-                                lineHeight: 1.2,
-                                color: parkWatchBreached ? tok.crimson.text : tok.amber.text,
-                              }}
-                            >
-                              {parkWatchBreached ? 'Park Watch Triggered' : 'Park Watch Active'}
-                            </Box>
-                            <Box
-                              sx={{
-                                fontSize: '0.68rem',
-                                fontWeight: 600,
-                                lineHeight: 1.25,
-                                mt: '2px',
-                                color: tok.text.onGlassSecondary,
-                              }}
-                            >
-                              {parkWatchBreached
-                                ? `Moved outside ${parkWatchRadiusLabel} ring`
-                                : `Alert if moved >${parkWatchRadiusLabel}`}
-                            </Box>
-                          </Box>
+                  {position &&
+                    (isFuelCut || isPowerCut || activeParkWatch || todayTrips.length > 0) && (
+                      <CardContent className={classes.content}>
+                        <Collapse in={Boolean(isFuelCut)} timeout={240}>
                           <Box
-                            component="button"
-                            type="button"
-                            data-testid="disarm-park-watch-btn"
-                            disabled={busyParkWatch}
-                            onClick={handleDisarmParkWatch}
                             sx={{
-                              position: 'relative',
-                              height: 30,
-                              px: 1.5,
-                              borderRadius: '999px',
-                              border: 'none',
-                              backgroundColor: tok.surface.glassControl,
-                              color: tok.text.primary,
-                              boxShadow: tok.shadow.glassControl,
-                              fontFamily: 'inherit',
-                              fontSize: '0.72rem',
+                              mb: 1,
+                              px: 1,
+                              py: 0.5,
+                              borderRadius: '8px',
+                              backgroundColor: tok.crimson.soft,
+                              color: tok.crimson.text,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 0.5,
                               fontWeight: 700,
-                              cursor: 'pointer',
-                              flexShrink: 0,
-                              transition: `background-color ${fast}ms ${ease}, box-shadow ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
-                              '&::after': {
-                                content: '""',
-                                position: 'absolute',
-                                left: 0,
-                                right: 0,
-                                top: '50%',
-                                transform: 'translateY(-50%)',
-                                height: 'max(100%, 44px)',
-                              },
-                              '@media (hover: hover) and (pointer: fine)': {
-                                '&:hover:not(:disabled)': {
-                                  backgroundColor: tok.surface.glassControlHover,
-                                },
-                              },
-                              '&:active:not(:disabled)': { transform: tok.press.button },
-                              '&:disabled': { opacity: 0.62, cursor: 'default' },
+                              fontSize: '0.75rem',
                             }}
                           >
-                            Disarm
+                            <LockRoundedIcon sx={{ fontSize: 16 }} />
+                            <span>Immobilizer engaged — fuel supply cut</span>
+                          </Box>
+                        </Collapse>
+
+                        <Collapse in={Boolean(isPowerCut)} timeout={240}>
+                          <Box
+                            data-testid="power-cut-banner"
+                            sx={{
+                              mb: 1,
+                              px: 1,
+                              py: 0.5,
+                              borderRadius: '8px',
+                              backgroundColor: tok.crimson.soft,
+                              border: `1px solid ${tok.crimson.border}`,
+                              color: tok.crimson.text,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 0.5,
+                              fontWeight: 700,
+                              fontSize: '0.75rem',
+                            }}
+                          >
+                            <PowerOffRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
+                            <span>{powerState.bannerText}</span>
+                          </Box>
+                        </Collapse>
+
+                        <Box
+                          inert={!activeParkWatch}
+                          sx={{
+                            display: 'grid',
+                            gridTemplateRows: activeParkWatch ? '1fr' : '0fr',
+                            opacity: activeParkWatch ? 1 : 0,
+                            marginBottom: activeParkWatch && todayTrips.length > 0 ? 1 : 0,
+                            pointerEvents: activeParkWatch ? 'auto' : 'none',
+                            transition: activeParkWatch
+                              ? `grid-template-rows ${base}ms ${ease}, opacity ${base}ms ${ease}, margin-bottom ${base}ms ${ease}`
+                              : `grid-template-rows ${fast}ms ${ease}, opacity ${tok.motion.duration.exit}ms ${ease}, margin-bottom ${fast}ms ${ease}`,
+                          }}
+                        >
+                          <Box sx={{ overflow: 'hidden', minHeight: 0 }}>
+                            <Box
+                              data-testid="park-watch-banner"
+                              sx={{
+                                px: 1.25,
+                                py: 0.85,
+                                borderRadius: '10px',
+                                backgroundColor: parkWatchBreached
+                                  ? tok.crimson.soft
+                                  : tok.emerald.soft,
+                                border: `1px solid ${
+                                  parkWatchBreached ? tok.crimson.border : tok.emerald.border
+                                }`,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 1,
+                                transform: activeParkWatch ? 'translateY(0)' : 'translateY(-4px)',
+                                transition: `transform ${activeParkWatch ? base : fast}ms ${ease}`,
+                                '@media (prefers-reduced-motion: reduce)': {
+                                  transform: 'none',
+                                  transition: 'none',
+                                },
+                              }}
+                            >
+                              <ShieldRoundedIcon
+                                sx={{
+                                  fontSize: 17,
+                                  color: parkWatchBreached ? tok.crimson.text : tok.emerald.text,
+                                  flexShrink: 0,
+                                }}
+                              />
+                              <Box sx={{ minWidth: 0, flex: 1 }}>
+                                <Box
+                                  sx={{
+                                    fontSize: '0.76rem',
+                                    fontWeight: 700,
+                                    lineHeight: 1.2,
+                                    color: parkWatchBreached ? tok.crimson.text : tok.emerald.text,
+                                  }}
+                                >
+                                  {parkWatchBreached ? 'Park Watch Triggered' : 'Park Watch Active'}
+                                </Box>
+                                <Box
+                                  sx={{
+                                    fontSize: '0.68rem',
+                                    fontWeight: 550,
+                                    lineHeight: 1.25,
+                                    mt: '2px',
+                                    color: tok.text.onGlassSecondary,
+                                  }}
+                                >
+                                  {parkWatchBreached
+                                    ? `Moved outside ${parkWatchRadiusLabel} ring`
+                                    : `Alert if moved >${parkWatchRadiusLabel}`}
+                                </Box>
+                              </Box>
+                              <Box
+                                component="button"
+                                type="button"
+                                data-testid="disarm-park-watch-btn"
+                                disabled={busyParkWatch}
+                                tabIndex={activeParkWatch ? 0 : -1}
+                                onClick={handleDisarmParkWatch}
+                                sx={{
+                                  position: 'relative',
+                                  height: 30,
+                                  px: 1.5,
+                                  borderRadius: '999px',
+                                  border: 'none',
+                                  backgroundColor: tok.surface.glassControl,
+                                  color: tok.text.primary,
+                                  boxShadow: tok.shadow.glassControl,
+                                  fontFamily: 'inherit',
+                                  fontSize: '0.72rem',
+                                  fontWeight: 650,
+                                  cursor: 'pointer',
+                                  flexShrink: 0,
+                                  transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                                  '&::after': {
+                                    content: '""',
+                                    position: 'absolute',
+                                    left: 0,
+                                    right: 0,
+                                    top: '50%',
+                                    transform: 'translateY(-50%)',
+                                    height: 'max(100%, 44px)',
+                                  },
+                                  '@media (hover: hover) and (pointer: fine)': {
+                                    '&:hover:not(:disabled)': {
+                                      backgroundColor: tok.surface.glassControlHover,
+                                    },
+                                  },
+                                  '&:active:not(:disabled)': { transform: tok.press.button },
+                                  '&:disabled': { opacity: 0.62, cursor: 'default' },
+                                }}
+                              >
+                                Disarm
+                              </Box>
+                            </Box>
                           </Box>
                         </Box>
-                      )}
 
-                      {todayTrips.length > 0 && (
-                        <ActivityRibbon
-                          bare
-                          segments={todayTrips}
-                          totalTodayKm={rawDailyDist}
-                          distUnit={distanceUnit}
-                          distUnitStr={distUnitStr}
-                          speedUnit={speedUnit}
-                          speedUnitStr={speedUnitStr}
-                          userTimezone={userTimezone}
-                        />
-                      )}
-                    </CardContent>
-                  )}
+                        {todayTrips.length > 0 && (
+                          <ActivityRibbon
+                            bare
+                            headlightOn={fogLampsOn}
+                            brakeOn={Boolean(fogLampsOn && vehicleBrakeSrc)}
+                            segments={todayTrips}
+                            totalTodayKm={rawDailyDist}
+                            distUnit={distanceUnit}
+                            distUnitStr={distUnitStr}
+                            speedUnit={speedUnit}
+                            speedUnitStr={speedUnitStr}
+                            userTimezone={userTimezone}
+                          />
+                        )}
+                      </CardContent>
+                    )}
 
-                  {/* Lower Stratosphere Split-Deck (Compact 3-Column Strip + 4-Pill Action Bar) */}
+                  {/* Unified Atmospheric Glass Lower Deck (Concentric Frosted Instrument Well + Frosted Pill Row) */}
                   <Box
                     data-testid="statuscard-split-deck"
                     sx={{
-                      background: tok.surface.cielDeck,
-                      borderTop: `1px solid ${tok.surface.cielDeckBorder}`,
-                      color: tok.text.onCielDeck,
-                      px: 'clamp(12px, 4cqi, 18px)',
-                      pt: 1.35,
-                      pb: 'clamp(10px, 3cqi, 14px)',
+                      background: tok.surface.atmosphericDeck,
+                      borderTop: `${tok.lineWidth} solid ${tok.surface.glassDivider}`,
+                      color: tok.text.primary,
+                      px: 'clamp(10px, 3.4cqi, 14px)',
+                      pt: 1.1,
+                      pb: 'clamp(10px, 3cqi, 13px)',
                       borderBottomLeftRadius: 24,
                       borderBottomRightRadius: 24,
                     }}
                   >
                     {position && (
                       <Box
+                        ref={instrumentWellRef}
                         data-testid="instrument-well"
                         className={classes.coreGridTouch}
                         sx={{
+                          position: 'relative',
+                          overflow: 'hidden',
                           display: 'grid',
                           gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                           alignItems: 'stretch',
+                          borderRadius: '12px',
+                          backgroundColor: tok.surface.atmosphericWell,
+                          boxShadow: tok.shadow.atmosphericWell,
+                          px: 'clamp(10px, 3cqi, 14px)',
+                          py: 'clamp(8px, 2.4cqi, 10px)',
                         }}
                       >
+                        {/* Ray-guided reflections & directional micro-shadows on the recessed instrument well */}
+                        {showVehicleThumb && (
+                          <Box
+                            aria-hidden="true"
+                            sx={{
+                              position: 'absolute',
+                              inset: 0,
+                              pointerEvents: 'none',
+                              zIndex: 2,
+                            }}
+                          >
+                            {/* Subtle volumetric specular bounce across the recessed well floor */}
+                            <Box
+                              data-testid="well-headlight-floor-wash"
+                              sx={{
+                                position: 'absolute',
+                                inset: 0,
+                                background: darkMode
+                                  ? 'radial-gradient(ellipse 52% 95% at 22% 0%, rgba(214, 232, 255, 0.065) 0%, rgba(154, 198, 255, 0.018) 54%, transparent 82%)'
+                                  : 'radial-gradient(ellipse 52% 95% at 22% 0%, rgba(37, 99, 235, 0.04) 0%, transparent 76%)',
+                                opacity: ignition ? 1 : 0,
+                                transition: `opacity ${ignition ? 340 : 180}ms ${ease}`,
+                              }}
+                            />
+                            {vehicleBrakeSrc && (
+                              <Box
+                                data-testid="well-brake-floor-wash"
+                                sx={{
+                                  position: 'absolute',
+                                  inset: 0,
+                                  background: darkMode
+                                    ? 'radial-gradient(ellipse 42% 95% at 88% 0%, rgba(255, 48, 72, 0.085) 0%, rgba(220, 22, 48, 0.024) 54%, transparent 82%)'
+                                    : 'radial-gradient(ellipse 42% 95% at 88% 0%, rgba(220, 28, 52, 0.045) 0%, transparent 76%)',
+                                  opacity: ignition ? 1 : 0,
+                                  transition: `opacity ${ignition ? 240 : 140}ms ${ease}`,
+                                }}
+                              />
+                            )}
+                            <Box
+                              data-testid="well-headlight-glint"
+                              sx={{
+                                position: 'absolute',
+                                top: 0,
+                                left: '2%',
+                                width: '44%',
+                                height: '1px',
+                                background: darkMode
+                                  ? 'linear-gradient(90deg, transparent 0%, rgba(226, 239, 255, 0.16) 50%, transparent 100%)'
+                                  : 'linear-gradient(90deg, transparent 0%, rgba(37, 99, 235, 0.11) 50%, transparent 100%)',
+                                opacity: ignition ? 0.9 : 0,
+                                transition: `opacity ${ignition ? 340 : 180}ms ${ease}`,
+                              }}
+                            />
+                            <Box
+                              data-testid="well-divider-headlight"
+                              sx={{
+                                position: 'absolute',
+                                top: '8px',
+                                left: 'calc(33.33% - 2.5px)',
+                                width: '3px',
+                                height: '52px',
+                                backgroundImage: darkMode
+                                  ? 'linear-gradient(90deg, rgba(0, 0, 0, 0.42) 0px, rgba(0, 0, 0, 0.42) 2px, transparent 2px), linear-gradient(180deg, rgba(232, 242, 255, 0.20) 0%, rgba(232, 242, 255, 0.06) 58%, transparent 100%)'
+                                  : 'linear-gradient(180deg, rgba(37, 99, 235, 0.14) 0%, rgba(37, 99, 235, 0.05) 58%, transparent 100%)',
+                                backgroundSize: darkMode ? '2px 100%, 1px 100%' : '1px 100%',
+                                backgroundPosition: darkMode ? '0 0, 2px 0' : '2px 0',
+                                backgroundRepeat: 'no-repeat',
+                                opacity: ignition ? 0.9 : 0,
+                                transition: `opacity ${ignition ? 320 : 180}ms ${ease}`,
+                              }}
+                            />
+                            {vehicleBrakeSrc && (
+                              <>
+                                <Box
+                                  data-testid="well-brake-glint"
+                                  sx={{
+                                    position: 'absolute',
+                                    top: 0,
+                                    right: '2%',
+                                    width: '34%',
+                                    height: '1px',
+                                    background: darkMode
+                                      ? 'linear-gradient(90deg, transparent 0%, rgba(255, 62, 82, 0.22) 58%, transparent 100%)'
+                                      : 'linear-gradient(90deg, transparent 0%, rgba(220, 28, 52, 0.14) 58%, transparent 100%)',
+                                    opacity: ignition ? 0.92 : 0,
+                                    transition: `opacity ${ignition ? 240 : 140}ms ${ease}`,
+                                  }}
+                                />
+                                <Box
+                                  data-testid="well-divider-brake"
+                                  sx={{
+                                    position: 'absolute',
+                                    top: '8px',
+                                    left: 'calc(66.66% - 2.5px)',
+                                    width: '3px',
+                                    height: '48px',
+                                    backgroundImage: darkMode
+                                      ? 'linear-gradient(90deg, rgba(0, 0, 0, 0.42) 0px, rgba(0, 0, 0, 0.42) 2px, transparent 2px), linear-gradient(180deg, rgba(255, 70, 92, 0.24) 0%, rgba(255, 70, 92, 0.07) 56%, transparent 100%)'
+                                      : 'linear-gradient(180deg, rgba(220, 28, 52, 0.15) 0%, rgba(220, 28, 52, 0.05) 56%, transparent 100%)',
+                                    backgroundSize: darkMode ? '2px 100%, 1px 100%' : '1px 100%',
+                                    backgroundPosition: darkMode ? '0 0, 2px 0' : '2px 0',
+                                    backgroundRepeat: 'no-repeat',
+                                    opacity: ignition ? 0.92 : 0,
+                                    transition: `opacity ${ignition ? 240 : 140}ms ${ease}`,
+                                  }}
+                                />
+                              </>
+                            )}
+                          </Box>
+                        )}
                         {/* Column 1: Interactive Parked/Speed Readout */}
                         <Box
                           component="button"
@@ -3603,20 +4940,24 @@ const StatusCard = ({
                             cursor: 'pointer',
                             minWidth: 0,
                             position: 'relative',
-                            borderRight: `1px solid ${tok.surface.cielDeckHairline}`,
+                            borderRight: `${tok.lineWidth} solid ${tok.surface.glassDivider}`,
+                            transition: `transform ${fast}ms ${ease}, opacity ${fast}ms ${ease}`,
                             '&::after': {
                               content: '""',
                               position: 'absolute',
                               inset: '-4px 0',
                             },
-                            '&:active': { opacity: 0.78 },
+                            '@media (hover: hover) and (pointer: fine)': {
+                              '&:hover': { opacity: 0.88 },
+                            },
+                            '&:active': { transform: 'scale(0.975)', opacity: 0.84 },
                           }}
                         >
                           <Box
                             sx={{
-                              fontSize: '0.64rem',
+                              fontSize: '0.68rem',
                               fontWeight: 600,
-                              color: tok.text.onCielDeckMuted,
+                              color: tok.text.onGlassSecondary,
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -3626,12 +4967,13 @@ const StatusCard = ({
                           </Box>
                           <Box
                             sx={{
-                              fontSize: 'clamp(0.95rem, 4.3cqi, 1.12rem)',
-                              fontWeight: 800,
+                              fontSize: 'clamp(0.95rem, 4.2cqi, 1.10rem)',
+                              fontWeight: 700,
                               lineHeight: 1.18,
                               mt: '2px',
                               fontVariantNumeric: 'tabular-nums',
-                              letterSpacing: '-0.02em',
+                              letterSpacing: '-0.025em',
+                              color: tok.text.primary,
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -3643,10 +4985,9 @@ const StatusCard = ({
                           </Box>
                           <Box
                             sx={{
-                              fontFamily: tok.font?.mono,
-                              fontSize: '0.62rem',
-                              fontWeight: 500,
-                              color: tok.text.onCielDeckMuted,
+                              fontSize: '0.65rem',
+                              fontWeight: 550,
+                              color: tok.text.onGlassSecondary,
                               mt: '2px',
                               fontVariantNumeric: 'tabular-nums',
                               whiteSpace: 'nowrap',
@@ -3671,14 +5012,14 @@ const StatusCard = ({
                           sx={{
                             px: 'clamp(8px, 2.4cqi, 12px)',
                             minWidth: 0,
-                            borderRight: `1px solid ${tok.surface.cielDeckHairline}`,
+                            borderRight: `${tok.lineWidth} solid ${tok.surface.glassDivider}`,
                           }}
                         >
                           <Box
                             sx={{
-                              fontSize: '0.64rem',
+                              fontSize: '0.68rem',
                               fontWeight: 600,
-                              color: tok.text.onCielDeckMuted,
+                              color: tok.text.onGlassSecondary,
                               whiteSpace: 'nowrap',
                             }}
                           >
@@ -3686,23 +5027,26 @@ const StatusCard = ({
                           </Box>
                           <Box
                             sx={{
-                              fontSize: 'clamp(0.95rem, 4.3cqi, 1.12rem)',
-                              fontWeight: 800,
+                              fontSize: 'clamp(0.95rem, 4.2cqi, 1.10rem)',
+                              fontWeight: 700,
                               lineHeight: 1.18,
                               mt: '2px',
                               fontVariantNumeric: 'tabular-nums',
-                              letterSpacing: '-0.02em',
+                              letterSpacing: '-0.025em',
                               whiteSpace: 'nowrap',
+                              color: isPowerCut ? tok.crimson.text : tok.text.primary,
                             }}
                           >
-                            {voltage != null ? `${voltage.toFixed(1)} V` : '—'}
+                            {powerState.deckPrimary}
                           </Box>
                           <Box
                             sx={{
-                              fontFamily: tok.font?.mono,
-                              fontSize: '0.62rem',
-                              fontWeight: 500,
-                              color: tok.text.onCielDeckMuted,
+                              fontSize: '0.65rem',
+                              fontWeight: isPowerCut ? 600 : 550,
+                              color:
+                                isPowerCut && isBackupLow
+                                  ? tok.crimson.text
+                                  : tok.text.onGlassSecondary,
                               mt: '2px',
                               fontVariantNumeric: 'tabular-nums',
                               whiteSpace: 'nowrap',
@@ -3710,9 +5054,7 @@ const StatusCard = ({
                               textOverflow: 'ellipsis',
                             }}
                           >
-                            {voltage != null
-                              ? `${voltageTone.tag}${estSoc != null && !ignition ? ` · ${estSoc}%` : ''}`
-                              : 'No data'}
+                            {powerState.deckSub}
                           </Box>
                         </Box>
 
@@ -3720,9 +5062,9 @@ const StatusCard = ({
                         <Box sx={{ pl: 'clamp(8px, 2.4cqi, 12px)', minWidth: 0 }}>
                           <Box
                             sx={{
-                              fontSize: '0.64rem',
+                              fontSize: '0.68rem',
                               fontWeight: 600,
-                              color: tok.text.onCielDeckMuted,
+                              color: tok.text.onGlassSecondary,
                               whiteSpace: 'nowrap',
                             }}
                           >
@@ -3730,11 +5072,12 @@ const StatusCard = ({
                           </Box>
                           <Box
                             sx={{
-                              fontSize: 'clamp(0.95rem, 4.3cqi, 1.12rem)',
-                              fontWeight: 800,
+                              fontSize: 'clamp(0.95rem, 4.2cqi, 1.10rem)',
+                              fontWeight: 700,
                               lineHeight: 1.18,
                               mt: '2px',
-                              letterSpacing: '-0.02em',
+                              letterSpacing: '-0.025em',
+                              color: tok.text.primary,
                               whiteSpace: 'nowrap',
                             }}
                           >
@@ -3745,12 +5088,9 @@ const StatusCard = ({
                               display: 'flex',
                               alignItems: 'center',
                               gap: '5px',
-                              fontFamily: tok.font?.mono,
-                              fontSize: '0.62rem',
+                              fontSize: '0.65rem',
                               fontWeight: 600,
-                              color: isFuelCut
-                                ? tok.surface.cielDeckDangerText
-                                : tok.text.onCielDeckSuccess,
+                              color: isFuelCut ? tok.crimson.text : tok.emerald.text,
                               mt: '2px',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
@@ -3764,9 +5104,7 @@ const StatusCard = ({
                                 height: 6,
                                 borderRadius: '50%',
                                 flexShrink: 0,
-                                backgroundColor: isFuelCut
-                                  ? tok.crimson.solid
-                                  : tok.surface.cielDeckSuccessDot,
+                                backgroundColor: isFuelCut ? tok.crimson.solid : tok.emerald.solid,
                               }}
                             />
                             <span>{isFuelCut ? 'Fuel Cut' : 'Relay OK'}</span>
@@ -3780,12 +5118,14 @@ const StatusCard = ({
                       <div
                         ref={extraWrapRef}
                         className={classes.extraWrapOuter}
-                        style={{ marginTop: 8 }}
+                        style={{ marginTop: 8, contain: 'layout style' }}
                       >
                         <div
                           ref={extraInnerRef}
                           className={cx(classes.instrumentGrid, classes.extraGridWrap)}
-                          style={{ borderTop: `1px solid ${tok.surface.cielDeckHairline}` }}
+                          style={{
+                            borderTop: `${tok.lineWidth} solid ${tok.surface.glassDivider}`,
+                          }}
                           data-testid="extra-configured-metrics"
                         >
                           {extraMetricKeys.map((key, idx) =>
@@ -3795,16 +5135,17 @@ const StatusCard = ({
                       </div>
                     )}
 
-                    {/* Stratified Action Row (Trailing ⋮ button when thumb fills top-right) */}
+                    {/* Frosted Action Pill Row + Sole Luminous Sky Azure Go CTA */}
                     <Box
+                      ref={actionRowRef}
                       className="no-drag"
                       sx={{
                         display: 'grid',
                         gridTemplateColumns: showVehicleThumb
-                          ? 'repeat(4, minmax(0, 1fr)) clamp(32px, 9cqi, 36px)'
+                          ? 'repeat(4, minmax(0, 1fr)) clamp(32px, 8.8cqi, 36px)'
                           : 'repeat(4, minmax(0, 1fr))',
                         gap: '6px',
-                        mt: position ? 1.25 : 0,
+                        mt: position ? 1.1 : 0,
                         touchAction: 'none',
                       }}
                     >
@@ -3816,19 +5157,19 @@ const StatusCard = ({
                         onClick={() => navigate(`/replay?deviceId=${deviceId}`)}
                         sx={{
                           position: 'relative',
-                          height: 'clamp(32px, 9cqi, 36px)',
+                          height: 'clamp(34px, 9cqi, 36px)',
                           px: 0.75,
-                          borderRadius: '999px',
+                          borderRadius: '12px',
                           border: 'none',
-                          background: tok.surface.cielDeckPillBg,
-                          boxShadow: tok.shadow.cielDeckPill,
-                          color: tok.text.onCielDeck,
+                          background: tok.surface.atmosphericPill,
+                          boxShadow: tok.shadow.atmosphericPill,
+                          color: tok.text.primary,
                           fontFamily: 'inherit',
-                          fontSize: 'clamp(0.68rem, 2.8cqi, 0.76rem)',
-                          fontWeight: 700,
+                          fontSize: 'clamp(0.70rem, 2.85cqi, 0.76rem)',
+                          fontWeight: 600,
                           whiteSpace: 'nowrap',
                           cursor: 'pointer',
-                          transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
+                          transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, border-color ${fast}ms ${ease}, color ${fast}ms ${ease}`,
                           '&::after': {
                             content: '""',
                             position: 'absolute',
@@ -3840,7 +5181,7 @@ const StatusCard = ({
                           },
                           '@media (hover: hover) and (pointer: fine)': {
                             '&:hover:not(:disabled)': {
-                              filter: 'brightness(1.08)',
+                              background: tok.surface.atmosphericPillHover,
                             },
                           },
                           '&:active:not(:disabled)': { transform: tok.press.button },
@@ -3864,21 +5205,23 @@ const StatusCard = ({
                         onClick={activeParkWatch ? handleDisarmParkWatch : handleArmParkWatch}
                         sx={{
                           position: 'relative',
-                          height: 'clamp(32px, 9cqi, 36px)',
+                          height: 'clamp(34px, 9cqi, 36px)',
                           px: 0.75,
-                          borderRadius: '999px',
-                          border: 'none',
+                          borderRadius: '12px',
+                          border: activeParkWatch ? `1px solid ${tok.emerald.border}` : 'none',
                           background: activeParkWatch
-                            ? tok.amber.solid
-                            : tok.surface.cielDeckPillBg,
-                          boxShadow: activeParkWatch ? tok.shadow.button : tok.shadow.cielDeckPill,
-                          color: activeParkWatch ? tok.amber.onSolid : tok.text.onCielDeck,
+                            ? tok.emerald.soft
+                            : tok.surface.atmosphericPill,
+                          boxShadow: activeParkWatch
+                            ? tok.shadow.badge
+                            : tok.shadow.atmosphericPill,
+                          color: activeParkWatch ? tok.emerald.text : tok.text.primary,
                           fontFamily: 'inherit',
-                          fontSize: 'clamp(0.68rem, 2.8cqi, 0.76rem)',
-                          fontWeight: 700,
+                          fontSize: 'clamp(0.70rem, 2.85cqi, 0.76rem)',
+                          fontWeight: activeParkWatch ? 700 : 600,
                           whiteSpace: 'nowrap',
                           cursor: 'pointer',
-                          transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
+                          transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, border-color ${fast}ms ${ease}, color ${fast}ms ${ease}`,
                           '&::after': {
                             content: '""',
                             position: 'absolute',
@@ -3890,7 +5233,9 @@ const StatusCard = ({
                           },
                           '@media (hover: hover) and (pointer: fine)': {
                             '&:hover:not(:disabled)': {
-                              filter: 'brightness(1.08)',
+                              background: activeParkWatch
+                                ? tok.emerald.softHover
+                                : tok.surface.atmosphericPillHover,
                             },
                           },
                           '&:active:not(:disabled)': { transform: tok.press.button },
@@ -3907,16 +5252,18 @@ const StatusCard = ({
                         onClick={() => setConfirmFuelModal(true)}
                         sx={{
                           position: 'relative',
-                          height: 'clamp(32px, 9cqi, 36px)',
+                          height: 'clamp(34px, 9cqi, 36px)',
                           px: 0.75,
-                          borderRadius: '999px',
+                          borderRadius: '12px',
                           border: 'none',
-                          background: isFuelCut ? tok.emerald.solid : tok.surface.cielDeckDangerBg,
-                          boxShadow: isFuelCut ? tok.shadow.button : tok.shadow.cielDeckDanger,
-                          color: isFuelCut ? tok.emerald.onSolid : tok.surface.cielDeckDangerText,
+                          background: isFuelCut
+                            ? tok.emerald.solid
+                            : tok.surface.atmosphericDangerBg,
+                          boxShadow: isFuelCut ? tok.shadow.button : tok.shadow.atmosphericDanger,
+                          color: isFuelCut ? tok.emerald.onSolid : tok.crimson.text,
                           fontFamily: 'inherit',
-                          fontSize: 'clamp(0.68rem, 2.8cqi, 0.76rem)',
-                          fontWeight: 700,
+                          fontSize: 'clamp(0.70rem, 2.85cqi, 0.76rem)',
+                          fontWeight: 600,
                           whiteSpace: 'nowrap',
                           cursor: 'pointer',
                           transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
@@ -3960,20 +5307,20 @@ const StatusCard = ({
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: '4px',
-                          height: 'clamp(32px, 9cqi, 36px)',
+                          height: 'clamp(34px, 9cqi, 36px)',
                           px: 1,
-                          borderRadius: '999px',
+                          borderRadius: '12px',
                           textDecoration: 'none',
-                          backgroundColor: tok.surface.cielDeckCta,
-                          color: tok.text.onCielDeckCta,
-                          boxShadow: tok.shadow.cielDeckCta,
+                          background: tok.surface.atmosphericCta,
+                          color: tok.text.onAtmosphericCta,
+                          boxShadow: tok.shadow.atmosphericCta,
                           fontFamily: 'inherit',
-                          fontSize: 'clamp(0.7rem, 2.9cqi, 0.78rem)',
-                          fontWeight: 800,
+                          fontSize: 'clamp(0.72rem, 2.9cqi, 0.78rem)',
+                          fontWeight: 650,
                           whiteSpace: 'nowrap',
                           cursor: position ? 'pointer' : 'default',
                           opacity: position ? 1 : 0.45,
-                          transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}`,
+                          transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, border-color ${fast}ms ${ease}, color ${fast}ms ${ease}`,
                           '&::after': {
                             content: '""',
                             position: 'absolute',
@@ -3985,7 +5332,7 @@ const StatusCard = ({
                           },
                           '@media (hover: hover) and (pointer: fine)': {
                             '&:hover': {
-                              backgroundColor: tok.surface.cielDeckCtaHover,
+                              background: tok.surface.atmosphericCtaHover,
                             },
                           },
                           '&:active': { transform: tok.press.button },
@@ -3996,8 +5343,9 @@ const StatusCard = ({
                       </Box>
 
                       {showVehicleThumb && (
-                        <IconButton
-                          size="small"
+                        <Box
+                          component="button"
+                          type="button"
                           className="no-drag"
                           aria-label="More vehicle actions"
                           aria-haspopup="menu"
@@ -4008,18 +5356,23 @@ const StatusCard = ({
                             setAnchorEl(e.currentTarget);
                           }}
                           sx={{
+                            appearance: 'none',
+                            cursor: 'pointer',
                             position: 'relative',
-                            width: 'clamp(32px, 9cqi, 36px)',
-                            height: 'clamp(32px, 9cqi, 36px)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: 'clamp(34px, 9cqi, 36px)',
+                            height: 'clamp(34px, 9cqi, 36px)',
                             p: 0,
-                            borderRadius: '999px',
+                            borderRadius: '12px',
                             border: 'none',
                             background: anchorEl
-                              ? tok.surface.cielDeckPillActive
-                              : tok.surface.cielDeckPillBg,
-                            boxShadow: anchorEl ? tok.shadow.cielDeckCta : tok.shadow.cielDeckPill,
-                            color: anchorEl ? tok.text.onCielDeckPillActive : tok.text.onCielDeck,
-                            transition: `transform ${fast}ms ${ease}, filter ${fast}ms ${ease}`,
+                              ? tok.surface.atmosphericPillActive
+                              : tok.surface.atmosphericPill,
+                            boxShadow: tok.shadow.atmosphericPill,
+                            color: anchorEl ? tok.accent.onGlassText : tok.text.primary,
+                            transition: `transform ${fast}ms ${ease}, background-color ${fast}ms ${ease}, border-color ${fast}ms ${ease}, color ${fast}ms ${ease}`,
                             '&::after': {
                               content: '""',
                               position: 'absolute',
@@ -4030,13 +5383,17 @@ const StatusCard = ({
                               height: 'max(100%, 44px)',
                             },
                             '@media (hover: hover) and (pointer: fine)': {
-                              '&:hover': { filter: 'brightness(1.08)' },
+                              '&:hover': {
+                                background: anchorEl
+                                  ? tok.surface.atmosphericPillActive
+                                  : tok.surface.atmosphericPillHover,
+                              },
                             },
                             '&:active': { transform: tok.press.icon },
                           }}
                         >
                           {moreActionsIcon}
-                        </IconButton>
+                        </Box>
                       )}
                     </Box>
                   </Box>
@@ -4053,11 +5410,13 @@ const StatusCard = ({
         onClose={() => setAnchorEl(null)}
         anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
         transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transitionDuration={{ enter: 180, exit: 120 }}
         slotProps={{
           paper: {
             sx: {
               minWidth: 185,
               mt: -0.5,
+              transformOrigin: 'bottom right !important',
             },
           },
         }}

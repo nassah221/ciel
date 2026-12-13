@@ -306,7 +306,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
             alignItems: { xs: 'flex-start', sm: 'center' },
             justifyContent: 'center',
             height: '100%',
-            pt: { xs: 'max(48px, calc(env(safe-area-inset-top, 0px) + 20px))', sm: '16px' },
+            pt: { xs: 'max(20px, calc(var(--safe-top, 0px) + 14px))', sm: '16px' },
             pb: '12px',
             boxSizing: 'border-box',
             overflow: 'hidden',
