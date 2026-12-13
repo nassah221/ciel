@@ -738,8 +738,172 @@ phase('linkedSessions & duration helpers');
 }
 
 // ---------------------------------------------------------------------------
+// Check 9 — power-cut & tracker backup state resolution (formatter.js)
+// ---------------------------------------------------------------------------
+phase('power state & backup battery resolution');
+{
+  const { estimateBatterySoc, resolvePowerState } = await load('src/common/util/powerState.js');
+
+  if (
+    estimateBatterySoc(0) === null &&
+    estimateBatterySoc(4.9) === null &&
+    estimateBatterySoc(12.5) === 80
+  ) {
+    ok('estimateBatterySoc returns null below 5.0V and computes SoC above 5.0V');
+  } else {
+    bad('estimateBatterySoc', 'unexpected SoC calculation');
+  }
+
+  const gr150 = resolvePowerState({
+    protocol: 'h02',
+    attributes: {
+      power: 0.0,
+      io7: '0',
+      batteryLevel: 59,
+      io8: '59',
+      alarm: 'powerCut',
+      status: 4294441983,
+      ignition: false,
+    },
+  });
+  if (
+    gr150.isPowerCut === true &&
+    gr150.estSoc === null &&
+    gr150.deckPrimary === 'Unplugged' &&
+    gr150.deckSub === 'Tracker 59%' &&
+    gr150.bannerText?.includes('59% tracker backup') &&
+    gr150.peekLabel === 'Power cut · 59% backup' &&
+    gr150.rowPillLabel === 'Unplugged · 59%'
+  ) {
+    ok('resolvePowerState surfaces GR-150 disconnected battery and 59% tracker backup');
+  } else {
+    bad('resolvePowerState GR-150', JSON.stringify(gr150));
+  }
+
+  const critical = resolvePowerState({
+    protocol: 'h02',
+    attributes: { power: 0.0, batteryLevel: 18, ignition: false },
+  });
+  if (
+    critical.isPowerCut === true &&
+    critical.isBackupLow === true &&
+    critical.deckSub === 'Tracker 18% · Low' &&
+    critical.bannerText === 'Battery disconnected · Tracker backup low (18%)'
+  ) {
+    ok('resolvePowerState flags critical <=25% tracker backup');
+  } else {
+    bad('resolvePowerState critical', JSON.stringify(critical));
+  }
+
+  const passo = resolvePowerState({
+    protocol: 'h02',
+    attributes: { power: 12.5, batteryLevel: 100, ignition: false },
+  });
+  if (
+    passo.isPowerCut === false &&
+    passo.estSoc === 80 &&
+    passo.deckPrimary === '12.5 V' &&
+    passo.deckSub === 'Healthy · ~80%' &&
+    passo.bannerText === null
+  ) {
+    ok('resolvePowerState keeps normal 12.5V vehicle state intact');
+  } else {
+    bad('resolvePowerState normal', JSON.stringify(passo));
+  }
+
+  const altoCut = resolvePowerState({
+    protocol: 'jt808',
+    attributes: { power: 0.0, ignition: false },
+  });
+  if (
+    altoCut.isPowerCut === true &&
+    altoCut.backupPct === null &&
+    altoCut.deckSub === '0.0 V ext' &&
+    altoCut.bannerText === 'External battery disconnected'
+  ) {
+    ok('resolvePowerState handles trackers without internal backupPct');
+  } else {
+    bad('resolvePowerState no-backup', JSON.stringify(altoCut));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 11 — mobile-safe volumetric fog (no live SVG filters / mix-blend-mode)
+// ---------------------------------------------------------------------------
+phase('mobile-safe volumetric fog (no SVG filters / mix-blend-mode)');
+{
+  const uiDirs = [path.join(SRC, 'common/components'), path.join(SRC, 'other')];
+  const banned = /<feTurbulence\b|<feGaussianBlur\b|\bmixBlendMode\b|\bmix-blend-mode\b/g;
+  const hits = [];
+  for (const dir of uiDirs) {
+    for (const file of walk(dir).filter((name) => /\.(jsx?|mjs)$/.test(name))) {
+      const code = stripComments(fs.readFileSync(file, 'utf8'));
+      const matches = [...code.matchAll(banned)].map((m) => m[0]);
+      if (matches.length) {
+        hits.push(`${path.relative(ROOT, file)} (${[...new Set(matches)].join(', ')})`);
+      }
+    }
+  }
+  if (hits.length === 0) {
+    ok('UI components have zero live SVG filters or mix-blend-mode');
+  } else {
+    bad('mobile-safe volumetric fog', `banned live filter/blend-mode in: ${hits.join('; ')}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 12 — graphite-slate surfaces & vehicle silhouette grounding
+// ---------------------------------------------------------------------------
+phase('graphite-slate UI chrome & vehicle cutout grounding');
+{
+  const uiChromeDirs = [
+    path.join(SRC, 'common'),
+    path.join(SRC, 'other'),
+    path.join(SRC, 'main'),
+    path.join(SRC, 'reports'),
+    path.join(SRC, 'settings'),
+  ];
+  const legacyNavy = /#(?:0C1322|131E33|192742|1D2E4D|09101D)\b/gi;
+  const navyHits = [];
+  for (const dir of uiChromeDirs) {
+    for (const file of walk(dir).filter((name) => /\.(jsx?|mjs)$/.test(name))) {
+      const code = stripComments(fs.readFileSync(file, 'utf8'));
+      const matches = [...code.matchAll(legacyNavy)].map((m) => m[0].toUpperCase());
+      if (matches.length) {
+        navyHits.push(`${path.relative(ROOT, file)} (${[...new Set(matches)].join(', ')})`);
+      }
+    }
+  }
+  if (navyHits.length === 0) {
+    ok('UI chrome has zero legacy blue-navy surface hexes');
+  } else {
+    bad('legacy blue-navy surfaces', `found in: ${navyHits.join('; ')}`);
+  }
+
+  const heroFiles = [
+    path.join(SRC, 'common/components/StatusCard.jsx'),
+    path.join(SRC, 'other/GaragePage.jsx'),
+  ];
+  const dropHits = [];
+  for (const file of heroFiles) {
+    const code = stripComments(fs.readFileSync(file, 'utf8'));
+    if (/\bdrop-shadow\s*\(/.test(code)) {
+      dropHits.push(path.relative(ROOT, file));
+    }
+  }
+  if (dropHits.length === 0) {
+    ok('StatusCard and GaragePage use bottom-masked tire shadows (no drop-shadow())');
+  } else {
+    bad('vehicle drop-shadow ban', `found drop-shadow() in: ${dropHits.join(', ')}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
+function stripComments(source) {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
 function phase(name) {
   process.stdout.write(`\n${name}\n`);
 }

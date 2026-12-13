@@ -44,11 +44,40 @@ const buildDemoState = () => {
       administrator: false,
       readonly: false,
       deviceReadonly: false,
+      userLimit: 5,
       attributes: {
         darkMode: true,
         map: 'openFreeMap',
       },
     },
+    managedUsers: [
+      {
+        id: 201,
+        name: 'Amina',
+        email: 'member@traccar.local',
+        administrator: false,
+        readonly: false,
+        deviceReadonly: true,
+        limitCommands: true,
+        disabled: false,
+        userLimit: 0,
+        deviceLimit: 0,
+        attributes: {},
+      },
+      {
+        id: 202,
+        name: 'Driver Ali',
+        email: 'ali@traccar.local',
+        administrator: false,
+        readonly: false,
+        deviceReadonly: true,
+        limitCommands: true,
+        disabled: true,
+        userLimit: 0,
+        deviceLimit: 0,
+        attributes: {},
+      },
+    ],
     devices: [
       {
         id: 1,
@@ -114,11 +143,26 @@ const buildDemoState = () => {
           },
         },
       },
+      {
+        id: 2,
+        name: 'Alto',
+        uniqueId: '19100000001',
+        model: 'MV710G_ED_V3',
+        status: 'online',
+        category: 'car',
+        lastUpdate: iso(-1 * 60 * 1000),
+        positionId: 102,
+        attributes: {
+          vehicleModel: 'suzuki-alto-2012-silver',
+          timezone: 'Asia/Karachi',
+        },
+      },
     ],
     positions: [
       {
         id: 101,
         deviceId: 1,
+        protocol: 'h02',
         latitude: 24.80795,
         longitude: 67.03684,
         speed: 0,
@@ -136,7 +180,108 @@ const buildDemoState = () => {
           status: 4294967295,
         },
       },
+      {
+        id: 102,
+        deviceId: 2,
+        protocol: 'jt808',
+        latitude: 24.81380,
+        longitude: 67.03010,
+        speed: 0,
+        course: 180,
+        address: 'Clifton Block 4, Karachi',
+        fixTime: iso(-1 * 60 * 1000),
+        deviceTime: iso(-1 * 60 * 1000),
+        serverTime: iso(-1 * 60 * 1000),
+        attributes: {
+          ignition: false,
+          power: 12.5,
+          sat: 26,
+          rssi: 29,
+          totalDistance: 48605200,
+          distance: 0,
+          status: 0x00000042,
+          door: false,
+          armed: true,
+          blocked: false,
+        },
+      },
     ],
+    notifications: [
+      {
+        id: 1,
+        type: 'ignitionOn',
+        always: false,
+        notificators: 'web,traccar',
+        attributes: { uiKey: 'ignitionOn', priority: true },
+      },
+      {
+        id: 2,
+        type: 'ignitionOff',
+        always: false,
+        notificators: 'web,traccar',
+        attributes: { uiKey: 'ignitionOff', priority: true },
+      },
+      {
+        id: 3,
+        type: 'geofenceEnter',
+        always: false,
+        notificators: 'web,traccar',
+        attributes: { uiKey: 'geofenceEnter', priority: true },
+      },
+      {
+        id: 4,
+        type: 'geofenceExit',
+        always: false,
+        notificators: 'web,traccar',
+        attributes: { uiKey: 'geofenceExit', priority: true },
+      },
+      {
+        id: 5,
+        type: 'alarm',
+        always: false,
+        notificators: 'web,traccar',
+        attributes: { alarms: 'door', uiKey: 'door', priority: true },
+      },
+      {
+        id: 6,
+        type: 'alarm',
+        always: false,
+        notificators: 'web,traccar',
+        attributes: { alarms: 'powerCut', uiKey: 'powerCut', priority: true },
+      },
+      {
+        id: 7,
+        type: 'alarm',
+        always: false,
+        notificators: 'web,traccar',
+        attributes: { alarms: 'lowBattery,lowPower', uiKey: 'lowBattery', priority: true },
+      },
+      {
+        id: 8,
+        type: 'alarm',
+        always: false,
+        notificators: 'web,traccar',
+        attributes: { alarms: 'vibration,sos', uiKey: 'vibration', priority: true },
+      },
+      {
+        id: 9,
+        type: 'alarm',
+        always: false,
+        notificators: 'web,traccar',
+        attributes: { alarms: 'movement', uiKey: 'movement', priority: true },
+      },
+      {
+        id: 10,
+        type: 'commandResult',
+        always: false,
+        notificators: 'web,traccar',
+        attributes: { uiKey: 'commandResult', priority: true },
+      },
+    ],
+    deviceNotifications: {
+      1: [1, 2, 3, 4, 6, 7, 8, 10],
+      2: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    },
     geofences: [
       {
         id: 10,
@@ -259,7 +404,7 @@ const buildWorstCaseState = () => {
         status: 'online',
         category: 'car',
         phone: '+92-300-5550199',
-        model: 'SinoTrack ST-906L 4G LTE OBD/Hardwired Tracker (Rev 4.2)',
+        model: 'ST-906L 4G LTE OBD/Hardwired Tracker (Rev 4.2)',
         contact: 'aleksandra.wisniewska-kowalczyk@northwind-industries-holdings.example.com',
         lastUpdate: iso(old12dMs),
         positionId: 101,
@@ -379,7 +524,7 @@ const buildWorstCaseState = () => {
         status: 'online',
         category: 'van',
         phone: '+92-321-5550144',
-        model: 'SinoTrack-ST-906L-GPS-GPRS-4G-LTE-Vehicle-Tracker-Waterproof-Relay-Edition',
+        model: 'ST-906L-GPS-GPRS-4G-LTE-Vehicle-Tracker-Waterproof-Relay-Edition',
         contact: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
         lastUpdate: iso(parked7h52mMs),
         positionId: 103,
@@ -690,16 +835,24 @@ const buildStateForMode = (mode) => {
   return buildDemoState();
 };
 
-const extractModeFromHeaderUrl = (raw) => {
-  if (!raw || typeof raw !== 'string') return null;
+const extractOverridesFromHeaderUrl = (raw) => {
+  const out = { mode: null, ignition: null, theme: null, inZone: null };
+  if (!raw || typeof raw !== 'string') return out;
   try {
     const parsed = new URL(raw, 'http://127.0.0.1');
     const val = parsed.searchParams.get('data');
-    if (val === 'demo' || val === 'worst' || val === 'empty') return val;
+    if (val === 'demo' || val === 'worst' || val === 'empty') out.mode = val;
+    const ign = parsed.searchParams.get('ignition');
+    if (ign === '1' || ign === 'true') out.ignition = true;
+    else if (ign === '0' || ign === 'false') out.ignition = false;
+    const theme = parsed.searchParams.get('theme');
+    if (theme === 'light' || theme === 'dark') out.theme = theme;
+    const inZone = parsed.searchParams.get('inZone');
+    if (inZone === '1' || inZone === 'true') out.inZone = true;
   } catch {
     // ignore malformed referer
   }
-  return null;
+  return out;
 };
 
 const readBody = (req) =>
@@ -718,14 +871,39 @@ const sendJson = (res, payload, status = 200) => {
 };
 
 export default function viteMockTraccar() {
-  let activeMode = 'demo';
-  let state = buildStateForMode(activeMode);
+  let activeKey = 'demo:::';
+  let state = buildStateForMode('demo');
 
-  const syncMode = (nextMode) => {
-    if (!nextMode || nextMode === activeMode) return;
-    if (nextMode !== 'demo' && nextMode !== 'worst' && nextMode !== 'empty') return;
-    activeMode = nextMode;
-    state = buildStateForMode(activeMode);
+  const syncFromOverrides = ({ mode, ignition, theme, inZone }) => {
+    const nextMode =
+      mode === 'demo' || mode === 'worst' || mode === 'empty' ? mode : activeKey.split(':')[0];
+    const nextKey = `${nextMode}:${ignition ?? ''}:${theme ?? ''}:${inZone ? '1' : ''}`;
+    if (nextKey === activeKey) return;
+    activeKey = nextKey;
+    state = buildStateForMode(nextMode);
+    if (ignition !== null && state.positions?.[0]) {
+      state.positions[0] = {
+        ...state.positions[0],
+        attributes: {
+          ...(state.positions[0].attributes || {}),
+          ignition,
+          power: ignition ? 13.8 : 12.6,
+        },
+      };
+    }
+    if (theme === 'light' || theme === 'dark') {
+      state.user = {
+        ...state.user,
+        attributes: { ...(state.user?.attributes || {}), darkMode: theme === 'dark' },
+      };
+    }
+    if (inZone && state.positions?.[0] && state.geofences?.[0]) {
+      const p0 = state.positions[0];
+      state.geofences[0] = {
+        ...state.geofences[0],
+        area: `CIRCLE (${p0.latitude} ${p0.longitude}, 180)`,
+      };
+    }
   };
 
   const attachMiddleware = (middlewares) => {
@@ -743,14 +921,18 @@ export default function viteMockTraccar() {
         if (method === 'POST') {
           const raw = await readBody(req);
           const body = JSON.parse(raw || '{}');
-          if (body?.mode) syncMode(body.mode);
-          return sendJson(res, { mode: activeMode });
+          if (body?.mode) {
+            syncFromOverrides({ mode: body.mode, ignition: null, theme: null, inZone: null });
+          }
+          return sendJson(res, { mode: activeKey.split(':')[0] });
         }
-        return sendJson(res, { mode: activeMode });
+        return sendJson(res, { mode: activeKey.split(':')[0] });
       }
 
-      const refMode = extractModeFromHeaderUrl(req.headers.referer);
-      if (refMode) syncMode(refMode);
+      const overrides = extractOverridesFromHeaderUrl(req.headers.referer);
+      if (overrides.mode || overrides.ignition !== null || overrides.theme || overrides.inZone) {
+        syncFromOverrides(overrides);
+      }
 
       if (url === '/api/server') return sendJson(res, state.server);
       if (url === '/api/session') return sendJson(res, state.user);
@@ -794,19 +976,94 @@ export default function viteMockTraccar() {
         return res.end();
       }
 
+      if (url === '/api/notifications') {
+        const list = state.notifications || [];
+        const qs = new URL(req.url || url, 'http://127.0.0.1').searchParams;
+        const devIdParam = qs.get('deviceId');
+        if (devIdParam != null) {
+          const allowed = new Set(state.deviceNotifications?.[Number(devIdParam)] || []);
+          return sendJson(
+            res,
+            list.filter((n) => allowed.has(n.id)),
+          );
+        }
+        return sendJson(res, list);
+      }
+
+      if (url === '/api/commands/send' && method === 'POST') {
+        const raw = await readBody(req);
+        const cmd = JSON.parse(raw || '{}');
+        if (cmd.deviceId && (cmd.type === 'alarmArm' || cmd.type === 'alarmDisarm')) {
+          const armedVal = cmd.type === 'alarmArm';
+          state.positions = state.positions.map((p) => {
+            if (p.deviceId !== Number(cmd.deviceId)) return p;
+            const prevStatus = Number(p.attributes?.status || 0);
+            const nextStatus = armedVal ? prevStatus | 64 : prevStatus & ~64;
+            return {
+              ...p,
+              attributes: { ...(p.attributes || {}), armed: armedVal, status: nextStatus },
+            };
+          });
+        }
+        return sendJson(res, { id: Date.now(), ...cmd });
+      }
+
       if (url === '/api/permissions') {
+        const raw = await readBody(req);
+        try {
+          const link = JSON.parse(raw || '{}');
+          if (link.deviceId && link.notificationId) {
+            state.deviceNotifications = state.deviceNotifications || {};
+            const cur = new Set(state.deviceNotifications[Number(link.deviceId)] || []);
+            if (method === 'DELETE') cur.delete(Number(link.notificationId));
+            else cur.add(Number(link.notificationId));
+            state.deviceNotifications[Number(link.deviceId)] = Array.from(cur);
+          }
+        } catch {
+          // ignore
+        }
         res.statusCode = 204;
         return res.end();
       }
 
+      if (url === '/api/users') {
+        if (method === 'POST') {
+          const raw = await readBody(req);
+          const body = JSON.parse(raw || '{}');
+          const created = {
+            id: Date.now(),
+            disabled: false,
+            ...body,
+            userLimit: 0,
+            deviceLimit: 0,
+          };
+          state.managedUsers = [...(state.managedUsers || []), created];
+          return sendJson(res, created);
+        }
+        const ref = req.headers.referer || '';
+        const emptyDrivers =
+          (req.url || '').includes('emptyDrivers=1') || ref.includes('emptyDrivers=1');
+        return sendJson(
+          res,
+          emptyDrivers ? [state.user] : [state.user, ...(state.managedUsers || [])],
+        );
+      }
+
       if (url.startsWith('/api/users/') && method === 'PUT') {
+        const id = Number(url.split('/').pop());
         const raw = await readBody(req);
         const body = JSON.parse(raw || '{}');
-        const nextAttrs = { ...(body.attributes || {}) };
-        delete nextAttrs.linkedSessions;
-        delete nextAttrs.linkedSessionsInitialized;
-        state.user = { ...state.user, ...body, attributes: nextAttrs };
-        return sendJson(res, state.user);
+        if (id === state.user.id) {
+          const nextAttrs = { ...(body.attributes || {}) };
+          delete nextAttrs.linkedSessions;
+          delete nextAttrs.linkedSessionsInitialized;
+          state.user = { ...state.user, ...body, attributes: nextAttrs };
+          return sendJson(res, state.user);
+        }
+        state.managedUsers = (state.managedUsers || []).map((entry) =>
+          entry.id === id ? { ...entry, ...body, id } : entry,
+        );
+        return sendJson(res, (state.managedUsers || []).find((entry) => entry.id === id) || body);
       }
 
       if (url === '/api/reports/summary') return sendJson(res, state.summary);
@@ -825,8 +1082,10 @@ export default function viteMockTraccar() {
     httpServer.on('upgrade', (req, socket, head) => {
       const path = (req.url || '').split('?')[0];
       if (!path.endsWith('/api/socket')) return;
-      const refMode = extractModeFromHeaderUrl(req.headers.referer);
-      if (refMode) syncMode(refMode);
+      const overrides = extractOverridesFromHeaderUrl(req.headers.referer);
+      if (overrides.mode || overrides.ignition !== null || overrides.theme || overrides.inZone) {
+        syncFromOverrides(overrides);
+      }
       wss.handleUpgrade(req, socket, head, (ws) => {
         ws.send(JSON.stringify({ devices: state.devices, positions: state.positions }));
       });

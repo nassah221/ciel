@@ -7,7 +7,16 @@ import globals from 'globals';
 
 export default [
   {
-    ignores: ['build/**', 'demo/**', 'switcher.js', 'theme.js', 'vite.config.js'],
+    ignores: [
+      'build/**',
+      'demo/**',
+      'switcher.js',
+      'theme.js',
+      'vite.config.js',
+      'android/**',
+      'deploy/app-portal/**',
+      'taste/**',
+    ],
   },
   js.configs.recommended,
   eslintReact.configs.recommended,
