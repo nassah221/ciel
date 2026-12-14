@@ -86,6 +86,9 @@ ufw allow 443/udp comment 'Caddy HTTP/3'
 ufw allow 5013/tcp comment 'ST-906L H02 Tracker'
 ufw allow 5015/tcp comment 'MiCODUS Huabao JT808 Tracker'
 ufw allow 5055/tcp comment 'OsmAnd GPS protocol'
+ufw route allow proto tcp to any port 5013 comment 'ST-906L H02 Tracker (Docker)'
+ufw route allow proto tcp to any port 5015 comment 'MiCODUS Huabao JT808 Tracker (Docker)'
+ufw route allow proto tcp to any port 5055 comment 'OsmAnd GPS protocol (Docker)'
 ufw delete allow 8082/tcp >/dev/null 2>&1 || true
 ufw route delete allow proto tcp to any port 8082 >/dev/null 2>&1 || true
 ufw --force enable
