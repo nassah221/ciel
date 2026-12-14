@@ -26,7 +26,8 @@
     <entry key="geocoder.cacheSize">10000</entry>
     <entry key="geocoder.ignorePositions">false</entry>
     <entry key="geocoder.format">%f</entry>
-    <entry key="geocoder.reuseDistance">100</entry>
+    <!-- Disabled (0): step-to-step reuse drags stale addresses across cities on 5s trackers; stationary heartbeats still hit geocoder.cacheSize via coordinates.filter -->
+    <entry key="geocoder.reuseDistance">0</entry>
 
     <!-- Stationary GPS jitter filter (< 25m drift between heartbeats snaps to last valid coordinate) -->
     <entry key="coordinates.filter">true</entry>

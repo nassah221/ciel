@@ -198,7 +198,7 @@ Full design spec: **`ux-plan.md`** (in `docs/ux-plan.md`).
 - `<entry key="h02.ack">true</entry>` — sends `*HQ,<id>,R12,<HHMMSS>#` ACK on `V8`/`V4` frames so buffered (`FBFFFBFF`) frames drain without 32s disconnect loops.
 - `<entry key="web.cacheControl">no-cache</entry>` — stops Jetty from serving `Cache-Control: max-age=3600,public` on `/`, so Android WebView (`Traccar Manager`) always loads the latest `index.html` without clearing app data.
 - `<entry key="coordinates.filter">true</entry>` + `<entry key="coordinates.minError">25</entry>` — filters out `< 25 m` stationary GPS coordinate jitter in `DistanceHandler.java` so parked heartbeats do not inflate `totalDistance` (`odometer`) or daily summaries.
-- `<entry key="geocoder.format">%f</entry>` + `<entry key="geocoder.reuseDistance">100</entry>` — concise street/neighborhood address formatting with 100 m cache reuse.
+- `<entry key="geocoder.format">%f</entry>` + `<entry key="geocoder.reuseDistance">0</entry>` — concise street/neighborhood address formatting with step-to-step reuse disabled (`geocoder.cacheSize=10000` + `coordinates.filter` handles stationary caching without step-to-step address creeping).
 
 ### Key Frontend Components (`src/`)
 - **`src/common/components/SinotrackStatusCard.jsx`:**
