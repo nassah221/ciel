@@ -46,7 +46,7 @@
 
 ## 4. Scheduled Fuel Cutoff (Auto-Immobilizer)
 
-- **Runtime (`deploy/scripts/traccar-fuel-scheduler.py`, Python 3.12 stdlib only):** long-lived poller that connects **only** to our local Traccar (`TRACCAR_URL`, default `http://127.0.0.1:8082`) as `TRACCAR_ADMIN_EMAIL` / `TRACCAR_ADMIN_PW`. Every `POLL_SEC = 20`s it calls `GET /api/devices?all=true` + `GET /api/positions` and drives the relay through Traccar's own `POST /api/commands/send` (`engineStop` / `engineResume`). It never writes to the tracker or the vendor cloud directly.
+- **Runtime (`deploy/scripts/traccar-fuel-scheduler.py`, Python 3.12 stdlib only):** long-lived poller that connects **only** to our local Traccar (`TRACCAR_URL`, default `http://127.0.0.1:8082`) as `TRACCAR_ADMIN_EMAIL` / `TRACCAR_ADMIN_PW`. Every `POLL_SEC = 20`s it calls `GET /api/devices?all=true` + `GET /api/positions` and drives the relay through Traccar's own `POST /api/commands/send` (`engineStop` / `engineResume` for `h02` devices; `outputControl` with `attributes: { index: 1 | 0 }` for MiCODUS `jt808` devices). It never writes to the tracker or the vendor cloud directly.
 - **Schedule store — `device.attributes.fuelSchedule` (written by the UI, read back via `PUT /api/devices/:id`):**
   ```json
   {
@@ -65,13 +65,13 @@
   - `cutTime` / `restoreTime` are 24h `"HH:MM"` in `device.attributes.timezone` (fallback `Asia/Karachi`).
   - `state` ∈ `idle` | `armed_waiting_acc_off` | `cut_active` | `restored`. `lastCutWindow` / `lastRestoreWindow` are idempotency keys `"<window_date>_<cutTime>"` so each night is acted on exactly once.
 - **Window math (`evaluate_window`):** both **same-day** (`00:00`→`06:00`, `01:00`→`05:30`) and **cross-midnight** (`23:00`→`06:00`) windows resolve to `(in_cut_window, window_active, window_key)`. `window_date` is the _night the window belongs to_ — for `23:00`→`06:00`, anything before `06:00` maps back to the previous calendar day, so the weekday is judged on the night that started it, not on the morning.
-- **Safety gates before any `engineStop`:**
+- **Safety gates before any fuel cut:**
   - `device.status == "online"` and a valid position are required — a device we cannot see is never immobilized.
-  - Already-immobilized (`(status & 134217728) == 0`) → the window is adopted (`lastCutWindow` set, `state = cut_active`), no command is re-sent.
+  - Already-immobilized (`blocked === true`, `(status & 1024) != 0` on `jt808`/`huabao`/`gt06`, or `(status & 134217728) == 0` on `h02`) → the window is adopted (`lastCutWindow` set, `state = cut_active`), no command is re-sent.
   - `waitForAccOff` (default `true`): while `ignition` is true or `speed > 0.5` kn the device is held in `armed_waiting_acc_off`. Once ACC goes off, a **120s** settle cooldown must elapse _only if a drive was actually observed_ in this run; a car already parked when `cutTime` arrives is cut immediately. Setting `waitForAccOff: false` cuts regardless of motion.
 - **Manual override wins:** once `lastCutWindow == window_key`, the scheduler will not re-cut for the rest of that window — a user tapping **Restore Fuel** during the night stays restored.
-- **Morning restore:** when the window closes (`not in_cut_window`), a device whose `lastCutWindow == window_key` and `lastRestoreWindow != window_key` gets `engineResume` and `state = restored`; any other non-terminal state falls back to `idle`. A disabled schedule or a non-scheduled weekday also runs the restore path, so fuel is never left cut overnight.
-- **Self-test:** `python3 deploy/scripts/traccar-fuel-scheduler.py --self-test` runs 43 assertions over window math, weekday mapping, the ACC-off hold/cooldown, immediate cut while parked, manual-override protection, and the `06:00` restore — no network touched. (Main's acceptance gate.)
+- **Morning restore:** when the window closes (`not in_cut_window`), a device whose `lastCutWindow == window_key` and `lastRestoreWindow != window_key` gets the protocol-appropriate restore command (`engineResume` on `h02`, `outputControl` `index: 0` on MiCODUS `jt808`) and `state = restored`; any other non-terminal state falls back to `idle`. A disabled schedule or a non-scheduled weekday also runs the restore path, so fuel is never left cut overnight.
+- **Self-test:** `python3 deploy/scripts/traccar-fuel-scheduler.py --self-test` runs 53 assertions over window math, weekday mapping, the ACC-off hold/cooldown, immediate cut while parked, manual-override protection, the `06:00` restore, and MiCODUS `jt808` bitmask + `outputControl` mapping — no network touched. (Main's acceptance gate.)
 - **Deploy / run:**
   ```sh
   scp deploy/scripts/traccar-fuel-scheduler.py    root@<host>:/root/traccar-fuel-scheduler.py
