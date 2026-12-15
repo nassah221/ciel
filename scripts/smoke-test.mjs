@@ -1157,12 +1157,13 @@ phase('Android Play Protect permission hygiene');
 }
 
 // ---------------------------------------------------------------------------
-// Check 18 — secret hygiene in tracked docs & deploy examples
+// Check 18 — secret hygiene & AGENTS.md scoped-link integrity
 // ---------------------------------------------------------------------------
-phase('secret hygiene in tracked docs and deploy templates');
+phase('secret hygiene & AGENTS.md scoped-link integrity');
 {
   const docTargets = [
     'AGENTS.md',
+    'DESIGN.md',
     'README.md',
     'deploy/.env.example',
     'deploy/traccar.xml.example',
@@ -1170,6 +1171,10 @@ phase('secret hygiene in tracked docs and deploy templates');
   const docsDir = path.join(ROOT, 'docs');
   if (fs.existsSync(docsDir)) {
     for (const f of walk(docsDir)) docTargets.push(path.relative(ROOT, f));
+  }
+  const skillsDir = path.join(ROOT, '.agents/skills');
+  if (fs.existsSync(skillsDir)) {
+    for (const f of walk(skillsDir)) docTargets.push(path.relative(ROOT, f));
   }
   const secretPattern = /-----BEGIN [A-Z ]*PRIVATE KEY-----|AIza[0-9A-Za-z\-_]{35}/;
   const hits = [];
@@ -1182,6 +1187,18 @@ phase('secret hygiene in tracked docs and deploy templates');
     ok(`tracked docs/templates (${docTargets.length} files) contain zero raw keys`);
   } else {
     bad('secret hygiene', `found raw key pattern in: ${hits.join(', ')}`);
+  }
+
+  const agentsSrc = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
+  const linkedDocs = [...agentsSrc.matchAll(/\]\(([^)#]+\.md)\)/g)].map((m) => m[1]);
+  const missingLinks = linkedDocs.filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
+  if (linkedDocs.length > 0 && missingLinks.length === 0) {
+    ok(`AGENTS.md routes resolve cleanly (${linkedDocs.length} targets)`);
+  } else {
+    bad(
+      'AGENTS.md routed link integrity',
+      missingLinks.length ? `missing targets: ${missingLinks.join(', ')}` : 'no routed links found',
+    );
   }
 }
 
