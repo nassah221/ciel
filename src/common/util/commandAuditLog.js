@@ -197,6 +197,8 @@ export const attachCommandPositionConfirmation = (positions = []) => {
       if (fixMs < sentMs - 2000 || fixMs > sentMs + 15 * 60 * 1000) return item;
 
       const rawStatus = pos.attributes?.status;
+      const hasRelayTelemetry =
+        typeof rawStatus === 'number' || typeof pos.attributes?.blocked === 'boolean';
       const isFuelCut = isFuelCutPosition(pos);
 
       if (item.type === 'engineStop' && isFuelCut) {
@@ -212,7 +214,7 @@ export const attachCommandPositionConfirmation = (positions = []) => {
           address: item.address || pos.address || null,
         };
       }
-      if (item.type === 'engineResume' && !isFuelCut && typeof rawStatus === 'number') {
+      if (item.type === 'engineResume' && !isFuelCut && hasRelayTelemetry) {
         anyUpdated = true;
         return {
           ...item,

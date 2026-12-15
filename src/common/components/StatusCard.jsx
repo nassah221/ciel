@@ -53,6 +53,7 @@ import {
 } from '../util/vehicleModels';
 import { dismissPendingRefuel, getPendingRefuels, restorePendingRefuel } from '../util/fuelLedger';
 import { registerToastAction } from '../util/toastActions';
+import { buildFuelCommand } from '../util/trackerProfiles';
 
 import { useTranslation } from './LocalizationProvider';
 import AddressValue from './AddressValue';
@@ -2740,20 +2741,21 @@ const StatusCard = ({
 
   const handleFuelToggle = useCatch(async () => {
     setSendingFuel(true);
-    const cmdType = isFuelCut ? 'engineResume' : 'engineStop';
+    const semanticType = isFuelCut ? 'engineResume' : 'engineStop';
+    const cmdPayload = buildFuelCommand(device, position, !isFuelCut);
     try {
       const response = await fetchOrThrow('api/commands/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           deviceId,
-          type: cmdType,
+          ...cmdPayload,
         }),
       });
       const queued = response.status === 202;
       recordDispatchedCommand({
         deviceId,
-        type: cmdType,
+        type: semanticType,
         userName: user?.name || user?.email || 'Admin',
         queued,
         position,

@@ -47,6 +47,7 @@ import { devicesActions, messagesActions, sessionActions } from '../store';
 import { recordDispatchedCommand } from '../common/util/commandAuditLog';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 import { isFuelCutPosition } from '../common/util/formatter';
+import { buildFuelCommand } from '../common/util/trackerProfiles';
 import {
   computeDistanceSinceLastFillKm,
   computeFuelStats,
@@ -433,17 +434,18 @@ const GaragePage = () => {
 
   const handleFuelToggle = useCatch(async () => {
     setSendingFuel(true);
-    const cmdType = isFuelCut ? 'engineResume' : 'engineStop';
+    const semanticType = isFuelCut ? 'engineResume' : 'engineStop';
+    const cmdPayload = buildFuelCommand(device, position, !isFuelCut);
     try {
       const response = await fetchOrThrow('api/commands/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ deviceId, type: cmdType }),
+        body: JSON.stringify({ deviceId, ...cmdPayload }),
       });
       const queued = response.status === 202;
       recordDispatchedCommand({
         deviceId,
-        type: cmdType,
+        type: semanticType,
         userName: user?.name || user?.email || 'Admin',
         queued,
         position,

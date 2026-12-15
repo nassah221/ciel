@@ -129,6 +129,29 @@ def evaluate_window(now_dt, cut_time_str, restore_time_str, active_days):
     return in_cut_window, window_active, window_key
 
 
+def is_micodus_device(device, position):
+    """Detect MiCODUS JT808/Huabao devices that use 0x8500 outputControl instead of 0x8105 engineStop."""
+    attrs = (device or {}).get("attributes") or {}
+    proto = (attrs.get("trackerProtocol") or (position or {}).get("protocol") or "").strip().lower()
+    if proto in ("jt808", "huabao", "gt06"):
+        return True
+    model_hint = " ".join(
+        str(x) for x in (attrs.get("trackerModel"), (device or {}).get("model")) if x
+    ).lower()
+    return any(tok in model_hint for tok in ("mv710", "mv810", "m710", "m810", "micodus", "jt808", "huabao"))
+
+
+def build_fuel_command(device_id, device, position, action):
+    """Build the `/api/commands/send` JSON payload for `engineStop` / `engineResume`."""
+    if is_micodus_device(device, position):
+        return {
+            "deviceId": device_id,
+            "type": "outputControl",
+            "attributes": {"index": 1 if action == "engineStop" else 0},
+        }
+    return {"deviceId": device_id, "type": action}
+
+
 def is_fuel_cut(position):
     """Relay engaged? Protocol-aware check across h02 (bit 27 cleared) and jt808/huabao (bit 10 set or blocked=True)."""
     if not position:
@@ -280,10 +303,9 @@ class Traccar:
         body["attributes"] = {**(fresh.get("attributes") or {}), "fuelSchedule": sched}
         self._call("PUT", f"/api/devices/{device['id']}", body)
 
-    def send_command(self, device_id, cmd_type):
-        self._call(
-            "POST", "/api/commands/send", {"deviceId": device_id, "type": cmd_type}
-        )
+    def send_command(self, device_id, cmd_type, device=None, position=None):
+        payload = build_fuel_command(device_id, device, position, cmd_type)
+        self._call("POST", "/api/commands/send", payload)
 
 
 # --------------------------------------------------------------------------- #
@@ -314,13 +336,14 @@ def poll_once(tc, runtime):
         now_dt = datetime.datetime.now(tz)
         rt = runtime.setdefault(did, {"saw_acc_on": False, "acc_off_since": None})
 
+        pos = positions.get(did)
         new_sched, action = decide_device(
-            now_dt, device, positions.get(did), sched, rt
+            now_dt, device, pos, sched, rt
         )
         if action:
             log(f"device {did} ({device.get('name')}): {action}")
             try:
-                tc.send_command(did, action)
+                tc.send_command(did, action, device=device, position=pos)
             except Exception as exc:  # keep polling, retry next tick
                 log(f"device {did}: {action} failed: {exc}")
                 continue
@@ -554,7 +577,7 @@ def self_test():
             }]
         def positions(self):
             return [_pos(status=PASS_MASK)]
-        def send_command(self, did, action):
+        def send_command(self, did, action, device=None, position=None):
             self.sent.append((did, action))
             if self.fail:
                 raise RuntimeError("command failed")
@@ -583,6 +606,15 @@ def self_test():
     )
     ok(action == "engineStop" and new["state"] == "cut_active",
        "jt808 parked in cut window triggers engineStop (not false-adopted)")
+    ok(build_fuel_command(9, {"model": "MV710G"}, _pos(protocol="jt808"), "engineStop")
+       == {"deviceId": 9, "type": "outputControl", "attributes": {"index": 1}},
+       "jt808 engineStop maps to outputControl index=1 (0x8500)")
+    ok(build_fuel_command(9, {"model": "MV710G"}, _pos(protocol="jt808"), "engineResume")
+       == {"deviceId": 9, "type": "outputControl", "attributes": {"index": 0}},
+       "jt808 engineResume maps to outputControl index=0 (0x8500)")
+    ok(build_fuel_command(1, {"model": "ST-906L"}, _pos(protocol="h02"), "engineStop")
+       == {"deviceId": 1, "type": "engineStop"},
+       "h02 engineStop stays standard engineStop")
 
     print(f"\nPASS — {checks}/{checks} assertions")
     return 0

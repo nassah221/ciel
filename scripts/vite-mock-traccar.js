@@ -146,7 +146,7 @@ const buildDemoState = () => {
       {
         id: 2,
         name: 'Alto',
-        uniqueId: '19100000001',
+        uniqueId: '019100000001',
         model: 'MV710G_ED_V3',
         status: 'online',
         category: 'car',

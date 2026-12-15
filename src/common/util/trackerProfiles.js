@@ -72,3 +72,22 @@ export const getArmedState = (position) => {
   }
   return null;
 };
+
+/**
+ * Build the Traccar `/api/commands/send` payload (minus `deviceId`) for fuel cut/restore.
+ *
+ * MiCODUS JT808 devices (e.g. MV710G_ED_V3) ignore Traccar's default `engineStop` (`0x8105` `0xf0`)
+ * and instead execute `0x8500` Vehicle Control (`outputControl` with `index: 1` cut / `0` restore).
+ */
+export const buildFuelCommand = (device, position, cut) => {
+  const profile = resolveTrackerProfile(device, position);
+  if (profile.family === 'micodus') {
+    return {
+      type: 'outputControl',
+      attributes: { index: cut ? 1 : 0 },
+    };
+  }
+  return {
+    type: cut ? 'engineStop' : 'engineResume',
+  };
+};
