@@ -893,12 +893,19 @@ const CombinedReportPage = () => {
             const alarmKey = ev.attributes?.alarm || 'general';
             const alarmLabels = {
               powerCut: 'Battery Unplugged',
+              powerOff: 'Battery Unplugged',
               shock: 'Shock Alarm',
               vibration: 'Shock Alarm',
+              tampering: 'Shock Alarm',
+              door: 'Door Opened',
+              movement: 'Movement Alert',
+              tow: 'Movement Alert',
               overspeed: 'Speed Limit',
-              sos: 'SOS Alarm',
+              sos: 'SOS Emergency',
               lowBattery: 'Backup Battery Low',
               lowPower: 'Car Battery Weak',
+              accident: 'Collision Alert',
+              gpsAntennaCut: 'GPS Antenna Tamper',
               removing: 'Tamper Alarm',
             };
             title = alarmLabels[alarmKey] || 'Security Alert';

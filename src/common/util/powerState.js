@@ -42,9 +42,11 @@ export const resolvePowerState = (position) => {
     typeof attrs.status === 'number' &&
     (attrs.status & 524288) === 0;
 
+  const alarmTokens = alarmStr.split(',').map((s) => s.trim());
   const isPowerCut = Boolean(
     (voltage != null && voltage < 5.0) ||
-    alarmStr.split(',').includes('powerCut') ||
+    alarmTokens.includes('powerCut') ||
+    alarmTokens.includes('powerOff') ||
     isH02PowerCutBit,
   );
   const isBackupLow = backupPct != null && backupPct <= 25;

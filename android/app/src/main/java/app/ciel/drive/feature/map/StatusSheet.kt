@@ -1033,7 +1033,7 @@ internal fun isPowerCutPosition(
     statusMask: Long?,
 ): Boolean {
     if (voltageVal != null && voltageVal < 5.0) return true
-    if (alarm?.split(',')?.any { it.trim() == "powerCut" } == true) return true
+    if (alarm?.split(',')?.any { it.trim() == "powerCut" || it.trim() == "powerOff" } == true) return true
     val proto = protocol?.lowercase().orEmpty()
     val isJt808Family = proto == "jt808" || proto == "huabao" || proto == "gt06"
     return !isJt808Family && statusMask != null && (statusMask and 524288L) == 0L

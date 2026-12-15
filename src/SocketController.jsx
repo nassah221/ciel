@@ -32,20 +32,28 @@ const stripEmoji = (text) =>
 
 const ALARM_BADGES = {
   powerCut: 'Battery Unplugged',
+  powerOff: 'Battery Unplugged',
   vibration: 'Shock Alarm',
+  tampering: 'Shock Alarm',
   shock: 'Shock Alarm',
   lowBattery: 'Backup Battery Low',
   lowPower: 'Car Battery Weak',
   door: 'Door Opened',
   movement: 'Movement Alert',
+  tow: 'Movement Alert',
   sos: 'SOS Emergency',
+  accident: 'Collision Alert',
+  gpsAntennaCut: 'GPS Antenna Tamper',
+  removing: 'Tamper Alarm',
 };
 
 const alarmEventType = (alarm) => {
   switch (alarm) {
     case 'powerCut':
+    case 'powerOff':
       return 'powerCut';
     case 'vibration':
+    case 'tampering':
     case 'shock':
       return 'vibration';
     case 'lowBattery':
@@ -55,6 +63,7 @@ const alarmEventType = (alarm) => {
     case 'door':
       return 'door';
     case 'movement':
+    case 'tow':
       return 'movement';
     case 'sos':
       return 'sos';

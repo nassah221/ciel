@@ -157,7 +157,7 @@ const NOTIFICATION_ITEMS = [
     rconfRequirement: 'POWER ALARM',
     label: 'Battery Disconnected',
     desc: 'Alert if car battery is unplugged',
-    attributes: { alarms: 'powerCut', uiKey: 'powerCut', priority: true },
+    attributes: { alarms: 'powerCut,powerOff', uiKey: 'powerCut', priority: true },
   },
   {
     key: 'lowBattery',
@@ -174,7 +174,7 @@ const NOTIFICATION_ITEMS = [
     rconfRequirement: 'SHAKE ALARM',
     label: 'Shock Alarm',
     desc: 'Alert if bumped while parked',
-    attributes: { alarms: 'vibration,sos', uiKey: 'vibration', priority: true },
+    attributes: { alarms: 'vibration,tampering,shock,sos', uiKey: 'vibration', priority: true },
   },
   {
     key: 'movement',
@@ -183,7 +183,7 @@ const NOTIFICATION_ITEMS = [
     capability: 'supportsMovement',
     label: 'Movement Alert',
     desc: 'Alert if towed or moved while parked',
-    attributes: { alarms: 'movement', uiKey: 'movement', priority: true },
+    attributes: { alarms: 'movement,tow', uiKey: 'movement', priority: true },
   },
   {
     key: 'sos',

@@ -209,11 +209,11 @@ NOTIFICATIONS = [
     {"type": "geofenceExit", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "geofenceExit", "priority": True}},
     {"type": "commandResult", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "commandResult", "priority": True}},
     {"type": "deviceOverspeed", "always": False, "notificators": "web,traccar", "attributes": {"uiKey": "deviceOverspeed", "priority": True}},
-    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "powerCut", "uiKey": "powerCut", "priority": True}},
+    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "powerCut,powerOff", "uiKey": "powerCut", "priority": True}},
     {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "lowBattery,lowPower", "uiKey": "lowBattery", "priority": True}},
-    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "vibration,sos", "uiKey": "vibration", "priority": True}},
+    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "vibration,tampering,shock,sos", "uiKey": "vibration", "priority": True}},
     {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "door", "uiKey": "door", "priority": True}},
-    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "movement", "uiKey": "movement", "priority": True}},
+    {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "movement,tow", "uiKey": "movement", "priority": True}},
     {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "sos", "uiKey": "sos", "priority": True}},
 ]
 

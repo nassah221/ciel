@@ -52,8 +52,10 @@ const renderEventIcon = (eventType, severity) => {
   const sx = { fontSize: 20 };
   switch (String(eventType || '').toLowerCase()) {
     case 'powercut':
+    case 'poweroff':
       return <PowerOffRounded sx={sx} />;
     case 'vibration':
+    case 'tampering':
     case 'shock':
       return <VibrationRounded sx={sx} />;
     case 'lowbattery':

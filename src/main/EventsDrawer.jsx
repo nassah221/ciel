@@ -173,9 +173,16 @@ const EventsDrawer = ({ open, onClose }) => {
     }
     if (event.type === 'alarm') {
       const alarmKey = event.attributes?.alarm;
+      if (alarmKey === 'powerCut' || alarmKey === 'powerOff') return 'Battery Unplugged';
+      if (alarmKey === 'vibration' || alarmKey === 'tampering' || alarmKey === 'shock') {
+        return 'Shock Alarm';
+      }
       if (alarmKey === 'door') return 'Door Opened';
-      if (alarmKey === 'movement') return 'Movement Alert';
+      if (alarmKey === 'movement' || alarmKey === 'tow') return 'Movement Alert';
       if (alarmKey === 'sos') return 'SOS Emergency';
+      if (alarmKey === 'accident') return 'Collision Alert';
+      if (alarmKey === 'gpsAntennaCut') return 'GPS Antenna Tamper';
+      if (alarmKey === 'removing') return 'Tamper Alarm';
     }
     return formatNotificationTitle(t, {
       type: event.type,

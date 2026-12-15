@@ -21,13 +21,19 @@ object EventRules {
 
     private val ALARM_BADGES = mapOf(
         "powerCut" to "Battery Unplugged",
+        "powerOff" to "Battery Unplugged",
         "vibration" to "Shock Alarm",
+        "tampering" to "Shock Alarm",
         "shock" to "Shock Alarm",
         "lowBattery" to "Backup Battery Low",
         "lowPower" to "Car Battery Weak",
         "door" to "Door Opened",
         "movement" to "Movement Alert",
+        "tow" to "Movement Alert",
         "sos" to "SOS Emergency",
+        "accident" to "Collision Alert",
+        "gpsAntennaCut" to "GPS Antenna Tamper",
+        "removing" to "Tamper Alarm",
     )
 
     fun stripEmoji(text: String?): String {
