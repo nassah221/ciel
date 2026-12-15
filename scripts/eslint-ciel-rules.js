@@ -247,5 +247,37 @@ export default {
         };
       },
     },
+
+    'no-digit-strip-number': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description:
+            'Disallow Number/parseInt/parseFloat wrapping .replace(/[^0-9]/g, ...) which silently flips negative signs',
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode;
+        return {
+          CallExpression(node) {
+            const isNumericCast =
+              node.callee.type === 'Identifier' &&
+              (node.callee.name === 'Number' ||
+                node.callee.name === 'parseInt' ||
+                node.callee.name === 'parseFloat');
+            if (!isNumericCast || node.arguments.length === 0) return;
+            const argText = sourceCode.getText(node.arguments[0]);
+            if (/\.replace\s*\(\s*\/\[\^0-9\]\/g?/.test(argText)) {
+              context.report({
+                node,
+                message:
+                  'Do not strip non-digits with /[^0-9]/ before Number/parseInt (silently drops minus signs); validate signed digits with /^(-?\\d+)/ instead.',
+              });
+            }
+          },
+        };
+      },
+    },
   },
 };

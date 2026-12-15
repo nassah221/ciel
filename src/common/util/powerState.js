@@ -1,3 +1,10 @@
+export const VOLTAGE_THRESHOLDS = {
+  altLow: 13.2,
+  charging: 13.4,
+  weak: 12.0,
+  healthy: 12.4,
+};
+
 export const estimateBatterySoc = (voltage) => {
   if (voltage == null || !Number.isFinite(voltage) || voltage < 5.0) return null;
   if (voltage >= 12.65) return 100;
@@ -41,6 +48,10 @@ export const resolvePowerState = (position) => {
     isH02PowerCutBit,
   );
   const isBackupLow = backupPct != null && backupPct <= 25;
+  const isLowVoltage =
+    !isPowerCut &&
+    voltage != null &&
+    (ignition ? voltage < VOLTAGE_THRESHOLDS.altLow : voltage < VOLTAGE_THRESHOLDS.weak);
   const estSoc = isPowerCut ? null : estimateBatterySoc(voltage);
 
   let bannerText = null;
@@ -66,9 +77,19 @@ export const resolvePowerState = (position) => {
   } else if (voltage == null) {
     deckSub = 'No data';
   } else if (ignition) {
-    deckSub = voltage >= 13.4 ? 'Charging' : voltage < 13.2 ? 'Alt Low' : 'Active';
+    deckSub =
+      voltage >= VOLTAGE_THRESHOLDS.charging
+        ? 'Charging'
+        : voltage < VOLTAGE_THRESHOLDS.altLow
+          ? 'Alt Low'
+          : 'Active';
   } else {
-    const tag = voltage < 12.0 ? 'Weak' : voltage >= 12.4 ? 'Healthy' : 'Fair';
+    const tag =
+      voltage < VOLTAGE_THRESHOLDS.weak
+        ? 'Weak'
+        : voltage >= VOLTAGE_THRESHOLDS.healthy
+          ? 'Healthy'
+          : 'Fair';
     deckSub = `${tag} · ~${estSoc}%`;
   }
 
@@ -94,6 +115,7 @@ export const resolvePowerState = (position) => {
     ignition,
     isPowerCut,
     isBackupLow,
+    isLowVoltage,
     estSoc,
     bannerText,
     deckPrimary,

@@ -1186,6 +1186,39 @@ phase('secret hygiene in tracked docs and deploy templates');
 }
 
 // ---------------------------------------------------------------------------
+// Check 19 — resolvePowerState centralized voltage & power-cut contract
+// ---------------------------------------------------------------------------
+phase('resolvePowerState thresholds & power-cut contract');
+{
+  const { VOLTAGE_THRESHOLDS, resolvePowerState } = await load('src/common/util/powerState.js');
+  const healthyIdle = resolvePowerState({ attributes: { power: 12.6, ignition: false } });
+  const weakIdle = resolvePowerState({ attributes: { power: 11.8, ignition: false } });
+  const altLow = resolvePowerState({ attributes: { power: 13.0, ignition: true } });
+  const charging = resolvePowerState({ attributes: { power: 13.8, ignition: true } });
+  const cutLowBackup = resolvePowerState({
+    attributes: { power: 0, batteryLevel: 20, alarm: 'powerCut', ignition: false },
+  });
+  if (
+    VOLTAGE_THRESHOLDS?.altLow === 13.2 &&
+    VOLTAGE_THRESHOLDS?.weak === 12.0 &&
+    healthyIdle.isLowVoltage === false &&
+    weakIdle.isLowVoltage === true &&
+    altLow.isLowVoltage === true &&
+    charging.isLowVoltage === false &&
+    cutLowBackup.isPowerCut === true &&
+    cutLowBackup.isBackupLow === true &&
+    cutLowBackup.isLowVoltage === false
+  ) {
+    ok('resolvePowerState exports VOLTAGE_THRESHOLDS and centralizes isLowVoltage/isPowerCut');
+  } else {
+    bad(
+      'resolvePowerState contract',
+      JSON.stringify({ healthyIdle, weakIdle, altLow, charging, cutLowBackup }),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
 function stripComments(source) {

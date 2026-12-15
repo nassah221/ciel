@@ -1092,8 +1092,15 @@ const TrackerCommandPanel = ({
     }
   };
 
-  const activeTime1Num = Number(String(config?.TIME1 || '').replace(/[^0-9]/g, '')) || null;
-  const activeTime2Num = Number(String(config?.TIME2 || '').replace(/[^0-9]/g, '')) || null;
+  const parsePositiveTimerSec = (val) => {
+    const match = String(val ?? '')
+      .trim()
+      .match(/^(-?\d+)\s*S?$/i);
+    const n = match ? Number(match[1]) : NaN;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const activeTime1Num = parsePositiveTimerSec(config?.TIME1);
+  const activeTime2Num = parsePositiveTimerSec(config?.TIME2);
   const activeTz = String(config?.['TIME ZONE'] || '');
 
   const fuelState = fuelSchedule.state || 'idle';

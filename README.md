@@ -1,83 +1,37 @@
 # Ciel — Self-Hosted Vehicle Telemetry & Fleet Stack
 
-Self-hosted, 100% reproducible **Ciel** stack (Traccar 6 + H02/JT808 trackers + PWA + Native Android) with:
-1. **Material 3 Expressive Web & Mobile UI** (Google Maps-style pure-`translateY` draggable bottom sheet, 100% configurable `Popup Info` grid with **Daily Distance**, live `Parked · <duration>` / `Driving · <duration>` badge + expandable timeline, 4-state dynamic map pins, 1Password/Android Autofill login, dedicated Account page).
-2. **Zero-Hardcoded-Config Provisioning (`deploy/`)** (all hostnames, credentials, and push keys live in `deploy/.env`; 1-command VPS bootstrap via `./deploy/bootstrap-vps.sh` and idempotent REST API database provisioning via `deploy/bootstrap-traccar-config.py`).
+Self-hosted fleet telemetry stack (Traccar 6.17.0 + H02/JT808 trackers + React/MapLibre PWA + native Kotlin/Compose Android app).
 
----
-
-## Repository Layout
-
-| Path | Description |
-|---|---|
-| `src/` & `public/` | Custom `traccar-web` React 19 + MUI + MapLibre frontend source |
-| `src/common/components/StatusCard.jsx` | Pure-`translateY` draggable bottom sheet, configurable `positionItems` 2-col grid, `Daily Distance`, `Parked/Driving` duration pill + expandable timeline, 1-tap `Cut Fuel / Restore` modal |
-| `src/main/MainPage.jsx` & `MainToolbar.jsx` | Auto-select primary vehicle on load, unified floating search pill with status-ringed vehicle avatar, floating Center-on-Car button |
-| `src/main/DeviceRow.jsx` | Vehicle list rows with tonal squircle avatars, live voltage badge, and compact age |
-| `src/map/MapPositionMarkers.jsx` | True 4-state dynamic map pins (Grey = Offline, Red = Fuel Cut, Green = Driving/ACC On, Blue = Parked) |
-| `src/other/PositionPage.jsx` | Grouped Material 3 telemetry details page with Jazz PK `410-01` & `0xFBFFFBFF` bitfield decoder |
-| `deploy/.env.example` | Template for all environment variables (`TRACCAR_SSH_HOST`, `TRACCAR_ADMIN_PW`, `TRACCAR_PUSH_KEY`, `TRACCAR_DOMAIN`) |
-| `deploy/traccar.xml.example` | Sanitized Traccar server config (`h02.ack=true`, `web.cacheControl=no-cache`, `coordinates.filter=true`, `coordinates.minError=25`) |
-| `deploy/docker-compose.yml` | Portable relative-path Docker Compose stack |
-| `deploy/bootstrap-vps.sh` | **1-Command Full VPS Provisioner** (sets up a brand-new VPS from zero) |
-| `deploy/bootstrap-traccar-config.py` | **Idempotent REST API Database Provisioner** (creates all 9 JEXL Computed Attributes, 2 Saved Commands, 7 Push Notification rules, Server/User preferences, and Device/User permissions) |
-| `deploy/deploy-ui.sh` | **1-Command UI Builder & Deployer** (`npm run build` + `rsync` + `toggle-web.sh custom`) |
-| `deploy/scripts/tc-cmd.sh` | Send raw TCP commands (`RCONF`, `8040000`, `RESTART`) to any tracker over its data socket without SMS |
-| `deploy/templates/notifications/en/` | Custom Velocity push notification templates (`ignitionOn.vm`, `ignitionOff.vm`, `commandResult.vm`, `deviceOverspeed.vm`, `alarm.vm`) |
-| `docs/context.md` & `docs/ux-plan.md` | Full protocol forensics, ST-906L frame anatomy, JEXL rules, and UX architecture |
-
----
-
-## Quick Start: Deploying UI Changes
+## Quick Commands
 
 ```bash
-# 1. Configure deploy/.env once (copy from deploy/.env.example)
-cp deploy/.env.example deploy/.env
-
-# 2. Build and deploy custom UI to your VPS in one command (~12s, zero container restart)
-./deploy/deploy-ui.sh
+npm run dev:mock       # Local UI with stateful in-memory mock API (http://127.0.0.1:4177)
+npm run test:smoke     # Fast UI, token, protocol, and asset invariant checks
+npm run test:backend   # Offline Python daemon self-tests (scheduler, retention, fuel detector)
+npm run lint           # ESLint (--max-warnings 0)
+npm run build          # Production Vite + Workbox PWA build
 ```
 
-Then tap **Settings → Reload UI** inside the Traccar Manager app (or refresh your browser).
+## VPS Deployment & Provisioning (`deploy/`)
 
----
+1. Copy `deploy/.env.example` to `deploy/.env` and set `TRACCAR_SSH_HOST`, `TRACCAR_ADMIN_PW`, `TRACCAR_PUSH_KEY`, `TRACCAR_DOMAIN`.
+2. **Bootstrap a new VPS:** open TCP `8082`, `5013`, `5055` (`ufw-docker`), then run `./deploy/bootstrap-vps.sh`.
+3. **Deploy UI updates:** `./deploy/deploy-ui.sh` (runs `test:smoke`, `lint`, `build`, `rsync`, and `toggle-web.sh custom` without restarting Traccar).
+4. **Provision/re-assert DB rules:** `python3 /root/traccar/bootstrap-traccar-config.py` (idempotently creates JEXL attributes, saved commands, push rules, and preferences).
+5. **Instant UI rollback on VPS:** `/root/traccar/toggle-web.sh stock | custom | status`.
 
-## Migrating to a New VPS (Zero-Downtime Runbook)
+## Non-Destructive Server Upgrade / Rollback
 
-If you ever switch VPS providers or move to a new IP (`<NEW_VPS_IP>`):
-
-### Step 1 — Bootstrap the New VPS in One Command
-1. Point `TRACCAR_SSH_HOST=root@<NEW_VPS_IP>` in `deploy/.env`.
-2. Ensure TCP ports **`8082`**, **`5013`**, and **`5055`** are open in the new VPS firewall (`ufw allow 8082,5013,5055/tcp` / `ufw-docker`).
-3. Run:
+1. Stop Traccar before touching `database.mv.db` (`AUTO_SERVER=TRUE`):
    ```bash
-   ./deploy/bootstrap-vps.sh
+   ssh root@<VPS> 'cd /root/traccar && docker compose stop traccar && cp data/database.mv.db data/database.mv.db.bak-$(date +%Y%m%d-%H%M%S)'
    ```
-   *(Optional: if you want to carry over full historical tracks, copy `/root/traccar/data/database.mv.db` from the old VPS to the new VPS before starting the container; otherwise `bootstrap-traccar-config.py` recreates all computed attributes, saved commands, notification rules, and preferences automatically on a fresh DB.)*
+2. Update the pinned image tag in `deploy/docker-compose.yml`, run `./deploy/bootstrap-vps.sh`, then verify `/api/server`, `bootstrap-traccar-config.py`, `ss -lntp | grep :5013`, and `systemctl is-active traccar-fuel-detector traccar-fuel-scheduler`.
+3. Note: Liquibase migrations are one-way; roll back both the image tag and the `.bak-*` database copy together.
 
-### Step 2 — Repoint Trackers Over TCP (No SMS Needed!)
-Before shutting down the old VPS, use `/root/tc-cmd.sh` on the **old** VPS to repoint each connected tracker over its active TCP data socket, followed by `RESTART` (because `8040000` updates NVRAM first and only switches sockets after `RESTART`):
-
-```bash
-# On the old VPS: repoint Device 1 (My Passo), Device 2 (GR-150), Device 6 (Member2 Passo)
-/root/tc-cmd.sh 1 "8040000 <NEW_VPS_IP> 5013"
-/root/tc-cmd.sh 1 "RESTART"
-
-/root/tc-cmd.sh 2 "8040000 <NEW_VPS_IP> 5013"
-/root/tc-cmd.sh 2 "RESTART"
-
-/root/tc-cmd.sh 6 "8040000 <NEW_VPS_IP> 5013"
-/root/tc-cmd.sh 6 "RESTART"
-```
-
-Within ~30 seconds, all trackers will connect to `<NEW_VPS_IP>:5013` and report directly to the new VPS's Traccar server.
-
----
-
-## Instant UI Rollback (`toggle-web.sh`)
+## Repointing Trackers Without SMS
 
 ```bash
-/root/traccar/toggle-web.sh stock    # Switch to 100% stock upstream Traccar UI
-/root/traccar/toggle-web.sh custom   # Switch to custom Fleet UI
-/root/traccar/toggle-web.sh status   # Check active UI mode
+/root/tc-cmd.sh <device-id> "8040000 <NEW_VPS_IP> 5013"
+/root/tc-cmd.sh <device-id> "RESTART"   # Required for sticky socket switch
 ```

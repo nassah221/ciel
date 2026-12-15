@@ -63,6 +63,7 @@ export default [
       'ciel/no-banned-palette-or-fonts': 'error',
       'ciel/no-unscoped-hover': 'error',
       'ciel/no-mobile-flicker-apis': 'error',
+      'ciel/no-digit-strip-number': 'error',
     },
   },
   {
