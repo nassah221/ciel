@@ -1094,6 +1094,7 @@ phase('ST-906L protocol, traccar.xml & multi-tenant safety');
     '<entry key="web.cacheControl">no-cache</entry>',
     '<entry key="coordinates.filter">true</entry>',
     '<entry key="coordinates.minError">25</entry>',
+    '<entry key="geocoder.reuseDistance">0</entry>',
     'AUTO_SERVER=TRUE',
   ]) {
     if (traccarXml.includes(entry)) ok(`traccar.xml.example includes ${entry}`);
@@ -1130,6 +1131,39 @@ phase('ST-906L protocol, traccar.xml & multi-tenant safety');
     ok('TrackerCommandPanel.jsx preserves 886/887 ACCSMS polarity and minSec >= 5/10 guard');
   } else {
     bad('TrackerCommandPanel.jsx protocol guard mismatch');
+  }
+
+  for (const alarmToken of ['powerCut,powerOff', 'vibration,tampering,shock,sos', 'movement,tow']) {
+    if (bootstrapPy.includes(alarmToken) && cmdPanelSrc.includes(alarmToken)) {
+      ok(`JT808 alarm parity (${alarmToken}) present in bootstrap + TrackerCommandPanel`);
+    } else {
+      bad(`JT808 alarm parity missing (${alarmToken})`);
+    }
+  }
+
+  const { buildFuelCommand } = await load('src/common/util/trackerProfiles.js');
+  const jtDevice = { attributes: { trackerProtocol: 'jt808', trackerModel: 'mv710g' } };
+  const h02Device = { attributes: { trackerProtocol: 'h02' } };
+  const jtCut = buildFuelCommand(jtDevice, { protocol: 'jt808' }, true);
+  const jtResume = buildFuelCommand(jtDevice, { protocol: 'jt808' }, false);
+  const h02Cut = buildFuelCommand(h02Device, { protocol: 'h02' }, true);
+  const h02Resume = buildFuelCommand(h02Device, { protocol: 'h02' }, false);
+  if (
+    jtCut.type === 'outputControl' &&
+    jtCut.attributes?.index === 1 &&
+    jtResume.type === 'outputControl' &&
+    jtResume.attributes?.index === 0 &&
+    h02Cut.type === 'engineStop' &&
+    h02Resume.type === 'engineResume'
+  ) {
+    ok(
+      'buildFuelCommand maps jt808 to outputControl (0x8500 index 1/0) and h02 to engineStop/Resume',
+    );
+  } else {
+    bad(
+      'buildFuelCommand protocol mapping',
+      JSON.stringify({ jtCut, jtResume, h02Cut, h02Resume }),
+    );
   }
 }
 
@@ -1215,6 +1249,14 @@ phase('resolvePowerState thresholds & power-cut contract');
   const cutLowBackup = resolvePowerState({
     attributes: { power: 0, batteryLevel: 20, alarm: 'powerCut', ignition: false },
   });
+  const jtPowerOff = resolvePowerState({
+    protocol: 'jt808',
+    attributes: { power: 12.6, alarm: 'powerOff', ignition: false },
+  });
+  const jtNormal = resolvePowerState({
+    protocol: 'jt808',
+    attributes: { power: 12.6, status: 0x42, ignition: false },
+  });
   if (
     VOLTAGE_THRESHOLDS?.altLow === 13.2 &&
     VOLTAGE_THRESHOLDS?.weak === 12.0 &&
@@ -1224,13 +1266,25 @@ phase('resolvePowerState thresholds & power-cut contract');
     charging.isLowVoltage === false &&
     cutLowBackup.isPowerCut === true &&
     cutLowBackup.isBackupLow === true &&
-    cutLowBackup.isLowVoltage === false
+    cutLowBackup.isLowVoltage === false &&
+    jtPowerOff.isPowerCut === true &&
+    jtNormal.isPowerCut === false
   ) {
-    ok('resolvePowerState exports VOLTAGE_THRESHOLDS and centralizes isLowVoltage/isPowerCut');
+    ok(
+      'resolvePowerState exports VOLTAGE_THRESHOLDS and handles powerCut/powerOff & jt808 bitmask',
+    );
   } else {
     bad(
       'resolvePowerState contract',
-      JSON.stringify({ healthyIdle, weakIdle, altLow, charging, cutLowBackup }),
+      JSON.stringify({
+        healthyIdle,
+        weakIdle,
+        altLow,
+        charging,
+        cutLowBackup,
+        jtPowerOff,
+        jtNormal,
+      }),
     );
   }
 }
