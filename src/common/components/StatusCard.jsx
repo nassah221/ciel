@@ -923,6 +923,7 @@ const StatusCard = ({
       // never animates the newly-collapsed card back from +travel px.
       sheetWrapRef.current.style.transition = 'none';
       sheetWrapRef.current.style.transform = '';
+      sheetWrapRef.current.style.opacity = '';
       sheetWrapRef.current.style.willChange = 'auto';
     }
     if (cardRef.current) {
@@ -1458,6 +1459,7 @@ const StatusCard = ({
         if (sheetWrapRef.current) {
           sheetWrapRef.current.style.transition = '';
           sheetWrapRef.current.style.transform = '';
+          sheetWrapRef.current.style.opacity = '';
           sheetWrapRef.current.style.willChange = 'auto';
         }
         onSettled?.();
@@ -1650,6 +1652,7 @@ const StatusCard = ({
         if (sheetWrapRef.current) {
           sheetWrapRef.current.style.transition = '';
           sheetWrapRef.current.style.transform = '';
+          sheetWrapRef.current.style.opacity = '';
           sheetWrapRef.current.style.willChange = 'auto';
         }
         if (addressWrapRef.current) {
@@ -1757,6 +1760,7 @@ const StatusCard = ({
     if (sheetWrapRef.current) {
       sheetWrapRef.current.style.transition = '';
       sheetWrapRef.current.style.transform = '';
+      sheetWrapRef.current.style.opacity = '';
       sheetWrapRef.current.style.willChange = 'auto';
     }
     applyDetentStyles(false, false, false);
@@ -1928,6 +1932,7 @@ const StatusCard = ({
       if (sheetWrapRef.current) {
         sheetWrapRef.current.style.transition = '';
         sheetWrapRef.current.style.transform = '';
+        sheetWrapRef.current.style.opacity = '';
         sheetWrapRef.current.style.willChange = 'auto';
       }
       setClosing(false);
@@ -2027,10 +2032,14 @@ const StatusCard = ({
       setAnchorEl(null);
 
       let currentY = 0;
+      let currentOpacity = 1;
       const wrap = sheetWrapRef.current;
       if (wrap) {
         if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-          const computed = window.getComputedStyle(wrap).transform;
+          const cs = window.getComputedStyle(wrap);
+          const computed = cs.transform;
+          const parsedOp = parseFloat(cs.opacity);
+          if (Number.isFinite(parsedOp)) currentOpacity = parsedOp;
           if (computed && computed !== 'none') {
             if (typeof DOMMatrix !== 'undefined') {
               const m = new DOMMatrix(computed);
@@ -2075,21 +2084,28 @@ const StatusCard = ({
       };
 
       if (wrap) {
-        wrap.style.willChange = 'transform';
+        wrap.style.willChange = 'transform, opacity';
         wrap.style.transition = 'none';
         if (typeof wrap.animate === 'function') {
           const anim = wrap.animate(
             [
-              { transform: `translate3d(0, ${currentY.toFixed(2)}px, 0)` },
-              { transform: `translate3d(0, ${targetY}px, 0)` },
+              {
+                transform: `translate3d(0, ${currentY.toFixed(2)}px, 0)`,
+                opacity: currentOpacity,
+              },
+              {
+                transform: `translate3d(0, ${targetY}px, 0)`,
+                opacity: 0,
+              },
             ],
             { duration: durMs, easing: ease, fill: 'forwards' },
           );
           dismissAnimRef.current = anim;
           anim.onfinish = finishClose;
         } else {
-          wrap.style.transition = `transform ${durMs}ms ${ease}`;
+          wrap.style.transition = `transform ${durMs}ms ${ease}, opacity ${durMs}ms ${ease}`;
           wrap.style.transform = `translate3d(0, ${targetY}px, 0)`;
+          wrap.style.opacity = '0';
         }
       }
       setClosing(true);
@@ -2234,11 +2250,13 @@ const StatusCard = ({
       // Pure GPU compositor scrub (Expanded p=1 <-> Mini Peek p=0)
       if (collapsed && !morphRef.current.active) {
         if (dy >= 0) {
-          // Pulling DOWN on resting Mini Peek -> direct 1:1 dismiss drag (zero extra mounts)
+          // Pulling DOWN on resting Mini Peek -> direct 1:1 dismiss drag with smooth fade toward navbar
           const liveY = Math.max(0, st.startTranslateY + dy);
+          const dragOpacity = Math.max(0.18, 1 - Math.max(0, liveY - 8) / 96);
           if (sheetWrapRef.current) {
             sheetWrapRef.current.style.transition = 'none';
             sheetWrapRef.current.style.transform = `translate3d(0, ${liveY.toFixed(2)}px, 0)`;
+            sheetWrapRef.current.style.opacity = dragOpacity.toFixed(3);
           }
           const peekH = cardRef.current?.offsetHeight || 76;
           onSheetHeightChangeRef.current?.(Math.max(0, peekH - liveY), { animated: false });
@@ -3595,8 +3613,8 @@ const StatusCard = ({
             sx={{
               position: 'relative',
               transform: `translate3d(0, ${sheetTranslateY}, 0)`,
-              willChange: !entered || closing || hidden ? 'transform' : 'auto',
-              opacity: hidden ? 0 : 1,
+              willChange: !entered || closing || hidden ? 'transform, opacity' : 'auto',
+              opacity: hidden || closing ? 0 : 1,
               pointerEvents: hidden ? 'none' : undefined,
               transition: sheetMotion,
             }}

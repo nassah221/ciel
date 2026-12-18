@@ -619,38 +619,66 @@ export const prepareColorSwatchIcon = (parkedHex, drivingHex, size = 34) => {
 
 export const prepareHeadingCone = (fillHex = '#60A5FA', size = 112) => {
   const dpr = devicePixelRatio;
+  const pxSize = Math.round(size * dpr);
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(size * dpr);
-  canvas.height = Math.round(size * dpr);
+  canvas.width = pxSize;
+  canvas.height = pxSize;
   const context = canvas.getContext('2d');
-  const center = canvas.width / 2;
+  const imgData = context.createImageData(pxSize, pxSize);
+  const data = imgData.data;
+
+  const clean = fillHex.replace('#', '');
+  const baseR = parseInt(clean.slice(0, 2), 16) || 96;
+  const baseG = parseInt(clean.slice(2, 4), 16) || 165;
+  const baseB = parseInt(clean.slice(4, 6), 16) || 250;
+  // Subtle optical core highlight blended along the center heading axis near the pin.
+  const isLightTint = (baseR * 299 + baseG * 587 + baseB * 114) / 1000 > 140;
+  const coreR = isLightTint ? 224 : 147;
+  const coreG = isLightTint ? 242 : 197;
+  const coreB = isLightTint ? 254 : 253;
+  const peakAlpha = isLightTint ? 0.56 : 0.44;
+
+  const center = pxSize / 2;
+  const innerR = 6.5 * dpr;
+  const rampR = 9.5 * dpr;
   const outerR = size * 0.45 * dpr;
-  const innerR = 6 * dpr;
+  const maxHalfAngle = (34 * Math.PI) / 180;
 
-  // Two concentric angular wedges create a soft feathered beam (Google Maps look)
-  // pointing straight up (-PI/2 = North), rotated by MapLibre's icon-rotate.
-  const drawBeam = (halfAngleDeg, innerAlpha, midAlpha) => {
-    const halfRad = (halfAngleDeg * Math.PI) / 180;
-    const start = -Math.PI / 2 - halfRad;
-    const end = -Math.PI / 2 + halfRad;
+  // Single continuous optically feathered cone pointing North (-PI/2):
+  // smooth cos^2.35 angular feathering eliminates hard lateral seams & double-cone steps,
+  // while (1 - t)^1.95 radial attenuation dissolves naturally into the basemap.
+  for (let y = 0; y < pxSize; y += 1) {
+    const dy = y + 0.5 - center;
+    // Cone only lives in the upper half (North = -y)
+    if (dy > innerR) continue;
+    for (let x = 0; x < pxSize; x += 1) {
+      const dx = x + 0.5 - center;
+      const r = Math.hypot(dx, dy);
+      if (r <= innerR || r >= outerR) continue;
 
-    const grad = context.createRadialGradient(center, center, innerR, center, center, outerR);
-    grad.addColorStop(0, hexToRgba(fillHex, innerAlpha));
-    grad.addColorStop(0.55, hexToRgba(fillHex, midAlpha));
-    grad.addColorStop(1, hexToRgba(fillHex, 0));
+      const angle = Math.abs(Math.atan2(dx, -dy));
+      if (angle >= maxHalfAngle) continue;
 
-    context.beginPath();
-    context.moveTo(center, center);
-    context.arc(center, center, outerR, start, end, false);
-    context.closePath();
-    context.fillStyle = grad;
-    context.fill();
-  };
+      const u = angle / maxHalfAngle;
+      const angFalloff = Math.cos(u * Math.PI * 0.5) ** 2.35;
 
-  drawBeam(36, 0.5, 0.22);
-  drawBeam(22, 0.32, 0.14);
+      const t = (r - innerR) / (outerR - innerR);
+      const radFalloff = (1 - t) ** 1.95;
+      const innerSoft = r < rampR ? (r - innerR) / (rampR - innerR) : 1;
 
-  return context.getImageData(0, 0, canvas.width, canvas.height);
+      const alpha = peakAlpha * angFalloff * radFalloff * innerSoft;
+      if (alpha <= 0.002) continue;
+
+      const coreMix = (1 - t) ** 2.2 * Math.cos(u * Math.PI * 0.5) ** 3 * 0.55;
+      const idx = (y * pxSize + x) * 4;
+      data[idx] = Math.round(baseR + (coreR - baseR) * coreMix);
+      data[idx + 1] = Math.round(baseG + (coreG - baseG) * coreMix);
+      data[idx + 2] = Math.round(baseB + (coreB - baseB) * coreMix);
+      data[idx + 3] = Math.min(255, Math.round(alpha * 255));
+    }
+  }
+
+  return imgData;
 };
 
 export const prepareGlyphOverlay = (icon, glyphHex = '#FFFFFF') => {
