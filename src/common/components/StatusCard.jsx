@@ -1212,10 +1212,17 @@ const StatusCard = ({
 
       // Batch all DOM layout reads BEFORE any style writes to prevent forced synchronous layout.
       const expH = cardRef.current?.getBoundingClientRect().height || 360;
-      const bannerH = pendingBannerWrapRef.current?.getBoundingClientRect().height || 0;
+      const handleRect = handleWrapRef.current?.getBoundingClientRect();
+      const headerRect = headerMediaRef.current?.getBoundingClientRect();
+      // Measure the exact vertical gap occupied between the handle and headerMedia
+      // (includes PendingRefuelBanner margins/spacing that .height alone misses).
+      const bannerH =
+        handleRect && headerRect
+          ? Math.max(0, headerRect.top - handleRect.bottom)
+          : pendingBannerWrapRef.current?.getBoundingClientRect().height || 0;
       let peekH = peekHOverride || 76;
       if (!fromCollapsed) {
-        const handleH = handleWrapRef.current?.getBoundingClientRect().height || 0;
+        const handleH = handleRect?.height || 0;
         const overlayH = peekOverlayRef.current?.getBoundingClientRect().height || 58;
         peekH = Math.min(expH - 20, Math.max(54, handleH + overlayH));
       }
@@ -4138,7 +4145,7 @@ const StatusCard = ({
                           </Box>
                         </Box>
                       </Box>
-                      {hasVehicleThumb && addressSection}
+                      {hasVehicleThumb && isExpandedLayout && addressSection}
                     </Box>
 
                     <Box
@@ -4445,7 +4452,7 @@ const StatusCard = ({
                   )}
 
                   {/* Full-Width Location Strip (when no studio thumb is configured) */}
-                  {!hasVehicleThumb && addressSection}
+                  {!hasVehicleThumb && isExpandedLayout && addressSection}
 
                   {/* Row 3: Streamlined Link & Freshness Strip (1-line summary when collapsed, or when no studio thumb) */}
                   {position && (!isExpandedLayout || !hasVehicleThumb) && (
