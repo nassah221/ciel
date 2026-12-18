@@ -261,6 +261,99 @@ export const saveRefuelEntry = async (params) =>
   persistFuelLedger(params.device, buildNextFuelLedger(params));
 
 /**
+ * Build the next fuel ledger snapshot with an existing refuel entry updated (without network I/O).
+ */
+export const buildUpdatedFuelLedger = ({
+  device,
+  entryId,
+  stationName,
+  totalPkr,
+  liters,
+  pricePerLiter,
+  fullTank = true,
+  dashOdometerKm = null,
+  loggedAt = null,
+}) => {
+  const ledger = getFuelLedger(device);
+  const existingIdx = ledger.entries.findIndex((e) => e.id === entryId);
+  if (existingIdx < 0) return ledger;
+
+  const existing = ledger.entries[existingIdx];
+  const pkr = Math.round(Number(totalPkr));
+  const lit = Math.round(Number(liters) * 100) / 100;
+  const rate =
+    Number.isFinite(Number(pricePerLiter)) && Number(pricePerLiter) > 0
+      ? Math.round(Number(pricePerLiter) * 10) / 10
+      : lit > 0
+        ? Math.round((pkr / lit) * 10) / 10
+        : existing.pricePerLiter || ledger.lastPricePerLiter;
+
+  const cleanDashOdo =
+    dashOdometerKm !== '' && dashOdometerKm !== null && Number.isFinite(Number(dashOdometerKm))
+      ? Math.round(Number(dashOdometerKm) * 10) / 10
+      : null;
+
+  const nextLoggedAt =
+    loggedAt && Number.isFinite(new Date(loggedAt).getTime())
+      ? new Date(loggedAt).toISOString()
+      : existing.loggedAt;
+
+  // Preserve existing distanceKm when present; if dashboard odo changed and there is an
+  // older entry with dashOdometerKm, recompute delta when distanceKm wasn't GPS-derived.
+  let distanceKm =
+    Number.isFinite(Number(existing.distanceKm)) && Number(existing.distanceKm) > 0
+      ? Math.round(Number(existing.distanceKm) * 10) / 10
+      : null;
+
+  if (cleanDashOdo !== null && cleanDashOdo !== existing.dashOdometerKm) {
+    const olderWithDash = ledger.entries.find(
+      (e) =>
+        e.id !== entryId &&
+        Number.isFinite(Number(e.dashOdometerKm)) &&
+        (new Date(e.loggedAt).getTime() || 0) < (new Date(nextLoggedAt).getTime() || 0),
+    );
+    if (olderWithDash && cleanDashOdo > Number(olderWithDash.dashOdometerKm)) {
+      distanceKm = Math.round((cleanDashOdo - Number(olderWithDash.dashOdometerKm)) * 10) / 10;
+    }
+  }
+
+  const kmPerLiter =
+    fullTank && distanceKm && lit > 0 ? Math.round((distanceKm / lit) * 100) / 100 : null;
+  const costPerKm = distanceKm && pkr > 0 ? Math.round((pkr / distanceKm) * 100) / 100 : null;
+
+  const updatedEntry = {
+    ...existing,
+    loggedAt: nextLoggedAt,
+    stationName: (stationName || existing.stationName || 'Fuel Refill').trim(),
+    totalPkr: pkr,
+    liters: lit,
+    pricePerLiter: rate,
+    fullTank: Boolean(fullTank),
+    dashOdometerKm: cleanDashOdo,
+    distanceKm,
+    kmPerLiter,
+    costPerKm,
+  };
+
+  const nextEntries = ledger.entries
+    .map((e) => (e.id === entryId ? updatedEntry : e))
+    .sort((a, b) => (new Date(b.loggedAt).getTime() || 0) - (new Date(a.loggedAt).getTime() || 0))
+    .slice(0, MAX_ENTRIES);
+
+  return {
+    ...ledger,
+    lastPricePerLiter: nextEntries[0]?.id === entryId ? rate : ledger.lastPricePerLiter,
+    entries: nextEntries,
+  };
+};
+
+/**
+ * Update an existing refuel entry by id.
+ */
+export const updateRefuelEntry = async (params) =>
+  persistFuelLedger(params.device, buildUpdatedFuelLedger(params));
+
+/**
  * Build the next fuel ledger snapshot with a pending item dismissed (without network I/O).
  */
 export const buildDismissedFuelLedger = (device, pendingItem) => {

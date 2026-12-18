@@ -10,6 +10,7 @@ import {
   getDeviceGpsOdometerKm,
   getFuelLedger,
   saveRefuelEntry,
+  updateRefuelEntry,
 } from '../util/fuelLedger';
 
 const QUICK_AMOUNTS = [1000, 2000, 3000, 5000];
@@ -38,7 +39,15 @@ const blurActiveInput = () => {
  * smoothly above the IME, and keeps 1-tap quick PKR presets plus an inline
  * odometer disclosure inside one recessed well.
  */
-const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) => {
+const FuelLogSheet = ({
+  open,
+  onClose,
+  device,
+  position,
+  pendingItem = null,
+  editEntry = null,
+}) => {
+  const isEditing = Boolean(editEntry);
   const theme = useTheme();
   const tok = theme.tokens;
   const ease = tok.motion.easing;
@@ -50,11 +59,17 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
   const ledger = useMemo(() => getFuelLedger(device), [device]);
   const currentGpsOdo = useMemo(() => getDeviceGpsOdometerKm(position), [position]);
   const distanceSinceLastKm = useMemo(
-    () => computeDistanceSinceLastFillKm(ledger, currentGpsOdo, pendingItem),
-    [ledger, currentGpsOdo, pendingItem],
+    () =>
+      editEntry
+        ? Number.isFinite(Number(editEntry.distanceKm)) && Number(editEntry.distanceKm) > 0
+          ? Number(editEntry.distanceKm)
+          : null
+        : computeDistanceSinceLastFillKm(ledger, currentGpsOdo, pendingItem),
+    [editEntry, ledger, currentGpsOdo, pendingItem],
   );
 
   const [stationName, setStationName] = useState('');
+  const [entryDate, setEntryDate] = useState('');
   const [totalPkr, setTotalPkr] = useState('');
   const [liters, setLiters] = useState('');
   const [ratePerLiter, setRatePerLiter] = useState(String(ledger.lastPricePerLiter));
@@ -84,7 +99,26 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
 
   useEffect(() => {
     if (!open) return;
+    if (editEntry) {
+      setStationName(editEntry.stationName || '');
+      setEntryDate(editEntry.loggedAt ? dayjs(editEntry.loggedAt).format('YYYY-MM-DD') : '');
+      setTotalPkr(editEntry.totalPkr != null ? String(editEntry.totalPkr) : '');
+      setLiters(editEntry.liters != null ? String(editEntry.liters) : '');
+      setRatePerLiter(
+        editEntry.pricePerLiter != null
+          ? String(editEntry.pricePerLiter)
+          : String(ledger.lastPricePerLiter),
+      );
+      setEditingRate(false);
+      setFullTank(editEntry.fullTank !== false);
+      const hasDash = editEntry.dashOdometerKm != null && editEntry.dashOdometerKm !== '';
+      setShowOdo(hasDash);
+      setDashOdo(hasDash ? String(editEntry.dashOdometerKm) : '');
+      setSaving(false);
+      return;
+    }
     setStationName(pendingItem?.stationName || '');
+    setEntryDate('');
     setTotalPkr('');
     setLiters('');
     setRatePerLiter(String(ledger.lastPricePerLiter));
@@ -93,7 +127,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
     setShowOdo(false);
     setDashOdo('');
     setSaving(false);
-  }, [open, pendingItem, ledger.lastPricePerLiter]);
+  }, [open, pendingItem, editEntry, ledger.lastPricePerLiter]);
 
   useEffect(() => {
     const resetStyles = () => {
@@ -216,23 +250,53 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
     if (!canSave) return;
     setSaving(true);
     try {
-      const updated = await saveRefuelEntry({
-        device,
-        position,
-        pendingItem,
-        stationName: stationName || pendingItem?.stationName || 'Fuel Refill',
-        totalPkr: numericPkr,
-        liters: numericLiters,
-        pricePerLiter: Number.isFinite(numericRate) && numericRate > 0 ? numericRate : undefined,
-        fullTank,
-        dashOdometerKm: dashOdo.trim() !== '' ? Number(dashOdo) : null,
-      });
+      let updated;
+      if (isEditing) {
+        // Preserve original time-of-day when user changes only the calendar date.
+        let nextLoggedAt = editEntry.loggedAt;
+        if (entryDate && dayjs(entryDate, 'YYYY-MM-DD').isValid()) {
+          const orig = editEntry.loggedAt ? dayjs(editEntry.loggedAt) : dayjs();
+          const picked = dayjs(entryDate);
+          nextLoggedAt = picked
+            .hour(orig.hour())
+            .minute(orig.minute())
+            .second(orig.second())
+            .toISOString();
+        }
+        updated = await updateRefuelEntry({
+          device,
+          entryId: editEntry.id,
+          stationName: stationName || editEntry.stationName || 'Fuel Refill',
+          totalPkr: numericPkr,
+          liters: numericLiters,
+          pricePerLiter: Number.isFinite(numericRate) && numericRate > 0 ? numericRate : undefined,
+          fullTank,
+          dashOdometerKm: dashOdo.trim() !== '' ? Number(dashOdo) : null,
+          loggedAt: nextLoggedAt,
+        });
+      } else {
+        updated = await saveRefuelEntry({
+          device,
+          position,
+          pendingItem,
+          stationName: stationName || pendingItem?.stationName || 'Fuel Refill',
+          totalPkr: numericPkr,
+          liters: numericLiters,
+          pricePerLiter: Number.isFinite(numericRate) && numericRate > 0 ? numericRate : undefined,
+          fullTank,
+          dashOdometerKm: dashOdo.trim() !== '' ? Number(dashOdo) : null,
+        });
+      }
       dispatch(devicesActions.update([updated]));
       dispatch(
         messagesActions.push({
-          message: liveKmPerLiter
-            ? `Refuel saved · ${liveKmPerLiter} km/L`
-            : 'Refuel saved to Garage',
+          message: isEditing
+            ? liveKmPerLiter
+              ? `Refuel updated · ${liveKmPerLiter} km/L`
+              : 'Refuel entry updated'
+            : liveKmPerLiter
+              ? `Refuel saved · ${liveKmPerLiter} km/L`
+              : 'Refuel saved to Garage',
           severity: 'success',
         }),
       );
@@ -250,7 +314,11 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
 
   const subtitleParts = [
     pendingItem ? pendingItem.stationName || 'Fuel Stop' : device?.name || 'Vehicle',
-    pendingItem?.detectedAt ? dayjs(pendingItem.detectedAt).format('h:mm A') : null,
+    isEditing && editEntry?.loggedAt
+      ? dayjs(editEntry.loggedAt).format('MMM D, h:mm A')
+      : pendingItem?.detectedAt
+        ? dayjs(pendingItem.detectedAt).format('h:mm A')
+        : null,
     distanceSinceLastKm !== null ? `${distanceSinceLastKm.toFixed(1)} km` : null,
   ].filter(Boolean);
 
@@ -380,7 +448,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
                 color: tok.text.primary,
               }}
             >
-              Log Refuel
+              {isEditing ? 'Edit Refuel' : 'Log Refuel'}
             </Typography>
             <Typography
               noWrap
@@ -421,25 +489,59 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
           </IconButton>
         </Box>
 
-        {/* Station Name (Manual mode only) */}
+        {/* Station Name (+ Date in Edit mode) */}
         {!pendingItem && (
-          <Box sx={{ mb: 1.25 }}>
-            <Typography component="label" htmlFor="fuel-station-input" sx={labelSx}>
-              Station
-            </Typography>
-            <Box sx={{ ...inputShellSx, height: 40 }}>
-              <Box
-                id="fuel-station-input"
-                component="input"
-                type="text"
-                enterKeyHint="done"
-                placeholder="e.g. Tauheed Commercial Station, PSO Clifton"
-                value={stationName}
-                onChange={(e) => setStationName(e.target.value)}
-                onKeyDown={handleBlurOnEnter}
-                sx={{ ...rawInputSx, fontSize: '1rem', fontWeight: 600 }}
-              />
+          <Box
+            sx={{
+              display: isEditing ? 'grid' : 'block',
+              gridTemplateColumns: isEditing ? 'minmax(0, 1fr) 134px' : undefined,
+              gap: isEditing ? 1 : 0,
+              mb: 1.25,
+            }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <Typography component="label" htmlFor="fuel-station-input" sx={labelSx}>
+                Station
+              </Typography>
+              <Box sx={{ ...inputShellSx, height: 40 }}>
+                <Box
+                  id="fuel-station-input"
+                  data-testid="fuel-station-input"
+                  component="input"
+                  type="text"
+                  enterKeyHint="done"
+                  placeholder="e.g. Tauheed Commercial Station, PSO Clifton"
+                  value={stationName}
+                  onChange={(e) => setStationName(e.target.value)}
+                  onKeyDown={handleBlurOnEnter}
+                  sx={{ ...rawInputSx, fontSize: '1rem', fontWeight: 600 }}
+                />
+              </Box>
             </Box>
+            {isEditing && (
+              <Box sx={{ minWidth: 0 }}>
+                <Typography component="label" htmlFor="fuel-date-input" sx={labelSx}>
+                  Date
+                </Typography>
+                <Box sx={{ ...inputShellSx, height: 40, px: 1 }}>
+                  <Box
+                    id="fuel-date-input"
+                    data-testid="fuel-date-input"
+                    component="input"
+                    type="date"
+                    max={dayjs().format('YYYY-MM-DD')}
+                    value={entryDate}
+                    onChange={(e) => setEntryDate(e.target.value)}
+                    sx={{
+                      ...rawInputSx,
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      colorScheme: theme.palette.mode,
+                    }}
+                  />
+                </Box>
+              </Box>
+            )}
           </Box>
         )}
 
@@ -823,7 +925,7 @@ const FuelLogSheet = ({ open, onClose, device, position, pendingItem = null }) =
               },
             }}
           >
-            {saving ? 'Saving…' : 'Save Refuel'}
+            {saving ? 'Saving…' : isEditing ? 'Update Refuel' : 'Save Refuel'}
           </Box>
         </Box>
       </Box>

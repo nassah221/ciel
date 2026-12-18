@@ -18,6 +18,7 @@ import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import FileDownloadRoundedIcon from '@mui/icons-material/FileDownloadRounded';
+import LocalGasStationRoundedIcon from '@mui/icons-material/LocalGasStationRounded';
 import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
 import ShowChartRoundedIcon from '@mui/icons-material/ShowChartRounded';
 
@@ -50,6 +51,7 @@ import { deviceEquality } from '../common/util/deviceEquality';
 import TrackerCommandPanel from '../common/components/TrackerCommandPanel';
 import { isParkWatch } from '../common/util/geofenceTypes';
 import { COMMAND_AUDIT_EVENT, getRecordedCommands } from '../common/util/commandAuditLog';
+import { getFuelLedger } from '../common/util/fuelLedger';
 import {
   buildReportCacheKey,
   coalesceTripsAndStops,
@@ -96,12 +98,18 @@ const formatTimeOnly = (iso) => (iso ? dayjs(iso).format('h:mm A') : '—');
 // One distance format for the whole page: whole units above 100, one decimal below.
 const formatKm = (km) => (km >= 100 ? Math.round(km).toLocaleString() : km.toFixed(1));
 
-const computePeriodBounds = (periodKey, offsetSteps = 0, customFrom = '', customTo = '') => {
+const computePeriodBounds = (
+  periodKey,
+  offsetSteps = 0,
+  customFrom = '',
+  customTo = '',
+  lastRefillAt = null,
+) => {
   const now = dayjs();
   switch (periodKey) {
     // A single 'day' scope covers both. `today` / `yesterday` stay valid as
     // aliases so old `?period=` URLs still land on the right day instead of
-    // silently falling through to '7d'.
+    // silently falling through to 'day'.
     case 'today':
     case 'yesterday':
     case 'day': {
@@ -112,6 +120,23 @@ const computePeriodBounds = (periodKey, offsetSteps = 0, customFrom = '', custom
         to: steps === 0 ? now.toISOString() : base.endOf('day').toISOString(),
         label: base.format('ddd, MMM D'),
         dateStr: base.format('YYYY-MM-DD'),
+      };
+    }
+    case 'sinceRefill': {
+      const refillStart = lastRefillAt ? dayjs(lastRefillAt) : null;
+      if (refillStart && refillStart.isValid()) {
+        return {
+          from: refillStart.toISOString(),
+          to: now.toISOString(),
+          label: `Since refill · ${refillStart.format('MMM D')}`,
+          dateStr: refillStart.format('YYYY-MM-DD'),
+        };
+      }
+      return {
+        from: now.startOf('day').toISOString(),
+        to: now.toISOString(),
+        label: now.format('ddd, MMM D'),
+        dateStr: now.format('YYYY-MM-DD'),
       };
     }
     case '7d': {
@@ -257,9 +282,22 @@ const CombinedReportPage = () => {
   // resolve to a step offset instead of a second set of pill + stepper labels.
   const initialPeriod = searchParams.get('period');
   const [period, setPeriod] = useState(() =>
-    initialPeriod === 'today' || initialPeriod === 'yesterday' ? 'day' : initialPeriod || '7d',
+    initialPeriod === 'today' || initialPeriod === 'yesterday' ? 'day' : initialPeriod || 'day',
   );
   const [stepOffset, setStepOffset] = useState(() => (initialPeriod === 'yesterday' ? -1 : 0));
+
+  const lastRefillEntry = useMemo(() => {
+    const dev = activeDeviceId ? devices[activeDeviceId] : null;
+    const entries = getFuelLedger(dev).entries;
+    return entries.length > 0 && entries[0]?.loggedAt ? entries[0] : null;
+  }, [devices, activeDeviceId]);
+
+  useEffect(() => {
+    if (period === 'sinceRefill' && !lastRefillEntry) {
+      setPeriod('day');
+      setStepOffset(0);
+    }
+  }, [period, lastRefillEntry]);
   const [dateModalOpen, setDateModalOpen] = useState(false);
   const [customFrom, setCustomFrom] = useState(() =>
     dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
@@ -390,8 +428,9 @@ const CombinedReportPage = () => {
         stepOffset,
         customFrom ? `${customFrom}T00:00:00` : '',
         customTo ? `${customTo}T23:59:59` : '',
+        lastRefillEntry?.loggedAt || null,
       ),
-    [period, stepOffset, customFrom, customTo],
+    [period, stepOffset, customFrom, customTo, lastRefillEntry?.loggedAt],
   );
 
   const cacheKey = useMemo(
@@ -403,12 +442,15 @@ const CombinedReportPage = () => {
   // so it reports (and can be refined as) a Custom range. Keep the picker's range
   // in sync with whatever window is on screen so "Custom" opens the same dates.
   const isCustomWindow =
-    period === 'custom' || (stepOffset !== 0 && !(period === 'day' && stepOffset === -1));
+    period === 'custom' ||
+    period === 'sinceRefill' ||
+    (stepOffset !== 0 && !(period === 'day' && stepOffset === -1));
+  const hasStepper = period !== 'custom' && period !== 'sinceRefill';
   const stepPeriod = (delta) => {
     const next = delta < 0 ? stepOffset - 1 : Math.min(0, stepOffset + 1);
     if (next === stepOffset) return;
     setStepOffset(next);
-    if (period !== 'custom') {
+    if (period !== 'custom' && period !== 'sinceRefill') {
       const window = computePeriodBounds(period, next);
       setCustomFrom(dayjs(window.from).format('YYYY-MM-DD'));
       setCustomTo(dayjs(window.to).format('YYYY-MM-DD'));
@@ -1428,7 +1470,7 @@ const CombinedReportPage = () => {
                 ...raisedControl,
               }}
             >
-              {period !== 'custom' && (
+              {hasStepper && (
                 <IconButton
                   size="small"
                   aria-label="Previous period"
@@ -1476,10 +1518,10 @@ const CombinedReportPage = () => {
                   minWidth: 0,
                   px: '6px',
                   border: 'none',
-                  borderRadius: period === 'custom' ? '999px' : 0,
+                  borderRadius: !hasStepper ? '999px' : 0,
                   background: 'transparent',
-                  borderLeft: period !== 'custom' ? divider : 'none',
-                  borderRight: period !== 'custom' ? divider : 'none',
+                  borderLeft: hasStepper ? divider : 'none',
+                  borderRight: hasStepper ? divider : 'none',
                   fontFamily: 'inherit',
                   fontSize: '0.7rem',
                   fontWeight: 700,
@@ -1493,6 +1535,11 @@ const CombinedReportPage = () => {
                   '&:active': { transform: tok.press.button },
                 }}
               >
+                {period === 'sinceRefill' && (
+                  <LocalGasStationRoundedIcon
+                    sx={{ fontSize: 14, color: tok.accent.text, flexShrink: 0 }}
+                  />
+                )}
                 <Box
                   component="span"
                   sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
@@ -1500,7 +1547,7 @@ const CombinedReportPage = () => {
                   {bounds.label}
                 </Box>
               </Box>
-              {period !== 'custom' && (
+              {hasStepper && (
                 <IconButton
                   size="small"
                   aria-label="Next period"
@@ -1685,6 +1732,19 @@ const CombinedReportPage = () => {
             maxDate={dayjs().format('YYYY-MM-DD')}
             onClose={() => setDateModalOpen(false)}
             onSelectRange={commitDateRange}
+            refillPreset={
+              lastRefillEntry
+                ? {
+                    active: period === 'sinceRefill',
+                    meta: dayjs(lastRefillEntry.loggedAt).format('MMM D'),
+                    onSelect: () => {
+                      triggerHaptic('selection');
+                      setPeriod('sinceRefill');
+                      setStepOffset(0);
+                    },
+                  }
+                : null
+            }
           />
 
           {/* ROW 3: Period Summary Ciel Signature Deck (4 Core Metrics at a Glance) */}

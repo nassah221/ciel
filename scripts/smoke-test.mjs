@@ -481,6 +481,7 @@ phase('fuelLedger pure calculations');
     computeDistanceSinceLastFillKm,
     computeFuelStats,
     buildNextFuelLedger,
+    buildUpdatedFuelLedger,
     buildDismissedFuelLedger,
     buildRestoredFuelLedger,
   } = await load('src/common/util/fuelLedger.js');
@@ -577,6 +578,32 @@ phase('fuelLedger pure calculations');
       'buildDismissedFuelLedger / buildRestoredFuelLedger',
       JSON.stringify({ dismissedLedger, restoredLedger }),
     );
+  }
+
+  const editTargetId = nextLedger.entries[1].id;
+  const editedLedger = buildUpdatedFuelLedger({
+    device: { ...device, attributes: { ...device.attributes, fuelLedger: nextLedger } },
+    entryId: editTargetId,
+    stationName: 'Tauheed Commercial Station',
+    totalPkr: 3600,
+    liters: 12,
+    pricePerLiter: 300,
+    fullTank: true,
+    loggedAt: '2026-11-29T09:00:00.000Z',
+  });
+  const editedEntry = editedLedger.entries.find((e) => e.id === editTargetId);
+  if (
+    editedLedger.entries[0].id === editTargetId &&
+    editedEntry?.stationName === 'Tauheed Commercial Station' &&
+    editedEntry?.totalPkr === 3600 &&
+    editedEntry?.liters === 12 &&
+    editedEntry?.kmPerLiter === 10 &&
+    editedEntry?.costPerKm === 30 &&
+    editedLedger.lastPricePerLiter === 300
+  ) {
+    ok('buildUpdatedFuelLedger edits fields, recalculates km/L & cost/km, and re-sorts by date');
+  } else {
+    bad('buildUpdatedFuelLedger', JSON.stringify(editedLedger));
   }
 }
 

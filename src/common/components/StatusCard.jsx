@@ -160,6 +160,24 @@ const getStartOfDayISO = (timeZone = 'Asia/Karachi') => {
   }
 };
 
+// SWR cache for today's trips so reopening StatusCard or switching back to a vehicle
+// renders ActivityRibbon on frame 0 with zero layout shift.
+const todayTripsCache = new Map();
+const getTodayTripsCacheKey = (devId, tz = 'Asia/Karachi') => {
+  if (!devId) return '';
+  try {
+    const dayKey = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    return `${devId}|${dayKey}`;
+  } catch {
+    return `${devId}|${dayjs().format('YYYY-MM-DD')}`;
+  }
+};
+
 const formatTimestampNice = (time, timeZone = 'Asia/Karachi') => {
   if (!time) return '—';
   try {
@@ -865,9 +883,18 @@ const StatusCard = ({
 
   // Configurable Daily Distance, Top Speed, Drive Time & Parked/Moving Duration state
   const [dailySummary, setDailySummary] = useState(null);
-  const [todayTrips, setTodayTrips] = useState([]);
+  const [todayTrips, setTodayTrips] = useState(
+    () => todayTripsCache.get(getTodayTripsCacheKey(deviceId, userTimezone)) || [],
+  );
+  const pendingTodayTripsRef = useRef(null);
+  const dismissAnimRef = useRef(null);
   const [activityInfo, setActivityInfo] = useState(null);
   const [statusExpanded, setStatusExpanded] = useState(false);
+
+  useEffect(() => {
+    pendingTodayTripsRef.current = null;
+    setTodayTrips(todayTripsCache.get(getTodayTripsCacheKey(deviceId, userTimezone)) || []);
+  }, [deviceId, userTimezone]);
 
   // Parse user-configured positionItems from Map Preferences
   const configuredItems = (positionItems || 'speed,power,ignition,dailyDistance,address')
@@ -1261,6 +1288,11 @@ const StatusCard = ({
         bodyWrapRef.current.style.height = targetCollapsed ? '0px' : 'auto';
       }
       clearMorphStyles();
+      if (pendingTodayTripsRef.current) {
+        const queuedTrips = pendingTodayTripsRef.current;
+        pendingTodayTripsRef.current = null;
+        setTodayTrips(queuedTrips);
+      }
       if (
         !targetCollapsed &&
         lastCardWidthRef.current === 0 &&
@@ -1695,6 +1727,10 @@ const StatusCard = ({
   useEffect(
     () => () => {
       cancelActiveSpring();
+      if (dismissAnimRef.current) {
+        dismissAnimRef.current.cancel();
+        dismissAnimRef.current = null;
+      }
       clearTimeout(settleTimerRef.current);
       clearTimeout(dismissTimerRef.current);
     },
@@ -1705,6 +1741,10 @@ const StatusCard = ({
   useLayoutEffect(() => {
     const wasOpen = Boolean(prevDeviceIdRef.current);
     prevDeviceIdRef.current = deviceId;
+    if (dismissAnimRef.current) {
+      dismissAnimRef.current.cancel();
+      dismissAnimRef.current = null;
+    }
     clearTimeout(dismissTimerRef.current);
     dismissTimerRef.current = null;
     closingRef.current = false;
@@ -1847,7 +1887,12 @@ const StatusCard = ({
         const filteredTodayTrips = coalescedDesc
           .filter((tr) => new Date(tr.endTime || tr.startTime).getTime() >= startOfDayMs)
           .reverse();
-        setTodayTrips(filteredTodayTrips);
+        todayTripsCache.set(getTodayTripsCacheKey(deviceId, userTimezone), filteredTodayTrips);
+        if (morphRef.current.active) {
+          pendingTodayTripsRef.current = filteredTodayTrips;
+        } else {
+          setTodayTrips(filteredTodayTrips);
+        }
         setActivityInfo({
           parkedSince,
           engineOnSince,
@@ -1873,6 +1918,10 @@ const StatusCard = ({
   // Listen for car marker or search-avatar click to slide sheet back up into default 4-cell view
   useEffect(() => {
     const onExpandSheet = () => {
+      if (dismissAnimRef.current) {
+        dismissAnimRef.current.cancel();
+        dismissAnimRef.current = null;
+      }
       clearTimeout(dismissTimerRef.current);
       dismissTimerRef.current = null;
       closingRef.current = false;
@@ -1950,26 +1999,104 @@ const StatusCard = ({
     [fast],
   );
 
-  const triggerAnimatedDismiss = useCallback(() => {
-    if (closingRef.current) return;
-    closingRef.current = true;
-    cancelActiveSpring();
-    clearTimeout(settleTimerRef.current);
-    settleTimerRef.current = null;
-    clearTimeout(dismissTimerRef.current);
-    setAnchorEl(null);
-    onSheetHeightChangeRef.current?.(0, { animated: true, durationMs: fast });
-    if (sheetWrapRef.current) {
-      sheetWrapRef.current.style.willChange = 'transform';
-      sheetWrapRef.current.style.transition = `transform ${fast}ms ${ease}`;
-      sheetWrapRef.current.style.transform = `translate3d(0, calc(100% + 84px + ${theme.dimensions.floatingNavBottomCss}), 0)`;
-    }
-    setClosing(true);
-    dismissTimerRef.current = setTimeout(() => {
-      dismissTimerRef.current = null;
-      onClose();
-    }, fast);
-  }, [cancelActiveSpring, ease, fast, onClose, theme.dimensions.floatingNavBottomCss]);
+  const triggerAnimatedDismiss = useCallback(
+    (velocityPxPerSec = 0) => {
+      if (closingRef.current) return;
+      closingRef.current = true;
+      // Cancel in-flight springs WITHOUT calling clearMorphStyles(), which would reset
+      // sheetWrapRef.style.transform to '' and flush layout (jumping the card back to Y=0
+      // right before sliding it off-screen).
+      if (cancelSpringRef.current) {
+        cancelSpringRef.current();
+        cancelSpringRef.current = null;
+      }
+      if (cancelAddrExpandSpringRef.current) {
+        cancelAddrExpandSpringRef.current();
+        cancelAddrExpandSpringRef.current = null;
+      }
+      if (dismissAnimRef.current) {
+        dismissAnimRef.current.cancel();
+        dismissAnimRef.current = null;
+      }
+      morphRef.current.active = false;
+      pendingMorphStartRef.current = null;
+      pendingMorphSettleRef.current = null;
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+      clearTimeout(dismissTimerRef.current);
+      setAnchorEl(null);
+
+      let currentY = 0;
+      const wrap = sheetWrapRef.current;
+      if (wrap) {
+        if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+          const computed = window.getComputedStyle(wrap).transform;
+          if (computed && computed !== 'none') {
+            if (typeof DOMMatrix !== 'undefined') {
+              const m = new DOMMatrix(computed);
+              if (Number.isFinite(m.m42)) currentY = m.m42;
+            } else {
+              const match = computed.match(/matrix\([^,]+,[^,]+,[^,]+,[^,]+,[^,]+,\s*([-\d.]+)\)/);
+              if (match) currentY = Number(match[1]) || 0;
+            }
+          }
+        }
+        if (currentY === 0 && wrap.style.transform) {
+          const match = wrap.style.transform.match(
+            /translate(?:3d\(\s*0(?:px)?,\s*|Y\()([-\d.]+)px/,
+          );
+          if (match) currentY = Number(match[1]) || 0;
+        }
+      }
+
+      const cardH = cardRef.current?.getBoundingClientRect().height || wrap?.offsetHeight || 160;
+      const bottomGap =
+        wrap && typeof window !== 'undefined'
+          ? Math.max(0, window.innerHeight - wrap.getBoundingClientRect().bottom)
+          : 96;
+      const targetY = Math.ceil(cardH + bottomGap + 24);
+      const remaining = Math.max(0, targetY - currentY);
+      const scaledDur = Math.max(
+        90,
+        Math.min(fast, Math.round((remaining / Math.max(1, targetY)) * fast)),
+      );
+      const durMs = velocityPxPerSec > 320 ? Math.max(85, Math.round(scaledDur * 0.78)) : scaledDur;
+
+      onSheetHeightChangeRef.current?.(0, { animated: true, durationMs: durMs });
+
+      let closed = false;
+      const finishClose = () => {
+        if (closed) return;
+        closed = true;
+        clearTimeout(dismissTimerRef.current);
+        dismissTimerRef.current = null;
+        dismissAnimRef.current = null;
+        onClose();
+      };
+
+      if (wrap) {
+        wrap.style.willChange = 'transform';
+        wrap.style.transition = 'none';
+        if (typeof wrap.animate === 'function') {
+          const anim = wrap.animate(
+            [
+              { transform: `translate3d(0, ${currentY.toFixed(2)}px, 0)` },
+              { transform: `translate3d(0, ${targetY}px, 0)` },
+            ],
+            { duration: durMs, easing: ease, fill: 'forwards' },
+          );
+          dismissAnimRef.current = anim;
+          anim.onfinish = finishClose;
+        } else {
+          wrap.style.transition = `transform ${durMs}ms ${ease}`;
+          wrap.style.transform = `translate3d(0, ${targetY}px, 0)`;
+        }
+      }
+      setClosing(true);
+      dismissTimerRef.current = setTimeout(finishClose, durMs + 48);
+    },
+    [ease, fast, onClose],
+  );
 
   // Whole-card pointer physics with 6px vertical drag-slop disambiguation.
   // Scrubs the entire sheet 1:1 on the GPU compositor (transform + clip-path + opacity)
@@ -2108,10 +2235,13 @@ const StatusCard = ({
       if (collapsed && !morphRef.current.active) {
         if (dy >= 0) {
           // Pulling DOWN on resting Mini Peek -> direct 1:1 dismiss drag (zero extra mounts)
+          const liveY = Math.max(0, st.startTranslateY + dy);
           if (sheetWrapRef.current) {
             sheetWrapRef.current.style.transition = 'none';
-            sheetWrapRef.current.style.transform = `translate3d(0, ${(st.startTranslateY + dy).toFixed(2)}px, 0)`;
+            sheetWrapRef.current.style.transform = `translate3d(0, ${liveY.toFixed(2)}px, 0)`;
           }
+          const peekH = cardRef.current?.offsetHeight || 76;
+          onSheetHeightChangeRef.current?.(Math.max(0, peekH - liveY), { animated: false });
           return;
         }
         // Dragging UP from resting Mini Peek -> mount full card pinned at p = 0 before paint
@@ -2230,7 +2360,7 @@ const StatusCard = ({
     // Direct downward drag on resting Mini Peek -> dismiss or snap back via WAAPI spring
     if (collapsed && !morphRef.current.active && !pendingMorphStartRef.current) {
       if (dy > 24 || vyPxPerSec > 120) {
-        triggerAnimatedDismiss();
+        triggerAnimatedDismiss(vyPxPerSec);
         return;
       }
       applyDetentStyles(true, false, true, vyPxPerSec);
@@ -4373,185 +4503,227 @@ const StatusCard = ({
                 }}
               >
                 <div ref={bodyInnerRef}>
-                  {position &&
-                    (isFuelCut || isPowerCut || activeParkWatch || todayTrips.length > 0) && (
-                      <CardContent className={classes.content}>
-                        <Collapse in={Boolean(isFuelCut)} timeout={240}>
-                          <Box
-                            sx={{
-                              mb: 1,
-                              px: 1,
-                              py: 0.5,
-                              borderRadius: '8px',
-                              backgroundColor: tok.crimson.soft,
-                              color: tok.crimson.text,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 0.5,
-                              fontWeight: 700,
-                              fontSize: '0.75rem',
-                            }}
-                          >
-                            <LockRoundedIcon sx={{ fontSize: 16 }} />
-                            <span>Immobilizer engaged — fuel supply cut</span>
-                          </Box>
-                        </Collapse>
-
-                        <Collapse in={Boolean(isPowerCut)} timeout={240}>
-                          <Box
-                            data-testid="power-cut-banner"
-                            sx={{
-                              mb: 1,
-                              px: 1,
-                              py: 0.5,
-                              borderRadius: '8px',
-                              backgroundColor: tok.crimson.soft,
-                              border: `1px solid ${tok.crimson.border}`,
-                              color: tok.crimson.text,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 0.5,
-                              fontWeight: 700,
-                              fontSize: '0.75rem',
-                            }}
-                          >
-                            <PowerOffRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
-                            <span>{powerState.bannerText}</span>
-                          </Box>
-                        </Collapse>
-
+                  {position && (
+                    <CardContent
+                      className={classes.content}
+                      sx={{
+                        paddingBottom:
+                          isFuelCut || isPowerCut || activeParkWatch || todayTrips.length > 0
+                            ? '6px !important'
+                            : '0px !important',
+                        transition: `padding-bottom ${base}ms ${ease}`,
+                      }}
+                    >
+                      <Collapse in={Boolean(isFuelCut)} timeout={240}>
                         <Box
-                          inert={!activeParkWatch}
                           sx={{
-                            display: 'grid',
-                            gridTemplateRows: activeParkWatch ? '1fr' : '0fr',
-                            opacity: activeParkWatch ? 1 : 0,
-                            marginBottom: activeParkWatch && todayTrips.length > 0 ? 1 : 0,
-                            pointerEvents: activeParkWatch ? 'auto' : 'none',
-                            transition: activeParkWatch
-                              ? `grid-template-rows ${base}ms ${ease}, opacity ${base}ms ${ease}, margin-bottom ${base}ms ${ease}`
-                              : `grid-template-rows ${fast}ms ${ease}, opacity ${tok.motion.duration.exit}ms ${ease}, margin-bottom ${fast}ms ${ease}`,
+                            mb: 1,
+                            px: 1,
+                            py: 0.5,
+                            borderRadius: '8px',
+                            backgroundColor: tok.crimson.soft,
+                            color: tok.crimson.text,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 0.5,
+                            fontWeight: 700,
+                            fontSize: '0.75rem',
                           }}
                         >
-                          <Box sx={{ overflow: 'hidden', minHeight: 0 }}>
-                            <Box
-                              data-testid="park-watch-banner"
+                          <LockRoundedIcon sx={{ fontSize: 16 }} />
+                          <span>Immobilizer engaged — fuel supply cut</span>
+                        </Box>
+                      </Collapse>
+
+                      <Collapse in={Boolean(isPowerCut)} timeout={240}>
+                        <Box
+                          data-testid="power-cut-banner"
+                          sx={{
+                            mb: 1,
+                            px: 1,
+                            py: 0.5,
+                            borderRadius: '8px',
+                            backgroundColor: tok.crimson.soft,
+                            border: `1px solid ${tok.crimson.border}`,
+                            color: tok.crimson.text,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 0.5,
+                            fontWeight: 700,
+                            fontSize: '0.75rem',
+                          }}
+                        >
+                          <PowerOffRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
+                          <span>{powerState.bannerText}</span>
+                        </Box>
+                      </Collapse>
+
+                      <Box
+                        inert={!activeParkWatch}
+                        sx={{
+                          display: 'grid',
+                          gridTemplateRows: activeParkWatch ? '1fr' : '0fr',
+                          opacity: activeParkWatch ? 1 : 0,
+                          marginBottom: activeParkWatch && todayTrips.length > 0 ? 1 : 0,
+                          pointerEvents: activeParkWatch ? 'auto' : 'none',
+                          transition: activeParkWatch
+                            ? `grid-template-rows ${base}ms ${ease}, opacity ${base}ms ${ease}, margin-bottom ${base}ms ${ease}`
+                            : `grid-template-rows ${fast}ms ${ease}, opacity ${tok.motion.duration.exit}ms ${ease}, margin-bottom ${fast}ms ${ease}`,
+                        }}
+                      >
+                        <Box sx={{ overflow: 'hidden', minHeight: 0 }}>
+                          <Box
+                            data-testid="park-watch-banner"
+                            sx={{
+                              px: 1.25,
+                              py: 0.85,
+                              borderRadius: '10px',
+                              backgroundColor: parkWatchBreached
+                                ? tok.crimson.soft
+                                : tok.emerald.soft,
+                              border: `1px solid ${
+                                parkWatchBreached ? tok.crimson.border : tok.emerald.border
+                              }`,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 1,
+                              transform: activeParkWatch ? 'translateY(0)' : 'translateY(-4px)',
+                              transition: `transform ${activeParkWatch ? base : fast}ms ${ease}`,
+                              '@media (prefers-reduced-motion: reduce)': {
+                                transform: 'none',
+                                transition: 'none',
+                              },
+                            }}
+                          >
+                            <ShieldRoundedIcon
                               sx={{
-                                px: 1.25,
-                                py: 0.85,
-                                borderRadius: '10px',
-                                backgroundColor: parkWatchBreached
-                                  ? tok.crimson.soft
-                                  : tok.emerald.soft,
-                                border: `1px solid ${
-                                  parkWatchBreached ? tok.crimson.border : tok.emerald.border
-                                }`,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: 1,
-                                transform: activeParkWatch ? 'translateY(0)' : 'translateY(-4px)',
-                                transition: `transform ${activeParkWatch ? base : fast}ms ${ease}`,
+                                fontSize: 17,
+                                color: parkWatchBreached ? tok.crimson.text : tok.emerald.text,
+                                flexShrink: 0,
+                              }}
+                            />
+                            <Box sx={{ minWidth: 0, flex: 1 }}>
+                              <Box
+                                sx={{
+                                  fontSize: '0.76rem',
+                                  fontWeight: 700,
+                                  lineHeight: 1.2,
+                                  color: parkWatchBreached ? tok.crimson.text : tok.emerald.text,
+                                }}
+                              >
+                                {parkWatchBreached ? 'Park Watch Triggered' : 'Park Watch Active'}
+                              </Box>
+                              <Box
+                                sx={{
+                                  fontSize: '0.68rem',
+                                  fontWeight: 550,
+                                  lineHeight: 1.25,
+                                  mt: '2px',
+                                  color: tok.text.onGlassSecondary,
+                                }}
+                              >
+                                {parkWatchBreached
+                                  ? `Moved outside ${parkWatchRadiusLabel} ring`
+                                  : `Alert if moved >${parkWatchRadiusLabel}`}
+                              </Box>
+                            </Box>
+                            <Box
+                              component="button"
+                              type="button"
+                              data-testid="disarm-park-watch-btn"
+                              disabled={busyParkWatch}
+                              tabIndex={activeParkWatch ? 0 : -1}
+                              onClick={handleDisarmParkWatch}
+                              sx={{
+                                position: 'relative',
+                                height: 30,
+                                px: 1.5,
+                                borderRadius: '999px',
+                                border: 'none',
+                                backgroundColor: tok.surface.glassControl,
+                                color: tok.text.primary,
+                                boxShadow: tok.shadow.glassControl,
+                                fontFamily: 'inherit',
+                                fontSize: '0.72rem',
+                                fontWeight: 650,
+                                cursor: 'pointer',
+                                flexShrink: 0,
+                                transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                                '&::after': {
+                                  content: '""',
+                                  position: 'absolute',
+                                  left: 0,
+                                  right: 0,
+                                  top: '50%',
+                                  transform: 'translateY(-50%)',
+                                  height: 'max(100%, 44px)',
+                                },
+                                '@media (hover: hover) and (pointer: fine)': {
+                                  '&:hover:not(:disabled)': {
+                                    backgroundColor: tok.surface.glassControlHover,
+                                  },
+                                },
+                                '&:active:not(:disabled)': { transform: tok.press.button },
+                                '&:disabled': { opacity: 0.62, cursor: 'default' },
+                              }}
+                            >
+                              Disarm
+                            </Box>
+                          </Box>
+                        </Box>
+                      </Box>
+
+                      <Box
+                        data-testid="activity-ribbon-collapse"
+                        inert={todayTrips.length === 0}
+                        sx={{
+                          display: 'grid',
+                          gridTemplateRows: todayTrips.length > 0 ? '1fr' : '0fr',
+                          opacity: todayTrips.length > 0 ? 1 : 0,
+                          pointerEvents: todayTrips.length > 0 ? 'auto' : 'none',
+                          transition:
+                            todayTrips.length > 0
+                              ? `grid-template-rows ${base}ms ${ease}, opacity ${fast}ms ${ease}`
+                              : `grid-template-rows ${fast}ms ${ease}, opacity ${tok.motion.duration.exit}ms ${ease}`,
+                          '@media (prefers-reduced-motion: reduce)': {
+                            transition: 'none',
+                          },
+                        }}
+                      >
+                        <Box sx={{ overflow: 'hidden', minHeight: 0 }}>
+                          {todayTrips.length > 0 && (
+                            <Box
+                              sx={{
+                                transform:
+                                  todayTrips.length > 0
+                                    ? 'translate3d(0, 0, 0)'
+                                    : 'translate3d(0, -4px, 0)',
+                                transition: `transform ${base}ms ${ease}`,
                                 '@media (prefers-reduced-motion: reduce)': {
                                   transform: 'none',
                                   transition: 'none',
                                 },
                               }}
                             >
-                              <ShieldRoundedIcon
-                                sx={{
-                                  fontSize: 17,
-                                  color: parkWatchBreached ? tok.crimson.text : tok.emerald.text,
-                                  flexShrink: 0,
-                                }}
+                              <ActivityRibbon
+                                bare
+                                headlightOn={fogLampsOn}
+                                brakeOn={Boolean(fogLampsOn && vehicleBrakeSrc)}
+                                segments={todayTrips}
+                                totalTodayKm={rawDailyDist}
+                                distUnit={distanceUnit}
+                                distUnitStr={distUnitStr}
+                                speedUnit={speedUnit}
+                                speedUnitStr={speedUnitStr}
+                                userTimezone={userTimezone}
                               />
-                              <Box sx={{ minWidth: 0, flex: 1 }}>
-                                <Box
-                                  sx={{
-                                    fontSize: '0.76rem',
-                                    fontWeight: 700,
-                                    lineHeight: 1.2,
-                                    color: parkWatchBreached ? tok.crimson.text : tok.emerald.text,
-                                  }}
-                                >
-                                  {parkWatchBreached ? 'Park Watch Triggered' : 'Park Watch Active'}
-                                </Box>
-                                <Box
-                                  sx={{
-                                    fontSize: '0.68rem',
-                                    fontWeight: 550,
-                                    lineHeight: 1.25,
-                                    mt: '2px',
-                                    color: tok.text.onGlassSecondary,
-                                  }}
-                                >
-                                  {parkWatchBreached
-                                    ? `Moved outside ${parkWatchRadiusLabel} ring`
-                                    : `Alert if moved >${parkWatchRadiusLabel}`}
-                                </Box>
-                              </Box>
-                              <Box
-                                component="button"
-                                type="button"
-                                data-testid="disarm-park-watch-btn"
-                                disabled={busyParkWatch}
-                                tabIndex={activeParkWatch ? 0 : -1}
-                                onClick={handleDisarmParkWatch}
-                                sx={{
-                                  position: 'relative',
-                                  height: 30,
-                                  px: 1.5,
-                                  borderRadius: '999px',
-                                  border: 'none',
-                                  backgroundColor: tok.surface.glassControl,
-                                  color: tok.text.primary,
-                                  boxShadow: tok.shadow.glassControl,
-                                  fontFamily: 'inherit',
-                                  fontSize: '0.72rem',
-                                  fontWeight: 650,
-                                  cursor: 'pointer',
-                                  flexShrink: 0,
-                                  transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
-                                  '&::after': {
-                                    content: '""',
-                                    position: 'absolute',
-                                    left: 0,
-                                    right: 0,
-                                    top: '50%',
-                                    transform: 'translateY(-50%)',
-                                    height: 'max(100%, 44px)',
-                                  },
-                                  '@media (hover: hover) and (pointer: fine)': {
-                                    '&:hover:not(:disabled)': {
-                                      backgroundColor: tok.surface.glassControlHover,
-                                    },
-                                  },
-                                  '&:active:not(:disabled)': { transform: tok.press.button },
-                                  '&:disabled': { opacity: 0.62, cursor: 'default' },
-                                }}
-                              >
-                                Disarm
-                              </Box>
                             </Box>
-                          </Box>
+                          )}
                         </Box>
-
-                        {todayTrips.length > 0 && (
-                          <ActivityRibbon
-                            bare
-                            headlightOn={fogLampsOn}
-                            brakeOn={Boolean(fogLampsOn && vehicleBrakeSrc)}
-                            segments={todayTrips}
-                            totalTodayKm={rawDailyDist}
-                            distUnit={distanceUnit}
-                            distUnitStr={distUnitStr}
-                            speedUnit={speedUnit}
-                            speedUnitStr={speedUnitStr}
-                            userTimezone={userTimezone}
-                          />
-                        )}
-                      </CardContent>
-                    )}
+                      </Box>
+                    </CardContent>
+                  )}
 
                   {/* Unified Atmospheric Glass Lower Deck (Concentric Frosted Instrument Well + Frosted Pill Row) */}
                   <Box

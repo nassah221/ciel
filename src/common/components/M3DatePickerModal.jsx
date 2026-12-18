@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { Box, Dialog, IconButton, useTheme } from '@mui/material';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import LocalGasStationRoundedIcon from '@mui/icons-material/LocalGasStationRounded';
 import TodayRoundedIcon from '@mui/icons-material/TodayRounded';
 import dayjs from 'dayjs';
 import { makeStyles } from 'tss-react/mui';
@@ -57,6 +58,7 @@ const M3DatePickerModal = ({
   rangeStart,
   rangeEnd,
   onSelectRange,
+  refillPreset = null,
 }) => {
   const theme = useTheme();
   const tok = theme.tokens;
@@ -401,6 +403,59 @@ const M3DatePickerModal = ({
             }}
           >
             {subtitle}
+          </Box>
+        )}
+
+        {isRange && refillPreset && (
+          <Box
+            component="button"
+            type="button"
+            data-testid="m3-quick-since-refill"
+            aria-pressed={Boolean(refillPreset.active)}
+            onClick={() => {
+              refillPreset.onSelect?.();
+              onClose();
+            }}
+            sx={{
+              ...pillSx(Boolean(refillPreset.active)),
+              mt: '6px',
+              width: '100%',
+              justifyContent: 'space-between',
+              height: 32,
+              px: '12px',
+              gap: '8px',
+            }}
+          >
+            <Box
+              component="span"
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <LocalGasStationRoundedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
+              <span>From last refill</span>
+            </Box>
+            {refillPreset.meta && (
+              <Box
+                component="span"
+                sx={{
+                  fontSize: '0.66rem',
+                  fontWeight: 600,
+                  opacity: 0.82,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {refillPreset.meta}
+              </Box>
+            )}
           </Box>
         )}
       </Box>

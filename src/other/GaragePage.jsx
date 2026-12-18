@@ -22,6 +22,7 @@ import {
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
+import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import LocalGasStationRoundedIcon from '@mui/icons-material/LocalGasStationRounded';
@@ -271,6 +272,7 @@ const GaragePage = () => {
   const [carSwapping, setCarSwapping] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [activePending, setActivePending] = useState(null);
+  const [editingEntry, setEditingEntry] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [busyWatch, setBusyWatch] = useState(false);
   const [confirmFuelModal, setConfirmFuelModal] = useState(false);
@@ -466,12 +468,20 @@ const GaragePage = () => {
   });
 
   const openPendingSheet = (item) => {
+    setEditingEntry(null);
     setActivePending(item);
     setSheetOpen(true);
   };
 
   const openManualSheet = () => {
+    setEditingEntry(null);
     setActivePending(null);
+    setSheetOpen(true);
+  };
+
+  const openEditSheet = (entry) => {
+    setActivePending(null);
+    setEditingEntry(entry);
     setSheetOpen(true);
   };
 
@@ -1783,15 +1793,27 @@ const GaragePage = () => {
                         </Box>
                       )}
                       {!readonly && !deviceReadonly && (
-                        <IconButton
-                          size="small"
-                          aria-label="Delete refuel entry"
-                          disabled={busyId === entry.id}
-                          onClick={() => handleDeleteEntry(entry.id)}
-                          sx={{ color: tok.text.secondary }}
-                        >
-                          <DeleteOutlineRoundedIcon sx={{ fontSize: 17 }} />
-                        </IconButton>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
+                          <IconButton
+                            size="small"
+                            aria-label="Edit refuel entry"
+                            data-testid="garage-edit-refuel-btn"
+                            disabled={busyId === entry.id}
+                            onClick={() => openEditSheet(entry)}
+                            sx={{ color: tok.text.secondary }}
+                          >
+                            <EditRoundedIcon sx={{ fontSize: 16 }} />
+                          </IconButton>
+                          <IconButton
+                            size="small"
+                            aria-label="Delete refuel entry"
+                            disabled={busyId === entry.id}
+                            onClick={() => handleDeleteEntry(entry.id)}
+                            sx={{ color: tok.text.secondary }}
+                          >
+                            <DeleteOutlineRoundedIcon sx={{ fontSize: 17 }} />
+                          </IconButton>
+                        </Box>
                       )}
                     </Box>
                   </Box>
@@ -1905,10 +1927,12 @@ const GaragePage = () => {
         onClose={() => {
           setSheetOpen(false);
           setActivePending(null);
+          setEditingEntry(null);
         }}
         device={device}
         position={position}
         pendingItem={activePending}
+        editEntry={editingEntry}
       />
 
       {desktop && !features.disableTabs && (
