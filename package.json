@@ -49,6 +49,7 @@
     "lint": "eslint --max-warnings 0 .",
     "lint:fix": "eslint --fix --max-warnings 0 .",
     "test:smoke": "node scripts/smoke-test.mjs",
+    "test:props": "node scripts/property-tests.mjs",
     "test:backend": "python3 deploy/scripts/traccar-fuel-scheduler.py --self-test && python3 deploy/scripts/traccar-history-retention.py --self-test && python3 deploy/scripts/traccar-fuel-detector.py --self-test"
   },
   "browserslist": {

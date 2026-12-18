@@ -222,57 +222,6 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
     base: t.motion.duration.base,
     slow: t.motion.duration.slow,
   };
-  // Shared geometry for all four action pills. `flex: 1 1 auto` sizes each pill
-  // from its own icon + gap + label width and spreads the leftover slack
-  // evenly, so no label is squeezed against its trailing edge.
-  const actionBtnBase = {
-    appearance: 'none',
-    border: 'none',
-    outline: 'none',
-    margin: 0,
-    position: 'relative',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: '1 1 auto',
-    minWidth: 0,
-    gap: 'clamp(3.5px, 1.2cqi, 5px)',
-    height: 'clamp(32px, 9.2cqi, 38px)',
-    padding: '0 clamp(6px, 2.2cqi, 10px)',
-    borderRadius: 999,
-    fontFamily: theme.typography.fontFamily,
-    fontSize: 'clamp(0.69rem, 3cqi, 0.8rem)',
-    lineHeight: 1,
-    whiteSpace: 'nowrap',
-    cursor: 'pointer',
-    textDecoration: 'none',
-    boxSizing: 'border-box',
-    transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, opacity ${motion.fast}ms ${motion.easing}`,
-    // M3 optical compensation: a 24×24 viewBox glyph carries ~2.1px of
-    // transparent left sidebearing, so leftEdgeToInk would exceed
-    // rightEdgeAfterText without pulling the icon left.
-    '& > svg': {
-      marginLeft: -2,
-      flexShrink: 0,
-    },
-    // Law 2: 44px vertical hit-area without inflating the visual pill.
-    '&::after': {
-      content: '""',
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      top: '50%',
-      transform: 'translateY(-50%)',
-      height: 'max(100%, 44px)',
-    },
-    '&:active:not(:disabled)': {
-      transform: t.press.button,
-    },
-    '&:disabled': {
-      opacity: 0.45,
-      cursor: 'default',
-    },
-  };
   return {
     root: {
       pointerEvents: 'none',
@@ -592,13 +541,6 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       paddingTop: 4,
       paddingBottom: 4,
     },
-    addressDot: {
-      width: 8,
-      height: 8,
-      borderRadius: '50%',
-      backgroundColor: t.accent.text,
-      flexShrink: 0,
-    },
     addressText: {
       minWidth: 0,
       flex: 1,
@@ -652,13 +594,6 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       overflow: 'hidden',
       textOverflow: 'ellipsis',
       whiteSpace: 'nowrap',
-    },
-    instrumentWell: {
-      borderRadius: 12,
-      backgroundColor: t.surface.glassWell,
-      border: 'none',
-      boxShadow: t.shadow.glassWell,
-      overflow: 'hidden',
     },
     instrumentGrid: {
       display: 'grid',
@@ -763,63 +698,6 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
       lineHeight: 1.25,
       whiteSpace: 'normal',
       overflowWrap: 'break-word',
-    },
-    actions: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 'clamp(5px, 1.8cqi, 8px)',
-      padding: 'clamp(4px, 0.7cqi, 4px) clamp(10px, 4cqi, 18px) clamp(8px, 2.8cqi, 12px)',
-      touchAction: 'none',
-    },
-    tonalActionBtn: {
-      ...actionBtnBase,
-      backgroundColor: t.surface.glassControl,
-      boxShadow: t.shadow.glassControl,
-      color: t.text.primary,
-      fontWeight: 600,
-      '@media (hover: hover)': {
-        '&:hover': {
-          backgroundColor: t.surface.glassControlHover,
-        },
-      },
-    },
-    dangerActionBtn: {
-      ...actionBtnBase,
-      backgroundColor: t.crimson.soft,
-      boxShadow: t.shadow.badge,
-      color: t.crimson.text,
-      fontWeight: 700,
-      '@media (hover: hover)': {
-        '&:hover': {
-          backgroundColor: t.crimson.softHover,
-        },
-      },
-    },
-    restoreActionBtn: {
-      ...actionBtnBase,
-      // Restore is a semantic recovery action, not a brand CTA — Law 6 keeps
-      // solid cyan exclusively for Navigate.
-      backgroundColor: t.emerald.solid,
-      boxShadow: t.shadow.button,
-      color: t.emerald.onSolid,
-      fontWeight: 700,
-      '@media (hover: hover)': {
-        '&:hover': {
-          backgroundColor: t.emerald.fill,
-        },
-      },
-    },
-    primaryActionBtn: {
-      ...actionBtnBase,
-      backgroundColor: t.accent.solid,
-      boxShadow: t.shadow.primary,
-      color: t.accent.onSolid,
-      fontWeight: 700,
-      '@media (hover: hover)': {
-        '&:hover': {
-          backgroundColor: t.accent.fill,
-        },
-      },
     },
   };
 });
@@ -1247,8 +1125,9 @@ const StatusCard = ({
           cardRef.current.style.clipPath = `inset(0px 0px ${travel.toFixed(2)}px 0px round 24px)`;
         }
         if (cardShadowRef.current) {
-          cardShadowRef.current.style.bottom = `${travel.toFixed(2)}px`;
-          cardShadowRef.current.style.transform = '';
+          const shadowScaleY = Math.max(0.05, (expH - travel) / Math.max(1, expH));
+          cardShadowRef.current.style.transformOrigin = 'top center';
+          cardShadowRef.current.style.transform = `scaleY(${shadowScaleY.toFixed(4)})`;
         }
         if (cardBottomRimRef.current) {
           cardBottomRimRef.current.style.transform = `translate3d(0, ${(-travel).toFixed(2)}px, 0)`;
@@ -1270,7 +1149,6 @@ const StatusCard = ({
           cardRef.current.style.transform = `scaleY(${stretch.toFixed(4)})`;
         }
         if (cardShadowRef.current) {
-          cardShadowRef.current.style.bottom = '0px';
           cardShadowRef.current.style.transformOrigin = 'bottom center';
           cardShadowRef.current.style.transform = `scaleY(${stretch.toFixed(4)})`;
         }
@@ -1291,8 +1169,13 @@ const StatusCard = ({
             delta > 0.25 ? `inset(0px 0px ${delta.toFixed(2)}px 0px round 24px)` : 'none';
         }
         if (cardShadowRef.current) {
-          cardShadowRef.current.style.bottom = `${delta.toFixed(2)}px`;
-          cardShadowRef.current.style.transform = '';
+          if (delta > 0.25) {
+            const shadowScaleY = Math.max(0.05, (expH - delta) / Math.max(1, expH));
+            cardShadowRef.current.style.transformOrigin = 'top center';
+            cardShadowRef.current.style.transform = `scaleY(${shadowScaleY.toFixed(4)})`;
+          } else {
+            cardShadowRef.current.style.transform = '';
+          }
         }
         if (cardBottomRimRef.current) {
           cardBottomRimRef.current.style.transform = `translate3d(0, ${(-delta).toFixed(2)}px, 0)`;
@@ -1382,22 +1265,28 @@ const StatusCard = ({
   );
 
   const initMorphGeometry = useCallback(
-    ({ fromCollapsed, peekHOverride = null, initialP }) => {
-      if (bodyWrapRef.current) {
-        bodyWrapRef.current.style.transition = 'none';
-        bodyWrapRef.current.style.height = 'auto';
-      }
-      if (addressWrapRef.current) {
-        addressWrapRef.current.style.transition = 'none';
-        addressWrapRef.current.style.height = 'auto';
-        addressWrapRef.current.style.opacity = '1';
-      }
-      if (extraWrapRef.current) {
-        extraWrapRef.current.style.transition = 'none';
-        extraWrapRef.current.style.height = '0px';
-        extraWrapRef.current.style.opacity = '0';
+    ({ fromCollapsed, peekHOverride = null, initialP, skipInitialApply = false }) => {
+      // Only mutate wrapper heights before measuring when expanding from collapsed
+      // (when dragging down from expanded, heights are already settled — writing before
+      // reading would force a synchronous layout thrash on the first drag frame).
+      if (fromCollapsed) {
+        if (bodyWrapRef.current) {
+          bodyWrapRef.current.style.transition = 'none';
+          bodyWrapRef.current.style.height = 'auto';
+        }
+        if (addressWrapRef.current) {
+          addressWrapRef.current.style.transition = 'none';
+          addressWrapRef.current.style.height = 'auto';
+          addressWrapRef.current.style.opacity = '1';
+        }
+        if (extraWrapRef.current) {
+          extraWrapRef.current.style.transition = 'none';
+          extraWrapRef.current.style.height = '0px';
+          extraWrapRef.current.style.opacity = '0';
+        }
       }
 
+      // Batch all DOM layout reads BEFORE any style writes to prevent forced synchronous layout.
       const expH = cardRef.current?.getBoundingClientRect().height || 360;
       const bannerH = pendingBannerWrapRef.current?.getBoundingClientRect().height || 0;
       let peekH = peekHOverride || 76;
@@ -1420,6 +1309,12 @@ const StatusCard = ({
         }
       }
 
+      if (!fromCollapsed) {
+        if (bodyWrapRef.current) bodyWrapRef.current.style.transition = 'none';
+        if (addressWrapRef.current) addressWrapRef.current.style.transition = 'none';
+        if (extraWrapRef.current) extraWrapRef.current.style.transition = 'none';
+      }
+
       morphRef.current = {
         active: true,
         p: initialP,
@@ -1433,7 +1328,6 @@ const StatusCard = ({
 
       if (cardRef.current) {
         cardRef.current.setAttribute('data-sheet-morphing', 'true');
-        cardRef.current.style.willChange = 'clip-path';
       }
       if (sheetWrapRef.current) {
         sheetWrapRef.current.style.transition = 'none';
@@ -1443,7 +1337,9 @@ const StatusCard = ({
         cardShadowRef.current.style.willChange = 'transform';
       }
 
-      applyScrubProgress(initialP);
+      if (!skipInitialApply) {
+        applyScrubProgress(initialP);
+      }
       if (fromCollapsed && lastCardWidthRef.current === 0) {
         measureLampMetrics(true);
       }
@@ -1570,14 +1466,16 @@ const StatusCard = ({
     if (sheetMorphing && pendingMorphStartRef.current) {
       const req = pendingMorphStartRef.current;
       pendingMorphStartRef.current = null;
+      const applyLiveDrag = req.mode === 'drag' && dragRef.current.active;
       initMorphGeometry({
         fromCollapsed: true,
         peekHOverride: req.peekH,
         initialP: req.initialP,
+        skipInitialApply: applyLiveDrag,
       });
       if (req.mode === 'spring') {
         startMorphSpringLoop(req.targetCollapsed, req.velocityPxPerSec, req.fromDrag);
-      } else if (req.mode === 'drag' && dragRef.current.active) {
+      } else if (applyLiveDrag) {
         const travel = Math.max(1, morphRef.current.travel);
         const liveRawP =
           dragRef.current.startP - (dragRef.current.lastY - dragRef.current.dragOriginY) / travel;
@@ -2157,14 +2055,10 @@ const StatusCard = ({
     const interruptedSpring = cancelActiveSpring({ preserveMorph: wasMorphing });
     clearTimeout(settleTimerRef.current);
     settleTimerRef.current = null;
-    const { coreFullH, extraFullH, addressFullH } = measureSheetHeights();
-    const startExtraH = extraWrapRef.current ? extraWrapRef.current.offsetHeight : 0;
-    const rawBodyWrapH = bodyWrapRef.current
-      ? bodyWrapRef.current.offsetHeight
-      : collapsed
-        ? 0
-        : coreFullH;
-    const startBodyH = Math.min(coreFullH, Math.max(0, rawBodyWrapH - startExtraH));
+    // Pre-promote compositor layers on pointer down so GPU layer creation finishes
+    // during the 6px drag-slop window instead of stalling the first movement frame.
+    if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'transform';
+    if (cardShadowRef.current) cardShadowRef.current.style.willChange = 'transform';
     let startTranslateY = 0;
     if (!wasMorphing && sheetWrapRef.current?.style.transform) {
       const match = sheetWrapRef.current.style.transform.match(
@@ -2190,11 +2084,11 @@ const StatusCard = ({
       startY: clientY,
       lastY: clientY,
       samples: [{ y: clientY, t: performance.now() }],
-      coreFullH,
-      extraFullH,
-      addressFullH,
-      startBodyH,
-      startExtraH,
+      coreFullH: 210,
+      extraFullH: 0,
+      addressFullH: 0,
+      startBodyH: 210,
+      startExtraH: 0,
       startTranslateY,
       startP: wasMorphing ? morphRef.current.p : collapsed ? 0 : 1,
       dragOriginY: clientY,
@@ -2230,12 +2124,29 @@ const StatusCard = ({
         }
         st.locked = true;
         if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'transform';
-        if (!morphRef.current.active && (expandedFull || st.startExtraH > 2)) {
+        const liveExtraHNow =
+          !morphRef.current.active && (expandedFull || hasExtraMetrics) && extraWrapRef.current
+            ? extraWrapRef.current.offsetHeight
+            : 0;
+        if (!morphRef.current.active && (expandedFull || liveExtraHNow > 2)) {
           st.mode = 'extra';
         } else if (!morphRef.current.active && !collapsed && dy < 0 && hasExtraMetrics) {
           st.mode = 'extra';
         } else {
           st.mode = 'collapse';
+        }
+        if (st.mode === 'extra') {
+          const { coreFullH, extraFullH, addressFullH } = measureSheetHeights();
+          const rawBodyWrapH = bodyWrapRef.current
+            ? bodyWrapRef.current.offsetHeight
+            : collapsed
+              ? 0
+              : coreFullH;
+          st.coreFullH = coreFullH;
+          st.extraFullH = extraFullH;
+          st.addressFullH = addressFullH;
+          st.startExtraH = liveExtraHNow;
+          st.startBodyH = Math.min(coreFullH, Math.max(0, rawBodyWrapH - liveExtraHNow));
         }
       } else {
         return;
@@ -2289,14 +2200,14 @@ const StatusCard = ({
             fromDrag: true,
           };
           st.startP = 0;
-          st.dragOriginY = st.startY;
+          st.dragOriginY = clientY;
           setSheetMorphing(true);
         }
         return;
       } else if (!collapsed && !morphRef.current.active) {
-        initMorphGeometry({ fromCollapsed: false, initialP: 1 });
+        initMorphGeometry({ fromCollapsed: false, initialP: 1, skipInitialApply: true });
         st.startP = 1;
-        st.dragOriginY = st.startY;
+        st.dragOriginY = clientY;
       }
 
       const travel = Math.max(1, morphRef.current.travel);
@@ -2307,6 +2218,7 @@ const StatusCard = ({
 
   // Coalesce move-driven DOM writes to one per frame: pointer streams fire
   // faster than the compositor, so only the latest point matters.
+  // Before drag lock, evaluate slop synchronously so lock engages with zero rAF delay.
   const flushPointerMove = () => {
     moveRafRef.current = 0;
     const { x, y } = pendingPointRef.current;
@@ -2315,6 +2227,10 @@ const StatusCard = ({
 
   const schedulePointerMove = (clientX, clientY) => {
     pendingPointRef.current = { x: clientX, y: clientY };
+    if (dragRef.current.active && !dragRef.current.locked) {
+      updatePointerTrack(clientX, clientY);
+      return;
+    }
     if (!moveRafRef.current) moveRafRef.current = requestAnimationFrame(flushPointerMove);
   };
 
@@ -2360,6 +2276,9 @@ const StatusCard = ({
         expandFromPeek(false, 0);
       } else if (interruptedSpring) {
         applyDetentStyles(detentRef.current.collapsed, detentRef.current.expandedFull, true);
+      } else {
+        if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'auto';
+        if (cardShadowRef.current) cardShadowRef.current.style.willChange = 'auto';
       }
       return;
     }
@@ -2465,6 +2384,9 @@ const StatusCard = ({
       } else {
         applyDetentStyles(detentRef.current.collapsed, detentRef.current.expandedFull, true);
       }
+    } else {
+      if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'auto';
+      if (cardShadowRef.current) cardShadowRef.current.style.willChange = 'auto';
     }
   };
 
@@ -4339,7 +4261,7 @@ const StatusCard = ({
                                   alt={vehiclePreset?.subtitle || device.name}
                                   draggable={false}
                                   loading="eager"
-                                  decoding="sync"
+                                  decoding="async"
                                   fetchPriority="high"
                                   onLoad={measureLampMetrics}
                                   sx={{
@@ -4361,7 +4283,7 @@ const StatusCard = ({
                                     data-testid="vehicle-headlights-overlay"
                                     draggable={false}
                                     loading="eager"
-                                    decoding="sync"
+                                    decoding="async"
                                     sx={{
                                       position: 'absolute',
                                       inset: 0,
@@ -4385,7 +4307,7 @@ const StatusCard = ({
                                     data-testid="vehicle-brake-overlay"
                                     draggable={false}
                                     loading="eager"
-                                    decoding="sync"
+                                    decoding="async"
                                     sx={{
                                       position: 'absolute',
                                       inset: 0,
@@ -4810,7 +4732,7 @@ const StatusCard = ({
                         }}
                       >
                         {/* Ray-guided reflections & directional micro-shadows on the recessed instrument well */}
-                        {showVehicleThumb && (
+                        {hasVehicleThumb && (
                           <Box
                             aria-hidden="true"
                             sx={{
@@ -5143,7 +5065,7 @@ const StatusCard = ({
                       className="no-drag"
                       sx={{
                         display: 'grid',
-                        gridTemplateColumns: showVehicleThumb
+                        gridTemplateColumns: hasVehicleThumb
                           ? 'repeat(4, minmax(0, 1fr)) clamp(32px, 8.8cqi, 36px)'
                           : 'repeat(4, minmax(0, 1fr))',
                         gap: '6px',
@@ -5344,7 +5266,7 @@ const StatusCard = ({
                         <span>Go</span>
                       </Box>
 
-                      {showVehicleThumb && (
+                      {hasVehicleThumb && (
                         <Box
                           component="button"
                           type="button"
@@ -5506,69 +5428,71 @@ const StatusCard = ({
       </Menu>
 
       {/* 1-Tap Safety Confirmation Modal for Fuel Cut / Restore */}
-      <Dialog
-        open={confirmFuelModal}
-        onClose={() => !sendingFuel && setConfirmFuelModal(false)}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle sx={{ fontWeight: 700 }}>
-          {isFuelCut ? 'Restore Fuel?' : 'Cut Fuel?'}
-        </DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            {isFuelCut
-              ? `Immediately restores fuel supply to ${device?.name}.`
-              : `Cuts fuel to ${device?.name} once speed drops below 20 km/h.`}
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button
-            variant="outlined"
-            disabled={sendingFuel}
-            onClick={() => setConfirmFuelModal(false)}
-            sx={{
-              boxShadow: tok.shadow.button,
-              '&:active:not(:disabled)': { transform: tok.press.button },
-            }}
-          >
-            {t('sharedCancel')}
-          </Button>
-          <Button
-            variant="contained"
-            color={isFuelCut ? 'secondary' : 'error'}
-            disabled={sendingFuel}
-            onClick={handleFuelToggle}
-            // Restore is semantic emerald; only the primary CTA owns cyan (Law 6).
-            // The theme's `contained` override paints every non-error button
-            // with the accent fill, so the emerald tone is set here.
-            sx={
-              isFuelCut
-                ? {
-                    backgroundColor: tok.emerald.solid,
-                    color: tok.emerald.onSolid,
-                    boxShadow: tok.shadow.button,
-                    '@media (hover: hover) and (pointer: fine)': {
-                      '&:hover:not(:disabled)': {
+      {confirmFuelModal && (
+        <Dialog
+          open
+          onClose={() => !sendingFuel && setConfirmFuelModal(false)}
+          maxWidth="xs"
+          fullWidth
+        >
+          <DialogTitle sx={{ fontWeight: 700 }}>
+            {isFuelCut ? 'Restore Fuel?' : 'Cut Fuel?'}
+          </DialogTitle>
+          <DialogContent>
+            <DialogContentText>
+              {isFuelCut
+                ? `Immediately restores fuel supply to ${device?.name}.`
+                : `Cuts fuel to ${device?.name} once speed drops below 20 km/h.`}
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2.5 }}>
+            <Button
+              variant="outlined"
+              disabled={sendingFuel}
+              onClick={() => setConfirmFuelModal(false)}
+              sx={{
+                boxShadow: tok.shadow.button,
+                '&:active:not(:disabled)': { transform: tok.press.button },
+              }}
+            >
+              {t('sharedCancel')}
+            </Button>
+            <Button
+              variant="contained"
+              color={isFuelCut ? 'secondary' : 'error'}
+              disabled={sendingFuel}
+              onClick={handleFuelToggle}
+              // Restore is semantic emerald; only the primary CTA owns cyan (Law 6).
+              // The theme's `contained` override paints every non-error button
+              // with the accent fill, so the emerald tone is set here.
+              sx={
+                isFuelCut
+                  ? {
+                      backgroundColor: tok.emerald.solid,
+                      color: tok.emerald.onSolid,
+                      boxShadow: tok.shadow.button,
+                      '@media (hover: hover) and (pointer: fine)': {
+                        '&:hover:not(:disabled)': {
+                          backgroundColor: tok.emerald.fill,
+                          filter: 'none',
+                        },
+                      },
+                      '&:active:not(:disabled)': {
                         backgroundColor: tok.emerald.fill,
                         filter: 'none',
+                        transform: tok.press.button,
                       },
-                    },
-                    '&:active:not(:disabled)': {
-                      backgroundColor: tok.emerald.fill,
-                      filter: 'none',
-                      transform: tok.press.button,
-                    },
-                  }
-                : {
-                    '&:active:not(:disabled)': { transform: tok.press.button },
-                  }
-            }
-          >
-            {sendingFuel ? 'Sending...' : isFuelCut ? 'Restore Fuel' : 'Cut Fuel'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+                    }
+                  : {
+                      '&:active:not(:disabled)': { transform: tok.press.button },
+                    }
+              }
+            >
+              {sendingFuel ? 'Sending...' : isFuelCut ? 'Restore Fuel' : 'Cut Fuel'}
+            </Button>
+          </DialogActions>
+        </Dialog>
+      )}
 
       <FuelLogSheet
         open={Boolean(fuelLogPending)}
