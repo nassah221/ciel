@@ -27,10 +27,8 @@ import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import SettingsRemoteRoundedIcon from '@mui/icons-material/SettingsRemoteRounded';
 import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
 import DirectionsRoundedIcon from '@mui/icons-material/DirectionsRounded';
-import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
 import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
-import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
 import StraightenRoundedIcon from '@mui/icons-material/StraightenRounded';
 import LockRoundedIcon from '@mui/icons-material/LockRounded';
 import PowerOffRoundedIcon from '@mui/icons-material/PowerOffRounded';
@@ -72,8 +70,7 @@ import {
   speedUnitString,
 } from '../util/converter';
 import { map } from '../../map/core/MapView';
-import { distanceMeters, toMapCoordinates } from '../../map/core/mapUtil';
-import { followZoom } from '../../map/core/mapZoom';
+import { distanceMeters } from '../../map/core/mapUtil';
 import useUserLocation from '../util/useUserLocation';
 import fetchOrThrow from '../util/fetchOrThrow';
 import { recordDispatchedCommand } from '../util/commandAuditLog';
@@ -101,12 +98,6 @@ const smoothstep = (edge0, edge1, x) => {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
 };
-
-/** Vertical camera offset so the vehicle stays centered above the card on mobile & desktop. */
-const sheetCameraOffset = (isCollapsed) =>
-  typeof window !== 'undefined' && window.innerWidth < 900
-    ? [0, isCollapsed ? -44 : -152]
-    : [0, isCollapsed ? -44 : -155];
 
 const formatDurationShort = (sinceTime) => {
   if (!sinceTime) return '';
@@ -374,107 +365,6 @@ const useStyles = makeStyles()((theme, { desktopPadding, desktopMinLeft }) => {
         transform: t.press.icon,
       },
     },
-    floatingCenterFab: {
-      pointerEvents: 'auto',
-      position: 'absolute',
-      right: theme.spacing(1.75),
-      [theme.breakpoints.down('md')]: {
-        right: 2,
-      },
-      top: -48,
-      width: 40,
-      height: 40,
-      borderRadius: 999,
-      // 44px touch target without enlarging the visual chip
-      '&::after': {
-        content: '""',
-        position: 'absolute',
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
-        width: 'max(100%, 44px)',
-        height: 'max(100%, 44px)',
-      },
-      backgroundColor: t.surface.navGlass,
-      backgroundImage: t.surface.glassSheen,
-      '--omp-btn-rest-bg': t.surface.navGlass,
-      border: 'none',
-      boxShadow: t.shadow.floatingNav,
-      backdropFilter: t.glass.chromeFilter,
-      WebkitBackdropFilter: t.glass.chromeFilter,
-      '@media (prefers-reduced-transparency: reduce)': {
-        backgroundColor: t.surface.deck,
-        backgroundImage: 'none',
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-        boxShadow: t.shadow.card,
-      },
-      '@media (prefers-contrast: more)': {
-        backgroundColor: t.surface.deck,
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-        border: t.glass.contrastBorder,
-      },
-      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
-      '@media (hover: hover)': {
-        '&:hover': {
-          backgroundColor: t.surface.hover,
-        },
-      },
-      '&:active:not(:disabled):not(.Mui-disabled)': {
-        transform: t.press.icon,
-      },
-    },
-    floatingMyLocationFab: {
-      pointerEvents: 'auto',
-      position: 'absolute',
-      right: theme.spacing(1.75),
-      [theme.breakpoints.down('md')]: {
-        right: 2,
-      },
-      top: -96,
-      width: 40,
-      height: 40,
-      borderRadius: 999,
-      '&::after': {
-        content: '""',
-        position: 'absolute',
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
-        width: 'max(100%, 44px)',
-        height: 'max(100%, 44px)',
-      },
-      backgroundColor: t.surface.navGlass,
-      backgroundImage: t.surface.glassSheen,
-      '--omp-btn-rest-bg': t.surface.navGlass,
-      border: 'none',
-      boxShadow: t.shadow.floatingNav,
-      backdropFilter: t.glass.chromeFilter,
-      WebkitBackdropFilter: t.glass.chromeFilter,
-      '@media (prefers-reduced-transparency: reduce)': {
-        backgroundColor: t.surface.deck,
-        backgroundImage: 'none',
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-        boxShadow: t.shadow.card,
-      },
-      '@media (prefers-contrast: more)': {
-        backgroundColor: t.surface.deck,
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-        border: t.glass.contrastBorder,
-      },
-      transition: `transform ${motion.fast}ms ${motion.easing}, background-color ${motion.fast}ms ${motion.easing}, color ${motion.fast}ms ${motion.easing}`,
-      '@media (hover: hover)': {
-        '&:hover': {
-          backgroundColor: t.surface.hover,
-        },
-      },
-      '&:active:not(:disabled):not(.Mui-disabled)': {
-        transform: t.press.icon,
-      },
-    },
     media: {
       height: theme.dimensions.popupImageHeight,
       overflow: 'hidden',
@@ -706,6 +596,8 @@ const StatusCard = ({
   deviceId,
   position,
   onClose,
+  onSheetHeightChange,
+  onCollapsedChange,
   disableActions,
   desktopPadding = '0px',
   desktopMinLeft = '0px',
@@ -853,9 +745,10 @@ const StatusCard = ({
   }, [showVehicleThumb, measureLampMetrics, deviceId, vehicleThumbSrc]);
   const [entered, setEntered] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [followMode, setFollowMode] = useState(true);
-  const [userLocFocused, setUserLocFocused] = useState(false);
-  const { coords: userCoords, status: userLocStatus, requestLocation } = useUserLocation();
+  const { coords: userCoords } = useUserLocation();
+  const onSheetHeightChangeRef = useRef(onSheetHeightChange);
+  onSheetHeightChangeRef.current = onSheetHeightChange;
+  const reportedInitialHeightRef = useRef(false);
   const sheetWrapRef = useRef(null);
   const cardShadowRef = useRef(null);
   const cardRef = useRef(null);
@@ -1136,6 +1029,7 @@ const StatusCard = ({
         if (lampBottomEdgeRef.current) {
           lampBottomEdgeRef.current.style.transform = `translate3d(0, ${(-travel).toFixed(2)}px, 0)`;
         }
+        onSheetHeightChangeRef.current?.(Math.max(0, expH - travel - downPx), { animated: false });
       } else if (rawP > 1) {
         const overPx = rubberband((rawP - 1) * travel, 180, 0.45);
         const stretch = 1 + overPx / Math.max(260, expH * 2.4);
@@ -1158,6 +1052,7 @@ const StatusCard = ({
         if (lampBottomEdgeRef.current) {
           lampBottomEdgeRef.current.style.transform = '';
         }
+        onSheetHeightChangeRef.current?.(expH * stretch + overPx * 0.35, { animated: false });
       } else {
         if (sheetWrapRef.current) {
           sheetWrapRef.current.style.transition = 'none';
@@ -1185,6 +1080,7 @@ const StatusCard = ({
           lampBottomEdgeRef.current.style.transform =
             delta > 0.25 ? `translate3d(0, ${(-delta).toFixed(2)}px, 0)` : '';
         }
+        onSheetHeightChangeRef.current?.(Math.max(0, expH - delta), { animated: false });
       }
 
       if (pendingBannerWrapRef.current && bannerH > 0) {
@@ -1818,7 +1714,6 @@ const StatusCard = ({
     setExpandedFull(false);
     setStatusExpanded(false);
     setAddressExpanded(false);
-    setFollowMode(true);
     if (sheetWrapRef.current) {
       sheetWrapRef.current.style.transition = '';
       sheetWrapRef.current.style.transform = '';
@@ -1987,7 +1882,6 @@ const StatusCard = ({
         sheetWrapRef.current.style.willChange = 'auto';
       }
       setClosing(false);
-      setFollowMode(true);
       setEntered(true);
       expandFromPeek(false, 0);
     };
@@ -1998,7 +1892,6 @@ const StatusCard = ({
   // Auto-collapse to Peek bar when user pans the map or enters Measure Mode
   useEffect(() => {
     const collapseToPeek = () => {
-      setFollowMode(false);
       collapseToPeekAnimated(0);
     };
     window.addEventListener('traccar-collapse-sheet', collapseToPeek);
@@ -2013,17 +1906,49 @@ const StatusCard = ({
     };
   }, [collapseToPeekAnimated]);
 
-  // Camera lock when Follow Mode is active (sheet-aware offset keeps car centered above sheet)
   useEffect(() => {
-    if (followMode && position && map) {
-      map.easeTo({
-        center: toMapCoordinates(position.longitude, position.latitude),
-        zoom: followZoom(map.getZoom()),
-        offset: sheetCameraOffset(collapsed),
-        duration: 600,
-      });
-    }
-  }, [followMode, position, collapsed]);
+    onCollapsedChange?.(collapsed);
+  }, [collapsed, onCollapsedChange]);
+
+  // Keep MapLocationControls locked to the card's settled top edge on mobile
+  // whenever the card opens, resizes (e.g. address expand), or finishes morphing.
+  useEffect(() => {
+    if (!entered || closing) return undefined;
+    const node = cardRef.current;
+    if (!node) return undefined;
+    const sync = () => {
+      if (closingRef.current || morphRef.current.active) return;
+      const h = node.getBoundingClientRect().height;
+      if (h > 0) {
+        const isFirst = !reportedInitialHeightRef.current;
+        reportedInitialHeightRef.current = true;
+        onSheetHeightChangeRef.current?.(h, {
+          animated: isFirst,
+          durationMs: isFirst ? tok.motion.spring.expressiveDuration : fast,
+        });
+      }
+    };
+    sync();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(sync);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [
+    entered,
+    closing,
+    collapsed,
+    expandedFull,
+    deviceId,
+    tok.motion.spring.expressiveDuration,
+    fast,
+  ]);
+
+  useEffect(
+    () => () => {
+      onSheetHeightChangeRef.current?.(0, { animated: true, durationMs: fast });
+    },
+    [fast],
+  );
 
   const triggerAnimatedDismiss = useCallback(() => {
     if (closingRef.current) return;
@@ -2033,6 +1958,7 @@ const StatusCard = ({
     settleTimerRef.current = null;
     clearTimeout(dismissTimerRef.current);
     setAnchorEl(null);
+    onSheetHeightChangeRef.current?.(0, { animated: true, durationMs: fast });
     if (sheetWrapRef.current) {
       sheetWrapRef.current.style.willChange = 'transform';
       sheetWrapRef.current.style.transition = `transform ${fast}ms ${ease}`;
@@ -2437,47 +2363,6 @@ const StatusCard = ({
       moveRafRef.current = 0;
     };
   }, []);
-
-  const handleCenterOnCar = () => {
-    setUserLocFocused(false);
-    if (detentRef.current.collapsed || (morphRef.current.active && morphRef.current.p < 0.5)) {
-      expandFromPeek(expandedFull, 0);
-    } else {
-      applyDetentStyles(false, expandedFull, true);
-    }
-    if (position && map) {
-      map.easeTo({
-        center: toMapCoordinates(position.longitude, position.latitude),
-        zoom: followZoom(map.getZoom()),
-        offset: sheetCameraOffset(false),
-        duration: 650,
-      });
-      setFollowMode(true);
-    }
-  };
-
-  const handleCenterOnUser = async () => {
-    try {
-      const loc = await requestLocation();
-      setFollowMode(false);
-      setUserLocFocused(true);
-      if (map) {
-        map.easeTo({
-          center: toMapCoordinates(loc.longitude, loc.latitude),
-          zoom: Math.max(map.getZoom(), 15),
-          offset: sheetCameraOffset(detentRef.current.collapsed),
-          duration: 650,
-        });
-      }
-    } catch (err) {
-      dispatch(
-        messagesActions.push({
-          message: err?.message || 'Could not get your location',
-          severity: 'warning',
-        }),
-      );
-    }
-  };
 
   // Saved Zones + 1-Tap Park Watch live from the Traccar geofence store.
   const containingZones = position
@@ -3586,37 +3471,6 @@ const StatusCard = ({
               transition: sheetMotion,
             }}
           >
-            {/* Floating "Center on Selected Car" FAB riding right above the sheet */}
-            {position && (
-              <Tooltip title={followMode ? 'Following' : 'Center on vehicle'}>
-                <IconButton
-                  className={classes.floatingCenterFab}
-                  aria-label="Center map on selected vehicle"
-                  onClick={handleCenterOnCar}
-                  sx={{
-                    color: followMode ? tok.accent.onGlassText : tok.text.secondary,
-                  }}
-                >
-                  <DirectionsCarRoundedIcon sx={{ fontSize: 20 }} />
-                </IconButton>
-              </Tooltip>
-            )}
-            <Tooltip title="My location">
-              <IconButton
-                className={classes.floatingMyLocationFab}
-                aria-label="Center map on my location"
-                onClick={handleCenterOnUser}
-                sx={{
-                  color:
-                    userLocFocused && userLocStatus === 'active'
-                      ? tok.accent.onGlassText
-                      : tok.text.secondary,
-                }}
-              >
-                <MyLocationRoundedIcon sx={{ fontSize: 20 }} />
-              </IconButton>
-            </Tooltip>
-
             {/* GPU-composited outer drop shadow sibling (scales cleanly via scaleY during clip-path morph) */}
             <Box ref={cardShadowRef} aria-hidden="true" className={classes.cardOuterShadow} />
 

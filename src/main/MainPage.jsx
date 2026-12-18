@@ -1,7 +1,5 @@
 import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
-import { Box, Paper, IconButton, Tooltip } from '@mui/material';
-import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
-import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
+import { Box, Paper } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -9,7 +7,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import DeviceList from './DeviceList';
 import BottomMenu from '../common/components/BottomMenu';
 import StatusCard from '../common/components/StatusCard';
-import { devicesActions, messagesActions } from '../store';
+import { devicesActions } from '../store';
 import usePersistedState from '../common/util/usePersistedState';
 import EventsDrawer from './EventsDrawer';
 import useFilter from './useFilter';
@@ -18,10 +16,10 @@ import { useAttributePreference } from '../common/util/preferences';
 import dayjs from 'dayjs';
 import { prefetchReportFast } from '../common/util/reportCache';
 import useFeatures from '../common/util/useFeatures';
-import useUserLocation from '../common/util/useUserLocation';
 import { map } from '../map/core/MapView';
 import { toMapCoordinates } from '../map/core/mapUtil';
 import { followZoom } from '../map/core/mapZoom';
+import MapLocationControls from '../map/control/MapLocationControls';
 
 const MainMap = lazy(() => import('./MainMap'));
 
@@ -145,9 +143,34 @@ const MainPage = () => {
   const theme = useTheme();
 
   const features = useFeatures();
-  const { status: userLocStatus, requestLocation } = useUserLocation();
 
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
+  // Centered mobile card/nav cap at 420px wide; at >= 560px there is >= 70px of clear
+  // right-hand rail beside the card/nav (40px capsule + 14px edge + 16px breathing room),
+  // so the location capsule stays anchored at the bottom-right corner with zero lift.
+  const hasRightRailClearance = useMediaQuery('(min-width: 560px)');
+  const locationControlsRef = useRef(null);
+  const [sheetCollapsed, setSheetCollapsed] = useState(false);
+
+  const syncLocationControlsOffset = useCallback(
+    (sheetHeightPx, { animated = false, durationMs } = {}) => {
+      const el = locationControlsRef.current;
+      if (!el) return;
+      const fast = theme.tokens.motion.duration.fast;
+      const ease = theme.tokens.motion.easing;
+      if (hasRightRailClearance) {
+        el.style.transition = '';
+        el.style.transform = '';
+        return;
+      }
+      const y = sheetHeightPx > 0 ? -(sheetHeightPx + 10) : 0;
+      el.style.transition = animated
+        ? `transform ${durationMs ?? fast}ms ${ease}, opacity ${fast}ms ${ease}`
+        : `opacity ${fast}ms ${ease}`;
+      el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+    },
+    [hasRightRailClearance, theme.tokens.motion.duration.fast, theme.tokens.motion.easing],
+  );
 
   const mapOnSelect = useAttributePreference('mapOnSelect', true);
 
@@ -284,6 +307,28 @@ const MainPage = () => {
   }, [setFilter]);
 
   const singleVehicleMode = deviceCount === 1 && !devicesOpen;
+  const hasStatusCard = Boolean(selectedDeviceId && !features.disableStatusCard);
+  const preferredDevice = (() => {
+    const list = Object.values(devices);
+    return list.find((d) => d.name?.toLowerCase().includes('my passo')) || list[0] || null;
+  })();
+  const locationTargetPosition =
+    selectedPosition || (preferredDevice ? positions[preferredDevice.id] : null);
+
+  useEffect(() => {
+    if (hasRightRailClearance) {
+      syncLocationControlsOffset(0, { animated: false });
+    } else if (!hasStatusCard) {
+      syncLocationControlsOffset(0, { animated: true });
+      setSheetCollapsed(false);
+    }
+  }, [hasRightRailClearance, hasStatusCard, syncLocationControlsOffset]);
+
+  const handleSelectPreferredVehicle = useCallback(() => {
+    if (preferredDevice) {
+      dispatch(devicesActions.selectId(preferredDevice.id));
+    }
+  }, [preferredDevice, dispatch]);
 
   return (
     <div className={classes.root} data-single-vehicle={singleVehicleMode ? 'true' : undefined}>
@@ -373,11 +418,13 @@ const MainPage = () => {
         </Box>
       )}
       <EventsDrawer open={eventsOpen} onClose={() => setEventsOpen(false)} />
-      {selectedDeviceId && !features.disableStatusCard ? (
+      {hasStatusCard && (
         <StatusCard
           deviceId={selectedDeviceId}
           position={selectedPosition}
           onClose={() => dispatch(devicesActions.selectId(null))}
+          onSheetHeightChange={syncLocationControlsOffset}
+          onCollapsedChange={setSheetCollapsed}
           desktopPadding={
             features.disableDeviceList || !devicesOpen ? '0px' : theme.dimensions.drawerWidthDesktop
           }
@@ -392,148 +439,19 @@ const MainPage = () => {
           }
           hidden={!desktop && devicesOpen}
         />
-      ) : (
-        <>
-          <Tooltip title="My location">
-            <IconButton
-              aria-label="Center map on my location"
-              onClick={async () => {
-                try {
-                  const loc = await requestLocation();
-                  map.easeTo({
-                    center: toMapCoordinates(loc.longitude, loc.latitude),
-                    zoom: Math.max(map.getZoom(), 15),
-                    duration: 650,
-                  });
-                } catch (err) {
-                  dispatch(
-                    messagesActions.push({
-                      message: err?.message || 'Could not get your location',
-                      severity: 'warning',
-                    }),
-                  );
-                }
-              }}
-              sx={{
-                position: 'fixed',
-                right: theme.spacing(1.75),
-                bottom: desktop
-                  ? 72
-                  : `calc(${theme.dimensions.floatingNavHeight + 62}px + ${theme.dimensions.floatingNavBottomCss})`,
-                zIndex: 5,
-                width: 40,
-                height: 40,
-                borderRadius: '999px',
-                backgroundColor: theme.tokens.surface.navGlass,
-                '--omp-btn-rest-bg': theme.tokens.surface.navGlass,
-                backdropFilter: theme.tokens.glass.chromeFilter,
-                WebkitBackdropFilter: theme.tokens.glass.chromeFilter,
-                border: 'none',
-                boxShadow: theme.tokens.shadow.floatingNav,
-                '@media (prefers-reduced-transparency: reduce)': {
-                  backgroundColor: theme.tokens.surface.deck,
-                  backdropFilter: 'none',
-                  WebkitBackdropFilter: 'none',
-                  boxShadow: theme.tokens.shadow.card,
-                },
-                '@media (prefers-contrast: more)': {
-                  backgroundColor: theme.tokens.surface.deck,
-                  backdropFilter: 'none',
-                  WebkitBackdropFilter: 'none',
-                  border: theme.tokens.glass.contrastBorder,
-                },
-                color:
-                  userLocStatus === 'active'
-                    ? theme.tokens.accent.text
-                    : theme.tokens.text.secondary,
-                '&::after': {
-                  content: '""',
-                  position: 'absolute',
-                  top: '50%',
-                  left: '50%',
-                  transform: 'translate(-50%, -50%)',
-                  width: 'max(100%, 44px)',
-                  height: 'max(100%, 44px)',
-                },
-                transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
-                '@media (hover: hover) and (pointer: fine)': {
-                  '&:hover': {
-                    backgroundColor: theme.tokens.surface.hover,
-                  },
-                },
-                '&:active:not(:disabled)': { transform: theme.tokens.press.icon },
-              }}
-            >
-              <MyLocationRoundedIcon sx={{ fontSize: 20 }} />
-            </IconButton>
-          </Tooltip>
-          {!features.disableStatusCard && Object.keys(devices).length > 0 && (
-            <Tooltip title="Center on vehicle">
-              <IconButton
-                aria-label="Center on vehicle"
-                onClick={() => {
-                  const list = Object.values(devices);
-                  const preferred =
-                    list.find((d) => d.name?.toLowerCase().includes('my passo')) || list[0];
-                  if (preferred) dispatch(devicesActions.selectId(preferred.id));
-                }}
-                sx={{
-                  position: 'fixed',
-                  right: theme.spacing(1.75),
-                  bottom: desktop
-                    ? 24
-                    : `calc(${theme.dimensions.floatingNavHeight + 14}px + ${theme.dimensions.floatingNavBottomCss})`,
-                  zIndex: 5,
-                  width: 40,
-                  height: 40,
-                  borderRadius: '999px',
-                  backgroundColor: theme.tokens.surface.navGlass,
-                  '--omp-btn-rest-bg': theme.tokens.surface.navGlass,
-                  backdropFilter: theme.tokens.glass.chromeFilter,
-                  WebkitBackdropFilter: theme.tokens.glass.chromeFilter,
-                  border: 'none',
-                  boxShadow: theme.tokens.shadow.floatingNav,
-                  '@media (prefers-reduced-transparency: reduce)': {
-                    backgroundColor: theme.tokens.surface.deck,
-                    backdropFilter: 'none',
-                    WebkitBackdropFilter: 'none',
-                    boxShadow: theme.tokens.shadow.card,
-                  },
-                  '@media (prefers-contrast: more)': {
-                    backgroundColor: theme.tokens.surface.deck,
-                    backdropFilter: 'none',
-                    WebkitBackdropFilter: 'none',
-                    border: theme.tokens.glass.contrastBorder,
-                  },
-                  color: theme.tokens.text.secondary,
-                  '&::after': {
-                    content: '""',
-                    position: 'absolute',
-                    top: '50%',
-                    left: '50%',
-                    transform: 'translate(-50%, -50%)',
-                    width: 'max(100%, 44px)',
-                    height: 'max(100%, 44px)',
-                  },
-                  transition: `transform ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}, opacity ${theme.tokens.motion.duration.fast}ms ${theme.tokens.motion.easing}`,
-                  '@starting-style': {
-                    opacity: 0,
-                    transform: 'scale(0.95)',
-                  },
-                  '@media (hover: hover) and (pointer: fine)': {
-                    '&:hover': {
-                      backgroundColor: theme.tokens.surface.hover,
-                    },
-                  },
-                  '&:active:not(:disabled)': { transform: theme.tokens.press.icon },
-                }}
-              >
-                <DirectionsCarRoundedIcon sx={{ fontSize: 20 }} />
-              </IconButton>
-            </Tooltip>
-          )}
-        </>
       )}
+      <MapLocationControls
+        controlsRef={locationControlsRef}
+        position={locationTargetPosition}
+        hasDevice={!features.disableStatusCard && deviceCount > 0}
+        hasStatusCard={hasStatusCard}
+        sheetCollapsed={sheetCollapsed}
+        desktop={desktop}
+        anchorBottomRight={hasRightRailClearance}
+        devicesOpen={devicesOpen}
+        hidden={!desktop && devicesOpen}
+        onSelectVehicle={handleSelectPreferredVehicle}
+      />
     </div>
   );
 };
