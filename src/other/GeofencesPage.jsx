@@ -27,6 +27,7 @@ import useMapLayer from '../map/core/useMapLayer';
 import { fromMapCoordinates, toMapCoordinates } from '../map/core/mapUtil';
 import { geofencesActions, messagesActions } from '../store';
 import fetchOrThrow from '../common/util/fetchOrThrow';
+import { glassSurfaceSx } from '../common/components/GlassSurface';
 import { triggerHaptic } from '../common/util/haptics';
 import {
   ZONE_NAME_PRESETS,
@@ -1072,25 +1073,8 @@ const GeofencesPage = () => {
         zIndex: 5,
         overflowY: 'auto',
         paddingBottom: '12px',
-        backgroundColor: tok.surface.sheetGlass,
-        backgroundImage: tok.surface.glassSheen,
-        backdropFilter: tok.glass.sheetFilter,
-        WebkitBackdropFilter: tok.glass.sheetFilter,
-        '@media (prefers-reduced-transparency: reduce)': {
-          backgroundColor: tok.surface.deck,
-          backgroundImage: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-        },
-        '@media (prefers-contrast: more)': {
-          backgroundColor: tok.surface.deck,
-          backgroundImage: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          border: tok.glass.contrastBorder,
-        },
+        ...glassSurfaceSx(tok, 'sheet'),
         borderRadius: '24px',
-        boxShadow: tok.shadow.glassSheet,
         transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
       };
 
@@ -1147,11 +1131,7 @@ const GeofencesPage = () => {
               px: 1.5,
               fontSize: '0.74rem',
               fontWeight: 700,
-              backgroundColor: tok.surface.navGlass,
-              backgroundImage: tok.surface.glassSheen,
-              backdropFilter: tok.glass.chromeFilter,
-              WebkitBackdropFilter: tok.glass.chromeFilter,
-              boxShadow: tok.shadow.floatingNav,
+              ...glassSurfaceSx(tok, 'chrome'),
             }}
           >
             <MyLocationRoundedIcon sx={{ fontSize: 16 }} />
@@ -1179,12 +1159,8 @@ const GeofencesPage = () => {
                 px: 1.1,
                 py: '3px',
                 borderRadius: '999px',
-                backgroundColor: tok.surface.navGlass,
-                backgroundImage: tok.surface.glassSheen,
-                backdropFilter: tok.glass.chromeFilter,
-                WebkitBackdropFilter: tok.glass.chromeFilter,
+                ...glassSurfaceSx(tok, 'chrome'),
                 color: tok.accent.onGlassText,
-                boxShadow: tok.shadow.floatingNav,
                 fontSize: '0.7rem',
                 fontWeight: 600,
                 whiteSpace: 'nowrap',
@@ -1205,24 +1181,7 @@ const GeofencesPage = () => {
           paper: {
             sx: {
               borderRadius: '24px',
-              backgroundColor: tok.surface.sheetGlass,
-              backgroundImage: tok.surface.glassSheen,
-              backdropFilter: tok.glass.sheetFilter,
-              WebkitBackdropFilter: tok.glass.sheetFilter,
-              '@media (prefers-reduced-transparency: reduce)': {
-                backgroundColor: tok.surface.deck,
-                backgroundImage: 'none',
-                backdropFilter: 'none',
-                WebkitBackdropFilter: 'none',
-              },
-              '@media (prefers-contrast: more)': {
-                backgroundColor: tok.surface.deck,
-                backgroundImage: 'none',
-                backdropFilter: 'none',
-                WebkitBackdropFilter: 'none',
-                border: tok.glass.contrastBorder,
-              },
-              boxShadow: tok.shadow.glassSheet,
+              ...glassSurfaceSx(tok, 'sheet'),
             },
           },
         }}

@@ -1,0 +1,239 @@
+{
+  "defaultBadge": "Security Alert",
+  "alarms": [
+    {
+      "key": "powerCut",
+      "aliases": ["powerCut", "powerOff"],
+      "label": "Battery Unplugged",
+      "digest": "External power disconnected",
+      "includeVolt": false,
+      "eventType": "powerCut",
+      "icon": "powerOff",
+      "inTemplate": true
+    },
+    {
+      "key": "lowBattery",
+      "aliases": ["lowBattery"],
+      "label": "Backup Battery Low",
+      "digest": "Internal battery low",
+      "includeVolt": true,
+      "eventType": "lowBattery",
+      "icon": "batteryAlert",
+      "inTemplate": true
+    },
+    {
+      "key": "lowPower",
+      "aliases": ["lowPower"],
+      "label": "Car Battery Weak",
+      "digest": "Resting voltage low",
+      "includeVolt": true,
+      "eventType": "lowPower",
+      "icon": "batteryAlert",
+      "inTemplate": true
+    },
+    {
+      "key": "vibration",
+      "aliases": ["vibration", "tampering", "shock"],
+      "label": "Shock Alarm",
+      "digest": "Impact or vibration detected",
+      "includeVolt": true,
+      "eventType": "vibration",
+      "icon": "vibration",
+      "inTemplate": true
+    },
+    {
+      "key": "door",
+      "aliases": ["door"],
+      "label": "Door Opened",
+      "digest": "Vehicle door opened while armed",
+      "includeVolt": true,
+      "eventType": "door",
+      "icon": "alarm",
+      "inTemplate": true
+    },
+    {
+      "key": "movement",
+      "aliases": ["movement", "tow"],
+      "label": "Movement Alert",
+      "digest": "Unauthorized movement or towing detected",
+      "includeVolt": true,
+      "eventType": "movement",
+      "icon": "alarm",
+      "inTemplate": true
+    },
+    {
+      "key": "sos",
+      "aliases": ["sos"],
+      "label": "SOS Emergency",
+      "digest": "Emergency SOS button triggered",
+      "includeVolt": true,
+      "eventType": "sos",
+      "icon": "alarm",
+      "inTemplate": true
+    },
+    {
+      "key": "accident",
+      "aliases": ["accident"],
+      "label": "Collision Alert",
+      "digest": "Impact or rollover detected",
+      "includeVolt": true,
+      "eventType": "accident",
+      "icon": "alarm",
+      "inTemplate": true
+    },
+    {
+      "key": "gpsAntennaCut",
+      "aliases": ["gpsAntennaCut"],
+      "label": "GPS Antenna Tamper",
+      "digest": "GPS antenna disconnected",
+      "includeVolt": true,
+      "eventType": "gpsAntennaCut",
+      "icon": "alarm",
+      "inTemplate": true
+    },
+    {
+      "key": "removing",
+      "aliases": ["removing"],
+      "label": "Tamper Alarm",
+      "digest": "Tracker removal detected",
+      "includeVolt": true,
+      "eventType": "removing",
+      "icon": "alarm",
+      "inTemplate": true
+    },
+    {
+      "key": "overspeed",
+      "aliases": ["overspeed"],
+      "label": "Speed Limit",
+      "digest": "Speed limit exceeded",
+      "includeVolt": true,
+      "eventType": "deviceOverspeed",
+      "icon": "speed",
+      "inTemplate": false
+    }
+  ],
+  "notificationRules": [
+    {
+      "key": "ignitionOn",
+      "type": "ignitionOn",
+      "core": true,
+      "inCommandPanel": true,
+      "panelOrder": 1,
+      "label": "Engine Started",
+      "desc": "Alert when engine turns on"
+    },
+    {
+      "key": "ignitionOff",
+      "type": "ignitionOff",
+      "core": true,
+      "inCommandPanel": true,
+      "panelOrder": 2,
+      "label": "Vehicle Parked",
+      "desc": "Alert when engine turns off"
+    },
+    {
+      "key": "geofenceEnter",
+      "type": "geofenceEnter",
+      "core": true,
+      "inCommandPanel": true,
+      "panelOrder": 3,
+      "label": "Zone Entered",
+      "desc": "Alert when arriving at a saved zone"
+    },
+    {
+      "key": "geofenceExit",
+      "type": "geofenceExit",
+      "core": true,
+      "inCommandPanel": true,
+      "panelOrder": 4,
+      "label": "Zone Exited",
+      "desc": "Alert when leaving a zone or park watch"
+    },
+    {
+      "key": "commandResult",
+      "type": "commandResult",
+      "core": true,
+      "inCommandPanel": true,
+      "panelOrder": 11,
+      "label": "Command Replies",
+      "desc": "Alert when tracker confirms a command"
+    },
+    {
+      "key": "deviceOverspeed",
+      "type": "deviceOverspeed",
+      "core": true,
+      "inCommandPanel": false
+    },
+    {
+      "key": "powerCut",
+      "type": "alarm",
+      "core": true,
+      "inCommandPanel": true,
+      "panelOrder": 6,
+      "alarmMatch": "powerCut",
+      "alarms": "powerCut,powerOff",
+      "rconfRequirement": "POWER ALARM",
+      "label": "Battery Disconnected",
+      "desc": "Alert if car battery is unplugged"
+    },
+    {
+      "key": "lowBattery",
+      "type": "alarm",
+      "core": true,
+      "inCommandPanel": true,
+      "panelOrder": 7,
+      "alarmMatch": "lowBattery",
+      "alarms": "lowBattery,lowPower",
+      "label": "Low Battery",
+      "desc": "Alert when battery voltage is low"
+    },
+    {
+      "key": "vibration",
+      "type": "alarm",
+      "core": true,
+      "inCommandPanel": true,
+      "panelOrder": 8,
+      "alarmMatch": "vibration",
+      "alarms": "vibration,tampering,shock,sos",
+      "rconfRequirement": "SHAKE ALARM",
+      "label": "Shock Alarm",
+      "desc": "Alert if bumped while parked"
+    },
+    {
+      "key": "door",
+      "type": "alarm",
+      "core": false,
+      "inCommandPanel": true,
+      "panelOrder": 5,
+      "alarmMatch": "door",
+      "alarms": "door",
+      "capability": "supportsDoor",
+      "label": "Door Opened",
+      "desc": "Alert when door opens while armed"
+    },
+    {
+      "key": "movement",
+      "type": "alarm",
+      "core": false,
+      "inCommandPanel": true,
+      "panelOrder": 9,
+      "alarmMatch": "movement",
+      "alarms": "movement,tow",
+      "capability": "supportsMovement",
+      "label": "Movement Alert",
+      "desc": "Alert if towed or moved while parked"
+    },
+    {
+      "key": "sos",
+      "type": "alarm",
+      "core": false,
+      "inCommandPanel": true,
+      "panelOrder": 10,
+      "alarmMatch": "sos",
+      "alarms": "sos",
+      "capability": "supportsSos",
+      "label": "SOS Emergency",
+      "desc": "Alert when SOS button is pressed"
+    }
+  ]
+}

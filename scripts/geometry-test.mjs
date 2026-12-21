@@ -364,6 +364,24 @@ async function runCase(client, diag, { label, width, height, mobile, dark, dataM
   );
 
   if (mobile) {
+    const cssSpine = await client.evaluate(`
+      (() => {
+        const s = getComputedStyle(document.documentElement);
+        return {
+          ctrlSize: s.getPropertyValue('--ciel-ctrl-size').trim(),
+          glassBlurSheet: s.getPropertyValue('--ciel-glass-blur-sheet').trim(),
+          pageBg: s.getPropertyValue('--ciel-page-bg').trim(),
+        };
+      })()
+    `);
+    check(
+      `${label} CSS token spine published on :root`,
+      cssSpine.ctrlSize === '44px' && Boolean(cssSpine.glassBlurSheet) && Boolean(cssSpine.pageBg),
+      JSON.stringify(cssSpine),
+    );
+  }
+
+  if (mobile) {
     check(`${label} mobile BottomMenu mounted`, Boolean(initial.nav));
     if (initial.card && initial.nav && initial.controls) {
       check(
@@ -537,6 +555,60 @@ async function runCase(client, diag, { label, width, height, mobile, dark, dataM
   }
 }
 
+async function runSlicedRouteCase(client, diag, { route, selector, label, dark }) {
+  const themeName = dark ? 'dark' : 'light';
+  const modeLabel = `Mobile 390x844 ${dark ? 'Dark' : 'Light'} ${label}`;
+  process.stdout.write(`\n[${modeLabel}]\n`);
+  await setViewport(client, 390, 844, true);
+  const url = `${BASE_URL}${route}?data=worst&theme=${themeName}`;
+  await client.send('Page.navigate', { url });
+  const ready = await client.evaluate(`
+    new Promise((resolve) => {
+      const deadline = Date.now() + 20000;
+      const poll = () => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            resolve({
+              ok: true,
+              scrollWidth: document.documentElement.scrollWidth,
+              innerWidth: window.innerWidth,
+            });
+            return;
+          }
+        }
+        if (Date.now() > deadline) {
+          resolve({
+            ok: false,
+            href: location.href,
+            body: document.body?.innerText?.slice(0, 200) || '',
+          });
+          return;
+        }
+        setTimeout(poll, 100);
+      };
+      poll();
+    })
+  `);
+  check(
+    `${modeLabel} mounted cleanly`,
+    Boolean(ready?.ok),
+    ready?.ok ? '' : JSON.stringify({ ready, runtimeErrors: diag.runtimeErrors.slice(-3) }),
+  );
+  if (ready?.ok) {
+    await sleep(150);
+    const overflow = await client.evaluate(`
+      ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })
+    `);
+    check(
+      `${modeLabel} zero horizontal overflow`,
+      overflow.scrollWidth <= overflow.innerWidth + 1,
+      `scrollWidth=${overflow.scrollWidth} > innerWidth=${overflow.innerWidth}`,
+    );
+  }
+}
+
 async function main() {
   const chromeBin = findChromeBinary();
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ciel-geom-'));
@@ -674,6 +746,20 @@ async function main() {
       dataMode: 'worst',
       testCycles: false,
     });
+
+    for (const dark of [true, false]) {
+      for (const [route, selector, label] of [
+        ['/reports/combined', '[data-testid="reports-summary-well"]', 'CombinedReportPage'],
+        ['/replay', '[data-testid="replay-controls"]', 'ReplayPage'],
+        [
+          '/settings/tracker-control',
+          '[data-testid="tracker-command-panel"]',
+          'TrackerCommandPanel',
+        ],
+      ]) {
+        await runSlicedRouteCase(client, diag, { route, selector, label, dark });
+      }
+    }
 
     check(
       'G6 Zero uncaught browser runtime exceptions',

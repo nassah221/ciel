@@ -7,9 +7,13 @@
  * seamlessly render only their supported controls and alerts.
  */
 
-const MICODUS_PROTOCOLS = new Set(['jt808', 'huabao', 'gt06']);
-const MICODUS_MODEL_RE = /mv710|mv810|m710|m810|micodus|jt808|huabao/i;
-const MV810_MODEL_RE = /mv810|m810/i;
+import { TRACKERS_SPEC } from '../generated/domainSpecs.js';
+
+const MICODUS_PROTOCOLS = new Set(TRACKERS_SPEC.micodusProtocols);
+const MICODUS_MODEL_RE = new RegExp(TRACKERS_SPEC.micodusModelTokens.join('|'), 'i');
+const MV810_MODEL_RE = new RegExp(TRACKERS_SPEC.mv810ModelTokens.join('|'), 'i');
+const { jt808DoorMask, jt808ArmedMask } = TRACKERS_SPEC.bitmasks;
+const { micodus: MICODUS_FUEL_CMD, h02: H02_FUEL_CMD } = TRACKERS_SPEC.fuelCommands;
 
 export const resolveTrackerProfile = (device, position) => {
   const attrs = device?.attributes || {};
@@ -56,8 +60,8 @@ export const getDoorOpen = (position) => {
   if (!attrs) return null;
   if (typeof attrs.door === 'boolean') return attrs.door;
   const proto = String(position?.protocol || '').toLowerCase();
-  if ((proto === 'jt808' || proto === 'huabao') && typeof attrs.status === 'number') {
-    return (attrs.status & 65536) !== 0;
+  if (MICODUS_PROTOCOLS.has(proto) && typeof attrs.status === 'number') {
+    return (attrs.status & jt808DoorMask) !== 0;
   }
   return null;
 };
@@ -67,8 +71,8 @@ export const getArmedState = (position) => {
   if (!attrs) return null;
   if (typeof attrs.armed === 'boolean') return attrs.armed;
   const proto = String(position?.protocol || '').toLowerCase();
-  if ((proto === 'jt808' || proto === 'huabao') && typeof attrs.status === 'number') {
-    return (attrs.status & 64) !== 0;
+  if (MICODUS_PROTOCOLS.has(proto) && typeof attrs.status === 'number') {
+    return (attrs.status & jt808ArmedMask) !== 0;
   }
   return null;
 };
@@ -83,11 +87,13 @@ export const buildFuelCommand = (device, position, cut) => {
   const profile = resolveTrackerProfile(device, position);
   if (profile.family === 'micodus') {
     return {
-      type: 'outputControl',
-      attributes: { index: cut ? 1 : 0 },
+      type: MICODUS_FUEL_CMD.type,
+      attributes: {
+        index: cut ? MICODUS_FUEL_CMD.cutIndex : MICODUS_FUEL_CMD.resumeIndex,
+      },
     };
   }
   return {
-    type: cut ? 'engineStop' : 'engineResume',
+    type: cut ? H02_FUEL_CMD.cutType : H02_FUEL_CMD.resumeType,
   };
 };

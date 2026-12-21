@@ -17,6 +17,7 @@ import { map } from '../core/MapView';
 import { toMapCoordinates } from '../core/mapUtil';
 import { messagesActions } from '../../store';
 import { useTranslation } from '../../common/components/LocalizationProvider';
+import { glassSurfaceSx } from '../../common/components/GlassSurface';
 
 const useStyles = makeStyles()((theme) => ({
   button: {
@@ -127,25 +128,7 @@ const MapGeocoder = () => {
           sx: {
             mt: 1,
             borderRadius: '20px',
-            backgroundColor: theme.tokens.surface.sheetGlass,
-            backgroundImage: theme.tokens.surface.glassSheen,
-            backdropFilter: theme.tokens.glass.sheetFilter,
-            WebkitBackdropFilter: theme.tokens.glass.sheetFilter,
-            '@media (prefers-reduced-transparency: reduce)': {
-              backgroundColor: theme.tokens.surface.deck,
-              backgroundImage: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-            },
-            '@media (prefers-contrast: more)': {
-              backgroundColor: theme.tokens.surface.deck,
-              backgroundImage: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-              border: theme.tokens.glass.contrastBorder,
-            },
-            boxShadow: theme.tokens.shadow.glassSheet,
-            border: 'none',
+            ...glassSurfaceSx(theme.tokens, 'sheet'),
           },
         },
       }}

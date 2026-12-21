@@ -6,6 +6,7 @@ import LocalGasStationRoundedIcon from '@mui/icons-material/LocalGasStationRound
 import TodayRoundedIcon from '@mui/icons-material/TodayRounded';
 import dayjs from 'dayjs';
 import { makeStyles } from 'tss-react/mui';
+import { glassSurfaceSx } from './GlassSurface';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -296,25 +297,10 @@ const M3DatePickerModal = ({
             m: 2,
             /* Liquid Glass floating card — dialog tier. */
             borderRadius: '24px',
-            backgroundColor: tok.surface.sheetGlass,
-            backgroundImage: tok.surface.glassSheen,
-            backdropFilter: tok.glass.sheetFilter,
-            WebkitBackdropFilter: tok.glass.sheetFilter,
-            '@media (prefers-reduced-transparency: reduce)': {
-              backgroundColor: tok.surface.raised,
-              backgroundImage: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-            },
-            '@media (prefers-contrast: more)': {
-              backgroundColor: tok.surface.deck,
-              backgroundImage: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-              border: tok.glass.contrastBorder,
-            },
-            border: 'none',
-            boxShadow: tok.shadow.modal,
+            ...glassSurfaceSx(tok, 'sheet', {
+              shadow: tok.shadow.modal,
+              reducedBg: tok.surface.raised,
+            }),
             p: '16px',
             boxSizing: 'border-box',
             overflow: 'hidden',

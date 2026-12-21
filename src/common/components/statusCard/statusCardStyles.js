@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import { makeStyles } from 'tss-react/mui';
 import { Z_LAYER } from '../../util/viewportStage';
+import { glassSurfaceSx } from '../GlassSurface';
 
 /** Milliseconds elapsed since an ISO timestamp (Infinity when missing). */
 export const msSince = (time) => (time ? Date.now() - new Date(time).getTime() : Infinity);
@@ -199,52 +200,20 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
         width: desktopCardWidth,
         maxWidth: '94vw',
         borderRadius: 24,
-        backgroundColor: t.surface.sheetGlass,
-        backgroundImage: t.surface.glassSheen,
-        backdropFilter: t.glass.sheetFilter,
-        WebkitBackdropFilter: t.glass.sheetFilter,
-        border: 'none',
-        boxShadow: cardInnerRim,
-        '@media (prefers-reduced-transparency: reduce)': {
-          backgroundColor: t.surface.deck,
-          backgroundImage: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          boxShadow: cardInnerRim,
-        },
-        '@media (prefers-contrast: more)': {
-          backgroundColor: t.surface.deck,
-          backgroundImage: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          border: t.glass.contrastBorder,
-        },
+        ...glassSurfaceSx(t, 'sheet', {
+          shadow: cardInnerRim,
+          reducedShadow: cardInnerRim,
+        }),
       },
       [theme.breakpoints.down('md')]: {
         width: '100%',
         maxHeight: 'calc(100dvh - 168px)',
         overflow: 'visible',
         borderRadius: 24,
-        backgroundColor: t.surface.sheetGlass,
-        backgroundImage: t.surface.glassSheen,
-        backdropFilter: t.glass.sheetFilter,
-        WebkitBackdropFilter: t.glass.sheetFilter,
-        border: 'none',
-        boxShadow: cardInnerRim,
-        '@media (prefers-reduced-transparency: reduce)': {
-          backgroundColor: t.surface.deck,
-          backgroundImage: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          boxShadow: cardInnerRim,
-        },
-        '@media (prefers-contrast: more)': {
-          backgroundColor: t.surface.deck,
-          backgroundImage: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          border: t.glass.contrastBorder,
-        },
+        ...glassSurfaceSx(t, 'sheet', {
+          shadow: cardInnerRim,
+          reducedShadow: cardInnerRim,
+        }),
       },
     },
     sheetHandleWrap: {

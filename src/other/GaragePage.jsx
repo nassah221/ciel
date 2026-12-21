@@ -32,6 +32,7 @@ import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
 import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
 
 import BottomMenu from '../common/components/BottomMenu';
+import { glassSurfaceSx } from '../common/components/GlassSurface';
 import FuelLogSheet from '../common/components/FuelLogSheet';
 import {
   CardLampBack,
@@ -528,11 +529,7 @@ const GaragePage = () => {
                   minWidth: 0,
                   maxWidth: '100%',
                   borderRadius: '999px',
-                  backgroundColor: tok.surface.navGlass,
-                  backgroundImage: tok.surface.glassSheen,
-                  backdropFilter: tok.glass.chromeFilter,
-                  WebkitBackdropFilter: tok.glass.chromeFilter,
-                  boxShadow: tok.shadow.floatingNav,
+                  ...glassSurfaceSx(tok, 'chrome'),
                   color: tok.text.primary,
                   fontFamily: 'inherit',
                   fontSize: '0.84rem',
@@ -600,11 +597,7 @@ const GaragePage = () => {
                   height: 36,
                   px: 1.35,
                   borderRadius: '999px',
-                  backgroundColor: tok.surface.navGlass,
-                  backgroundImage: tok.surface.glassSheen,
-                  backdropFilter: tok.glass.chromeFilter,
-                  WebkitBackdropFilter: tok.glass.chromeFilter,
-                  boxShadow: tok.shadow.floatingNav,
+                  ...glassSurfaceSx(tok, 'chrome'),
                   color: tok.text.primary,
                   fontFamily: 'inherit',
                   fontSize: '0.74rem',
@@ -660,11 +653,7 @@ const GaragePage = () => {
                   height: 36,
                   flexShrink: 0,
                   '--omp-btn-rest-bg': tok.surface.navGlass,
-                  backgroundColor: tok.surface.navGlass,
-                  backgroundImage: tok.surface.glassSheen,
-                  backdropFilter: tok.glass.chromeFilter,
-                  WebkitBackdropFilter: tok.glass.chromeFilter,
-                  boxShadow: tok.shadow.floatingNav,
+                  ...glassSurfaceSx(tok, 'chrome'),
                   color: tok.text.secondary,
                   '&::after': {
                     content: '""',
@@ -719,11 +708,7 @@ const GaragePage = () => {
                 overflow: 'hidden',
                 p: 2,
                 borderRadius: '24px',
-                backgroundColor: tok.surface.sheetGlass,
-                backgroundImage: tok.surface.glassSheen,
-                backdropFilter: tok.glass.sheetFilter,
-                WebkitBackdropFilter: tok.glass.sheetFilter,
-                boxShadow: tok.shadow.glassSheet,
+                ...glassSurfaceSx(tok, 'sheet'),
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 1.5,
@@ -1129,11 +1114,7 @@ const GaragePage = () => {
               sx={{
                 borderRadius: '24px',
                 p: 1.75,
-                backgroundColor: tok.surface.sheetGlass,
-                backgroundImage: tok.surface.glassSheen,
-                backdropFilter: tok.glass.sheetFilter,
-                WebkitBackdropFilter: tok.glass.sheetFilter,
-                boxShadow: tok.shadow.glassSheet,
+                ...glassSurfaceSx(tok, 'sheet'),
                 color: tok.text.primary,
               }}
             >

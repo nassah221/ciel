@@ -31,8 +31,9 @@ export default {
   /**
    * Map control geometry (Law 1 ladder + §2.1 touch targets).
    *
-   * `public/styles.css` hardcodes the same numbers because a static
-   * stylesheet cannot read the JS theme — keep the two in sync.
+   * Published onto `:root` via `syncThemeCssVars` (`--ciel-ctrl-size`,
+   * `--ciel-ctrl-radius`, `--ciel-ctrl-pill-radius`) so `public/styles.css`
+   * inherits these values dynamically instead of hardcoding driftable copies.
    *
    * - `mapControlSize` — 44×44 touch target for every MapLibre control.
    * - `mapControlRadius` — the 12px control-shell tier.

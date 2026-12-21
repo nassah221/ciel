@@ -10,6 +10,7 @@ import { formatDistance } from '../../common/util/formatter';
 import { useTranslation } from '../../common/components/LocalizationProvider';
 import { Z_LAYER } from '../../common/util/viewportStage';
 import { uiActions } from '../../store';
+import { glassSurfaceSx } from '../../common/components/GlassSurface';
 
 const useStyles = makeStyles()((theme) => {
   const tok = theme.tokens;
@@ -43,23 +44,7 @@ const useStyles = makeStyles()((theme) => {
       padding: '4px 4px 4px 14px',
       boxSizing: 'border-box',
       borderRadius: 999,
-      backgroundColor: tok.surface.navGlass,
-      backdropFilter: tok.glass.chromeFilter,
-      WebkitBackdropFilter: tok.glass.chromeFilter,
-      boxShadow: tok.shadow.floatingNav,
-      border: 'none',
-      '@media (prefers-reduced-transparency: reduce)': {
-        backgroundColor: tok.surface.deck,
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-        boxShadow: tok.shadow.card,
-      },
-      '@media (prefers-contrast: more)': {
-        backgroundColor: tok.surface.deck,
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-        border: tok.glass.contrastBorder,
-      },
+      ...glassSurfaceSx(tok, 'chrome', { sheen: false, reducedShadow: tok.shadow.card }),
       fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
       fontVariantNumeric: 'tabular-nums',
       whiteSpace: 'nowrap',

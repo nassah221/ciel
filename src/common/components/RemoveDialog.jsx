@@ -4,6 +4,7 @@ import { useTranslation } from './LocalizationProvider';
 import { useCatch } from '../../reactHelper';
 import { snackBarDurationLongMs } from '../util/duration';
 import fetchOrThrow from '../util/fetchOrThrow';
+import { glassSurfaceSx } from './GlassSurface';
 
 /**
  * Two-part destructive confirmation (Shneiderman rules 4 & 5): the safe exit is
@@ -44,25 +45,7 @@ const RemoveDialog = ({ open, endpoint, itemId, onResult }) => {
       <Box
         sx={{
           borderRadius: '20px',
-          backgroundColor: tok.surface.sheetGlass,
-          backgroundImage: tok.surface.glassSheen,
-          backdropFilter: tok.glass.sheetFilter,
-          WebkitBackdropFilter: tok.glass.sheetFilter,
-          '@media (prefers-reduced-transparency: reduce)': {
-            backgroundColor: tok.surface.deck,
-            backgroundImage: 'none',
-            backdropFilter: 'none',
-            WebkitBackdropFilter: 'none',
-          },
-          '@media (prefers-contrast: more)': {
-            backgroundColor: tok.surface.deck,
-            backgroundImage: 'none',
-            backdropFilter: 'none',
-            WebkitBackdropFilter: 'none',
-            border: tok.glass.contrastBorder,
-          },
-          border: 'none',
-          boxShadow: tok.shadow.modal,
+          ...glassSurfaceSx(tok, 'sheet', { shadow: tok.shadow.modal }),
           p: '6px 6px 6px 8px',
           display: 'flex',
           alignItems: 'center',

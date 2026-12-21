@@ -6,6 +6,7 @@ import { interpolateSpeed } from '../../common/util/colors';
 import { speedFromKnots, speedUnitString } from '../../common/util/converter';
 import { useTranslation } from '../../common/components/LocalizationProvider';
 import { useAttributePreference } from '../../common/util/preferences';
+import { glassSurfaceSx } from '../../common/components/GlassSurface';
 
 const gradientStops = Array.from({ length: 10 }, (_, i) => {
   const [r, g, b] = interpolateSpeed(i / 9);
@@ -16,22 +17,7 @@ const useStyles = makeStyles()((theme) => ({
   // MapLibre ships `.maplibregl-ctrl-scale` with a hardcoded #333 border and a
   // translucent white fill; the token system owns both.
   container: {
-    backgroundColor: theme.tokens.surface.navGlass,
-    backdropFilter: theme.tokens.glass.chromeFilter,
-    WebkitBackdropFilter: theme.tokens.glass.chromeFilter,
-    '@media (prefers-reduced-transparency: reduce)': {
-      backgroundColor: theme.tokens.surface.deck,
-      backdropFilter: 'none',
-      WebkitBackdropFilter: 'none',
-    },
-    '@media (prefers-contrast: more)': {
-      backgroundColor: theme.tokens.surface.deck,
-      backdropFilter: 'none',
-      WebkitBackdropFilter: 'none',
-      border: theme.tokens.glass.contrastBorder,
-    },
-    border: 'none',
-    boxShadow: theme.tokens.shadow.floatingNav,
+    ...glassSurfaceSx(theme.tokens, 'chrome', { sheen: false }),
     borderRadius: '16px',
     padding: '6px 10px',
     color: theme.tokens.text.onGlassSecondary,

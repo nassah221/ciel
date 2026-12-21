@@ -34,6 +34,8 @@ import { messagesActions } from '../../store';
 import { useTranslation } from './LocalizationProvider';
 import { snackBarDurationShortMs } from '../util/duration';
 import { clearToastAction, invokeToastAction } from '../util/toastActions';
+import { getAlarmIconKey } from '../util/alarmRules';
+import { glassSurfaceSx } from './GlassSurface';
 
 const toneFor = (tok, severity) => {
   switch (severity) {
@@ -50,17 +52,12 @@ const toneFor = (tok, severity) => {
 
 const renderEventIcon = (eventType, severity) => {
   const sx = { fontSize: 20 };
+  const alarmIcon = getAlarmIconKey(eventType);
+  if (alarmIcon === 'powerOff') return <PowerOffRounded sx={sx} />;
+  if (alarmIcon === 'vibration') return <VibrationRounded sx={sx} />;
+  if (alarmIcon === 'batteryAlert') return <BatteryAlertRounded sx={sx} />;
+  if (alarmIcon === 'speed') return <SpeedRounded sx={sx} />;
   switch (String(eventType || '').toLowerCase()) {
-    case 'powercut':
-    case 'poweroff':
-      return <PowerOffRounded sx={sx} />;
-    case 'vibration':
-    case 'tampering':
-    case 'shock':
-      return <VibrationRounded sx={sx} />;
-    case 'lowbattery':
-    case 'lowpower':
-      return <BatteryAlertRounded sx={sx} />;
     case 'deviceoverspeed':
       return <SpeedRounded sx={sx} />;
     case 'ignitionon':
@@ -83,6 +80,7 @@ const renderEventIcon = (eventType, severity) => {
     default:
       break;
   }
+  if (alarmIcon === 'alarm') return <NotificationsActiveRounded sx={sx} />;
   if (severity === 'warning') return <SpeedRounded sx={sx} />;
   if (severity === 'success') return <PowerSettingsNewRounded sx={sx} />;
   return <NotificationsActiveRounded sx={sx} />;
@@ -158,32 +156,13 @@ const HeadsUpAlertCard = ({ item, displayMessage, onDismiss }) => {
       sx={{
         borderRadius: '20px',
         mx: 'auto',
-        backgroundColor: tok.surface.sheetGlass,
-        backgroundImage: tok.surface.glassSheen,
-        backdropFilter: tok.glass.chromeFilter,
-        WebkitBackdropFilter: tok.glass.chromeFilter,
-        border: 'none',
-        boxShadow: tok.shadow.glassSheet,
+        ...glassSurfaceSx(tok, 'card', { reducedShadow: tok.shadow.modal }),
         p: '10px 12px',
         display: 'flex',
         alignItems: 'center',
         gap: 1.25,
         width: { xs: 'calc(100vw - 24px)', sm: 380 },
         maxWidth: 420,
-        '@media (prefers-reduced-transparency: reduce)': {
-          backgroundColor: tok.surface.deck,
-          backgroundImage: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          boxShadow: tok.shadow.modal,
-        },
-        '@media (prefers-contrast: more)': {
-          backgroundColor: tok.surface.deck,
-          backgroundImage: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          border: tok.glass.contrastBorder,
-        },
       }}
     >
       <Box
@@ -286,32 +265,13 @@ const ActionToastCard = ({
       sx={{
         borderRadius: '999px',
         mx: 'auto',
-        backgroundColor: tok.surface.navGlass,
-        backgroundImage: tok.surface.glassSheen,
-        backdropFilter: tok.glass.chromeFilter,
-        WebkitBackdropFilter: tok.glass.chromeFilter,
-        border: 'none',
-        boxShadow: tok.shadow.floatingNav,
+        ...glassSurfaceSx(tok, 'chrome', { reducedShadow: tok.shadow.modal }),
         p: '6px 8px 6px 6px',
         display: 'inline-flex',
         alignItems: 'center',
         gap: 1,
         width: 'fit-content',
         maxWidth: { xs: 'calc(100vw - 24px)', sm: 400 },
-        '@media (prefers-reduced-transparency: reduce)': {
-          backgroundColor: tok.surface.deck,
-          backgroundImage: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          boxShadow: tok.shadow.modal,
-        },
-        '@media (prefers-contrast: more)': {
-          backgroundColor: tok.surface.deck,
-          backgroundImage: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          border: tok.glass.contrastBorder,
-        },
       }}
     >
       <Box

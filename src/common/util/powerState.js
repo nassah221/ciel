@@ -1,20 +1,23 @@
+import { TRACKERS_SPEC } from '../generated/domainSpecs.js';
+import { isPowerCutAlarmToken } from './alarmRules.js';
+
 export const VOLTAGE_THRESHOLDS = {
-  altLow: 13.2,
-  charging: 13.4,
-  weak: 12.0,
-  healthy: 12.4,
+  altLow: TRACKERS_SPEC.voltageThresholds.altLow,
+  charging: TRACKERS_SPEC.voltageThresholds.charging,
+  weak: TRACKERS_SPEC.voltageThresholds.weak,
+  healthy: TRACKERS_SPEC.voltageThresholds.healthy,
 };
 
+const POWER_CUT_BELOW = TRACKERS_SPEC.voltageThresholds.powerCutBelow;
+const BACKUP_LOW_PCT = TRACKERS_SPEC.voltageThresholds.backupLowPct;
+const H02_POWER_CUT_MASK = TRACKERS_SPEC.bitmasks.h02PowerCutMask;
+const MICODUS_PROTOCOLS = new Set(TRACKERS_SPEC.micodusProtocols);
+
 export const estimateBatterySoc = (voltage) => {
-  if (voltage == null || !Number.isFinite(voltage) || voltage < 5.0) return null;
-  if (voltage >= 12.65) return 100;
-  if (voltage >= 12.55) return 90;
-  if (voltage >= 12.45) return 80;
-  if (voltage >= 12.35) return 70;
-  if (voltage >= 12.25) return 60;
-  if (voltage >= 12.15) return 50;
-  if (voltage >= 12.05) return 40;
-  if (voltage >= 11.95) return 25;
+  if (voltage == null || !Number.isFinite(voltage) || voltage < POWER_CUT_BELOW) return null;
+  for (const [minVoltage, pct] of TRACKERS_SPEC.batterySocCurve) {
+    if (voltage >= minVoltage) return pct;
+  }
   return 15;
 };
 
@@ -36,20 +39,17 @@ export const resolvePowerState = (position) => {
   const alarmStr = typeof attrs.alarm === 'string' ? attrs.alarm : '';
   const proto = String(position?.protocol || '').toLowerCase();
   const isH02PowerCutBit =
-    proto !== 'jt808' &&
-    proto !== 'huabao' &&
-    proto !== 'gt06' &&
+    !MICODUS_PROTOCOLS.has(proto) &&
     typeof attrs.status === 'number' &&
-    (attrs.status & 524288) === 0;
+    (attrs.status & H02_POWER_CUT_MASK) === 0;
 
   const alarmTokens = alarmStr.split(',').map((s) => s.trim());
   const isPowerCut = Boolean(
-    (voltage != null && voltage < 5.0) ||
-    alarmTokens.includes('powerCut') ||
-    alarmTokens.includes('powerOff') ||
+    (voltage != null && voltage < POWER_CUT_BELOW) ||
+    alarmTokens.some(isPowerCutAlarmToken) ||
     isH02PowerCutBit,
   );
-  const isBackupLow = backupPct != null && backupPct <= 25;
+  const isBackupLow = backupPct != null && backupPct <= BACKUP_LOW_PCT;
   const isLowVoltage =
     !isPowerCut &&
     voltage != null &&

@@ -86,7 +86,11 @@ export default [
     },
   },
   {
-    files: ['src/common/components/ActivityRibbon.jsx', 'src/other/ReplayPage.jsx'],
+    files: [
+      'src/common/components/ActivityRibbon.jsx',
+      'src/other/ReplayPage.jsx',
+      'src/other/replay/**/*.{js,jsx}',
+    ],
     rules: {
       'ciel/no-scrubber-min-stub': 'error',
     },

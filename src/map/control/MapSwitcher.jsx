@@ -28,6 +28,7 @@ import {
 import { triggerHaptic } from '../../common/util/haptics';
 import LiquidSegmentedBar from '../../common/components/LiquidSegmentedBar';
 import { useSheetDrag } from '../../common/hooks/useSheetDrag';
+import { glassSurfaceSx } from '../../common/components/GlassSurface';
 
 const MAP_TYPE_META = {
   googleRoad: { label: 'Default', Icon: MapRoundedIcon },
@@ -563,25 +564,7 @@ const MapSwitcher = ({
               width: 332,
               borderRadius: '28px',
               overflow: 'hidden',
-              backgroundColor: tok.surface.sheetGlass,
-              backgroundImage: tok.surface.glassSheen,
-              backdropFilter: tok.glass.sheetFilter,
-              WebkitBackdropFilter: tok.glass.sheetFilter,
-              '@media (prefers-reduced-transparency: reduce)': {
-                backgroundColor: tok.surface.deck,
-                backgroundImage: 'none',
-                backdropFilter: 'none',
-                WebkitBackdropFilter: 'none',
-              },
-              '@media (prefers-contrast: more)': {
-                backgroundColor: tok.surface.deck,
-                backgroundImage: 'none',
-                backdropFilter: 'none',
-                WebkitBackdropFilter: 'none',
-                border: tok.glass.contrastBorder,
-              },
-              boxShadow: tok.shadow.glassSheet,
-              border: 'none',
+              ...glassSurfaceSx(tok, 'sheet'),
               '&::before': {
                 content: '""',
                 position: 'absolute',
@@ -650,25 +633,7 @@ const MapSwitcher = ({
             width: 'auto',
             maxWidth: t.dimensions.mobileFloatingMaxWidth,
             borderRadius: '28px',
-            backgroundColor: tok.surface.sheetGlass,
-            backgroundImage: tok.surface.glassSheen,
-            backdropFilter: tok.glass.sheetFilter,
-            WebkitBackdropFilter: tok.glass.sheetFilter,
-            '@media (prefers-reduced-transparency: reduce)': {
-              backgroundColor: tok.surface.deck,
-              backgroundImage: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-            },
-            '@media (prefers-contrast: more)': {
-              backgroundColor: tok.surface.deck,
-              backgroundImage: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-              border: tok.glass.contrastBorder,
-            },
-            boxShadow: tok.shadow.glassSheet,
-            border: 'none',
+            ...glassSurfaceSx(tok, 'sheet'),
             overflow: 'hidden',
             '&::before': {
               content: '""',

@@ -9,6 +9,7 @@ import {
 import { triggerHaptic } from '../util/haptics';
 import { useVisualViewportIme } from '../util/viewportStage';
 import { useSheetDrag } from '../hooks/useSheetDrag';
+import { glassSurfaceSx } from './GlassSurface';
 
 /**
  * Shared modal/sheet surface primitive combining:
@@ -173,25 +174,7 @@ const CielSheet = ({
           ...(dismissible ? dragHandlers : {}),
           sx: {
             borderRadius: '20px',
-            backgroundColor: tok.surface.sheetGlass,
-            backgroundImage: tok.surface.glassSheen,
-            backdropFilter: tok.glass.sheetFilter,
-            WebkitBackdropFilter: tok.glass.sheetFilter,
-            '@media (prefers-reduced-transparency: reduce)': {
-              backgroundColor: tok.surface.deck,
-              backgroundImage: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-            },
-            '@media (prefers-contrast: more)': {
-              backgroundColor: tok.surface.deck,
-              backgroundImage: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-              border: tok.glass.contrastBorder,
-            },
-            boxShadow: tok.shadow.modal,
-            border: 'none',
+            ...glassSurfaceSx(tok, 'sheet', { shadow: tok.shadow.modal }),
             ...paperSx,
           },
         },

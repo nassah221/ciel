@@ -9,6 +9,7 @@ import theme from './common/theme';
 import { useLocalization } from './common/components/LocalizationProvider';
 import { useAttributePreference } from './common/util/preferences';
 import { syncViewportStageTokens } from './common/util/viewportStage';
+import { syncThemeCssVars } from './common/theme/cssVars';
 
 const cache = {
   ltr: createCache({
@@ -47,6 +48,7 @@ const AppThemeProvider = ({ children }) => {
     document.documentElement.style.backgroundColor = pageColor;
     document.body.style.backgroundColor = pageColor;
     syncViewportStageTokens(themeInstance);
+    syncThemeCssVars(themeInstance);
 
     // Android WebView/Chrome already insets the viewport below the status bar
     // while still exposing env(safe-area-inset-top), causing double top spacing.

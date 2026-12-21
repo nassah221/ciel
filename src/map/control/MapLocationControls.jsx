@@ -13,6 +13,7 @@ import useUserLocation from '../../common/util/useUserLocation';
 import { messagesActions } from '../../store';
 import { triggerHaptic } from '../../common/util/haptics';
 import { Z_LAYER } from '../../common/util/viewportStage';
+import { glassSurfaceSx as buildGlassSurfaceSx } from '../../common/components/GlassSurface';
 
 const FIT_BOTH_MIN_METERS = 120;
 
@@ -203,28 +204,9 @@ const MapLocationControls = ({
   const swap = tok.motion.duration.swap;
   const ease = tok.motion.easing;
 
-  const glassSurfaceSx = {
-    backgroundColor: tok.surface.navGlass,
-    backgroundImage: tok.surface.glassSheen,
-    backdropFilter: tok.glass.chromeFilter,
-    WebkitBackdropFilter: tok.glass.chromeFilter,
-    border: 'none',
-    boxShadow: tok.shadow.floatingNav,
-    '@media (prefers-reduced-transparency: reduce)': {
-      backgroundColor: tok.surface.deck,
-      backgroundImage: 'none',
-      backdropFilter: 'none',
-      WebkitBackdropFilter: 'none',
-      boxShadow: tok.shadow.card,
-    },
-    '@media (prefers-contrast: more)': {
-      backgroundColor: tok.surface.deck,
-      backgroundImage: 'none',
-      backdropFilter: 'none',
-      WebkitBackdropFilter: 'none',
-      border: tok.glass.contrastBorder,
-    },
-  };
+  const glassSurfaceSx = buildGlassSurfaceSx(tok, 'chrome', {
+    reducedShadow: tok.shadow.card,
+  });
 
   const segmentBtnSx = (active) => ({
     position: 'relative',

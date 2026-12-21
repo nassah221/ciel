@@ -21,6 +21,7 @@
  * Usage: `npm run test:smoke` (or `node scripts/smoke-test.mjs`).
  * Exits non-zero and prints every failure.
  */
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -259,13 +260,22 @@ phase('visual language / eyebrow hygiene');
   ];
   const uiFiles = [
     'src/common/components/TrackerCommandPanel.jsx',
+    ...walk(path.join(SRC, 'common/components/trackerCommand'))
+      .filter((f) => /\.(jsx?|mjs)$/.test(f))
+      .map((f) => path.relative(ROOT, f)),
     'src/common/components/StatusCard.jsx',
     ...walk(path.join(SRC, 'common/components/statusCard'))
       .filter((f) => f.endsWith('.jsx'))
       .map((f) => path.relative(ROOT, f)),
     'src/reports/CombinedReportPage.jsx',
+    ...walk(path.join(SRC, 'reports/combined'))
+      .filter((f) => /\.(jsx?|mjs)$/.test(f))
+      .map((f) => path.relative(ROOT, f)),
     'src/other/PositionPage.jsx',
     'src/other/ReplayPage.jsx',
+    ...walk(path.join(SRC, 'other/replay'))
+      .filter((f) => /\.(jsx?|mjs)$/.test(f))
+      .map((f) => path.relative(ROOT, f)),
     'src/settings/PreferencesPage.jsx',
     'src/common/util/commandAuditLog.js',
     'src/common/components/MessageHandler.jsx',
@@ -411,7 +421,10 @@ phase('bottom sheet & viewport stage contract');
     path.join(ROOT, 'src/common/components/statusCard/statusCardStyles.js'),
     'utf8',
   );
-  const replaySrc = fs.readFileSync(path.join(ROOT, 'src/other/ReplayPage.jsx'), 'utf8');
+  const replaySrc =
+    fs.readFileSync(path.join(ROOT, 'src/other/ReplayPage.jsx'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.join(ROOT, 'src/other/replay/replayStyles.js'), 'utf8');
   const mainPageSrc = fs.readFileSync(path.join(ROOT, 'src/main/MainPage.jsx'), 'utf8');
   const viewportStageSrc = fs.readFileSync(
     path.join(ROOT, 'src/common/util/viewportStage.js'),
@@ -1170,23 +1183,39 @@ phase('ST-906L protocol, traccar.xml & multi-tenant safety');
     bad('bootstrap-traccar-config.py notification always=False invariant');
   }
 
-  const cmdPanelSrc = fs.readFileSync(
-    path.join(ROOT, 'src/common/components/TrackerCommandPanel.jsx'),
+  const { TRACKERS_SPEC } = await load('src/common/generated/domainSpecs.js');
+  const { NOTIFICATION_ITEMS } = await load('src/common/util/alarmRules.js');
+  const cmdConfigSrc = fs.readFileSync(
+    path.join(ROOT, 'src/common/components/trackerCommand/trackerCommandConfig.js'),
+    'utf8',
+  );
+  const cmdHookSrc = fs.readFileSync(
+    path.join(ROOT, 'src/common/components/trackerCommand/useTrackerCommands.js'),
     'utf8',
   );
   if (
-    cmdPanelSrc.includes('onCmd: (pw) => `886${pw}`') &&
-    cmdPanelSrc.includes('offCmd: (pw) => `887${pw}`') &&
-    cmdPanelSrc.includes('const minSec = which === 1 ? 5 : 10')
+    cmdConfigSrc.includes('onCmd: (pw) => `886${pw}`') &&
+    cmdConfigSrc.includes('offCmd: (pw) => `887${pw}`') &&
+    cmdHookSrc.includes('h02CadenceMinSec') &&
+    TRACKERS_SPEC.h02CadenceMinSec?.time1 === 5 &&
+    TRACKERS_SPEC.h02CadenceMinSec?.time2 === 10
   ) {
-    ok('TrackerCommandPanel.jsx preserves 886/887 ACCSMS polarity and minSec >= 5/10 guard');
+    ok('TrackerCommandPanel preserves 886/887 ACCSMS polarity and minSec >= 5/10 guard');
   } else {
-    bad('TrackerCommandPanel.jsx protocol guard mismatch');
+    bad('TrackerCommandPanel protocol guard mismatch');
   }
 
+  const alarmsSpecJson = fs.readFileSync(path.join(ROOT, 'specs/alarms.json'), 'utf8');
+  const panelAlarmTokens = NOTIFICATION_ITEMS.map((item) => item.attributes?.alarms || '').join(
+    '|',
+  );
   for (const alarmToken of ['powerCut,powerOff', 'vibration,tampering,shock,sos', 'movement,tow']) {
-    if (bootstrapPy.includes(alarmToken) && cmdPanelSrc.includes(alarmToken)) {
-      ok(`JT808 alarm parity (${alarmToken}) present in bootstrap + TrackerCommandPanel`);
+    if (
+      bootstrapPy.includes(alarmToken) &&
+      alarmsSpecJson.includes(alarmToken) &&
+      panelAlarmTokens.includes(alarmToken)
+    ) {
+      ok(`JT808 alarm parity (${alarmToken}) present in specs/alarms.json, alarmRules & bootstrap`);
     } else {
       bad(`JT808 alarm parity missing (${alarmToken})`);
     }
@@ -1337,6 +1366,26 @@ phase('resolvePowerState thresholds & power-cut contract');
         jtNormal,
       }),
     );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 20 — domain specs SSOT sync (specs/*.json -> runtime & deploy targets)
+// ---------------------------------------------------------------------------
+phase('domain specs SSOT sync');
+{
+  const syncRes = spawnSync(
+    process.execPath,
+    [path.join(ROOT, 'scripts/sync-specs.mjs'), '--check'],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+    },
+  );
+  if (syncRes.status === 0) {
+    ok('specs/*.json matches domainSpecs.js, alarm.vm, and bootstrap-traccar-config.py');
+  } else {
+    bad('domain specs sync', (syncRes.stderr || syncRes.stdout || '').trim());
   }
 }
 

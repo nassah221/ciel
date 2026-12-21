@@ -12,6 +12,13 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { animateSpring, project, rubberband } from '../src/common/util/fluidPhysics.js';
+import { ALARMS_SPEC } from '../src/common/generated/domainSpecs.js';
+import {
+  DEFAULT_ALARM_BADGE,
+  getAlarmLabel,
+  NOTIFICATION_ITEMS,
+  normalizeAlarmEventType,
+} from '../src/common/util/alarmRules.js';
 import {
   buildFuelCommand,
   getArmedState,
@@ -452,6 +459,30 @@ property(
     assert.ok(!/\bhtml\b/i.test(m[1]), `workbox globPatterns must not precache html: ${m[1]}`);
   },
 );
+
+property('alarmRules & alarm.vm cover all aliases from specs/alarms.json', 1, () => {
+  const vmSrc = readFileSync('deploy/templates/notifications/en/alarm.vm', 'utf8');
+  for (const entry of ALARMS_SPEC.alarms) {
+    for (const alias of entry.aliases) {
+      assert.equal(getAlarmLabel(alias), entry.label);
+      assert.equal(getAlarmLabel(alias.toUpperCase()), entry.label);
+      assert.equal(normalizeAlarmEventType(alias), entry.eventType);
+      if (entry.inTemplate !== false) {
+        assert.ok(vmSrc.includes(`"${alias}"`), `alarm.vm missing alias ${alias}`);
+      }
+    }
+  }
+  assert.equal(getAlarmLabel('unknownCustomAlarm'), DEFAULT_ALARM_BADGE);
+
+  const expectedPanelKeys = ALARMS_SPEC.notificationRules
+    .filter((r) => r.inCommandPanel)
+    .sort((a, b) => (a.panelOrder || 0) - (b.panelOrder || 0))
+    .map((r) => r.key);
+  assert.deepEqual(
+    NOTIFICATION_ITEMS.map((item) => item.key),
+    expectedPanelKeys,
+  );
+});
 
 const elapsed = (performance.now() - t0).toFixed(1);
 console.log(

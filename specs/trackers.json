@@ -1,0 +1,45 @@
+{
+  "micodusProtocols": ["jt808", "huabao", "gt06"],
+  "micodusModelTokens": ["mv710", "mv810", "m710", "m810", "micodus", "jt808", "huabao"],
+  "mv810ModelTokens": ["mv810", "m810"],
+  "bitmasks": {
+    "h02PowerCutMask": 524288,
+    "h02FuelCutMask": 134217728,
+    "jt808DoorMask": 65536,
+    "jt808ArmedMask": 64
+  },
+  "voltageThresholds": {
+    "powerCutBelow": 5.0,
+    "weak": 12.0,
+    "healthy": 12.4,
+    "altLow": 13.2,
+    "charging": 13.4,
+    "backupLowPct": 25
+  },
+  "batterySocCurve": [
+    [12.65, 100],
+    [12.55, 90],
+    [12.45, 80],
+    [12.35, 70],
+    [12.25, 60],
+    [12.15, 50],
+    [12.05, 40],
+    [11.95, 25],
+    [5.0, 15]
+  ],
+  "fuelCommands": {
+    "micodus": {
+      "type": "outputControl",
+      "cutIndex": 1,
+      "resumeIndex": 0
+    },
+    "h02": {
+      "cutType": "engineStop",
+      "resumeType": "engineResume"
+    }
+  },
+  "h02CadenceMinSec": {
+    "time1": 5,
+    "time2": 10
+  }
+}

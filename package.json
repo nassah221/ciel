@@ -51,6 +51,8 @@
     "test:smoke": "node scripts/smoke-test.mjs",
     "test:geom": "node scripts/geometry-test.mjs",
     "test:props": "node scripts/property-tests.mjs",
+    "sync:specs": "node scripts/sync-specs.mjs",
+    "check:specs": "node scripts/sync-specs.mjs --check",
     "test:backend": "python3 deploy/scripts/traccar-fuel-scheduler.py --self-test && python3 deploy/scripts/traccar-history-retention.py --self-test && python3 deploy/scripts/traccar-fuel-detector.py --self-test"
   },
   "browserslist": {

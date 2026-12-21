@@ -23,10 +23,12 @@ import CloseRounded from '@mui/icons-material/CloseRounded';
 import PlaceRounded from '@mui/icons-material/PlaceRounded';
 import ShieldRounded from '@mui/icons-material/ShieldRounded';
 import { formatNotificationTitle } from '../common/util/formatter';
+import { getAlarmLabel } from '../common/util/alarmRules';
 import { isParkWatch } from '../common/util/geofenceTypes';
 import { triggerHaptic } from '../common/util/haptics';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { eventsActions } from '../store';
+import { glassSurfaceSx } from '../common/components/GlassSurface';
 
 const NOISE_TYPES = new Set(['deviceMoving', 'deviceStopped']);
 const MAX_DRAWER_EVENTS = 40;
@@ -172,17 +174,8 @@ const EventsDrawer = ({ open, onClose }) => {
       return gf?.name ? `Left ${gf.name}` : 'Zone Exited';
     }
     if (event.type === 'alarm') {
-      const alarmKey = event.attributes?.alarm;
-      if (alarmKey === 'powerCut' || alarmKey === 'powerOff') return 'Battery Unplugged';
-      if (alarmKey === 'vibration' || alarmKey === 'tampering' || alarmKey === 'shock') {
-        return 'Shock Alarm';
-      }
-      if (alarmKey === 'door') return 'Door Opened';
-      if (alarmKey === 'movement' || alarmKey === 'tow') return 'Movement Alert';
-      if (alarmKey === 'sos') return 'SOS Emergency';
-      if (alarmKey === 'accident') return 'Collision Alert';
-      if (alarmKey === 'gpsAntennaCut') return 'GPS Antenna Tamper';
-      if (alarmKey === 'removing') return 'Tamper Alarm';
+      const label = getAlarmLabel(event.attributes?.alarm, null);
+      if (label) return label;
     }
     return formatNotificationTitle(t, {
       type: event.type,
@@ -226,25 +219,7 @@ const EventsDrawer = ({ open, onClose }) => {
             height: 'auto',
             width: `min(${theme.dimensions.eventsDrawerWidth}, calc(100vw - 24px))`,
             borderRadius: '24px',
-            backgroundColor: tok.surface.sheetGlass,
-            backgroundImage: tok.surface.glassSheen,
-            backdropFilter: tok.glass.sheetFilter,
-            WebkitBackdropFilter: tok.glass.sheetFilter,
-            '@media (prefers-reduced-transparency: reduce)': {
-              backgroundColor: tok.surface.deck,
-              backgroundImage: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-            },
-            '@media (prefers-contrast: more)': {
-              backgroundColor: tok.surface.deck,
-              backgroundImage: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-              border: tok.glass.contrastBorder,
-            },
-            boxShadow: tok.shadow.glassSheet,
-            border: 'none',
+            ...glassSurfaceSx(tok, 'sheet'),
             overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',

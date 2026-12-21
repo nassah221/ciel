@@ -21,6 +21,7 @@ import { useTranslation } from './LocalizationProvider';
 import BackIcon from './BackIcon';
 import { useRestriction } from '../util/permissions';
 import LiquidSegmentedBar from './LiquidSegmentedBar';
+import { glassSurfaceSx } from './GlassSurface';
 
 // WCAG 2.5.5 / Material: minimum touch target.
 const MIN_TAP_SIZE = 44;
@@ -62,17 +63,11 @@ const useStyles = makeStyles()((theme, { miniVariant }) => ({
     left: 0,
     right: 0,
     zIndex: 8,
-    backgroundColor: theme.tokens.surface.headerGlass,
-    backgroundImage: 'none',
-    backdropFilter: theme.tokens.glass.chromeFilter,
-    WebkitBackdropFilter: theme.tokens.glass.chromeFilter,
+    ...glassSurfaceSx(theme.tokens, 'bar', {
+      sheen: false,
+      reducedBg: theme.tokens.surface.deck,
+    }),
     boxShadow: 'none',
-    border: 'none',
-    '@media (prefers-reduced-transparency: reduce)': {
-      backgroundColor: theme.tokens.surface.deck,
-      backdropFilter: 'none',
-      WebkitBackdropFilter: 'none',
-    },
     '@media (prefers-contrast: more)': {
       backgroundColor: theme.tokens.surface.deck,
       backdropFilter: 'none',

@@ -23,6 +23,7 @@ import {
 } from '../util/fluidPhysics';
 import { triggerHaptic } from '../util/haptics';
 import { uiActions } from '../../store';
+import { glassSurfaceSx as buildGlassSurfaceSx } from './GlassSurface';
 
 const readScaleX = (element) => {
   if (!element || typeof getComputedStyle !== 'function') return 1;
@@ -642,28 +643,9 @@ const BottomMenu = ({ floating = false, variant }) => {
   const glassSurfaceSx = {
     pointerEvents: 'auto',
     borderRadius: '999px',
-    backgroundColor: tok.surface.navGlass,
-    backgroundImage: tok.surface.glassSheen,
-    backdropFilter: tok.glass.chromeFilter,
-    WebkitBackdropFilter: tok.glass.chromeFilter,
-    border: 'none',
-    boxShadow: tok.shadow.floatingNav,
+    ...buildGlassSurfaceSx(tok, 'chrome', { reducedShadow: tok.shadow.modal }),
     overflow: 'hidden',
     padding: '4px',
-    '@media (prefers-reduced-transparency: reduce)': {
-      backgroundColor: tok.surface.deck,
-      backgroundImage: 'none',
-      backdropFilter: 'none',
-      WebkitBackdropFilter: 'none',
-      boxShadow: tok.shadow.modal,
-    },
-    '@media (prefers-contrast: more)': {
-      backgroundColor: tok.surface.deck,
-      backgroundImage: 'none',
-      backdropFilter: 'none',
-      WebkitBackdropFilter: 'none',
-      border: tok.glass.contrastBorder,
-    },
   };
 
   const paperSxByVariant = {

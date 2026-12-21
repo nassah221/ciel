@@ -190,6 +190,10 @@ SAVED_COMMANDS = [
     {"description": "Restore Fuel (Resume)", "type": "engineResume", "textChannel": False, "attributes": {}},
 ]
 
+# BEGIN GENERATED SPECS (scripts/sync-specs.mjs)
+MICODUS_MODEL_TOKENS = ("mv710", "mv810", "m710", "m810", "micodus", "jt808", "huabao")
+MV810_MODEL_TOKENS = ("mv810", "m810")
+
 CORE_NOTIFICATION_KEYS = {
     ("ignitionOn", "ignitionOn"),
     ("ignitionOff", "ignitionOff"),
@@ -216,6 +220,7 @@ NOTIFICATIONS = [
     {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "movement,tow", "uiKey": "movement", "priority": True}},
     {"type": "alarm", "always": False, "notificators": "web,traccar", "attributes": {"alarms": "sos", "uiKey": "sos", "priority": True}},
 ]
+# END GENERATED SPECS
 
 
 def detect_device_protocol(device, positions_by_device):
@@ -231,7 +236,7 @@ def detect_device_protocol(device, positions_by_device):
     model_hint = " ".join(
         str(x or "") for x in (attrs.get("trackerModel"), device.get("model"))
     ).lower()
-    if any(tok in model_hint for tok in ("mv710", "mv810", "m710", "m810", "micodus", "jt808", "huabao")):
+    if any(tok in model_hint for tok in MICODUS_MODEL_TOKENS):
         return "jt808"
     return "h02"
 
@@ -379,7 +384,7 @@ def main():
             for key in (("alarm", "door"), ("alarm", "movement")):
                 if key in notif_by_key:
                     wanted_dev_notif_ids.append(notif_by_key[key])
-            if "mv810" in model_hint or "m810" in model_hint:
+            if any(tok in model_hint for tok in MV810_MODEL_TOKENS):
                 if ("alarm", "sos") in notif_by_key:
                     wanted_dev_notif_ids.append(notif_by_key[("alarm", "sos")])
                 unwanted_dev_notif_ids = []

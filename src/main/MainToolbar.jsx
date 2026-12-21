@@ -25,6 +25,7 @@ import {
   useTheme,
 } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
+import { glassSurfaceSx } from '../common/components/GlassSurface';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import FormatListBulletedRoundedIcon from '@mui/icons-material/FormatListBulletedRounded';
@@ -107,34 +108,22 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       height: 50,
       padding: '0 7px',
       borderRadius: 999,
-      backgroundColor: devicesOpen ? tok.surface.raised : tok.surface.navGlass,
-      backgroundImage: devicesOpen ? 'none' : tok.surface.glassSheen,
-      border: 'none',
-      boxShadow: devicesOpen ? tok.shadow.card : tok.shadow.floatingNav,
-      backdropFilter: devicesOpen ? 'none' : tok.glass.chromeFilter,
-      WebkitBackdropFilter: devicesOpen ? 'none' : tok.glass.chromeFilter,
+      ...(devicesOpen
+        ? {
+            backgroundColor: tok.surface.raised,
+            backgroundImage: 'none',
+            border: 'none',
+            boxShadow: tok.shadow.card,
+            backdropFilter: 'none',
+            WebkitBackdropFilter: 'none',
+          }
+        : glassSurfaceSx(tok, 'chrome', { reducedShadow: tok.shadow.card })),
       gap: 4,
       transition: `box-shadow ${tok.motion.duration.fast}ms ${tok.motion.easing}`,
       '@media (max-width: 360px)': {
         gap: 2,
         padding: '0 4px',
       },
-      ...(!devicesOpen
-        ? {
-            '@media (prefers-reduced-transparency: reduce)': {
-              backgroundColor: tok.surface.deck,
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-              boxShadow: tok.shadow.card,
-            },
-            '@media (prefers-contrast: more)': {
-              backgroundColor: tok.surface.deck,
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-              border: tok.glass.contrastBorder,
-            },
-          }
-        : {}),
       // Focus reads as a tonal accent ring only when the search input itself is focused,
       // not when clicking toolbar icon buttons.
       '&:has(input:focus)': {
@@ -157,26 +146,7 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       height: 44,
       padding: 0,
       borderRadius: 999,
-      backgroundColor: tok.surface.navGlass,
-      backgroundImage: tok.surface.glassSheen,
-      border: 'none',
-      boxShadow: tok.shadow.floatingNav,
-      backdropFilter: tok.glass.chromeFilter,
-      WebkitBackdropFilter: tok.glass.chromeFilter,
-      '@media (prefers-reduced-transparency: reduce)': {
-        backgroundColor: tok.surface.deck,
-        backgroundImage: 'none',
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-        boxShadow: tok.shadow.card,
-      },
-      '@media (prefers-contrast: more)': {
-        backgroundColor: tok.surface.deck,
-        backgroundImage: 'none',
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-        border: tok.glass.contrastBorder,
-      },
+      ...glassSurfaceSx(tok, 'chrome', { reducedShadow: tok.shadow.card }),
       color: tok.text.primary,
       fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
       maxWidth: 'calc(100% - 102px)',
@@ -191,28 +161,9 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       height: 40,
       borderRadius: '999px',
       flexShrink: 0,
-      backgroundColor: tok.surface.navGlass,
-      backgroundImage: tok.surface.glassSheen,
+      ...glassSurfaceSx(tok, 'chrome', { reducedShadow: tok.shadow.card }),
       '--omp-btn-rest-bg': tok.surface.navGlass,
       color: tok.text.primary,
-      border: 'none',
-      boxShadow: tok.shadow.floatingNav,
-      backdropFilter: tok.glass.chromeFilter,
-      WebkitBackdropFilter: tok.glass.chromeFilter,
-      '@media (prefers-reduced-transparency: reduce)': {
-        backgroundColor: tok.surface.deck,
-        backgroundImage: 'none',
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-        boxShadow: tok.shadow.card,
-      },
-      '@media (prefers-contrast: more)': {
-        backgroundColor: tok.surface.deck,
-        backgroundImage: 'none',
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-        border: tok.glass.contrastBorder,
-      },
       '&::after': {
         content: '""',
         position: 'absolute',
@@ -319,23 +270,7 @@ const useStyles = makeStyles()((theme, { devicesOpen, singleVehicleMode }) => {
       marginTop: 8,
       padding: theme.spacing(0.75, 0),
       maxWidth: 'calc(100vw - 24px)',
-      backgroundColor: tok.surface.sheetGlass,
-      backgroundImage: tok.surface.glassSheen,
-      backdropFilter: tok.glass.sheetFilter,
-      WebkitBackdropFilter: tok.glass.sheetFilter,
-      '@media (prefers-reduced-transparency: reduce)': {
-        backgroundColor: tok.surface.raised,
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-      },
-      '@media (prefers-contrast: more)': {
-        backgroundColor: tok.surface.deck,
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-        border: tok.glass.contrastBorder,
-      },
-      border: 'none',
-      boxShadow: tok.shadow.glassSheet,
+      ...glassSurfaceSx(tok, 'sheet', { reducedBg: tok.surface.raised }),
       overflow: 'hidden',
       // MUI focuses the popover root/paper on open; Safari then paints a 1px
       // UA focus ring that flashes as a bright line under the search pill.

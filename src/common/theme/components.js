@@ -3,6 +3,7 @@ import { switchClasses } from '@mui/material/Switch';
 import { snackbarClasses } from '@mui/material/Snackbar';
 import { useTheme } from '@mui/material/styles';
 import Fade from '@mui/material/Fade';
+import { glassSurfaceSx } from './glassSurface.js';
 
 const isReducedMotion = () =>
   typeof window !== 'undefined' &&
@@ -431,23 +432,7 @@ export default {
       paper: ({ theme }) => ({
         // Liquid Glass floating card — 24px radius; shadow.glassSheet draws specular rim + tight drop.
         borderRadius: 24,
-        backgroundColor: theme.tokens.surface.sheetGlass,
-        backgroundImage: theme.tokens.surface.glassSheen,
-        backdropFilter: theme.tokens.glass.sheetFilter,
-        WebkitBackdropFilter: theme.tokens.glass.sheetFilter,
-        '@media (prefers-reduced-transparency: reduce)': {
-          backgroundColor: theme.tokens.surface.raised,
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-        },
-        '@media (prefers-contrast: more)': {
-          backgroundColor: theme.tokens.surface.deck,
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          border: theme.tokens.glass.contrastBorder,
-        },
-        border: 'none',
-        boxShadow: theme.tokens.shadow.glassSheet,
+        ...glassSurfaceSx(theme.tokens, 'sheet', { reducedBg: theme.tokens.surface.raised }),
         transform: 'scale(1)',
         transition: `transform ${theme.tokens.motion.duration.modal}ms ${theme.tokens.motion.easing}`,
         '@starting-style': {
@@ -474,23 +459,7 @@ export default {
     styleOverrides: {
       paper: ({ theme }) => ({
         borderRadius: 20,
-        backgroundColor: theme.tokens.surface.sheetGlass,
-        backgroundImage: theme.tokens.surface.glassSheen,
-        backdropFilter: theme.tokens.glass.sheetFilter,
-        WebkitBackdropFilter: theme.tokens.glass.sheetFilter,
-        '@media (prefers-reduced-transparency: reduce)': {
-          backgroundColor: theme.tokens.surface.raised,
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-        },
-        '@media (prefers-contrast: more)': {
-          backgroundColor: theme.tokens.surface.deck,
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          border: theme.tokens.glass.contrastBorder,
-        },
-        border: 'none',
-        boxShadow: theme.tokens.shadow.glassSheet,
+        ...glassSurfaceSx(theme.tokens, 'sheet', { reducedBg: theme.tokens.surface.raised }),
       }),
       list: {
         padding: '6px',

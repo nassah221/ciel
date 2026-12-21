@@ -19,6 +19,7 @@ import {
 } from './common/util/commandAuditLog';
 import { isParkWatch } from './common/util/geofenceTypes';
 import { getPendingRefuels } from './common/util/fuelLedger';
+import { getAlarmLabel, normalizeAlarmEventType } from './common/util/alarmRules';
 import { registerToastAction } from './common/util/toastActions';
 
 const logoutCode = 4000;
@@ -30,47 +31,7 @@ const stripEmoji = (text) =>
     .replace(/\s{2,}/g, ' ')
     .trim();
 
-const ALARM_BADGES = {
-  powerCut: 'Battery Unplugged',
-  powerOff: 'Battery Unplugged',
-  vibration: 'Shock Alarm',
-  tampering: 'Shock Alarm',
-  shock: 'Shock Alarm',
-  lowBattery: 'Backup Battery Low',
-  lowPower: 'Car Battery Weak',
-  door: 'Door Opened',
-  movement: 'Movement Alert',
-  tow: 'Movement Alert',
-  sos: 'SOS Emergency',
-  accident: 'Collision Alert',
-  gpsAntennaCut: 'GPS Antenna Tamper',
-  removing: 'Tamper Alarm',
-};
-
-const alarmEventType = (alarm) => {
-  switch (alarm) {
-    case 'powerCut':
-    case 'powerOff':
-      return 'powerCut';
-    case 'vibration':
-    case 'tampering':
-    case 'shock':
-      return 'vibration';
-    case 'lowBattery':
-      return 'lowBattery';
-    case 'lowPower':
-      return 'lowPower';
-    case 'door':
-      return 'door';
-    case 'movement':
-    case 'tow':
-      return 'movement';
-    case 'sos':
-      return 'sos';
-    default:
-      return alarm || 'alarm';
-  }
-};
+// Alarm labels & eventType normalization live in src/common/util/alarmRules.js (generated from specs/alarms.json).
 
 const commandEvent = (resText) => {
   const text = String(resText || '');
@@ -226,9 +187,9 @@ const SocketController = () => {
           }
           case 'alarm': {
             const alarmKey = event.attributes?.alarm;
-            badge = ALARM_BADGES[alarmKey] || 'Security Alert';
+            badge = getAlarmLabel(alarmKey);
             severity = 'error';
-            eventType = alarmEventType(alarmKey);
+            eventType = normalizeAlarmEventType(alarmKey);
             baseSubtitle = badge;
             break;
           }
