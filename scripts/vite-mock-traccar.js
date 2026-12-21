@@ -1038,6 +1038,45 @@ export default function viteMockTraccar() {
         return sendJson(res, list);
       }
 
+      const cielShareMatch = url.match(/^\/api\/ciel\/share\/device\/(\d+)\/?$/);
+      if (cielShareMatch) {
+        const devId = cielShareMatch[1];
+        const ref = req.headers.referer || '';
+        if ((req.url || '').includes('shareError=1') || ref.includes('shareError=1')) {
+          res.statusCode = 403;
+          return sendJson(res, { error: 'Sharing is disabled' });
+        }
+        state.cielShares = state.cielShares || {};
+        if (method === 'GET') {
+          const existing = state.cielShares[devId];
+          if (!existing || existing.expiresAt <= Date.now()) {
+            delete state.cielShares[devId];
+            return sendJson(res, { active: false });
+          }
+          return sendJson(res, { active: true, ...existing });
+        }
+        if (method === 'POST') {
+          const raw = await readBody(req);
+          const body = JSON.parse(raw || '{}');
+          const existing = state.cielShares[devId];
+          if (existing && existing.expiresAt > Date.now() && !body.replace && existing.token) {
+            return sendJson(res, { active: true, ...existing });
+          }
+          const expiresAt = Date.parse(body.expiration) || Date.now() + 4 * 3600 * 1000;
+          const entry = {
+            token: `mock-share-${devId}-${Date.now().toString(36)}`,
+            key: body.key || '4h',
+            expiresAt,
+          };
+          state.cielShares[devId] = entry;
+          return sendJson(res, { active: true, ...entry });
+        }
+        if (method === 'DELETE') {
+          delete state.cielShares[devId];
+          return sendJson(res, { active: false });
+        }
+      }
+
       if (url === '/api/share/device' && method === 'POST') {
         const ref = req.headers.referer || '';
         if ((req.url || '').includes('shareError=1') || ref.includes('shareError=1')) {

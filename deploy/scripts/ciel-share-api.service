@@ -1,0 +1,13 @@
+[Unit]
+Description=Ciel Live-Share Lifecycle Helper API
+After=network.target docker.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/root/traccar/.env
+ExecStart=/usr/bin/python3 /root/ciel-share-api.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
