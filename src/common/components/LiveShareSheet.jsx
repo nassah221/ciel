@@ -23,6 +23,43 @@ const DURATION_PRESETS = [
 ];
 
 const DEFAULT_PRESET_KEY = '4h';
+const STORAGE_PREFIX = 'ciel.liveShare.v1';
+
+const getStorageKey = (userId, deviceId) => `${STORAGE_PREFIX}.${userId ?? 'anon'}.${deviceId}`;
+
+const readSavedLink = (userId, deviceId) => {
+  if (!deviceId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(getStorageKey(userId, deviceId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.url || !parsed?.key || !parsed?.expiresAt) return null;
+    if (Number(parsed.expiresAt) <= Date.now() + 60_000) {
+      window.localStorage.removeItem(getStorageKey(userId, deviceId));
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
+const writeSavedLink = (userId, deviceId, entry) => {
+  if (!deviceId || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(getStorageKey(userId, deviceId), JSON.stringify(entry));
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+};
+
+const formatExpiryLabel = (expiresAt) => {
+  const target = dayjs(expiresAt);
+  if (!target.isValid()) return '';
+  return target.isSame(dayjs(), 'day')
+    ? `Expires ${target.format('h:mm A')}`
+    : `Expires ${target.format('ddd, h:mm A')}`;
+};
 
 const HIT_44 = {
   position: 'relative',
@@ -65,24 +102,32 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
     [],
   );
 
-  // Reset ephemeral state whenever the sheet opens fresh or switches device.
+  // Hydrate any still-valid link from localStorage when opening; never auto-mint
+  // on open so Traccar 6.17's single-share-per-device slot is not burned early.
   useEffect(() => {
     if (!open) {
       abortRef.current?.abort();
       return;
     }
-    activeLinkRef.current = null;
-    setActiveLink(null);
-    setPresetKey(DEFAULT_PRESET_KEY);
+    const saved = readSavedLink(currentUser?.id, deviceId);
+    activeLinkRef.current = saved;
+    setActiveLink(saved);
+    setPresetKey(
+      saved && DURATION_PRESETS.some((p) => p.key === saved.key) ? saved.key : DEFAULT_PRESET_KEY,
+    );
     setQrOpen(false);
     setCopied(false);
     setMintError('');
-  }, [open, deviceId]);
+  }, [open, deviceId, currentUser?.id]);
 
   const mintLink = useCallback(
     async (key) => {
       if (!deviceId) return;
-      if (activeLinkRef.current?.key === key && activeLinkRef.current?.url) {
+      if (
+        activeLinkRef.current?.key === key &&
+        activeLinkRef.current?.url &&
+        Number(activeLinkRef.current.expiresAt) > Date.now() + 60_000
+      ) {
         setMintError('');
         return;
       }
@@ -94,7 +139,8 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
       setMinting(true);
       setMintError('');
       try {
-        const expirationTime = dayjs().add(preset.amount, preset.unit).toISOString();
+        const expirationDay = dayjs().add(preset.amount, preset.unit);
+        const expirationTime = expirationDay.toISOString();
         const postShare = () =>
           fetch('api/share/device', {
             method: 'POST',
@@ -108,8 +154,8 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
         let response = await postShare();
 
         // Traccar 6.17+ returns 409 Conflict when a temporary share user already
-        // exists for this (user, device). Remove the stale temp user and retry once.
-        if (response.status === 409) {
+        // exists for this (user, device). Admins can replace it cleanly and retry.
+        if (response.status === 409 && currentUser?.administrator) {
           const shareEmail =
             currentUser?.email && device?.uniqueId
               ? `${currentUser.email}:${device.uniqueId}`
@@ -141,7 +187,7 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
           const text = (await response.text()).trim();
           throw new Error(
             response.status === 409
-              ? 'An active share link already exists for this vehicle'
+              ? 'An active share link already exists for this vehicle until it expires'
               : text || `HTTP ${response.status}`,
           );
         }
@@ -149,9 +195,17 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
         const token = (await response.text()).trim();
         if (!token) throw new Error('Empty share token');
         const url = `${document.baseURI}?token=${encodeURIComponent(token)}`;
-        const nextLink = { key, url };
+        const nextLink = { key, url, expiresAt: expirationDay.valueOf() };
         activeLinkRef.current = nextLink;
         setActiveLink(nextLink);
+        writeSavedLink(currentUser?.id, deviceId, nextLink);
+        triggerHaptic('confirm');
+        dispatch(
+          messagesActions.push({
+            message: `${preset.label} live link ready`,
+            severity: 'success',
+          }),
+        );
       } catch (err) {
         if (err?.name === 'AbortError') return;
         const msg = err?.message || 'Unable to create live share link';
@@ -168,13 +222,15 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
         }
       }
     },
-    [deviceId, device?.uniqueId, currentUser?.email, dispatch],
+    [
+      deviceId,
+      device?.uniqueId,
+      currentUser?.id,
+      currentUser?.email,
+      currentUser?.administrator,
+      dispatch,
+    ],
   );
-
-  useEffect(() => {
-    if (!open || !deviceId) return;
-    mintLink(presetKey);
-  }, [open, deviceId, presetKey, mintLink]);
 
   const activeIndex = Math.max(
     0,
@@ -182,6 +238,10 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
   );
   const activePreset = DURATION_PRESETS[activeIndex] || DURATION_PRESETS[1];
   const activeUrl = activeLink?.key === presetKey ? activeLink.url : '';
+  const activeExpiryLabel =
+    activeLink?.key === presetKey && activeLink?.expiresAt
+      ? formatExpiryLabel(activeLink.expiresAt)
+      : '';
 
   const segmentItems = useMemo(
     () =>
@@ -217,9 +277,9 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
     }
   };
 
-  const handleNativeShare = async () => {
+  const handlePrimaryAction = async () => {
     if (!activeUrl) {
-      if (mintError) mintLink(presetKey);
+      await mintLink(presetKey);
       return;
     }
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -295,7 +355,9 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
                 fontWeight: 500,
               }}
             >
-              {device?.name || 'Vehicle'}
+              {activeExpiryLabel
+                ? `${device?.name || 'Vehicle'} · ${activeExpiryLabel}`
+                : device?.name || 'Vehicle'}
             </Typography>
           </Box>
 
@@ -329,7 +391,10 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
             items={segmentItems}
             activeIndex={activeIndex}
             onSelect={(item) => {
-              if (item?.key) setPresetKey(item.key);
+              if (item?.key) {
+                setPresetKey(item.key);
+                setMintError('');
+              }
             }}
             ariaLabel="Link duration"
             testId="live-share-duration-bar"
@@ -399,7 +464,7 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
             type="button"
             data-testid="live-share-cta"
             disabled={minting}
-            onClick={handleNativeShare}
+            onClick={handlePrimaryAction}
             sx={{
               ...HIT_44,
               appearance: 'none',
@@ -427,10 +492,12 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
             <ShareRoundedIcon sx={{ fontSize: 16 }} />
             <span>
               {minting
-                ? 'Preparing…'
-                : mintError
-                  ? 'Retry Link'
-                  : `Share ${activePreset.label} Link`}
+                ? 'Creating…'
+                : activeUrl
+                  ? `Share ${activePreset.label} Link`
+                  : mintError
+                    ? 'Retry Link'
+                    : `Create ${activePreset.label} Link`}
             </span>
           </Box>
 
