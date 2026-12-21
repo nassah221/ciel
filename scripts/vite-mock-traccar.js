@@ -1039,6 +1039,12 @@ export default function viteMockTraccar() {
       }
 
       if (url === '/api/share/device' && method === 'POST') {
+        const ref = req.headers.referer || '';
+        if ((req.url || '').includes('shareError=1') || ref.includes('shareError=1')) {
+          res.statusCode = 403;
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          return res.end('Sharing is disabled');
+        }
         const raw = await readBody(req);
         const params = new URLSearchParams(raw || '');
         const devId = params.get('deviceId') || '1';

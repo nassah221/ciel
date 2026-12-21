@@ -378,7 +378,7 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
               mb: 1.25,
               fontSize: '0.72rem',
               lineHeight: 1.35,
-              color: tok.rose.text,
+              color: tok.crimson.text,
               fontWeight: 600,
             }}
           >
