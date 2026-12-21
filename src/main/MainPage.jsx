@@ -7,7 +7,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import DeviceList from './DeviceList';
 import BottomMenu from '../common/components/BottomMenu';
 import StatusCard from '../common/components/StatusCard';
-import { devicesActions } from '../store';
+import { devicesActions, uiActions } from '../store';
 import usePersistedState from '../common/util/usePersistedState';
 import EventsDrawer from './EventsDrawer';
 import useFilter from './useFilter';
@@ -20,6 +20,7 @@ import { map } from '../map/core/MapView';
 import { toMapCoordinates } from '../map/core/mapUtil';
 import { followZoom } from '../map/core/mapZoom';
 import MapLocationControls from '../map/control/MapLocationControls';
+import { Z_LAYER, setStageSheetHeight } from '../common/util/viewportStage';
 
 const MainMap = lazy(() => import('./MainMap'));
 
@@ -44,7 +45,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
             height: `calc(100% - ${theme.spacing(3)})`,
             width: theme.dimensions.drawerWidthDesktop,
             margin: theme.spacing(1.5),
-            zIndex: 3,
+            zIndex: Z_LAYER.sidebar,
             borderRadius: 16,
             overflow: 'hidden',
             border: 'none',
@@ -60,7 +61,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
             top: 0,
             width: theme.dimensions.drawerWidthDesktop,
             margin: 0,
-            zIndex: 3,
+            zIndex: Z_LAYER.sidebar,
             backgroundColor: 'transparent',
             border: 'none',
             boxShadow: 'none',
@@ -72,7 +73,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
     },
     header: {
       pointerEvents: devicesOpen ? 'auto' : 'none',
-      zIndex: 6,
+      zIndex: Z_LAYER.header,
       position: 'relative',
       isolation: 'isolate',
       backgroundColor: 'transparent',
@@ -104,7 +105,7 @@ const useStyles = makeStyles()((theme, { devicesOpen }) => {
     },
     footer: {
       pointerEvents: devicesOpen ? 'auto' : 'none',
-      zIndex: 5,
+      zIndex: Z_LAYER.mapChrome,
       opacity: devicesOpen ? 1 : 0,
       transition: `opacity 220ms ${EASE}`,
     },
@@ -149,28 +150,8 @@ const MainPage = () => {
   // right-hand rail beside the card/nav (40px capsule + 14px edge + 16px breathing room),
   // so the location capsule stays anchored at the bottom-right corner with zero lift.
   const hasRightRailClearance = useMediaQuery('(min-width: 560px)');
-  const locationControlsRef = useRef(null);
   const [sheetCollapsed, setSheetCollapsed] = useState(false);
-
-  const syncLocationControlsOffset = useCallback(
-    (sheetHeightPx, { animated = false, durationMs } = {}) => {
-      const el = locationControlsRef.current;
-      if (!el) return;
-      const fast = theme.tokens.motion.duration.fast;
-      const ease = theme.tokens.motion.easing;
-      if (hasRightRailClearance) {
-        el.style.transition = '';
-        el.style.transform = '';
-        return;
-      }
-      const y = sheetHeightPx > 0 ? -(sheetHeightPx + 10) : 0;
-      el.style.transition = animated
-        ? `transform ${durationMs ?? fast}ms ${ease}, opacity ${fast}ms ${ease}`
-        : `opacity ${fast}ms ${ease}`;
-      el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
-    },
-    [hasRightRailClearance, theme.tokens.motion.duration.fast, theme.tokens.motion.easing],
-  );
+  const navRetapMapSeq = useSelector((state) => state.ui.navRetapMapSeq);
 
   const mapOnSelect = useAttributePreference('mapOnSelect', true);
 
@@ -250,32 +231,29 @@ const MainPage = () => {
     return () => clearTimeout(timer);
   }, [selectedDeviceId]);
 
+  const prevNavRetapSeqRef = useRef(0);
   useEffect(() => {
-    const onRetapMap = () => {
-      if (!desktop && devicesOpen) {
-        setDevicesOpen(false);
-      }
-      const list = Object.values(devices);
-      const preferred = list.find((d) => d.name?.toLowerCase().includes('my passo')) || list[0];
-      const targetId = selectedDeviceId || preferred?.id;
-      if (!targetId) return;
-      dispatch(devicesActions.selectId(targetId));
-      window.dispatchEvent(
-        new CustomEvent('traccar-expand-sheet', { detail: { deviceId: targetId } }),
-      );
-      const pos = positions[targetId];
-      if (pos && map) {
-        map.easeTo({
-          center: toMapCoordinates(pos.longitude, pos.latitude),
-          zoom: followZoom(map.getZoom()),
-          offset: [0, window.innerWidth < 900 ? -140 : -155],
-          duration: 550,
-        });
-      }
-    };
-    window.addEventListener('traccar-nav-retap-map', onRetapMap);
-    return () => window.removeEventListener('traccar-nav-retap-map', onRetapMap);
-  }, [desktop, devicesOpen, selectedDeviceId, devices, positions, dispatch]);
+    if (navRetapMapSeq === prevNavRetapSeqRef.current) return;
+    prevNavRetapSeqRef.current = navRetapMapSeq;
+    if (!desktop && devicesOpen) {
+      setDevicesOpen(false);
+    }
+    const list = Object.values(devices);
+    const preferred = list.find((d) => d.name?.toLowerCase().includes('my passo')) || list[0];
+    const targetId = selectedDeviceId || preferred?.id;
+    if (!targetId) return;
+    dispatch(devicesActions.selectId(targetId));
+    dispatch(uiActions.requestExpandSheet(targetId));
+    const pos = positions[targetId];
+    if (pos && map) {
+      map.easeTo({
+        center: toMapCoordinates(pos.longitude, pos.latitude),
+        zoom: followZoom(map.getZoom()),
+        offset: [0, window.innerWidth < 900 ? -140 : -155],
+        duration: 550,
+      });
+    }
+  }, [navRetapMapSeq, desktop, devicesOpen, selectedDeviceId, devices, positions, dispatch]);
 
   useFilter(
     keyword,
@@ -317,12 +295,21 @@ const MainPage = () => {
 
   useEffect(() => {
     if (hasRightRailClearance) {
-      syncLocationControlsOffset(0, { animated: false });
+      setStageSheetHeight(0, { animated: false });
     } else if (!hasStatusCard) {
-      syncLocationControlsOffset(0, { animated: true });
+      setStageSheetHeight(0, {
+        animated: true,
+        durationMs: theme.tokens.motion.duration.fast,
+        easing: theme.tokens.motion.easing,
+      });
       setSheetCollapsed(false);
     }
-  }, [hasRightRailClearance, hasStatusCard, syncLocationControlsOffset]);
+  }, [
+    hasRightRailClearance,
+    hasStatusCard,
+    theme.tokens.motion.duration.fast,
+    theme.tokens.motion.easing,
+  ]);
 
   const handleSelectPreferredVehicle = useCallback(() => {
     if (preferredDevice) {
@@ -423,7 +410,6 @@ const MainPage = () => {
           deviceId={selectedDeviceId}
           position={selectedPosition}
           onClose={() => dispatch(devicesActions.selectId(null))}
-          onSheetHeightChange={syncLocationControlsOffset}
           onCollapsedChange={setSheetCollapsed}
           desktopPadding={
             features.disableDeviceList || !devicesOpen ? '0px' : theme.dimensions.drawerWidthDesktop
@@ -441,7 +427,6 @@ const MainPage = () => {
         />
       )}
       <MapLocationControls
-        controlsRef={locationControlsRef}
         position={locationTargetPosition}
         hasDevice={!features.disableStatusCard && deviceCount > 0}
         hasStatusCard={hasStatusCard}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { map } from './core/MapView';
 import MapMarkers from './MapMarkers';
 import { formatTime, isFuelCutPosition } from '../common/util/formatter';
@@ -9,6 +9,7 @@ import { resolveVehiclePreset } from '../common/util/vehicleModels';
 import { useAttributePreference } from '../common/util/preferences';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { fromMapCoordinates } from './core/mapUtil';
+import { uiActions } from '../store';
 
 const MapPositionMarkers = ({
   positions,
@@ -21,6 +22,7 @@ const MapPositionMarkers = ({
   smooth,
   smoothDeviceId,
 }) => {
+  const dispatch = useDispatch();
   const devices = useSelector((state) => state.devices.items);
   const selectedDeviceId = useSelector((state) => state.devices.selectedId);
   const user = useSelector((state) => state.session.user);
@@ -134,12 +136,10 @@ const MapPositionMarkers = ({
 
   const onClick = useCallback(
     (properties) => {
-      window.dispatchEvent(
-        new CustomEvent('traccar-expand-sheet', { detail: { deviceId: properties.deviceId } }),
-      );
+      dispatch(uiActions.requestExpandSheet(properties.deviceId));
       onMarkerClick?.(properties.id, properties.deviceId);
     },
-    [onMarkerClick],
+    [dispatch, onMarkerClick],
   );
 
   return (

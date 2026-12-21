@@ -260,6 +260,9 @@ phase('visual language / eyebrow hygiene');
   const uiFiles = [
     'src/common/components/TrackerCommandPanel.jsx',
     'src/common/components/StatusCard.jsx',
+    ...walk(path.join(SRC, 'common/components/statusCard'))
+      .filter((f) => f.endsWith('.jsx'))
+      .map((f) => path.relative(ROOT, f)),
     'src/reports/CombinedReportPage.jsx',
     'src/other/PositionPage.jsx',
     'src/other/ReplayPage.jsx',
@@ -396,7 +399,7 @@ phase('geofencing / Saved Zones & Park Watch');
 // ---------------------------------------------------------------------------
 // Check 7 — bottom sheet & floating HUD safe-area-inset-bottom parity
 // ---------------------------------------------------------------------------
-phase('bottom sheet & navbar safe-area-inset-bottom parity');
+phase('bottom sheet & viewport stage contract');
 {
   const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');
   const dimensionsSrc = fs.readFileSync(path.join(ROOT, 'src/common/theme/dimensions.js'), 'utf8');
@@ -404,12 +407,18 @@ phase('bottom sheet & navbar safe-area-inset-bottom parity');
     path.join(ROOT, 'src/common/components/BottomMenu.jsx'),
     'utf8',
   );
-  const statusCardSrc = fs.readFileSync(
-    path.join(ROOT, 'src/common/components/StatusCard.jsx'),
+  const statusCardStylesSrc = fs.readFileSync(
+    path.join(ROOT, 'src/common/components/statusCard/statusCardStyles.js'),
     'utf8',
   );
   const replaySrc = fs.readFileSync(path.join(ROOT, 'src/other/ReplayPage.jsx'), 'utf8');
   const mainPageSrc = fs.readFileSync(path.join(ROOT, 'src/main/MainPage.jsx'), 'utf8');
+  const viewportStageSrc = fs.readFileSync(
+    path.join(ROOT, 'src/common/util/viewportStage.js'),
+    'utf8',
+  );
+  const sheetDragSrc = fs.readFileSync(path.join(ROOT, 'src/common/hooks/useSheetDrag.js'), 'utf8');
+  const { Z_LAYER } = await load('src/common/util/viewportStage.js');
 
   if (dimensionsSrc.includes('env(safe-area-inset-bottom')) {
     ok('dimensions.js defines floatingNavBottomCss with env(safe-area-inset-bottom)');
@@ -427,7 +436,7 @@ phase('bottom sheet & navbar safe-area-inset-bottom parity');
   ) {
     for (const [label, src] of [
       ['App.jsx', appSrc],
-      ['StatusCard.jsx', statusCardSrc],
+      ['statusCardStyles.js', statusCardStylesSrc],
       ['ReplayPage.jsx', replaySrc],
       ['MainPage.jsx', mainPageSrc],
     ]) {
@@ -447,28 +456,42 @@ phase('bottom sheet & navbar safe-area-inset-bottom parity');
   }
 
   if (
-    statusCardSrc.includes('stopScheduledMove(true)') &&
-    statusCardSrc.includes("touchAction: 'none'") &&
-    !statusCardSrc.includes("addEventListener('pointercancel'") &&
-    statusCardSrc.includes('paddingTop: 4') &&
-    statusCardSrc.includes('traccar-collapse-sheet')
+    Z_LAYER?.sheet < Z_LAYER?.nav &&
+    viewportStageSrc.includes('--ciel-nav-bottom') &&
+    viewportStageSrc.includes('--ciel-sheet-bottom') &&
+    viewportStageSrc.includes('--ciel-sheet-offset')
   ) {
-    ok(
-      'StatusCard gesture tracking flushes rAF on release, avoids address margin collapse, and ducks on measure',
-    );
+    ok('viewportStage.js maintains Z_LAYER.sheet < Z_LAYER.nav and publishes CSS stage vars');
   } else {
-    bad('StatusCard gesture tracking', 'missing rAF flush, address paddingTop, or collapse event');
+    bad('viewportStage.js contract', 'missing Z_LAYER ordering or --ciel-* CSS variable tokens');
   }
 
-  const mapRulerSrc = fs.readFileSync(path.join(ROOT, 'src/map/control/MapRuler.jsx'), 'utf8');
   if (
-    mapRulerSrc.includes('traccar-toggle-ruler') &&
-    mapRulerSrc.includes('traccar-collapse-sheet') &&
-    mapRulerSrc.includes('hudClosing')
+    sheetDragSrc.includes('stopScheduledMove(true)') &&
+    sheetDragSrc.includes('removeEventListener')
   ) {
-    ok('MapRuler HUD listens for menu trigger, animates exit, and ducks StatusCard');
+    ok('useSheetDrag.js flushes rAF on release and cleans up window/touch listeners');
   } else {
-    bad('MapRuler HUD choreography', 'missing menu trigger event, exit transition, or sheet duck');
+    bad('useSheetDrag.js contract', 'missing rAF flush or listener cleanup');
+  }
+
+  const legacyEvents = [
+    'traccar-expand-sheet',
+    'traccar-collapse-sheet',
+    'traccar-toggle-ruler',
+    'traccar-nav-retap-map',
+  ];
+  const eventHits = [];
+  for (const file of walk(SRC).filter((f) => /\.(jsx?|mjs)$/.test(f))) {
+    const code = stripComments(fs.readFileSync(file, 'utf8'));
+    for (const ev of legacyEvents) {
+      if (code.includes(ev)) eventHits.push(`${path.relative(ROOT, file)} (${ev})`);
+    }
+  }
+  if (eventHits.length === 0) {
+    ok('src/ contains zero legacy overlay CustomEvent strings (coordinated via Redux ui slice)');
+  } else {
+    bad('legacy overlay CustomEvent strings', eventHits.join(', '));
   }
 }
 
@@ -910,6 +933,7 @@ phase('graphite-slate UI chrome & vehicle cutout grounding');
 
   const heroFiles = [
     path.join(SRC, 'common/components/StatusCard.jsx'),
+    path.join(SRC, 'common/components/statusCard/StatusCardHero.jsx'),
     path.join(SRC, 'other/GaragePage.jsx'),
   ];
   const dropHits = [];

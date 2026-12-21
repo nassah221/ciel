@@ -22,6 +22,7 @@ import {
   rubberband,
 } from '../util/fluidPhysics';
 import { triggerHaptic } from '../util/haptics';
+import { uiActions } from '../../store';
 
 const readScaleX = (element) => {
   if (!element || typeof getComputedStyle !== 'function') return 1;
@@ -442,7 +443,7 @@ const BottomMenu = ({ floating = false, variant }) => {
 
     if (value === selection) {
       if (value === 'map') {
-        window.dispatchEvent(new CustomEvent('traccar-nav-retap-map'));
+        dispatch(uiActions.triggerNavRetapMap());
         return;
       }
       scrollActivePageToTop();

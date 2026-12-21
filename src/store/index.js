@@ -11,6 +11,7 @@ import { driversReducer as drivers } from './drivers';
 import { maintenancesReducer as maintenances } from './maintenances';
 import { calendarsReducer as calendars } from './calendars';
 import { reportsReducer as reports } from './reports';
+import { uiReducer as ui } from './ui';
 import throttleMiddleware from './throttleMiddleware';
 
 const reducer = combineReducers({
@@ -25,6 +26,7 @@ const reducer = combineReducers({
   maintenances,
   calendars,
   reports,
+  ui,
 });
 
 export { messagesActions } from './messages';
@@ -38,6 +40,7 @@ export { driversActions } from './drivers';
 export { maintenancesActions } from './maintenances';
 export { calendarsActions } from './calendars';
 export { reportsActions } from './reports';
+export { uiActions } from './ui';
 
 export default configureStore({
   reducer,

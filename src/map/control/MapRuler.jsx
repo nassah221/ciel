@@ -1,5 +1,6 @@
 import * as maplibregl from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { useTheme } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import { map } from '../core/MapView';
@@ -7,6 +8,8 @@ import { findFonts, toMapCoordinates } from '../core/mapUtil';
 import { useAttributePreference } from '../../common/util/preferences';
 import { formatDistance } from '../../common/util/formatter';
 import { useTranslation } from '../../common/components/LocalizationProvider';
+import { Z_LAYER } from '../../common/util/viewportStage';
+import { uiActions } from '../../store';
 
 const useStyles = makeStyles()((theme) => {
   const tok = theme.tokens;
@@ -31,7 +34,7 @@ const useStyles = makeStyles()((theme) => {
       position: 'fixed',
       top: 64,
       left: 12,
-      zIndex: 7,
+      zIndex: Z_LAYER.hud,
       display: 'flex',
       alignItems: 'center',
       gap: 4,
@@ -181,6 +184,8 @@ const isEditable = (element) =>
 const MapRuler = ({ positions, onActiveChange }) => {
   const theme = useTheme();
   const t = useTranslation();
+  const dispatch = useDispatch();
+  const rulerToggleSeq = useSelector((state) => state.ui.rulerToggleSeq);
   const distanceUnit = useAttributePreference('distanceUnit');
   const { classes, cx } = useStyles();
 
@@ -318,6 +323,7 @@ const MapRuler = ({ positions, onActiveChange }) => {
       activeRef.current = false;
       map.off('click', onClick);
       onActiveChangeRef.current(false);
+      dispatch(uiActions.setRulerActive(false));
       setClosing(true);
       closeTimerRef.current = setTimeout(() => {
         setActive(false);
@@ -336,8 +342,9 @@ const MapRuler = ({ positions, onActiveChange }) => {
         map.on('click', onClick);
         render();
         onActiveChangeRef.current(true);
+        dispatch(uiActions.setRulerActive(true));
         // Choreography (Together): duck StatusCard into Mini Peek so the map canvas opens up
-        window.dispatchEvent(new CustomEvent('traccar-collapse-sheet'));
+        dispatch(uiActions.requestCollapseSheet());
       }
     };
 
@@ -350,11 +357,7 @@ const MapRuler = ({ positions, onActiveChange }) => {
       render();
     }
 
-    const onToggleEvent = () => toggle();
-    window.addEventListener('traccar-toggle-ruler', onToggleEvent);
-
     return () => {
-      window.removeEventListener('traccar-toggle-ruler', onToggleEvent);
       map.off('click', onClick);
       ['ruler-label', 'ruler-point', 'ruler-line'].forEach((id) => {
         if (map.getLayer(id)) {
@@ -365,7 +368,13 @@ const MapRuler = ({ positions, onActiveChange }) => {
         map.removeSource('ruler');
       }
     };
-  }, [theme, t, distanceUnit]);
+  }, [theme, t, distanceUnit, dispatch]);
+
+  useEffect(() => {
+    if (rulerToggleSeq > 0) {
+      actionsRef.current.toggle?.();
+    }
+  }, [rulerToggleSeq]);
 
   useEffect(() => {
     if (!active) {

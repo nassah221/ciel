@@ -27,6 +27,7 @@ import {
 } from '../../common/util/fluidPhysics';
 import { triggerHaptic } from '../../common/util/haptics';
 import LiquidSegmentedBar from '../../common/components/LiquidSegmentedBar';
+import { useSheetDrag } from '../../common/hooks/useSheetDrag';
 
 const MAP_TYPE_META = {
   googleRoad: { label: 'Default', Icon: MapRoundedIcon },
@@ -202,16 +203,7 @@ const MapSwitcher = ({
   const dismissTimerRef = useRef(null);
   const dragDismissedRef = useRef(false);
   const closingDragRef = useRef(false);
-  const suppressClickUntilRef = useRef(0);
-  const dragRef = useRef({
-    active: false,
-    pointerId: null,
-    startX: 0,
-    startY: 0,
-    locked: false,
-    currentY: 0,
-    samples: [],
-  });
+  const sheetCurrentYRef = useRef(0);
 
   useEffect(
     () => () => {
@@ -222,135 +214,111 @@ const MapSwitcher = ({
     [],
   );
 
-  const handleSheetPointerDown = (e) => {
-    if (desktop || closingDragRef.current || (e.pointerType === 'mouse' && e.button !== 0)) {
-      return;
-    }
-    if (e.target?.closest?.('[role="tablist"]')) return;
-    cancelSpringRef.current?.();
-    dragRef.current = {
-      active: true,
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      locked: false,
-      currentY: 0,
-      samples: [{ y: e.clientY, t: performance.now() }],
-    };
-  };
-
-  const handleSheetPointerMove = (e) => {
-    const st = dragRef.current;
-    if (!st.active || st.pointerId !== e.pointerId) return;
-    const dx = e.clientX - st.startX;
-    const dy = e.clientY - st.startY;
-    if (!st.locked) {
-      if (Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-        st.active = false;
-        st.pointerId = null;
-        return;
-      }
-      if (Math.abs(dy) < 6) return;
-      st.locked = true;
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+  const { dragHandlers: sheetDragHandlers } = useSheetDrag({
+    enabled: Boolean(open && !desktop),
+    containerRef: sheetPaperRef,
+    isExcludedTarget: (target) =>
+      Boolean(target?.closest?.('[role="tablist"], input, textarea, select, [data-no-drag]')),
+    onDragStart: () => {
+      if (closingDragRef.current) return false;
+      cancelSpringRef.current?.();
+      sheetCurrentYRef.current = 0;
+      return true;
+    },
+    onDragLock: () => {
       if (sheetPaperRef.current) {
         sheetPaperRef.current.style.willChange = 'transform';
       }
-    }
+    },
+    onDragMove: ({ dy }) => {
+      const offsetY = dy >= 0 ? dy : -rubberband(-dy, 140, 0.45);
+      sheetCurrentYRef.current = offsetY;
+      if (sheetPaperRef.current) {
+        sheetPaperRef.current.style.transform = `translate3d(0, ${offsetY.toFixed(1)}px, 0)`;
+      }
+    },
+    onDragEnd: ({ vyPxPerSec, wasLocked }) => {
+      if (!wasLocked) return;
+      const currentY = sheetCurrentYRef.current;
+      const projectedY = currentY + project(vyPxPerSec, 0.996);
 
-    const now = performance.now();
-    st.samples.push({ y: e.clientY, t: now });
-    while (st.samples.length > 1 && now - st.samples[0].t > 90) st.samples.shift();
-
-    const offsetY = dy >= 0 ? dy : -rubberband(-dy, 140, 0.45);
-    st.currentY = offsetY;
-    if (sheetPaperRef.current) {
-      sheetPaperRef.current.style.transform = `translate3d(0, ${offsetY.toFixed(1)}px, 0)`;
-    }
-  };
-
-  const handleSheetPointerEnd = (e) => {
-    const st = dragRef.current;
-    if (!st.active || st.pointerId !== e.pointerId) return;
-    st.active = false;
-    st.pointerId = null;
-    if (!st.locked) return;
-
-    suppressClickUntilRef.current = performance.now() + 260;
-
-    const now = performance.now();
-    const recent = st.samples.filter((s) => now - s.t <= 90);
-    const anchor = recent[0] || { y: e.clientY, t: now };
-    const dt = Math.max(0.012, (now - anchor.t) / 1000);
-    const vyPxPerSec = (e.clientY - anchor.y) / dt;
-    const projectedY = st.currentY + project(vyPxPerSec, 0.996);
-
-    if (projectedY > 70 || vyPxPerSec > 420) {
-      triggerHaptic('snap');
-      closingDragRef.current = true;
-      dragDismissedRef.current = true;
-      const paper = sheetPaperRef.current;
-      if (!paper) {
-        close();
+      if (projectedY > 70 || vyPxPerSec > 420) {
+        triggerHaptic('snap');
+        closingDragRef.current = true;
+        dragDismissedRef.current = true;
+        const paper = sheetPaperRef.current;
+        if (!paper) {
+          close();
+          return;
+        }
+        const offscreenY = (paper.offsetHeight || 260) + 48;
+        const dismissMs = tok.motion.duration.dismiss;
+        let finished = false;
+        const finalizeDragClose = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(dismissTimerRef.current);
+          dismissTimerRef.current = null;
+          close();
+        };
+        paper.style.willChange = 'transform';
+        if (typeof paper.animate === 'function' && !prefersReducedMotion()) {
+          const anim = paper.animate(
+            [
+              { transform: `translate3d(0, ${currentY.toFixed(1)}px, 0)` },
+              { transform: `translate3d(0, ${offscreenY}px, 0)` },
+            ],
+            {
+              duration: dismissMs,
+              easing: ease,
+              fill: 'forwards',
+            },
+          );
+          dismissAnimRef.current = anim;
+          Promise.resolve(anim?.finished).then(finalizeDragClose, finalizeDragClose);
+          dismissTimerRef.current = setTimeout(finalizeDragClose, dismissMs + 24);
+        } else {
+          paper.style.transform = `translate3d(0, ${offscreenY}px, 0)`;
+          finalizeDragClose();
+        }
         return;
       }
-      const offscreenY = (paper.offsetHeight || 260) + 48;
-      const dismissMs = tok.motion.duration.dismiss;
-      let finished = false;
-      const finalizeDragClose = () => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(dismissTimerRef.current);
-        dismissTimerRef.current = null;
-        close();
-      };
-      paper.style.willChange = 'transform';
-      if (typeof paper.animate === 'function' && !prefersReducedMotion()) {
-        const anim = paper.animate(
-          [
-            { transform: `translate3d(0, ${st.currentY.toFixed(1)}px, 0)` },
-            { transform: `translate3d(0, ${offscreenY}px, 0)` },
-          ],
-          {
-            duration: dismissMs,
-            easing: ease,
-            fill: 'forwards',
-          },
-        );
-        dismissAnimRef.current = anim;
-        Promise.resolve(anim?.finished).then(finalizeDragClose, finalizeDragClose);
-        dismissTimerRef.current = setTimeout(finalizeDragClose, dismissMs + 24);
-      } else {
-        paper.style.transform = `translate3d(0, ${offscreenY}px, 0)`;
-        finalizeDragClose();
-      }
-      return;
-    }
 
-    const paper = sheetPaperRef.current;
-    if (!paper) return;
-    cancelSpringRef.current = animateSpringWAAPI(paper, {
-      from: st.currentY,
-      to: 0,
-      velocity: vyPxPerSec,
-      dampingRatio: 0.88,
-      response: 0.19,
-      buildTransform: (y) => `translate3d(0, ${y}px, 0)`,
-      onComplete: () => {
-        if (sheetPaperRef.current) {
-          sheetPaperRef.current.style.transform = '';
-          sheetPaperRef.current.style.willChange = 'auto';
-        }
-      },
-    });
-  };
-
-  const handleSheetClickCapture = (e) => {
-    if (performance.now() < suppressClickUntilRef.current) {
-      e.stopPropagation();
-      e.preventDefault();
-    }
-  };
+      const paper = sheetPaperRef.current;
+      if (!paper) return;
+      cancelSpringRef.current = animateSpringWAAPI(paper, {
+        from: currentY,
+        to: 0,
+        velocity: vyPxPerSec,
+        dampingRatio: 0.88,
+        response: 0.19,
+        buildTransform: (y) => `translate3d(0, ${y}px, 0)`,
+        onComplete: () => {
+          if (sheetPaperRef.current) {
+            sheetPaperRef.current.style.transform = '';
+            sheetPaperRef.current.style.willChange = 'auto';
+          }
+        },
+      });
+    },
+    onDragCancel: ({ wasLocked }) => {
+      if (!wasLocked || !sheetPaperRef.current) return;
+      cancelSpringRef.current = animateSpringWAAPI(sheetPaperRef.current, {
+        from: sheetCurrentYRef.current,
+        to: 0,
+        velocity: 0,
+        dampingRatio: 0.88,
+        response: 0.19,
+        buildTransform: (y) => `translate3d(0, ${y}px, 0)`,
+        onComplete: () => {
+          if (sheetPaperRef.current) {
+            sheetPaperRef.current.style.transform = '';
+            sheetPaperRef.current.style.willChange = 'auto';
+          }
+        },
+      });
+    },
+  });
 
   const detailItems = [
     {
@@ -410,11 +378,7 @@ const MapSwitcher = ({
   const sheetBody = (
     <Box
       data-testid="map-layers-sheet"
-      onPointerDown={handleSheetPointerDown}
-      onPointerMove={handleSheetPointerMove}
-      onPointerUp={handleSheetPointerEnd}
-      onPointerCancel={handleSheetPointerEnd}
-      onClickCapture={handleSheetClickCapture}
+      {...(desktop ? {} : sheetDragHandlers)}
       sx={{
         display: 'flex',
         flexDirection: 'column',

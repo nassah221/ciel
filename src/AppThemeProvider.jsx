@@ -8,6 +8,7 @@ import rtlPlugin from 'stylis-plugin-rtl';
 import theme from './common/theme';
 import { useLocalization } from './common/components/LocalizationProvider';
 import { useAttributePreference } from './common/util/preferences';
+import { syncViewportStageTokens } from './common/util/viewportStage';
 
 const cache = {
   ltr: createCache({
@@ -45,6 +46,7 @@ const AppThemeProvider = ({ children }) => {
 
     document.documentElement.style.backgroundColor = pageColor;
     document.body.style.backgroundColor = pageColor;
+    syncViewportStageTokens(themeInstance);
 
     // Android WebView/Chrome already insets the viewport below the status bar
     // while still exposing env(safe-area-inset-top), causing double top spacing.
@@ -53,7 +55,7 @@ const AppThemeProvider = ({ children }) => {
     } else {
       document.documentElement.style.removeProperty('--safe-top');
     }
-  }, [pageColor]);
+  }, [pageColor, themeInstance]);
 
   return (
     <CacheProvider value={cache[direction]}>

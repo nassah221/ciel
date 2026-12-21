@@ -37,6 +37,7 @@ import fetchOrThrow from '../common/util/fetchOrThrow';
 import MapOverlay from '../map/overlay/MapOverlay';
 import { animateSpring, project, rubberband } from '../common/util/fluidPhysics';
 import { triggerHaptic } from '../common/util/haptics';
+import { useSheetDrag } from '../common/hooks/useSheetDrag';
 
 const BASE_INTERVAL_MS = 500;
 const SEEK_SECONDS = 5;
@@ -1178,19 +1179,8 @@ const ReplayPage = () => {
   const showCardRef = useRef(showCard);
   showCardRef.current = showCard;
   const cancelSpringRef = useRef(null);
-  const moveRafRef = useRef(0);
-  const pendingPointRef = useRef({ x: 0, y: 0 });
-  const suppressClickUntilRef = useRef(0);
-  const mouseSwipeCleanupRef = useRef(null);
-  const dragRef = useRef({
-    active: false,
-    locked: false,
-    touchId: null,
+  const dockDragStateRef = useRef({
     interruptedSpring: false,
-    startX: 0,
-    startY: 0,
-    lastY: 0,
-    samples: [],
     fullH: 0,
     startH: 0,
     startTranslateY: 0,
@@ -1288,7 +1278,7 @@ const ReplayPage = () => {
         cancelSpringRef.current = cancel;
       }
     },
-    [cancelActiveSpring],
+    [cancelActiveSpring, dragRef],
   );
 
   const setInfoDrawerOpen = useCallback(
@@ -1311,7 +1301,7 @@ const ReplayPage = () => {
     infoWrapRef.current.style.height = showCardRef.current ? 'auto' : '0px';
     infoWrapRef.current.style.opacity = showCardRef.current ? '1' : '0';
     infoWrapRef.current.style.pointerEvents = showCardRef.current ? 'auto' : 'none';
-  }, [loaded]);
+  }, [loaded, dragRef]);
 
   const onMarkerClick = useCallback(
     (positionId) => {
@@ -1474,240 +1464,98 @@ const ReplayPage = () => {
   };
 
   // Whole-dock 1:1 vertical drag with rubber-band, momentum projection & interruptible spring
-  const isDragExcluded = (target) =>
-    Boolean(target?.closest?.('.MuiSlider-root, input, textarea, select, [data-no-drag]'));
-
-  const beginDockDrag = (clientX, clientY, target, touchId = null) => {
-    if (!loaded || dragRef.current.active || isDragExcluded(target)) return false;
-    const interruptedSpring = cancelActiveSpring();
-    const fullH = infoInnerRef.current?.offsetHeight ?? 0;
-    const startH = infoWrapRef.current?.offsetHeight ?? 0;
-    const startTranslateY = readDockTranslateY();
-    if (interruptedSpring && infoWrapRef.current) {
-      infoWrapRef.current.style.height = `${startH}px`;
-    }
-    dragRef.current = {
-      active: true,
-      locked: false,
-      touchId,
-      interruptedSpring,
-      startX: clientX,
-      startY: clientY,
-      lastY: clientY,
-      samples: [{ y: clientY, t: performance.now() }],
-      fullH,
-      startH,
-      startTranslateY,
-    };
-    return true;
-  };
-
-  const updateDockDrag = (clientX, clientY) => {
-    const st = dragRef.current;
-    if (!st.active) return;
-    const now = performance.now();
-    st.samples.push({ y: clientY, t: now });
-    while (st.samples.length > 1 && now - st.samples[0].t > 100) st.samples.shift();
-
-    const dx = clientX - st.startX;
-    const dy = clientY - st.startY;
-    if (!st.locked) {
-      if (Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-        st.active = false;
-        st.touchId = null;
-        return;
+  const { dragRef, dragHandlers: dockDragHandlers } = useSheetDrag({
+    enabled: loaded,
+    containerRef: dockCardRef,
+    onDragStart: () => {
+      const interruptedSpring = cancelActiveSpring();
+      const fullH = infoInnerRef.current?.offsetHeight ?? 0;
+      const startH = infoWrapRef.current?.offsetHeight ?? 0;
+      const startTranslateY = readDockTranslateY();
+      if (interruptedSpring && infoWrapRef.current) {
+        infoWrapRef.current.style.height = `${startH}px`;
       }
-      if (Math.abs(dy) < 6) return;
-      st.locked = true;
+      dockDragStateRef.current = {
+        interruptedSpring,
+        fullH,
+        startH,
+        startTranslateY,
+      };
+      return true;
+    },
+    onDragLock: () => {
       if (dockCardRef.current) {
         dockCardRef.current.style.transition = 'none';
         dockCardRef.current.style.willChange = 'transform';
       }
-    }
+    },
+    onDragMove: ({ dy }) => {
+      const st = dockDragStateRef.current;
+      const rawH = st.startH - st.startTranslateY - dy;
+      if (rawH < 0) {
+        if (infoWrapRef.current) {
+          infoWrapRef.current.style.height = '0px';
+          infoWrapRef.current.style.opacity = '0';
+        }
+        if (dockCardRef.current) {
+          const pullDown = rubberband(-rawH, 160, 0.48);
+          dockCardRef.current.style.transform = `translate3d(0, ${pullDown.toFixed(2)}px, 0)`;
+        }
+      } else if (rawH > st.fullH) {
+        if (dockCardRef.current) {
+          dockCardRef.current.style.transform = 'translate3d(0, 0px, 0)';
+        }
+        if (infoWrapRef.current) {
+          const overshootH = st.fullH + rubberband(rawH - st.fullH, 180, 0.5);
+          infoWrapRef.current.style.height = `${overshootH.toFixed(2)}px`;
+          infoWrapRef.current.style.opacity = '1';
+        }
+      } else {
+        if (dockCardRef.current) {
+          dockCardRef.current.style.transform = 'translate3d(0, 0px, 0)';
+        }
+        if (infoWrapRef.current) {
+          infoWrapRef.current.style.height = `${rawH.toFixed(2)}px`;
+          infoWrapRef.current.style.opacity =
+            st.fullH > 0 ? `${Math.min(1, rawH / Math.max(1, st.fullH * 0.65)).toFixed(3)}` : '0';
+        }
+      }
+    },
+    onDragEnd: ({ dy, vyPxPerSec, wasLocked }) => {
+      const st = dockDragStateRef.current;
+      const interruptedSpring = st.interruptedSpring;
+      st.interruptedSpring = false;
+      if (!wasLocked) {
+        if (interruptedSpring) {
+          animateDockSpring(showCardRef.current, 0);
+        }
+        return;
+      }
 
-    st.lastY = clientY;
-    const rawH = st.startH - st.startTranslateY - dy;
-    if (rawH < 0) {
-      if (infoWrapRef.current) {
-        infoWrapRef.current.style.height = '0px';
-        infoWrapRef.current.style.opacity = '0';
-      }
-      if (dockCardRef.current) {
-        const pullDown = rubberband(-rawH, 160, 0.48);
-        dockCardRef.current.style.transform = `translate3d(0, ${pullDown.toFixed(2)}px, 0)`;
-      }
-    } else if (rawH > st.fullH) {
-      if (dockCardRef.current) {
-        dockCardRef.current.style.transform = 'translate3d(0, 0px, 0)';
-      }
-      if (infoWrapRef.current) {
-        const overshootH = st.fullH + rubberband(rawH - st.fullH, 180, 0.5);
-        infoWrapRef.current.style.height = `${overshootH.toFixed(2)}px`;
-        infoWrapRef.current.style.opacity = '1';
-      }
-    } else {
-      if (dockCardRef.current) {
-        dockCardRef.current.style.transform = 'translate3d(0, 0px, 0)';
-      }
-      if (infoWrapRef.current) {
-        infoWrapRef.current.style.height = `${rawH.toFixed(2)}px`;
-        infoWrapRef.current.style.opacity =
-          st.fullH > 0 ? `${Math.min(1, rawH / Math.max(1, st.fullH * 0.65)).toFixed(3)}` : '0';
-      }
-    }
-  };
+      const liveH = Math.max(0, Math.min(st.fullH, st.startH - st.startTranslateY - dy));
+      const projectedH = liveH + project(-vyPxPerSec, 0.996);
 
-  const flushDockMove = () => {
-    moveRafRef.current = 0;
-    const { x, y } = pendingPointRef.current;
-    updateDockDrag(x, y);
-  };
+      const nextShowCard = showCardRef.current
+        ? !(dy > 16 || vyPxPerSec > 130 || projectedH < st.fullH * 0.65)
+        : dy < -16 || vyPxPerSec < -130 || projectedH > st.fullH * 0.28;
 
-  const scheduleDockMove = (clientX, clientY) => {
-    pendingPointRef.current = { x: clientX, y: clientY };
-    if (!moveRafRef.current) moveRafRef.current = requestAnimationFrame(flushDockMove);
-  };
-
-  const stopScheduledMove = (flush = false) => {
-    if (moveRafRef.current) {
-      cancelAnimationFrame(moveRafRef.current);
-      moveRafRef.current = 0;
-      if (flush) {
-        const { x, y } = pendingPointRef.current;
-        updateDockDrag(x, y);
+      if (nextShowCard !== showCardRef.current) {
+        triggerHaptic('snap');
       }
-    }
-  };
-
-  const finishDockDrag = (endY) => {
-    const st = dragRef.current;
-    if (!st.active) return;
-    st.active = false;
-    st.touchId = null;
-    const wasLocked = st.locked;
-    const interruptedSpring = st.interruptedSpring;
-    st.locked = false;
-    st.interruptedSpring = false;
-
-    if (!wasLocked) {
-      if (interruptedSpring) {
+      setShowCard(nextShowCard);
+      animateDockSpring(nextShowCard, vyPxPerSec);
+    },
+    onDragCancel: ({ wasLocked }) => {
+      const st = dockDragStateRef.current;
+      const interruptedSpring = st.interruptedSpring;
+      st.interruptedSpring = false;
+      if (wasLocked || interruptedSpring) {
         animateDockSpring(showCardRef.current, 0);
       }
-      return;
-    }
+    },
+  });
 
-    suppressClickUntilRef.current = performance.now() + 260;
-
-    const finalY = endY ?? st.lastY;
-    const now = performance.now();
-    const dy = finalY - st.startY;
-    st.samples.push({ y: finalY, t: now });
-    const windowSamples = st.samples.filter((s) => now - s.t <= 100);
-    const anchor = windowSamples.length ? windowSamples[0] : { y: finalY, t: now };
-    const vyPxPerSec = (finalY - anchor.y) / Math.max(0.012, (now - anchor.t) / 1000);
-    const liveH = Math.max(0, Math.min(st.fullH, st.startH - st.startTranslateY - dy));
-    const projectedH = liveH + project(-vyPxPerSec, 0.996);
-
-    const nextShowCard = showCardRef.current
-      ? !(dy > 16 || vyPxPerSec > 130 || projectedH < st.fullH * 0.65)
-      : dy < -16 || vyPxPerSec < -130 || projectedH > st.fullH * 0.28;
-
-    if (nextShowCard !== showCardRef.current) {
-      triggerHaptic('snap');
-    }
-    setShowCard(nextShowCard);
-    animateDockSpring(nextShowCard, vyPxPerSec);
-  };
-
-  const handleDockTouchStart = (e) => {
-    if (dragRef.current.active || e.touches?.length !== 1) return;
-    const touch = e.touches[0];
-    beginDockDrag(touch.clientX, touch.clientY, e.target, touch.identifier);
-  };
-
-  const handleDockTouchMove = (e) => {
-    const st = dragRef.current;
-    if (!st.active || st.touchId == null) return;
-    const touch = Array.from(e.touches || []).find((item) => item.identifier === st.touchId);
-    if (touch) scheduleDockMove(touch.clientX, touch.clientY);
-  };
-
-  const handleDockTouchEnd = (e) => {
-    const st = dragRef.current;
-    if (!st.active) return;
-    stopScheduledMove(true);
-    const touch = Array.from(e.changedTouches || []).find((item) => item.identifier === st.touchId);
-    finishDockDrag(touch ? touch.clientY : st.lastY);
-  };
-
-  const handleDockCancel = () => {
-    stopScheduledMove(false);
-    const st = dragRef.current;
-    if (!st.active) return;
-    const wasLocked = st.locked;
-    const interruptedSpring = st.interruptedSpring;
-    st.active = false;
-    st.touchId = null;
-    st.locked = false;
-    st.interruptedSpring = false;
-    st.samples = [];
-    if (wasLocked || interruptedSpring) {
-      animateDockSpring(showCardRef.current, 0);
-    }
-  };
-
-  const handleDockMouseDown = (e) => {
-    if (e.button !== 0 || dragRef.current.active) return;
-    mouseSwipeCleanupRef.current?.();
-    if (!beginDockDrag(e.clientX, e.clientY, e.target, null)) return;
-    const onMove = (ev) => scheduleDockMove(ev.clientX, ev.clientY);
-    const onUp = (ev) => {
-      stopScheduledMove(true);
-      cleanup();
-      finishDockDrag(ev.clientY);
-    };
-    const cleanup = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      mouseSwipeCleanupRef.current = null;
-    };
-    mouseSwipeCleanupRef.current = cleanup;
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  };
-
-  const handleDockClickCapture = (e) => {
-    if (performance.now() < suppressClickUntilRef.current) {
-      e.stopPropagation();
-      e.preventDefault();
-    }
-  };
-
-  useEffect(() => {
-    const el = dockCardRef.current;
-    if (!el) return undefined;
-    const onTouchMove = (e) => {
-      if (dragRef.current.locked) {
-        e.preventDefault();
-      }
-    };
-    el.addEventListener('touchmove', onTouchMove, { passive: false });
-    return () => el.removeEventListener('touchmove', onTouchMove);
-  }, []);
-
-  const cancelDragRef = useRef(null);
-  cancelDragRef.current = handleDockCancel;
-  useEffect(() => {
-    const onCancel = () => cancelDragRef.current?.();
-    window.addEventListener('blur', onCancel);
-    return () => {
-      window.removeEventListener('blur', onCancel);
-      mouseSwipeCleanupRef.current?.();
-      cancelActiveSpring();
-      cancelAnimationFrame(moveRafRef.current);
-      moveRafRef.current = 0;
-    };
-  }, [cancelActiveSpring]);
+  useEffect(() => () => cancelActiveSpring(), [cancelActiveSpring]);
 
   return (
     <div className={classes.root}>
@@ -1755,12 +1603,7 @@ const ReplayPage = () => {
           ref={dockCardRef}
           className={cx(classes.dockCard, showCard && classes.dockCardExpanded)}
           data-testid="replay-controls"
-          onTouchStart={handleDockTouchStart}
-          onTouchMove={handleDockTouchMove}
-          onTouchEnd={handleDockTouchEnd}
-          onTouchCancel={handleDockCancel}
-          onMouseDown={handleDockMouseDown}
-          onClickCapture={handleDockClickCapture}
+          {...dockDragHandlers}
         >
           {loaded && (
             <button

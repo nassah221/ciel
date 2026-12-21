@@ -137,7 +137,7 @@ export default {
       },
       create(context) {
         const filename = context.filename || '';
-        const isHeroFile = /(?:StatusCard|GaragePage)\.jsx$/.test(filename);
+        const isHeroFile = /(?:StatusCard|StatusCardHero|GaragePage)\.jsx$/.test(filename);
         return {
           MemberExpression(node) {
             if (

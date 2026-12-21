@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import dayjs from 'dayjs';
-import { Box, Dialog, IconButton, Switch, Typography, useTheme } from '@mui/material';
+import { Box, IconButton, Switch, Typography, useTheme } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 
+import CielSheet from './CielSheet';
 import { devicesActions, messagesActions } from '../../store';
 import {
   computeDistanceSinceLastFillKm,
@@ -128,60 +129,6 @@ const FuelLogSheet = ({
     setDashOdo('');
     setSaving(false);
   }, [open, pendingItem, editEntry, ledger.lastPricePerLiter]);
-
-  useEffect(() => {
-    const resetStyles = () => {
-      if (paperRef.current) {
-        paperRef.current.style.translate = '0px 0px';
-        paperRef.current.style.maxHeight = '';
-      }
-    };
-    if (!open || typeof window === 'undefined' || !window.visualViewport) {
-      resetStyles();
-      return undefined;
-    }
-    const vv = window.visualViewport;
-    let rafId = 0;
-
-    const syncViewport = () => {
-      rafId = 0;
-      const paper = paperRef.current;
-      if (!paper) return;
-      const layoutH = window.innerHeight || 0;
-      const vvH = vv.height || layoutH;
-      const vvTop = vv.offsetTop || 0;
-      const paperH = paper.offsetHeight || 320;
-      const baseTop = paper.offsetTop;
-      const baseBottom = baseTop + paperH;
-      const availTop = vvTop + 12;
-      const availBottom = vvTop + vvH - 12;
-
-      let rawShift = 0;
-      if (baseBottom > availBottom + 4) {
-        rawShift = availBottom - baseBottom;
-      } else if (baseTop < availTop - 4) {
-        rawShift = availTop - baseTop;
-      }
-      const minShift = availTop - baseTop;
-      const shiftY = rawShift === 0 ? 0 : Math.round(Math.max(minShift, rawShift));
-      paper.style.translate = shiftY ? `0px ${shiftY}px` : '0px 0px';
-      paper.style.maxHeight = vvH - 24 < paperH ? `${Math.max(240, Math.round(vvH - 24))}px` : '';
-    };
-
-    const scheduleSync = () => {
-      if (rafId) return;
-      rafId = requestAnimationFrame(syncViewport);
-    };
-
-    scheduleSync();
-    vv.addEventListener('resize', scheduleSync);
-    vv.addEventListener('scroll', scheduleSync);
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      vv.removeEventListener('resize', scheduleSync);
-      vv.removeEventListener('scroll', scheduleSync);
-    };
-  }, [open, showOdo]);
 
   const numericPkr = parseFloat(totalPkr);
   const numericLiters = parseFloat(liters);
@@ -361,69 +308,42 @@ const FuelLogSheet = ({
   };
 
   return (
-    <Dialog
+    <CielSheet
       open={open}
       onClose={saving ? undefined : onClose}
-      fullWidth
-      maxWidth="xs"
-      transitionDuration={{ enter: tok.motion.duration.modal, exit: tok.motion.duration.exit }}
-      slotProps={{
-        container: {
-          sx: {
-            display: 'flex',
-            alignItems: { xs: 'flex-start', sm: 'center' },
-            justifyContent: 'center',
-            height: '100%',
-            pt: { xs: 'max(20px, calc(var(--safe-top, 0px) + 14px))', sm: '16px' },
-            pb: '12px',
-            boxSizing: 'border-box',
-            overflow: 'hidden',
-          },
+      paperRef={paperRef}
+      imeSafe
+      imeResetKey={showOdo}
+      paperTestId="fuel-log-sheet"
+      containerSx={{
+        display: 'flex',
+        alignItems: { xs: 'flex-start', sm: 'center' },
+        justifyContent: 'center',
+        height: '100%',
+        pt: { xs: 'max(20px, calc(var(--safe-top, 0px) + 14px))', sm: '16px' },
+        pb: '12px',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
+      }}
+      paperSx={{
+        m: '0 16px',
+        p: 0,
+        width: 'min(400px, calc(100vw - 32px))',
+        maxWidth: 'min(400px, calc(100vw - 32px))',
+        maxHeight: 'calc(100% - 8px)',
+        overflowY: 'auto',
+        overscrollBehavior: 'contain',
+        boxSizing: 'border-box',
+        fontVariantNumeric: 'tabular-nums',
+        translate: '0px 0px',
+        willChange: 'transform, translate',
+        transition: `transform ${tok.motion.duration.modal}ms ${ease}, translate 260ms ${imeEase}`,
+        '.MuiDialog-container[style*="opacity: 0"] &': {
+          transform: 'scale(0.95)',
+          transition: `transform ${tok.motion.duration.exit}ms ${ease}, translate 200ms ${imeEase}`,
         },
-        paper: {
-          ref: paperRef,
-          'data-testid': 'fuel-log-sheet',
-          sx: {
-            borderRadius: '20px',
-            backgroundColor: tok.surface.sheetGlass,
-            backgroundImage: tok.surface.glassSheen,
-            backdropFilter: tok.glass.sheetFilter,
-            WebkitBackdropFilter: tok.glass.sheetFilter,
-            '@media (prefers-reduced-transparency: reduce)': {
-              backgroundColor: tok.surface.deck,
-              backgroundImage: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-            },
-            '@media (prefers-contrast: more)': {
-              backgroundColor: tok.surface.deck,
-              backgroundImage: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
-              border: tok.glass.contrastBorder,
-            },
-            boxShadow: tok.shadow.modal,
-            border: 'none',
-            m: '0 16px',
-            p: 0,
-            width: 'min(400px, calc(100vw - 32px))',
-            maxWidth: 'min(400px, calc(100vw - 32px))',
-            maxHeight: 'calc(100% - 8px)',
-            overflowY: 'auto',
-            overscrollBehavior: 'contain',
-            boxSizing: 'border-box',
-            fontVariantNumeric: 'tabular-nums',
-            translate: '0px 0px',
-            willChange: 'transform, translate',
-            transition: `transform ${tok.motion.duration.modal}ms ${ease}, translate 260ms ${imeEase}`,
-            '.MuiDialog-container[style*="opacity: 0"] &': {
-              transform: 'scale(0.95)',
-              transition: `transform ${tok.motion.duration.exit}ms ${ease}, translate 200ms ${imeEase}`,
-            },
-            '@media (prefers-reduced-motion: reduce)': {
-              transition: 'none',
-            },
-          },
+        '@media (prefers-reduced-motion: reduce)': {
+          transition: 'none',
         },
       }}
     >
@@ -929,7 +849,7 @@ const FuelLogSheet = ({
           </Box>
         </Box>
       </Box>
-    </Dialog>
+    </CielSheet>
   );
 };
 

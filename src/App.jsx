@@ -15,6 +15,7 @@ import Loader from './common/components/Loader';
 import useFeatures from './common/util/useFeatures';
 import fetchOrThrow from './common/util/fetchOrThrow';
 import { nativePostMessage } from './common/components/NativeInterface';
+import { Z_LAYER } from './common/util/viewportStage';
 import {
   getLocalSessionId,
   isSessionRevoked,
@@ -37,7 +38,7 @@ const useStyles = makeStyles()((theme) => ({
     left: 0,
     right: 0,
     bottom: theme.dimensions.floatingNavBottomCss,
-    zIndex: 10,
+    zIndex: Z_LAYER.nav,
     display: 'flex',
     justifyContent: 'center',
     pointerEvents: 'none',
@@ -54,7 +55,7 @@ const useStyles = makeStyles()((theme) => ({
     height: `calc(44px + ${theme.dimensions.floatingNavBottomCss})`,
     background: theme.tokens.surface.edgeFade,
     pointerEvents: 'none',
-    zIndex: 4,
+    zIndex: Z_LAYER.edgeFade,
     '@media print': {
       display: 'none',
     },
@@ -177,7 +178,7 @@ const App = () => {
       {!desktop && !features.disableTabs && (
         <>
           <div className={classes.edgeFade} aria-hidden="true" />
-          <div className={classes.menu}>
+          <div className={classes.menu} data-testid="bottom-menu-nav">
             <BottomMenu variant="floating-pill" />
           </div>
         </>

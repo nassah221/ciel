@@ -40,7 +40,7 @@ import { mapIconKey, mapIcons } from '../map/core/preloadImages';
 import { map } from '../map/core/MapView';
 import { toMapCoordinates } from '../map/core/mapUtil';
 import { followZoom } from '../map/core/mapZoom';
-import { devicesActions } from '../store';
+import { devicesActions, uiActions } from '../store';
 import { isFuelCutPosition } from '../common/util/formatter';
 import DeviceRow from './DeviceRow';
 
@@ -432,9 +432,7 @@ const MainToolbar = ({
     if (performance.now() < avatarSuppressClickUntilRef.current) return;
     if (!selectedDevice) return;
     dispatch(devicesActions.selectId(selectedDevice.id));
-    window.dispatchEvent(
-      new CustomEvent('traccar-expand-sheet', { detail: { deviceId: selectedDevice.id } }),
-    );
+    dispatch(uiActions.requestExpandSheet(selectedDevice.id));
     if (selectedPos && map) {
       map.easeTo({
         center: toMapCoordinates(selectedPos.longitude, selectedPos.latitude),
@@ -554,9 +552,7 @@ const MainToolbar = ({
     const t1 = setTimeout(() => {
       if (nextDevice) {
         dispatch(devicesActions.selectId(nextDevice.id));
-        window.dispatchEvent(
-          new CustomEvent('traccar-expand-sheet', { detail: { deviceId: nextDevice.id } }),
-        );
+        dispatch(uiActions.requestExpandSheet(nextDevice.id));
         const nextPos = positions[nextDevice.id];
         if (nextPos && map) {
           map.easeTo({

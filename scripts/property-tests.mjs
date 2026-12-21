@@ -148,7 +148,8 @@ property(
   'StatusCard applyScrubProgress never mutates layout properties (no layout thrash)',
   1,
   () => {
-    const src = readFileSync('src/common/components/StatusCard.jsx', 'utf8');
+    const src = readFileSync('src/common/components/statusCard/DetentSheetShell.jsx', 'utf8');
+    const heroSrc = readFileSync('src/common/components/statusCard/StatusCardHero.jsx', 'utf8');
     const start = src.indexOf('const applyScrubProgress = useCallback(');
     const end = src.indexOf('const initMorphGeometry = useCallback(');
     assert.ok(start > 0 && end > start, 'found applyScrubProgress');
@@ -158,7 +159,10 @@ property(
       !forbidden.test(body),
       `applyScrubProgress must not mutate layout props: ${body.match(forbidden)?.[0]}`,
     );
-    assert.ok(!src.includes('decoding="sync"'), 'StatusCard must not use blocking decoding="sync"');
+    assert.ok(
+      !src.includes('decoding="sync"') && !heroSrc.includes('decoding="sync"'),
+      'StatusCard must not use blocking decoding="sync"',
+    );
   },
 );
 

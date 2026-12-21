@@ -5,13 +5,14 @@ import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
 import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
 import OpenInFullRoundedIcon from '@mui/icons-material/OpenInFullRounded';
 import * as maplibregl from 'maplibre-gl';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { map } from '../core/MapView';
 import { distanceMeters, toMapCoordinates } from '../core/mapUtil';
 import { followZoom } from '../core/mapZoom';
 import useUserLocation from '../../common/util/useUserLocation';
 import { messagesActions } from '../../store';
 import { triggerHaptic } from '../../common/util/haptics';
+import { Z_LAYER } from '../../common/util/viewportStage';
 
 const FIT_BOTH_MIN_METERS = 120;
 
@@ -59,7 +60,6 @@ const LocatingSpinner = () => (
  * - Mobile: GPU-composited `translate3d` tracks StatusCard's live top edge via `controlsRef`.
  */
 const MapLocationControls = ({
-  controlsRef,
   position,
   hasDevice,
   hasStatusCard,
@@ -73,6 +73,7 @@ const MapLocationControls = ({
   const theme = useTheme();
   const tok = theme.tokens;
   const dispatch = useDispatch();
+  const sheetCommand = useSelector((state) => state.ui.sheetCommand);
   const { coords: userCoords, status: userLocStatus, requestLocation } = useUserLocation();
 
   const [focusMode, setFocusMode] = useState(hasStatusCard ? 'car' : 'free');
@@ -90,10 +91,10 @@ const MapLocationControls = ({
   }, [hasStatusCard, position?.deviceId]);
 
   useEffect(() => {
-    const onExpandSheet = () => setFocusMode('car');
-    window.addEventListener('traccar-expand-sheet', onExpandSheet);
-    return () => window.removeEventListener('traccar-expand-sheet', onExpandSheet);
-  }, []);
+    if (sheetCommand?.type === 'expand') {
+      setFocusMode('car');
+    }
+  }, [sheetCommand]);
 
   // Any manual map drag immediately clears active camera focus so state stays truthful.
   useEffect(() => {
@@ -261,21 +262,25 @@ const MapLocationControls = ({
 
   return (
     <Box
-      ref={controlsRef}
       data-testid="map-location-controls"
       aria-hidden={hidden || undefined}
       sx={{
         position: 'fixed',
         right: theme.spacing(1.75),
         bottom: desktop ? 24 : anchorBottomRight ? 36 : theme.dimensions.floatingSheetBottomCss,
-        zIndex: 5,
+        zIndex: Z_LAYER.mapChrome,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         gap: '8px',
-        pointerEvents: hidden ? 'none' : 'none',
+        pointerEvents: 'none',
         opacity: hidden ? 0 : 1,
-        transition: `opacity ${fast}ms ${ease}`,
+        transform: anchorBottomRight
+          ? 'none'
+          : 'translate3d(0, calc(-1 * var(--ciel-sheet-offset, 0px)), 0)',
+        transition: anchorBottomRight
+          ? `opacity ${fast}ms ${ease}`
+          : `transform var(--ciel-sheet-transition, 0ms linear), opacity ${fast}ms ${ease}`,
       }}
     >
       {/* Contextual Fit Both orb — slides in smoothly only when car & user are both known and apart */}
