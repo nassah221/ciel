@@ -562,6 +562,91 @@ export const useCombinedReport = () => {
     spdUnitStr,
   ]);
 
+  const trafficSnapshot = useMemo(() => {
+    const moving = [];
+    for (const p of routePositions) {
+      const kmh = speedFromKnots(Number(p.speed) || 0, 'kmh');
+      if (kmh >= 2) {
+        const rawTs = p.fixTime || p.deviceTime || p.serverTime;
+        const ts = rawTs ? new Date(rawTs).getTime() : NaN;
+        moving.push({
+          kmh,
+          displaySpeed: speedFromKnots(Number(p.speed) || 0, speedUnit),
+          ts: Number.isFinite(ts) ? ts : null,
+        });
+      }
+    }
+    if (moving.length < 5) return null;
+
+    let slowW = 0;
+    let cityW = 0;
+    let openW = 0;
+    let totalW = 0;
+    let weightedSpeedSum = 0;
+
+    for (let i = 0; i < moving.length; i += 1) {
+      const cur = moving[i];
+      const prev = i > 0 ? moving[i - 1] : null;
+      let w = 10;
+      if (prev && cur.ts !== null && prev.ts !== null && cur.ts > prev.ts) {
+        w = Math.min(120, Math.max(1, (cur.ts - prev.ts) / 1000));
+      }
+      if (cur.kmh < 20) slowW += w;
+      else if (cur.kmh <= 50) cityW += w;
+      else openW += w;
+
+      totalW += w;
+      weightedSpeedSum += cur.displaySpeed * w;
+    }
+
+    if (totalW <= 0) return null;
+
+    let slowPct = Math.round((slowW / totalW) * 100);
+    let cityPct = Math.round((cityW / totalW) * 100);
+    let openPct = Math.round((openW / totalW) * 100);
+    const pctDiff = 100 - (slowPct + cityPct + openPct);
+    if (pctDiff !== 0) {
+      if (cityW >= slowW && cityW >= openW) cityPct += pctDiff;
+      else if (slowW >= openW) slowPct += pctDiff;
+      else openPct += pctDiff;
+    }
+
+    let peakRow = null;
+    for (const r of dailyRows) {
+      if ((Number(r.distance) || 0) > (Number(peakRow?.distance) || 0)) peakRow = r;
+    }
+    const peakDay =
+      peakRow && Number(peakRow.distance) > 0
+        ? {
+            value: `${formatKm(distanceFromMeters(peakRow.distance, distanceUnit))} ${distUnitStr}`,
+            label: dayjs(peakRow.startTime).isSame(dayjs(), 'day')
+              ? 'Today'
+              : dayjs(peakRow.startTime).format('ddd, MMM D'),
+          }
+        : null;
+
+    let longest = null;
+    for (const tr of trips) {
+      if ((Number(tr.distance) || 0) > (Number(longest?.distance) || 0)) longest = tr;
+    }
+    const longestTrip =
+      longest && Number(longest.distance) > 0
+        ? {
+            value: `${formatKm(distanceFromMeters(longest.distance, distanceUnit))} ${distUnitStr}`,
+            label: formatDurationMs(longest.duration),
+          }
+        : null;
+
+    return {
+      slowPct,
+      cityPct,
+      openPct,
+      movingAvgSpeed: Math.round(weightedSpeedSum / totalW),
+      peakDay,
+      longestTrip,
+    };
+  }, [routePositions, dailyRows, trips, distanceUnit, speedUnit, distUnitStr]);
+
   const unifiedEvents = useMemo(() => {
     void localCommandsVersion;
     return normalizeUnifiedEvents({
@@ -796,6 +881,7 @@ export const useCombinedReport = () => {
     filteredEvents,
     eventCounts,
     summaryStats,
+    trafficSnapshot,
     telemetryChartData,
     bounds,
     isCustomWindow,

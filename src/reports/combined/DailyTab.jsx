@@ -1,6 +1,7 @@
 import { Box, Typography } from '@mui/material';
 import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
 import ShowChartRoundedIcon from '@mui/icons-material/ShowChartRounded';
+import SpeedRoundedIcon from '@mui/icons-material/SpeedRounded';
 import dayjs from 'dayjs';
 import { distanceFromMeters, speedFromKnots } from '../../common/util/converter';
 import { formatDurationMs } from '../../common/util/duration';
@@ -16,6 +17,7 @@ const DailyTab = ({ tok, styles, tabBodySx, report }) => {
     revealDataset,
     trips,
     dailyRows,
+    trafficSnapshot,
     telemetryChartData,
     commitDateRange,
     selectTab,
@@ -33,6 +35,233 @@ const DailyTab = ({ tok, styles, tabBodySx, report }) => {
         ...tabBodySx,
       }}
     >
+      {trafficSnapshot && (
+        <Box
+          data-testid="daily-traffic-pace-card"
+          sx={{
+            p: 1.75,
+            borderRadius: '16px',
+            ...cardBase,
+          }}
+        >
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1,
+              mb: 1.25,
+            }}
+          >
+            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+              <SpeedRoundedIcon sx={{ fontSize: 17, color: tok.accent.text }} />
+              <Typography
+                sx={{
+                  fontSize: '0.82rem',
+                  fontWeight: 800,
+                }}
+              >
+                Traffic Pace
+              </Typography>
+            </Box>
+            <Typography
+              data-testid="daily-traffic-avg"
+              sx={{
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                color: tok.text.secondary,
+                fontVariantNumeric: 'tabular-nums',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {`Avg ${trafficSnapshot.movingAvgSpeed} ${spdUnitStr}`}
+            </Typography>
+          </Box>
+
+          {/* 3-Segment Traffic Pace Bar */}
+          <Box
+            data-testid="daily-traffic-bar"
+            sx={{
+              width: '100%',
+              height: 10,
+              borderRadius: '999px',
+              backgroundColor: tok.surface.well,
+              overflow: 'hidden',
+              display: 'flex',
+              gap: '2px',
+            }}
+          >
+            {trafficSnapshot.slowPct > 0 && (
+              <Box
+                sx={{
+                  width: `${trafficSnapshot.slowPct}%`,
+                  height: '100%',
+                  backgroundColor: tok.amber.solid,
+                }}
+              />
+            )}
+            {trafficSnapshot.cityPct > 0 && (
+              <Box
+                sx={{
+                  width: `${trafficSnapshot.cityPct}%`,
+                  height: '100%',
+                  backgroundColor: tok.accent.solid,
+                }}
+              />
+            )}
+            {trafficSnapshot.openPct > 0 && (
+              <Box
+                sx={{
+                  width: `${trafficSnapshot.openPct}%`,
+                  height: '100%',
+                  backgroundColor: tok.emerald.solid,
+                }}
+              />
+            )}
+          </Box>
+
+          {/* Pace Legend */}
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 1,
+              mt: 1,
+            }}
+          >
+            {[
+              { label: 'Slow', pct: trafficSnapshot.slowPct, color: tok.amber.solid },
+              { label: 'City', pct: trafficSnapshot.cityPct, color: tok.accent.solid },
+              { label: 'Open', pct: trafficSnapshot.openPct, color: tok.emerald.solid },
+            ].map((item) => (
+              <Box
+                key={item.label}
+                sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 0.6,
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  color: tok.text.secondary,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                <Box
+                  component="span"
+                  sx={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    backgroundColor: item.color,
+                    flexShrink: 0,
+                  }}
+                />
+                <span>{`${item.label} ${item.pct}%`}</span>
+              </Box>
+            ))}
+          </Box>
+
+          {/* 2-Cell Recessed Well: Peak Day & Longest Trip */}
+          {(trafficSnapshot.peakDay || trafficSnapshot.longestTrip) && (
+            <Box
+              data-testid="daily-traffic-well"
+              sx={{
+                mt: 1.35,
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                borderRadius: '12px',
+                backgroundColor: tok.surface.well,
+                overflow: 'hidden',
+              }}
+            >
+              <Box
+                sx={{
+                  px: 1.35,
+                  py: 0.95,
+                  borderRight: `${tok.lineWidth} solid ${tok.hairline}`,
+                  minWidth: 0,
+                }}
+              >
+                <Typography
+                  sx={{
+                    fontSize: '0.62rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.04em',
+                    textTransform: 'uppercase',
+                    color: tok.text.secondary,
+                  }}
+                >
+                  Peak Day
+                </Typography>
+                <Typography
+                  noWrap
+                  sx={{
+                    mt: 0.15,
+                    fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
+                    fontSize: '0.92rem',
+                    fontWeight: 800,
+                    letterSpacing: '-0.02em',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {trafficSnapshot.peakDay?.value || '—'}
+                </Typography>
+                <Typography
+                  noWrap
+                  sx={{
+                    fontSize: '0.68rem',
+                    fontWeight: 600,
+                    color: tok.text.secondary,
+                  }}
+                >
+                  {trafficSnapshot.peakDay?.label || 'No data'}
+                </Typography>
+              </Box>
+
+              <Box sx={{ px: 1.35, py: 0.95, minWidth: 0 }}>
+                <Typography
+                  sx={{
+                    fontSize: '0.62rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.04em',
+                    textTransform: 'uppercase',
+                    color: tok.text.secondary,
+                  }}
+                >
+                  Longest Trip
+                </Typography>
+                <Typography
+                  noWrap
+                  sx={{
+                    mt: 0.15,
+                    fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
+                    fontSize: '0.92rem',
+                    fontWeight: 800,
+                    letterSpacing: '-0.02em',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {trafficSnapshot.longestTrip?.value || '—'}
+                </Typography>
+                <Typography
+                  noWrap
+                  sx={{
+                    fontSize: '0.68rem',
+                    fontWeight: 600,
+                    color: tok.text.secondary,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {trafficSnapshot.longestTrip?.label || 'No trips'}
+                </Typography>
+              </Box>
+            </Box>
+          )}
+        </Box>
+      )}
+
       {dailyRows.length > 0 && (
         <Box
           sx={{
