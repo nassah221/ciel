@@ -30,6 +30,11 @@ import {
   buildDismissedFuelLedger,
   buildNextFuelLedger,
   buildRestoredFuelLedger,
+  computeFuelCycles,
+  computeFuelStats,
+  computeOdoCalibrationFactor,
+  computePumpStats,
+  estimateRemainingFuel,
 } from '../src/common/util/fuelLedger.js';
 import {
   distanceMeters,
@@ -374,6 +379,134 @@ property(
     assert.equal(restored.pending.filter((p) => p.id === item.id).length, 1);
     assert.equal(restored.pending.length, 2);
     assert.equal(restored.dismissedStops.length, 0);
+  },
+);
+
+property('computeOdoCalibrationFactor: clamps [0.90, 1.10] and requires >=50km span', 500, () => {
+  const gpsSpan = rand(60, 1500);
+  const ratio = rand(0.75, 1.25);
+  const dashSpan = gpsSpan * ratio;
+  const entries = [
+    {
+      loggedAt: '2026-01-10T10:00:00Z',
+      gpsOdometerKm: 1000 + gpsSpan,
+      dashOdometerKm: 5000 + dashSpan,
+    },
+    { loggedAt: '2026-01-01T10:00:00Z', gpsOdometerKm: 1000, dashOdometerKm: 5000 },
+  ];
+  const cal = computeOdoCalibrationFactor(entries);
+  assert.ok(cal >= 0.9 && cal <= 1.1, `clamped: ${cal}`);
+  const expected = Math.round(Math.max(0.9, Math.min(1.1, ratio)) * 10000) / 10000;
+  assert.equal(cal, expected);
+
+  // Span < 50km defaults to 1
+  const shortEntries = [
+    { loggedAt: '2026-01-02T10:00:00Z', gpsOdometerKm: 1030, dashOdometerKm: 5032 },
+    { loggedAt: '2026-01-01T10:00:00Z', gpsOdometerKm: 1000, dashOdometerKm: 5000 },
+  ];
+  assert.equal(computeOdoCalibrationFactor(shortEntries), 1);
+  assert.equal(computeOdoCalibrationFactor([shortEntries[0]]), 1);
+});
+
+property('computeFuelCycles: rolls up partial fills into closing full tank accurately', 500, () => {
+  const d1 = rand(40, 180);
+  const d2 = rand(60, 220);
+  const l1 = rand(4, 12);
+  const l2 = rand(8, 22);
+  const totalDist = d1 + d2;
+  const totalLiters = l1 + l2;
+  const expectedKpl = totalDist / totalLiters;
+
+  const entries = [
+    {
+      id: 'f2',
+      loggedAt: '2026-01-15T10:00:00Z',
+      stationName: 'Shell',
+      fullTank: true,
+      liters: l2,
+      totalPkr: Math.round(l2 * 275),
+      gpsOdometerKm: 1000 + totalDist,
+      distanceKm: d2,
+    },
+    {
+      id: 'p1',
+      loggedAt: '2026-01-08T10:00:00Z',
+      stationName: 'Total',
+      fullTank: false,
+      liters: l1,
+      totalPkr: Math.round(l1 * 275),
+      gpsOdometerKm: 1000 + d1,
+      distanceKm: d1,
+    },
+    {
+      id: 'f1',
+      loggedAt: '2026-01-01T10:00:00Z',
+      stationName: 'Shell',
+      fullTank: true,
+      liters: 18,
+      totalPkr: 4950,
+      gpsOdometerKm: 1000,
+      distanceKm: null,
+    },
+  ];
+
+  const cycles = computeFuelCycles(entries, 1);
+  assert.equal(cycles.length, 1);
+  assert.equal(cycles[0].includesPartials, true);
+  assert.equal(cycles[0].partialCount, 1);
+  assert.ok(
+    Math.abs(cycles[0].kmPerLiter - expectedKpl) < 0.05,
+    `${cycles[0].kmPerLiter} vs ${expectedKpl}`,
+  );
+});
+
+property(
+  'computeFuelStats: recency weighting, drift threshold <= -12%, and pump ranking',
+  200,
+  () => {
+    // 4 cycles: older 2 at 16 km/L (Shell), newer 2 at 13 km/L (PSO) => drift = (13-16)/16 = -18.75% <= -12%
+    const baseMs = new Date('2026-01-01T10:00:00Z').getTime();
+    const makeFull = (id, day, odo, liters, station, distanceKm = 200) => ({
+      id,
+      loggedAt: new Date(baseMs + day * 86400000).toISOString(),
+      stationName: station,
+      fullTank: true,
+      liters,
+      totalPkr: Math.round(liters * 275),
+      gpsOdometerKm: odo,
+      distanceKm,
+    });
+
+    const entries = [
+      makeFull('c4', 28, 1800, 200 / 13, '  PSO Clifton '),
+      makeFull('c3', 21, 1600, 200 / 13, 'pso clifton'),
+      makeFull('c2', 14, 1400, 200 / 16, 'Shell Shahrah'),
+      makeFull('c1', 7, 1200, 200 / 16, 'Shell Shahrah'),
+      makeFull('c0', 0, 1000, 20, 'Fuel Refill', null),
+    ];
+
+    const stats = computeFuelStats(entries);
+    assert.equal(stats.cycles.length, 4);
+    assert.equal(stats.hasEfficiencyDrift, true);
+    assert.ok(stats.efficiencyDriftPct <= -12);
+    // Recency-weighted km/L must be closer to 13 than simple average (14.5)
+    assert.ok(stats.weightedKmPerLiter < 14.5, `weighted=${stats.weightedKmPerLiter}`);
+
+    const pumps = computePumpStats(stats.cycles);
+    assert.equal(pumps.length, 2);
+    assert.equal(pumps[0].name, 'Shell Shahrah');
+    assert.equal(pumps[0].avgKmPerLiter, 16);
+    assert.equal(pumps[1].avgKmPerLiter, 13);
+
+    // Remaining fuel & days-left estimation
+    const est = estimateRemainingFuel({ entries }, 100, 36, 14.5, stats);
+    assert.ok(est.remainingKm > 0);
+    assert.ok(est.estDaysLeft != null && est.estDaysLeft >= 1);
+    assert.ok(est.avgDailyKm != null && est.avgDailyKm > 20 && est.avgDailyKm < 40);
+
+    // Span < 3 days omits estDaysLeft
+    const shortEst = estimateRemainingFuel({ entries: entries.slice(0, 1) }, 50, 36, 14.5);
+    assert.equal(shortEst.estDaysLeft, null);
   },
 );
 

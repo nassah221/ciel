@@ -89,17 +89,216 @@ export const computeDistanceSinceLastFillKm = (
   return delta > 0.2 ? Math.round(delta * 10) / 10 : null;
 };
 
+const round1 = (v) => Math.round(v * 10) / 10;
+const round2 = (v) => Math.round(v * 100) / 100;
+
+const GENERIC_STATION_NAMES = new Set(['', 'fuel refill', 'refuel', 'fuel stop']);
+
+const normalizeStationKey = (name) =>
+  String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+
 /**
- * Aggregate fuel statistics for Garage summary well.
+ * Silent GPS-to-dashboard odometer calibration factor.
+ * From >=2 entries with both `dashOdometerKm` and `gpsOdometerKm` spanning >=50 km,
+ * returns `dashDelta / gpsDelta` clamped to [0.90, 1.10]. Defaults to 1.0.
+ */
+export const computeOdoCalibrationFactor = (entries) => {
+  const list = Array.isArray(entries) ? entries : [];
+  const paired = list
+    .filter(
+      (e) =>
+        Number.isFinite(Number(e.dashOdometerKm)) &&
+        Number(e.dashOdometerKm) > 0 &&
+        Number.isFinite(Number(e.gpsOdometerKm)) &&
+        Number(e.gpsOdometerKm) > 0,
+    )
+    .sort((a, b) => {
+      const ta = a.loggedAt ? new Date(a.loggedAt).getTime() : 0;
+      const tb = b.loggedAt ? new Date(b.loggedAt).getTime() : 0;
+      if (ta !== tb) return ta - tb;
+      return Number(a.gpsOdometerKm) - Number(b.gpsOdometerKm);
+    });
+
+  if (paired.length < 2) return 1;
+  const first = paired[0];
+  const last = paired[paired.length - 1];
+  const dashDelta = Number(last.dashOdometerKm) - Number(first.dashOdometerKm);
+  const gpsDelta = Number(last.gpsOdometerKm) - Number(first.gpsOdometerKm);
+  if (dashDelta < 50 || gpsDelta < 50) return 1;
+
+  const raw = dashDelta / gpsDelta;
+  const clamped = Math.max(0.9, Math.min(1.1, raw));
+  return Math.round(clamped * 10000) / 10000;
+};
+
+/**
+ * Roll up consecutive partial fills (`fullTank === false`) into full-to-full cycles.
+ * Returns cycles in newest-first order.
+ */
+export const computeFuelCycles = (entries, calibrationFactor = null) => {
+  const list = Array.isArray(entries) ? entries : [];
+  if (list.length === 0) return [];
+
+  const cal =
+    Number.isFinite(Number(calibrationFactor)) && Number(calibrationFactor) > 0
+      ? Number(calibrationFactor)
+      : computeOdoCalibrationFactor(list);
+
+  // Sort chronologically (oldest first) preserving relative order on ties
+  const ordered = list
+    .map((entry, idx) => ({
+      entry,
+      idx,
+      ts: entry.loggedAt ? new Date(entry.loggedAt).getTime() : 0,
+    }))
+    .sort((a, b) => (a.ts !== b.ts ? a.ts - b.ts : a.idx - b.idx))
+    .map((x) => x.entry);
+
+  const cycles = [];
+  let prevFull = null;
+  let pendingLiters = 0;
+  let pendingPkr = 0;
+  let pendingDistKm = 0;
+  let partialCount = 0;
+
+  for (const e of ordered) {
+    const lit = Number(e.liters);
+    const pkr = Number(e.totalPkr) || 0;
+    const dist = Number(e.distanceKm);
+    const isFull = e.fullTank !== false;
+
+    if (!isFull) {
+      if (Number.isFinite(lit) && lit > 0) pendingLiters += lit;
+      if (pkr > 0) pendingPkr += pkr;
+      if (Number.isFinite(dist) && dist > 0) pendingDistKm += dist;
+      partialCount += 1;
+      continue;
+    }
+
+    const totalLiters = pendingLiters + (Number.isFinite(lit) && lit > 0 ? lit : 0);
+    const totalPkr = pendingPkr + (pkr > 0 ? pkr : 0);
+
+    let cycleDist = null;
+    if (prevFull) {
+      const curDash = Number(e.dashOdometerKm);
+      const prevDash = Number(prevFull.dashOdometerKm);
+      const curGps = Number(e.gpsOdometerKm);
+      const prevGps = Number(prevFull.gpsOdometerKm);
+
+      if (Number.isFinite(curDash) && Number.isFinite(prevDash) && curDash > prevDash) {
+        cycleDist = curDash - prevDash;
+      } else if (Number.isFinite(curGps) && Number.isFinite(prevGps) && curGps > prevGps) {
+        cycleDist = (curGps - prevGps) * cal;
+      } else {
+        const summed = pendingDistKm + (Number.isFinite(dist) && dist > 0 ? dist : 0);
+        if (summed > 0) cycleDist = summed * cal;
+      }
+    } else if (Number.isFinite(dist) && dist > 0) {
+      const summed = pendingDistKm + dist;
+      const hasDash = Number.isFinite(Number(e.dashOdometerKm)) && Number(e.dashOdometerKm) > 0;
+      cycleDist = hasDash ? summed : summed * cal;
+    }
+
+    if (cycleDist && cycleDist > 0 && totalLiters > 0) {
+      const kpl = cycleDist / totalLiters;
+      if (kpl > 0.5 && kpl < 100) {
+        cycles.push({
+          entryId: e.id,
+          closedAt: e.loggedAt || null,
+          stationName: (e.stationName || 'Fuel Refill').trim(),
+          distanceKm: round1(cycleDist),
+          liters: round2(totalLiters),
+          totalPkr: Math.round(totalPkr),
+          kmPerLiter: round2(kpl),
+          costPerKm: totalPkr > 0 ? round2(totalPkr / cycleDist) : null,
+          includesPartials: partialCount > 0,
+          partialCount,
+        });
+      }
+    }
+
+    prevFull = e;
+    pendingLiters = 0;
+    pendingPkr = 0;
+    pendingDistKm = 0;
+    partialCount = 0;
+  }
+
+  return cycles.reverse();
+};
+
+/**
+ * Rank fuel stations with >=2 completed full-tank cycles by average km/L (top 3).
+ */
+export const computePumpStats = (cycles) => {
+  const list = Array.isArray(cycles) ? cycles : [];
+  if (list.length === 0) return [];
+
+  const buckets = new Map();
+  for (const c of list) {
+    const key = normalizeStationKey(c.stationName);
+    if (GENERIC_STATION_NAMES.has(key)) continue;
+    const kpl = Number(c.kmPerLiter);
+    if (!Number.isFinite(kpl) || kpl <= 0) continue;
+
+    let b = buckets.get(key);
+    if (!b) {
+      b = {
+        name: (c.stationName || '').trim(),
+        sumKpl: 0,
+        sumCost: 0,
+        costCount: 0,
+        count: 0,
+      };
+      buckets.set(key, b);
+    }
+    b.sumKpl += kpl;
+    b.count += 1;
+    if (Number.isFinite(Number(c.costPerKm)) && Number(c.costPerKm) > 0) {
+      b.sumCost += Number(c.costPerKm);
+      b.costCount += 1;
+    }
+  }
+
+  return Array.from(buckets.values())
+    .filter((b) => b.count >= 2)
+    .map((b) => ({
+      name: b.name,
+      avgKmPerLiter: round1(b.sumKpl / b.count),
+      avgCostPerKm: b.costCount > 0 ? round1(b.sumCost / b.costCount) : null,
+      count: b.count,
+    }))
+    .sort((a, b) => {
+      if (b.avgKmPerLiter !== a.avgKmPerLiter) return b.avgKmPerLiter - a.avgKmPerLiter;
+      if (b.count !== a.count) return b.count - a.count;
+      return a.name.localeCompare(b.name);
+    })
+    .slice(0, 3);
+};
+
+/**
+ * Aggregate fuel statistics for Garage summary well & smart analytics.
  */
 export const computeFuelStats = (entries) => {
   const list = Array.isArray(entries) ? entries : [];
   if (list.length === 0) {
     return {
       avgKmPerLiter: null,
+      weightedKmPerLiter: null,
       thisMonthPkr: 0,
+      thisMonthLiters: 0,
+      thisMonthFills: 0,
       avgCostPerKm: null,
+      weightedCostPerKm: null,
       lastKmPerLiter: null,
+      calibrationFactor: 1,
+      efficiencyDriftPct: null,
+      hasEfficiencyDrift: false,
+      cycles: [],
+      pumpStats: [],
     };
   }
 
@@ -108,33 +307,176 @@ export const computeFuelStats = (entries) => {
   const curMonth = now.getMonth();
 
   let thisMonthPkr = 0;
-  let effSum = 0;
-  let effCount = 0;
-  let costKmSum = 0;
-  let costKmCount = 0;
-  let lastKmPerLiter = null;
+  let thisMonthLiters = 0;
+  let thisMonthFills = 0;
+  let legacyEffSum = 0;
+  let legacyEffCount = 0;
+  let legacyCostSum = 0;
+  let legacyCostCount = 0;
+  let legacyLastKpl = null;
 
   for (const e of list) {
     const dt = e.loggedAt ? new Date(e.loggedAt) : null;
     if (dt && dt.getFullYear() === curYear && dt.getMonth() === curMonth) {
       thisMonthPkr += Number(e.totalPkr) || 0;
+      thisMonthLiters += Number(e.liters) || 0;
+      thisMonthFills += 1;
     }
     if (Number.isFinite(Number(e.kmPerLiter)) && Number(e.kmPerLiter) > 0) {
-      if (lastKmPerLiter === null) lastKmPerLiter = Number(e.kmPerLiter);
-      effSum += Number(e.kmPerLiter);
-      effCount += 1;
+      if (legacyLastKpl === null) legacyLastKpl = Number(e.kmPerLiter);
+      legacyEffSum += Number(e.kmPerLiter);
+      legacyEffCount += 1;
     }
     if (Number.isFinite(Number(e.costPerKm)) && Number(e.costPerKm) > 0) {
-      costKmSum += Number(e.costPerKm);
-      costKmCount += 1;
+      legacyCostSum += Number(e.costPerKm);
+      legacyCostCount += 1;
+    }
+  }
+
+  const calibrationFactor = computeOdoCalibrationFactor(list);
+  const cycles = computeFuelCycles(list, calibrationFactor);
+  const pumpStats = computePumpStats(cycles);
+
+  // Recency-weighted baseline over last 5 full-to-full cycles (newest weighted highest)
+  const recent = cycles.slice(0, 5);
+  let wKplNum = 0;
+  let wKplDen = 0;
+  let wCostNum = 0;
+  let wCostDen = 0;
+
+  for (let i = 0; i < recent.length; i += 1) {
+    const w = recent.length - i;
+    const c = recent[i];
+    if (Number.isFinite(c.kmPerLiter) && c.kmPerLiter > 0) {
+      wKplNum += c.kmPerLiter * w;
+      wKplDen += w;
+    }
+    if (Number.isFinite(c.costPerKm) && c.costPerKm > 0) {
+      wCostNum += c.costPerKm * w;
+      wCostDen += w;
+    }
+  }
+
+  const weightedKmPerLiter = wKplDen > 0 ? round1(wKplNum / wKplDen) : null;
+  const weightedCostPerKm = wCostDen > 0 ? round1(wCostNum / wCostDen) : null;
+
+  const avgKmPerLiter =
+    weightedKmPerLiter ?? (legacyEffCount > 0 ? round1(legacyEffSum / legacyEffCount) : null);
+  const avgCostPerKm =
+    weightedCostPerKm ?? (legacyCostCount > 0 ? round1(legacyCostSum / legacyCostCount) : null);
+  const lastKmPerLiter =
+    cycles.length > 0
+      ? round1(cycles[0].kmPerLiter)
+      : legacyLastKpl !== null
+        ? round1(legacyLastKpl)
+        : null;
+
+  // Efficiency drift: compare avg of last 2 cycles vs prior baseline (requires >=4 cycles)
+  let efficiencyDriftPct = null;
+  if (cycles.length >= 4) {
+    const recentAvg = (cycles[0].kmPerLiter + cycles[1].kmPerLiter) / 2;
+    const priorSlice = cycles.slice(2, 8);
+    const priorAvg = priorSlice.reduce((sum, c) => sum + c.kmPerLiter, 0) / priorSlice.length;
+    if (priorAvg > 0) {
+      efficiencyDriftPct = Math.round(((recentAvg - priorAvg) / priorAvg) * 100);
     }
   }
 
   return {
-    avgKmPerLiter: effCount > 0 ? Math.round((effSum / effCount) * 10) / 10 : null,
+    avgKmPerLiter,
+    weightedKmPerLiter,
     thisMonthPkr: Math.round(thisMonthPkr),
-    avgCostPerKm: costKmCount > 0 ? Math.round((costKmSum / costKmCount) * 10) / 10 : null,
-    lastKmPerLiter: lastKmPerLiter !== null ? Math.round(lastKmPerLiter * 10) / 10 : null,
+    thisMonthLiters: round1(thisMonthLiters),
+    thisMonthFills,
+    avgCostPerKm,
+    weightedCostPerKm,
+    lastKmPerLiter,
+    calibrationFactor,
+    efficiencyDriftPct,
+    hasEfficiencyDrift: efficiencyDriftPct !== null && efficiencyDriftPct <= -12,
+    cycles,
+    pumpStats,
+  };
+};
+
+/**
+ * Estimate remaining fuel range, tank fill percentage, and days until next refuel.
+ */
+export const estimateRemainingFuel = (
+  ledger,
+  drivenSinceFillKm,
+  tankLiters = 36,
+  fallbackKmPerL = 14.5,
+  precomputedStats = null,
+) => {
+  const entries = Array.isArray(ledger?.entries) ? ledger.entries : [];
+  const stats = precomputedStats || computeFuelStats(entries);
+  const cal = stats.calibrationFactor || 1;
+  const tank =
+    Number.isFinite(Number(tankLiters)) && Number(tankLiters) > 0 ? Number(tankLiters) : 36;
+  const effectiveKmPerL = stats.weightedKmPerLiter || stats.avgKmPerLiter || fallbackKmPerL || 14.5;
+  const fullTankRangeKm = Math.round(tank * effectiveKmPerL);
+  const drivenKm =
+    Number.isFinite(Number(drivenSinceFillKm)) && Number(drivenSinceFillKm) > 0
+      ? round1(Number(drivenSinceFillKm) * cal)
+      : 0;
+  const remainingKm = Math.max(0, Math.round(fullTankRangeKm - drivenKm));
+  const tankPct =
+    fullTankRangeKm > 0
+      ? Math.max(4, Math.min(100, Math.round((remainingKm / fullTankRangeKm) * 100)))
+      : 4;
+
+  // Estimate average daily km from recent entries spanning >= 3 days
+  let avgDailyKm = null;
+  let estDaysLeft = null;
+  const recent = entries
+    .slice(0, 10)
+    .filter((e) => e.loggedAt && Number.isFinite(new Date(e.loggedAt).getTime()))
+    .sort((a, b) => new Date(a.loggedAt).getTime() - new Date(b.loggedAt).getTime());
+
+  if (recent.length >= 2) {
+    const oldest = recent[0];
+    const newest = recent[recent.length - 1];
+    const spanDays =
+      (new Date(newest.loggedAt).getTime() - new Date(oldest.loggedAt).getTime()) / 86400000;
+
+    if (spanDays >= 3) {
+      let totalDist = null;
+      const oldDash = Number(oldest.dashOdometerKm);
+      const newDash = Number(newest.dashOdometerKm);
+      const oldGps = Number(oldest.gpsOdometerKm);
+      const newGps = Number(newest.gpsOdometerKm);
+
+      if (Number.isFinite(oldDash) && Number.isFinite(newDash) && newDash > oldDash) {
+        totalDist = newDash - oldDash;
+      } else if (Number.isFinite(oldGps) && Number.isFinite(newGps) && newGps > oldGps) {
+        totalDist = (newGps - oldGps) * cal;
+      } else {
+        const summed = recent
+          .slice(1)
+          .reduce((acc, e) => acc + (Number(e.distanceKm) > 0 ? Number(e.distanceKm) : 0), 0);
+        if (summed > 0) totalDist = summed * cal;
+      }
+
+      if (totalDist && totalDist > 0) {
+        const daily = totalDist / spanDays;
+        if (daily >= 2 && daily <= 500) {
+          avgDailyKm = round1(daily);
+          const days = remainingKm > 0 ? Math.max(1, Math.round(remainingKm / daily)) : 0;
+          estDaysLeft = days <= 90 ? days : null;
+        }
+      }
+    }
+  }
+
+  return {
+    effectiveKmPerL,
+    fullTankRangeKm,
+    drivenKm,
+    remainingKm,
+    tankPct,
+    avgDailyKm,
+    estDaysLeft,
   };
 };
 

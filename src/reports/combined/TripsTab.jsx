@@ -23,6 +23,7 @@ const TripsTab = ({ tok, styles, tabBodySx, report, renderInlineMapSubcontainer 
     revealDataset,
     trips,
     routePositions,
+    fuelCostPerKm,
     openMapKey,
     toggleCardMap,
   } = report;
@@ -57,6 +58,10 @@ const TripsTab = ({ tok, styles, tabBodySx, report, renderInlineMapSubcontainer 
           const cardKey = `trip-${trip.startTime}-${idx}`;
           const isSel = openMapKey === cardKey;
           const distKm = formatKm(distanceFromMeters(trip.distance || 0, distanceUnit));
+          const tripCostPkr =
+            fuelCostPerKm > 0 && (trip.distance || 0) > 200
+              ? Math.round(((trip.distance || 0) / 1000) * fuelCostPerKm)
+              : null;
           const avgSpd = Math.round(speedFromKnots(trip.averageSpeed || 0, speedUnit));
           const maxSpd = Math.round(speedFromKnots(trip.maxSpeed || 0, speedUnit));
           const firstRoutePos = routePositions[0];
@@ -117,24 +122,50 @@ const TripsTab = ({ tok, styles, tabBodySx, report, renderInlineMapSubcontainer 
                     fontSize: '0.78rem',
                     color: tok.text.secondary,
                     fontVariantNumeric: 'tabular-nums',
+                    minWidth: 0,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {formatDateTimeShort(trip.startTime)} → {formatTimeOnly(trip.endTime)}
                 </Typography>
-                <Typography
+                <Box
                   component="span"
                   sx={{
-                    fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
-                    fontWeight: 800,
-                    fontSize: '0.86rem',
-                    color: 'text.primary',
-                    fontVariantNumeric: 'tabular-nums',
+                    display: 'inline-flex',
+                    alignItems: 'baseline',
+                    gap: '5px',
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
+                    fontVariantNumeric: 'tabular-nums',
                   }}
                 >
-                  {distKm} {distUnitStr}
-                </Typography>
+                  <Typography
+                    component="span"
+                    sx={{
+                      fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
+                      fontWeight: 800,
+                      fontSize: '0.86rem',
+                      color: 'text.primary',
+                    }}
+                  >
+                    {distKm} {distUnitStr}
+                  </Typography>
+                  {tripCostPkr != null && (
+                    <Typography
+                      component="span"
+                      data-testid="trip-fuel-cost"
+                      sx={{
+                        fontSize: '0.72rem',
+                        fontWeight: 600,
+                        color: tok.text.secondary,
+                      }}
+                    >
+                      {`· ~Rs. ${tripCostPkr.toLocaleString()}`}
+                    </Typography>
+                  )}
+                </Box>
               </Box>
 
               {/* Start -> End Flight-Itinerary Route Timeline */}

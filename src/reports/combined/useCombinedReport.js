@@ -14,7 +14,7 @@ import { formatDurationMs } from '../../common/util/duration';
 import { triggerHaptic } from '../../common/util/haptics';
 import { deviceEquality } from '../../common/util/deviceEquality';
 import { COMMAND_AUDIT_EVENT } from '../../common/util/commandAuditLog';
-import { getFuelLedger } from '../../common/util/fuelLedger';
+import { computeFuelStats, getFuelLedger } from '../../common/util/fuelLedger';
 import {
   buildReportCacheKey,
   coalesceTripsAndStops,
@@ -71,11 +71,21 @@ export const useCombinedReport = () => {
   );
   const [stepOffset, setStepOffset] = useState(() => (initialPeriod === 'yesterday' ? -1 : 0));
 
-  const lastRefillEntry = useMemo(() => {
+  const fuelLedgerEntries = useMemo(() => {
     const dev = activeDeviceId ? devices[activeDeviceId] : null;
-    const entries = getFuelLedger(dev).entries;
-    return entries.length > 0 && entries[0]?.loggedAt ? entries[0] : null;
+    return getFuelLedger(dev).entries;
   }, [devices, activeDeviceId]);
+
+  const lastRefillEntry = useMemo(
+    () =>
+      fuelLedgerEntries.length > 0 && fuelLedgerEntries[0]?.loggedAt ? fuelLedgerEntries[0] : null,
+    [fuelLedgerEntries],
+  );
+
+  const fuelCostPerKm = useMemo(
+    () => computeFuelStats(fuelLedgerEntries).weightedCostPerKm,
+    [fuelLedgerEntries],
+  );
 
   useEffect(() => {
     if (period === 'sinceRefill' && !lastRefillEntry) {
@@ -769,6 +779,7 @@ export const useCombinedReport = () => {
     stepOffset,
     setStepOffset,
     lastRefillEntry,
+    fuelCostPerKm,
     dateModalOpen,
     setDateModalOpen,
     activeTab,

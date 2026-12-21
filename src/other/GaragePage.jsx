@@ -55,6 +55,7 @@ import {
   computeFuelStats,
   deleteRefuelEntry,
   dismissPendingRefuel,
+  estimateRemainingFuel,
   formatPkrCompact,
   getDeviceGpsOdometerKm,
   getFuelLedger,
@@ -252,14 +253,29 @@ const GaragePage = () => {
   const drivenSinceFill = computeDistanceSinceLastFillKm(ledger, gpsOdoKm, ledger.pending[0]);
 
   const tankLiters = vehiclePreset?.tankLiters || 36;
-  const effectiveKmPerL = stats.avgKmPerLiter || vehiclePreset?.avgKmPerL || 14.5;
-  const fullTankRangeKm = Math.round(tankLiters * effectiveKmPerL);
-  const drivenKm = drivenSinceFill != null ? drivenSinceFill : 0;
-  const estRemainingKm = Math.max(0, Math.round(fullTankRangeKm - drivenKm));
-  const estRemainingPct = Math.max(
-    4,
-    Math.min(100, Math.round((estRemainingKm / fullTankRangeKm) * 100)),
+  const fuelEst = useMemo(
+    () =>
+      estimateRemainingFuel(
+        ledger,
+        drivenSinceFill,
+        tankLiters,
+        vehiclePreset?.avgKmPerL || 14.5,
+        stats,
+      ),
+    [ledger, drivenSinceFill, tankLiters, vehiclePreset?.avgKmPerL, stats],
   );
+  const effectiveKmPerL = fuelEst.effectiveKmPerL;
+  const estRemainingKm = fuelEst.remainingKm;
+  const estRemainingPct = fuelEst.tankPct;
+  const cycleByEntryId = useMemo(
+    () => new Map(stats.cycles.map((c) => [c.entryId, c])),
+    [stats.cycles],
+  );
+
+  const [fuelInsightsOpen, setFuelInsightsOpen] = useState(false);
+  useEffect(() => {
+    setFuelInsightsOpen(false);
+  }, [deviceId]);
 
   const [switcherAnchor, setSwitcherAnchor] = useState(null);
   const [carPickerOpen, setCarPickerOpen] = useState(false);
@@ -779,14 +795,21 @@ const GaragePage = () => {
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
-                    {`Est. range · ${effectiveKmPerL.toFixed(1)} km/L${
-                      stats.avgKmPerLiter ? ' avg' : ' baseline'
-                    }`}
+                    {fuelEst.estDaysLeft != null
+                      ? fuelEst.estDaysLeft === 0
+                        ? 'Est. range · Refuel soon'
+                        : `Est. range · Refuel in ~${fuelEst.estDaysLeft} ${
+                            fuelEst.estDaysLeft === 1 ? 'day' : 'days'
+                          }`
+                      : `Est. range · ${effectiveKmPerL.toFixed(1)} km/L${
+                          stats.avgKmPerLiter ? ' avg' : ' baseline'
+                        }`}
                   </Typography>
                 </Box>
 
                 <Box sx={{ textAlign: 'right', flexShrink: 0, pt: 0.5 }}>
                   <Typography
+                    data-testid="garage-range-pct"
                     sx={{
                       fontSize: '0.82rem',
                       fontWeight: 800,
@@ -806,7 +829,7 @@ const GaragePage = () => {
                     }}
                   >
                     {drivenSinceFill != null
-                      ? `${drivenSinceFill.toFixed(1)} km since fill`
+                      ? `${fuelEst.drivenKm.toFixed(1)} km since fill`
                       : `${ledger.entries.length} fill-ups logged`}
                   </Typography>
                 </Box>
@@ -1319,36 +1342,262 @@ const GaragePage = () => {
 
                 {deckMode === 'fuel' && (
                   <>
+                    {/* 2-Cell Recessed Fuel Summary Well */}
                     <Box
+                      data-testid="garage-fuel-well"
                       sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 1,
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                        borderRadius: '14px',
+                        backgroundColor: tok.surface.atmosphericWell,
+                        boxShadow: tok.shadow.glassWell,
+                        overflow: 'hidden',
                       }}
                     >
-                      <Typography
+                      <Box
                         sx={{
-                          fontSize: '0.78rem',
-                          fontWeight: 700,
-                          fontVariantNumeric: 'tabular-nums',
+                          px: 1.35,
+                          py: 1,
+                          borderRight: `${tok.lineWidth} solid ${tok.hairline}`,
+                          minWidth: 0,
                         }}
                       >
-                        {`Month: ${
-                          stats.thisMonthPkr > 0 ? formatPkrCompact(stats.thisMonthPkr) : 'Rs. 0'
-                        }`}
-                      </Typography>
-                      <Typography
-                        sx={{
-                          fontSize: '0.72rem',
-                          fontWeight: 600,
-                          color: tok.text.secondary,
-                          fontVariantNumeric: 'tabular-nums',
-                        }}
-                      >
-                        {stats.avgCostPerKm ? `Rs ${stats.avgCostPerKm.toFixed(1)} / km` : '— / km'}
-                      </Typography>
+                        <Typography
+                          sx={{
+                            fontSize: '0.62rem',
+                            fontWeight: 700,
+                            letterSpacing: '0.04em',
+                            textTransform: 'uppercase',
+                            color: tok.text.secondary,
+                          }}
+                        >
+                          Efficiency
+                        </Typography>
+                        <Typography
+                          noWrap
+                          sx={{
+                            mt: 0.15,
+                            fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
+                            fontSize: '0.94rem',
+                            fontWeight: 800,
+                            letterSpacing: '-0.02em',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {`${effectiveKmPerL.toFixed(1)} km/L`}
+                        </Typography>
+                        <Typography
+                          noWrap
+                          sx={{
+                            fontSize: '0.68rem',
+                            fontWeight: 600,
+                            color: tok.text.secondary,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {stats.avgCostPerKm
+                            ? `Rs ${stats.avgCostPerKm.toFixed(1)} / km`
+                            : 'Model baseline'}
+                        </Typography>
+                      </Box>
+
+                      <Box sx={{ px: 1.35, py: 1, minWidth: 0 }}>
+                        <Typography
+                          sx={{
+                            fontSize: '0.62rem',
+                            fontWeight: 700,
+                            letterSpacing: '0.04em',
+                            textTransform: 'uppercase',
+                            color: tok.text.secondary,
+                          }}
+                        >
+                          This Month
+                        </Typography>
+                        <Typography
+                          noWrap
+                          sx={{
+                            mt: 0.15,
+                            fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, sans-serif',
+                            fontSize: '0.94rem',
+                            fontWeight: 800,
+                            letterSpacing: '-0.02em',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {stats.thisMonthPkr > 0 ? formatPkrCompact(stats.thisMonthPkr) : 'Rs. 0'}
+                        </Typography>
+                        <Typography
+                          noWrap
+                          sx={{
+                            fontSize: '0.68rem',
+                            fontWeight: 600,
+                            color: tok.text.secondary,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {stats.thisMonthFills > 0
+                            ? `${stats.thisMonthLiters.toFixed(1)} L · ${stats.thisMonthFills} ${
+                                stats.thisMonthFills === 1 ? 'fill' : 'fills'
+                              }`
+                            : `${ledger.entries.length} fill-ups logged`}
+                        </Typography>
+                      </Box>
                     </Box>
+
+                    {/* At most one expandable insight pill (priority: drift warning, else best pump) */}
+                    {(stats.hasEfficiencyDrift || stats.pumpStats.length >= 2) && (
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                        <Box
+                          component="button"
+                          type="button"
+                          data-testid="garage-fuel-insight-pill"
+                          aria-expanded={fuelInsightsOpen}
+                          onClick={() => {
+                            triggerHaptic('selection');
+                            setFuelInsightsOpen((v) => !v);
+                          }}
+                          sx={{
+                            appearance: 'none',
+                            border: 'none',
+                            width: '100%',
+                            px: 1.35,
+                            py: 0.75,
+                            borderRadius: '12px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 1,
+                            backgroundColor: stats.hasEfficiencyDrift
+                              ? tok.amber.soft
+                              : tok.surface.atmosphericPill,
+                            boxShadow: stats.hasEfficiencyDrift
+                              ? `0 0 0 1px ${tok.amber.border}`
+                              : tok.shadow.glassControl,
+                            color: stats.hasEfficiencyDrift ? tok.amber.text : tok.text.primary,
+                            fontFamily: 'inherit',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            transition: `background-color ${fast}ms ${ease}, transform ${fast}ms ${ease}`,
+                            '@media (hover: hover) and (pointer: fine)': {
+                              '&:hover': {
+                                backgroundColor: stats.hasEfficiencyDrift
+                                  ? tok.amber.softHover || tok.amber.soft
+                                  : tok.surface.atmosphericPillHover,
+                              },
+                            },
+                            '&:active': { transform: tok.press.button },
+                          }}
+                        >
+                          <Typography
+                            noWrap
+                            component="span"
+                            sx={{
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              color: 'inherit',
+                              minWidth: 0,
+                            }}
+                          >
+                            {stats.hasEfficiencyDrift
+                              ? `Efficiency down ${Math.abs(stats.efficiencyDriftPct)}% recently`
+                              : `Best pump · ${stats.pumpStats[0].name}`}
+                          </Typography>
+                          <Box
+                            sx={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 0.35,
+                              flexShrink: 0,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            {!stats.hasEfficiencyDrift && (
+                              <span style={{ color: tok.emerald.text }}>
+                                {`${stats.pumpStats[0].avgKmPerLiter.toFixed(1)} km/L`}
+                              </span>
+                            )}
+                            <KeyboardArrowDownRoundedIcon
+                              sx={{
+                                fontSize: 16,
+                                opacity: 0.75,
+                                transform: fuelInsightsOpen ? 'rotate(180deg)' : 'none',
+                                transition: `transform ${fast}ms ${ease}`,
+                              }}
+                            />
+                          </Box>
+                        </Box>
+
+                        {fuelInsightsOpen && (
+                          <Box
+                            data-testid="garage-fuel-insight-panel"
+                            sx={{
+                              px: 1.35,
+                              py: 1,
+                              borderRadius: '12px',
+                              backgroundColor: tok.surface.atmosphericWell,
+                              boxShadow: tok.shadow.glassWell,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 0.65,
+                            }}
+                          >
+                            {stats.hasEfficiencyDrift && (
+                              <Typography
+                                sx={{
+                                  fontSize: '0.7rem',
+                                  lineHeight: 1.4,
+                                  color: tok.text.secondary,
+                                }}
+                              >
+                                {`Last 2 tanks dropped ${Math.abs(stats.efficiencyDriftPct)}% vs your earlier average. Check tire pressure, air filter, or fuel quality.`}
+                              </Typography>
+                            )}
+                            {stats.pumpStats.length >= 2 && (
+                              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.45 }}>
+                                {stats.pumpStats.map((pump, pIdx) => (
+                                  <Box
+                                    key={pump.name}
+                                    sx={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'space-between',
+                                      gap: 1,
+                                    }}
+                                  >
+                                    <Typography
+                                      noWrap
+                                      sx={{
+                                        fontSize: '0.72rem',
+                                        fontWeight: pIdx === 0 ? 700 : 600,
+                                        color: pIdx === 0 ? tok.text.primary : tok.text.secondary,
+                                        minWidth: 0,
+                                      }}
+                                    >
+                                      {pump.name}
+                                    </Typography>
+                                    <Typography
+                                      sx={{
+                                        fontSize: '0.71rem',
+                                        fontWeight: 700,
+                                        color: pIdx === 0 ? tok.emerald.text : tok.text.secondary,
+                                        fontVariantNumeric: 'tabular-nums',
+                                        whiteSpace: 'nowrap',
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      {`${pump.avgKmPerLiter.toFixed(1)} km/L · ${pump.count}×`}
+                                    </Typography>
+                                  </Box>
+                                ))}
+                              </Box>
+                            )}
+                          </Box>
+                        )}
+                      </Box>
+                    )}
+
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <Box
                         component="button"
@@ -1756,22 +2005,41 @@ const GaragePage = () => {
                     </Box>
 
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-                      {entry.kmPerLiter != null && (
+                      {entry.fullTank === false ? (
                         <Box
                           component="span"
                           sx={{
                             px: 1,
                             py: 0.3,
                             borderRadius: '999px',
-                            backgroundColor: tok.emerald.soft,
-                            color: tok.emerald.text,
-                            fontSize: '0.7rem',
+                            backgroundColor: tok.control.fill,
+                            color: tok.text.secondary,
+                            fontSize: '0.68rem',
                             fontWeight: 700,
-                            fontVariantNumeric: 'tabular-nums',
                           }}
                         >
-                          {`${Number(entry.kmPerLiter).toFixed(1)} km/L`}
+                          Partial
                         </Box>
+                      ) : (
+                        (cycleByEntryId.get(entry.id)?.kmPerLiter ?? entry.kmPerLiter) != null && (
+                          <Box
+                            component="span"
+                            sx={{
+                              px: 1,
+                              py: 0.3,
+                              borderRadius: '999px',
+                              backgroundColor: tok.emerald.soft,
+                              color: tok.emerald.text,
+                              fontSize: '0.7rem',
+                              fontWeight: 700,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            {`${Number(
+                              cycleByEntryId.get(entry.id)?.kmPerLiter ?? entry.kmPerLiter,
+                            ).toFixed(1)} km/L`}
+                          </Box>
+                        )
                       )}
                       {!readonly && !deviceReadonly && (
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
