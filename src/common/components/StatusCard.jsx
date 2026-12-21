@@ -238,6 +238,7 @@ const StatusCard = ({
               immediate={immediate}
               fogRef={lampAtmosphereRef}
               fogOpacity={hasVehicleThumb && !collapsed ? 1 : 0}
+              fogPaused={collapsed}
             />
             <CardLampFront
               metrics={lampMetrics}
@@ -252,6 +253,7 @@ const StatusCard = ({
               fogRef={rayLightingRef}
               bottomEdgeRef={lampBottomEdgeRef}
               fogOpacity={hasVehicleThumb && !collapsed ? 1 : 0}
+              fogPaused={collapsed}
             />
           </>
         )}

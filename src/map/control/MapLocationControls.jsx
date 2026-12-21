@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Box, IconButton, Tooltip } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import DirectionsCarRoundedIcon from '@mui/icons-material/DirectionsCarRounded';
@@ -12,7 +12,7 @@ import { followZoom } from '../core/mapZoom';
 import useUserLocation from '../../common/util/useUserLocation';
 import { messagesActions } from '../../store';
 import { triggerHaptic } from '../../common/util/haptics';
-import { Z_LAYER } from '../../common/util/viewportStage';
+import { Z_LAYER, registerStageSheetTarget } from '../../common/util/viewportStage';
 import { glassSurfaceSx as buildGlassSurfaceSx } from '../../common/components/GlassSurface';
 
 const FIT_BOTH_MIN_METERS = 120;
@@ -242,8 +242,16 @@ const MapLocationControls = ({
     },
   });
 
+  const controlsWrapRef = useRef(null);
+
+  useEffect(() => {
+    if (anchorBottomRight) return undefined;
+    return registerStageSheetTarget(controlsWrapRef.current);
+  }, [anchorBottomRight]);
+
   return (
     <Box
+      ref={controlsWrapRef}
       data-testid="map-location-controls"
       aria-hidden={hidden || undefined}
       sx={{

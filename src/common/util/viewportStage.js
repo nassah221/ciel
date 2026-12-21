@@ -33,20 +33,53 @@ export const syncViewportStageTokens = (theme) => {
   root.setProperty('--ciel-z-nav', String(Z_LAYER.nav));
 };
 
+let stageSheetTargetEl = null;
+
+/**
+ * Register the floating map-controls container so live sheet drag/spring scrubs can
+ * update its `transform` directly without mutating inherited `:root` CSS variables
+ * on every animation frame.
+ */
+export const registerStageSheetTarget = (el) => {
+  stageSheetTargetEl = el || null;
+  return () => {
+    if (stageSheetTargetEl === el) {
+      stageSheetTargetEl = null;
+    }
+  };
+};
+
 /**
  * Update the live mobile bottom sheet clearance on `:root` (`--ciel-sheet-offset`),
  * allowing MapLocationControls and other map chrome to track the sheet declaratively via CSS.
+ * When `live` is true (per-frame drag/spring scrub) and a target element is registered,
+ * writes `transform` directly to that leaf node to avoid full-document `:root` style recalcs.
  */
 export const setStageSheetHeight = (
   heightPx,
-  { animated = false, durationMs = 180, easing = 'cubic-bezier(0.22, 1, 0.36, 1)' } = {},
+  {
+    animated = false,
+    durationMs = 180,
+    easing = 'cubic-bezier(0.22, 1, 0.36, 1)',
+    live = false,
+  } = {},
 ) => {
   if (typeof document === 'undefined') return;
-  const root = document.documentElement.style;
   const offset = heightPx > 0 ? `${(heightPx + 10).toFixed(2)}px` : '0px';
+  if (live && stageSheetTargetEl) {
+    stageSheetTargetEl.style.transition = 'none';
+    stageSheetTargetEl.style.transform =
+      heightPx > 0 ? `translate3d(0, -${offset}, 0)` : 'translate3d(0, 0px, 0)';
+    return;
+  }
+  const root = document.documentElement.style;
   const transition = animated ? `${durationMs}ms ${easing}` : '0ms linear';
   root.setProperty('--ciel-sheet-offset', offset);
   root.setProperty('--ciel-sheet-transition', transition);
+  if (stageSheetTargetEl) {
+    stageSheetTargetEl.style.transform = '';
+    stageSheetTargetEl.style.transition = '';
+  }
 };
 
 /**

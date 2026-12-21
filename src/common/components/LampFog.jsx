@@ -198,6 +198,7 @@ const LampFog = ({
   darkMode,
   hasBrake,
   lampsOn,
+  paused = false,
   mode = 'live',
   layer = 'back',
   ease = 'ease',
@@ -230,8 +231,8 @@ const LampFog = ({
 
   if (!baked) return null;
 
-  const headActive = show || lampsOn;
-  const brakeActive = show || (hasBrake && lampsOn);
+  const headActive = show || (lampsOn && !paused);
+  const brakeActive = show || (hasBrake && lampsOn && !paused);
   const endless = (kf, seconds) => `${kf} ${seconds}s ease-in-out infinite`;
   const oneWayFlow = (kf, seconds, delaySec = 0) =>
     `${kf} ${seconds}s linear ${delaySec}s infinite`;
@@ -419,6 +420,7 @@ export const CardLampBack = memo(
     immediate = false,
     fogRef = null,
     fogOpacity = 1,
+    fogPaused = false,
     testId,
   }) => {
     const show = mode === 'show';
@@ -446,6 +448,7 @@ export const CardLampBack = memo(
             inset: 0,
             pointerEvents: 'none',
             opacity: fogOpacity,
+            visibility: fogOpacity > 0 ? 'visible' : 'hidden',
           }}
         >
           <MemoLampFog
@@ -454,6 +457,7 @@ export const CardLampBack = memo(
             darkMode={darkMode}
             hasBrake={hasBrake}
             lampsOn={lampsOn}
+            paused={fogPaused}
             mode={mode}
             layer="back"
             ease={ease}
@@ -621,6 +625,7 @@ export const CardLampFront = memo(
     fogRef = null,
     bottomEdgeRef = null,
     fogOpacity = 1,
+    fogPaused = false,
     testId = 'card-ray-lighting',
   }) => {
     const show = mode === 'show';
@@ -662,6 +667,7 @@ export const CardLampFront = memo(
             inset: 0,
             pointerEvents: 'none',
             opacity: fogOpacity,
+            visibility: fogOpacity > 0 ? 'visible' : 'hidden',
           }}
         >
           <MemoLampFog
@@ -670,6 +676,7 @@ export const CardLampFront = memo(
             darkMode={darkMode}
             hasBrake={hasBrake}
             lampsOn={lampsOn}
+            paused={fogPaused}
             mode={mode}
             layer="front"
             ease={ease}

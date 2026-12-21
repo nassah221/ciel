@@ -93,7 +93,7 @@ const DetentSheetShell = ({
     startExtraH: 0,
   });
 
-  const clearMorphStyles = useCallback(() => {
+  const clearMorphStyles = useCallback(({ preserveSettledLayers = false } = {}) => {
     if (sheetWrapRef.current) {
       sheetWrapRef.current.style.transition = 'none';
       sheetWrapRef.current.style.transform = '';
@@ -119,19 +119,28 @@ const DetentSheetShell = ({
     if (lampBottomEdgeRef.current) {
       lampBottomEdgeRef.current.style.transform = '';
     }
-    if (lampAtmosphereRef.current) {
-      lampAtmosphereRef.current.style.opacity = '';
-    }
-    if (rayLightingRef.current) {
-      rayLightingRef.current.style.opacity = '';
-    }
-    if (expandedWrapRef.current) {
-      expandedWrapRef.current.style.opacity = '';
-      expandedWrapRef.current.style.visibility = '';
-    }
-    if (peekWrapRef.current) {
-      peekWrapRef.current.style.opacity = '';
-      peekWrapRef.current.style.visibility = '';
+    if (!preserveSettledLayers) {
+      if (lampAtmosphereRef.current) {
+        lampAtmosphereRef.current.style.opacity = '';
+        lampAtmosphereRef.current.style.visibility = '';
+        lampAtmosphereRef.current.style.willChange = 'auto';
+      }
+      if (rayLightingRef.current) {
+        rayLightingRef.current.style.opacity = '';
+        rayLightingRef.current.style.visibility = '';
+        rayLightingRef.current.style.willChange = 'auto';
+      }
+      if (expandedWrapRef.current) {
+        expandedWrapRef.current.style.opacity = '';
+        expandedWrapRef.current.style.visibility = '';
+      }
+      if (peekWrapRef.current) {
+        peekWrapRef.current.style.opacity = '';
+        peekWrapRef.current.style.visibility = '';
+      }
+    } else {
+      if (lampAtmosphereRef.current) lampAtmosphereRef.current.style.willChange = 'auto';
+      if (rayLightingRef.current) rayLightingRef.current.style.willChange = 'auto';
     }
     if (sheetWrapRef.current) {
       void sheetWrapRef.current.offsetWidth;
@@ -186,7 +195,7 @@ const DetentSheetShell = ({
       if (lampBottomEdgeRef.current) {
         lampBottomEdgeRef.current.style.transform = `translate3d(0, ${(-travel).toFixed(2)}px, 0)`;
       }
-      setStageSheetHeight(Math.max(0, expH - travel - downPx), { animated: false });
+      setStageSheetHeight(Math.max(0, expH - travel - downPx), { animated: false, live: true });
     } else if (rawP > 1) {
       const overPx = rubberband((rawP - 1) * travel, 180, 0.45);
       const stretch = 1 + overPx / Math.max(260, expH * 2.4);
@@ -209,7 +218,7 @@ const DetentSheetShell = ({
       if (lampBottomEdgeRef.current) {
         lampBottomEdgeRef.current.style.transform = '';
       }
-      setStageSheetHeight(expH * stretch + overPx * 0.35, { animated: false });
+      setStageSheetHeight(expH * stretch + overPx * 0.35, { animated: false, live: true });
     } else {
       if (sheetWrapRef.current) {
         sheetWrapRef.current.style.transition = 'none';
@@ -237,7 +246,7 @@ const DetentSheetShell = ({
         lampBottomEdgeRef.current.style.transform =
           delta > 0.25 ? `translate3d(0, ${(-delta).toFixed(2)}px, 0)` : '';
       }
-      setStageSheetHeight(Math.max(0, expH - delta), { animated: false });
+      setStageSheetHeight(Math.max(0, expH - delta), { animated: false, live: true });
     }
 
     const expVis = smoothstep(0.38, 0.9, p);
@@ -247,11 +256,15 @@ const DetentSheetShell = ({
     }
 
     const fogVis = smoothstep(0.38, 0.94, p);
+    const fogVisible = fogVis > 0.01 ? 'visible' : 'hidden';
+    const fogOpStr = fogVis.toFixed(3);
     if (lampAtmosphereRef.current) {
-      lampAtmosphereRef.current.style.opacity = fogVis.toFixed(3);
+      lampAtmosphereRef.current.style.visibility = fogVisible;
+      lampAtmosphereRef.current.style.opacity = fogOpStr;
     }
     if (rayLightingRef.current) {
-      rayLightingRef.current.style.opacity = fogVis.toFixed(3);
+      rayLightingRef.current.style.visibility = fogVisible;
+      rayLightingRef.current.style.opacity = fogOpStr;
     }
 
     const showPeek = p < 0.42;
@@ -291,6 +304,7 @@ const DetentSheetShell = ({
 
       if (cardRef.current) {
         cardRef.current.setAttribute('data-sheet-morphing', 'true');
+        cardRef.current.style.willChange = 'clip-path';
       }
       if (sheetWrapRef.current) {
         sheetWrapRef.current.style.transition = 'none';
@@ -298,6 +312,12 @@ const DetentSheetShell = ({
       }
       if (cardShadowRef.current) {
         cardShadowRef.current.style.willChange = 'transform';
+      }
+      if (lampAtmosphereRef.current) {
+        lampAtmosphereRef.current.style.willChange = 'opacity';
+      }
+      if (rayLightingRef.current) {
+        rayLightingRef.current.style.willChange = 'opacity';
       }
 
       if (!skipInitialApply) {
@@ -328,8 +348,16 @@ const DetentSheetShell = ({
         extraWrapRef.current.style.height = '0px';
         extraWrapRef.current.style.opacity = '0';
       }
-      clearMorphStyles();
-
+      // Stamp settled layer visibility BEFORE clearMorphStyles() forces a style flush,
+      // preventing a 1-frame flash of volumetric fog or expanded content before React commits.
+      if (lampAtmosphereRef.current) {
+        lampAtmosphereRef.current.style.opacity = targetCollapsed ? '0' : '1';
+        lampAtmosphereRef.current.style.visibility = targetCollapsed ? 'hidden' : 'visible';
+      }
+      if (rayLightingRef.current) {
+        rayLightingRef.current.style.opacity = targetCollapsed ? '0' : '1';
+        rayLightingRef.current.style.visibility = targetCollapsed ? 'hidden' : 'visible';
+      }
       if (expandedWrapRef.current) {
         expandedWrapRef.current.style.opacity = targetCollapsed ? '0' : '1';
         expandedWrapRef.current.style.visibility = targetCollapsed ? 'hidden' : 'visible';
@@ -338,6 +366,7 @@ const DetentSheetShell = ({
         peekWrapRef.current.style.opacity = targetCollapsed ? '1' : '0';
         peekWrapRef.current.style.visibility = targetCollapsed ? 'visible' : 'hidden';
       }
+      clearMorphStyles({ preserveSettledLayers: true });
 
       if (targetCollapsed) {
         setStageSheetHeight(morphRef.current.peekH, { animated: false });
@@ -540,6 +569,14 @@ const DetentSheetShell = ({
 
   useLayoutEffect(() => {
     if (morphing) return;
+    if (lampAtmosphereRef.current) {
+      lampAtmosphereRef.current.style.opacity = '';
+      lampAtmosphereRef.current.style.visibility = '';
+    }
+    if (rayLightingRef.current) {
+      rayLightingRef.current.style.opacity = '';
+      rayLightingRef.current.style.visibility = '';
+    }
     if (expandedWrapRef.current) {
       expandedWrapRef.current.style.opacity = '';
       expandedWrapRef.current.style.visibility = '';
@@ -822,7 +859,7 @@ const DetentSheetShell = ({
             sheetWrapRef.current.style.opacity = dragOpacity.toFixed(3);
           }
           const peekH = cardRef.current?.offsetHeight || 76;
-          setStageSheetHeight(Math.max(0, peekH - liveY), { animated: false });
+          setStageSheetHeight(Math.max(0, peekH - liveY), { animated: false, live: true });
           return;
         }
         initMorphGeometry({ fromCollapsed: true, initialP: 0, skipInitialApply: true });
@@ -1003,7 +1040,7 @@ const DetentSheetShell = ({
               rayLightingRef,
               lampBottomEdgeRef,
               collapsed,
-              immediate: morphing || collapsed,
+              immediate: collapsed,
             })}
 
             <button
