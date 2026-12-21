@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Box,
   Button,
@@ -19,9 +20,12 @@ import StraightenRoundedIcon from '@mui/icons-material/StraightenRounded';
 import ShareRoundedIcon from '@mui/icons-material/ShareRounded';
 import StreetviewRoundedIcon from '@mui/icons-material/StreetviewRounded';
 import AddLocationAltRoundedIcon from '@mui/icons-material/AddLocationAltRounded';
+import PushPinRoundedIcon from '@mui/icons-material/PushPinRounded';
 import { useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { uiActions } from '../../../store';
+import { messagesActions, uiActions } from '../../../store';
+import { triggerHaptic } from '../../util/haptics';
+import LiveShareSheet from '../LiveShareSheet';
 
 /**
  * Action pill row, overflow menu, and 1-tap Fuel Cut / Restore confirmation dialog.
@@ -61,6 +65,31 @@ const StatusCardActions = ({
   const fast = tok.motion.duration.fast;
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
+
+  const handleSendPin = async () => {
+    if (!position) return;
+    const pinUrl = `https://www.google.com/maps/search/?api=1&query=${position.latitude}%2C${position.longitude}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        triggerHaptic('confirm');
+        await navigator.share({
+          title: device?.name ? `${device.name} · Location Pin` : 'Location Pin',
+          url: pinUrl,
+        });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard?.writeText(pinUrl);
+      triggerHaptic('confirm');
+      dispatch(messagesActions.push({ message: 'Location pin copied', severity: 'success' }));
+    } catch {
+      dispatch(messagesActions.push({ message: 'Clipboard unavailable', severity: 'error' }));
+    }
+  };
 
   return (
     <>
@@ -333,14 +362,28 @@ const StatusCardActions = ({
       >
         {!shareDisabled && !user?.temporary && (
           <MenuItem
+            data-testid="share-live-link-btn"
             onClick={() => {
               if (Date.now() - menuOpenedAtRef.current < 200) return;
               setAnchorEl(null);
-              navigate(`/settings/device/${deviceId}/share`);
+              setShareSheetOpen(true);
             }}
           >
             <ShareRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-            Share location
+            Share live link
+          </MenuItem>
+        )}
+        {position && (
+          <MenuItem
+            data-testid="send-pin-btn"
+            onClick={() => {
+              if (Date.now() - menuOpenedAtRef.current < 200) return;
+              setAnchorEl(null);
+              handleSendPin();
+            }}
+          >
+            <PushPinRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+            Send pin
           </MenuItem>
         )}
         {position && (
@@ -412,6 +455,13 @@ const StatusCardActions = ({
           </MenuItem>
         )}
       </Menu>
+
+      <LiveShareSheet
+        open={shareSheetOpen}
+        onClose={() => setShareSheetOpen(false)}
+        deviceId={deviceId}
+        device={device}
+      />
 
       {confirmFuelModal && (
         <Dialog

@@ -990,6 +990,15 @@ export default function viteMockTraccar() {
         return sendJson(res, list);
       }
 
+      if (url === '/api/share/device' && method === 'POST') {
+        const raw = await readBody(req);
+        const params = new URLSearchParams(raw || '');
+        const devId = params.get('deviceId') || '1';
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        return res.end(`mock-share-${devId}-${Date.now().toString(36)}`);
+      }
+
       if (url === '/api/commands/send' && method === 'POST') {
         const raw = await readBody(req);
         const cmd = JSON.parse(raw || '{}');
