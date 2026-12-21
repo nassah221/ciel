@@ -1042,6 +1042,26 @@ export default function viteMockTraccar() {
         const raw = await readBody(req);
         const params = new URLSearchParams(raw || '');
         const devId = params.get('deviceId') || '1';
+        const device = (state.devices || []).find((d) => String(d.id) === String(devId));
+        const shareEmail = `${state.user.email}:${device?.uniqueId || devId}`;
+        const existing = (state.managedUsers || []).find(
+          (u) => u.temporary && u.email === shareEmail,
+        );
+        if (existing) {
+          res.statusCode = 409;
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          return res.end('Conflict');
+        }
+        state.managedUsers = [
+          ...(state.managedUsers || []),
+          {
+            id: Date.now(),
+            name: device?.name || 'Shared Vehicle',
+            email: shareEmail,
+            temporary: true,
+            readonly: true,
+          },
+        ];
         res.statusCode = 200;
         res.setHeader('Content-Type', 'text/plain; charset=utf-8');
         return res.end(`mock-share-${devId}-${Date.now().toString(36)}`);
@@ -1121,6 +1141,13 @@ export default function viteMockTraccar() {
           entry.id === id ? { ...entry, ...body, id } : entry,
         );
         return sendJson(res, (state.managedUsers || []).find((entry) => entry.id === id) || body);
+      }
+
+      if (url.startsWith('/api/users/') && method === 'DELETE') {
+        const id = Number(url.split('/').pop());
+        state.managedUsers = (state.managedUsers || []).filter((entry) => entry.id !== id);
+        res.statusCode = 204;
+        return res.end();
       }
 
       if (url === '/api/reports/summary') return sendJson(res, state.summary);

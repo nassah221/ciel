@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import dayjs from 'dayjs';
 import { Box, Collapse, IconButton, Typography, useTheme } from '@mui/material';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
@@ -44,16 +44,17 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
   const ease = tok.motion.easing;
   const fast = tok.motion.duration.fast;
   const dispatch = useDispatch();
+  const currentUser = useSelector((state) => state.session.user);
 
   const [presetKey, setPresetKey] = useState(DEFAULT_PRESET_KEY);
-  const [linksByPreset, setLinksByPreset] = useState({});
+  const [activeLink, setActiveLink] = useState(null);
   const [minting, setMinting] = useState(false);
-  const [mintError, setMintError] = useState(false);
+  const [mintError, setMintError] = useState('');
   const [qrOpen, setQrOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const copiedTimerRef = useRef(null);
-  const cacheRef = useRef({});
+  const activeLinkRef = useRef(null);
   const abortRef = useRef(null);
 
   useEffect(
@@ -70,19 +71,19 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
       abortRef.current?.abort();
       return;
     }
-    cacheRef.current = {};
-    setLinksByPreset({});
+    activeLinkRef.current = null;
+    setActiveLink(null);
     setPresetKey(DEFAULT_PRESET_KEY);
     setQrOpen(false);
     setCopied(false);
-    setMintError(false);
+    setMintError('');
   }, [open, deviceId]);
 
   const mintLink = useCallback(
     async (key) => {
       if (!deviceId) return;
-      if (cacheRef.current[key]) {
-        setMintError(false);
+      if (activeLinkRef.current?.key === key && activeLinkRef.current?.url) {
+        setMintError('');
         return;
       }
       const preset = DURATION_PRESETS.find((p) => p.key === key) || DURATION_PRESETS[1];
@@ -91,28 +92,73 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
       abortRef.current = controller;
 
       setMinting(true);
-      setMintError(false);
+      setMintError('');
       try {
         const expirationTime = dayjs().add(preset.amount, preset.unit).toISOString();
-        const response = await fetchOrThrow('api/share/device', {
-          method: 'POST',
-          body: new URLSearchParams({
-            deviceId: String(deviceId),
-            expiration: expirationTime,
-          }),
-          signal: controller.signal,
-        });
+        const postShare = () =>
+          fetch('api/share/device', {
+            method: 'POST',
+            body: new URLSearchParams({
+              deviceId: String(deviceId),
+              expiration: expirationTime,
+            }),
+            signal: controller.signal,
+          });
+
+        let response = await postShare();
+
+        // Traccar 6.17+ returns 409 Conflict when a temporary share user already
+        // exists for this (user, device). Remove the stale temp user and retry once.
+        if (response.status === 409) {
+          const shareEmail =
+            currentUser?.email && device?.uniqueId
+              ? `${currentUser.email}:${device.uniqueId}`
+              : null;
+          const usersRes = await fetchOrThrow('api/users?excludeAttributes=true', {
+            signal: controller.signal,
+          });
+          const users = await usersRes.json();
+          const existing = Array.isArray(users)
+            ? users.find(
+                (u) =>
+                  u?.temporary &&
+                  ((shareEmail && u.email === shareEmail) ||
+                    (device?.uniqueId &&
+                      typeof u.email === 'string' &&
+                      u.email.endsWith(`:${device.uniqueId}`))),
+              )
+            : null;
+          if (existing?.id != null) {
+            await fetchOrThrow(`api/users/${existing.id}`, {
+              method: 'DELETE',
+              signal: controller.signal,
+            });
+            response = await postShare();
+          }
+        }
+
+        if (!response.ok) {
+          const text = (await response.text()).trim();
+          throw new Error(
+            response.status === 409
+              ? 'An active share link already exists for this vehicle'
+              : text || `HTTP ${response.status}`,
+          );
+        }
+
         const token = (await response.text()).trim();
         if (!token) throw new Error('Empty share token');
         const url = `${document.baseURI}?token=${encodeURIComponent(token)}`;
-        cacheRef.current = { ...cacheRef.current, [key]: url };
-        setLinksByPreset(cacheRef.current);
+        const nextLink = { key, url };
+        activeLinkRef.current = nextLink;
+        setActiveLink(nextLink);
       } catch (err) {
         if (err?.name === 'AbortError') return;
-        setMintError(true);
+        const msg = err?.message || 'Unable to create live share link';
+        setMintError(msg);
         dispatch(
           messagesActions.push({
-            message: 'Unable to create live share link',
+            message: msg,
             severity: 'error',
           }),
         );
@@ -122,7 +168,7 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
         }
       }
     },
-    [deviceId, dispatch],
+    [deviceId, device?.uniqueId, currentUser?.email, dispatch],
   );
 
   useEffect(() => {
@@ -135,7 +181,7 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
     DURATION_PRESETS.findIndex((p) => p.key === presetKey),
   );
   const activePreset = DURATION_PRESETS[activeIndex] || DURATION_PRESETS[1];
-  const activeUrl = linksByPreset[presetKey] || '';
+  const activeUrl = activeLink?.key === presetKey ? activeLink.url : '';
 
   const segmentItems = useMemo(
     () =>
@@ -323,6 +369,22 @@ const LiveShareSheet = ({ open, onClose, deviceId, device }) => {
             </Box>
           </Box>
         </Collapse>
+
+        {/* Optional inline error reason */}
+        {mintError && !minting && (
+          <Typography
+            data-testid="live-share-error"
+            sx={{
+              mb: 1.25,
+              fontSize: '0.72rem',
+              lineHeight: 1.35,
+              color: tok.rose.text,
+              fontWeight: 600,
+            }}
+          >
+            {mintError}
+          </Typography>
+        )}
 
         {/* Stadium Primary CTA + Circular Copy & QR pills — matches FuelLogSheet */}
         <Box

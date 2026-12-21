@@ -637,10 +637,18 @@ export const useCombinedReport = () => {
           }
         : null;
 
+    const bandLabels =
+      speedUnit === 'mph'
+        ? { slowLabel: '<12 mph', cityLabel: '12–31 mph', openLabel: '31+ mph' }
+        : speedUnit === 'kn'
+          ? { slowLabel: '<11 kn', cityLabel: '11–27 kn', openLabel: '27+ kn' }
+          : { slowLabel: '<20 km/h', cityLabel: '20–50 km/h', openLabel: '50+ km/h' };
+
     return {
       slowPct,
       cityPct,
       openPct,
+      ...bandLabels,
       movingAvgSpeed: Math.round(weightedSpeedSum / totalW),
       peakDay,
       longestTrip,

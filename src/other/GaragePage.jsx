@@ -795,15 +795,9 @@ const GaragePage = () => {
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
-                    {fuelEst.estDaysLeft != null
-                      ? fuelEst.estDaysLeft === 0
-                        ? 'Est. range · Refuel soon'
-                        : `Est. range · Refuel in ~${fuelEst.estDaysLeft} ${
-                            fuelEst.estDaysLeft === 1 ? 'day' : 'days'
-                          }`
-                      : `Est. range · ${effectiveKmPerL.toFixed(1)} km/L${
-                          stats.avgKmPerLiter ? ' avg' : ' baseline'
-                        }`}
+                    {`Est. range · ${effectiveKmPerL.toFixed(1)} km/L${
+                      stats.avgKmPerLiter ? ' avg' : ' baseline'
+                    }`}
                   </Typography>
                 </Box>
 

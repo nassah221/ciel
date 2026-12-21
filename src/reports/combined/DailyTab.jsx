@@ -53,16 +53,28 @@ const DailyTab = ({ tok, styles, tabBodySx, report }) => {
               mb: 1.25,
             }}
           >
-            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
-              <SpeedRoundedIcon sx={{ fontSize: 17, color: tok.accent.text }} />
+            <Box sx={{ display: 'inline-flex', alignItems: 'baseline', gap: 0.75, minWidth: 0 }}>
+              <SpeedRoundedIcon
+                sx={{ fontSize: 17, color: tok.accent.text, alignSelf: 'center', flexShrink: 0 }}
+              />
               <Typography
                 sx={{
                   fontSize: '0.82rem',
                   fontWeight: 800,
                 }}
               >
-                Traffic Pace
+                Driving Speeds
               </Typography>
+              <Box
+                component="span"
+                sx={{
+                  fontSize: '0.66rem',
+                  fontWeight: 600,
+                  color: tok.text.secondary,
+                }}
+              >
+                % of drive time
+              </Box>
             </Box>
             <Typography
               data-testid="daily-traffic-avg"
@@ -132,9 +144,21 @@ const DailyTab = ({ tok, styles, tabBodySx, report }) => {
             }}
           >
             {[
-              { label: 'Slow', pct: trafficSnapshot.slowPct, color: tok.amber.solid },
-              { label: 'City', pct: trafficSnapshot.cityPct, color: tok.accent.solid },
-              { label: 'Open', pct: trafficSnapshot.openPct, color: tok.emerald.solid },
+              {
+                label: trafficSnapshot.slowLabel,
+                pct: trafficSnapshot.slowPct,
+                color: tok.amber.solid,
+              },
+              {
+                label: trafficSnapshot.cityLabel,
+                pct: trafficSnapshot.cityPct,
+                color: tok.accent.solid,
+              },
+              {
+                label: trafficSnapshot.openLabel,
+                pct: trafficSnapshot.openPct,
+                color: tok.emerald.solid,
+              },
             ].map((item) => (
               <Box
                 key={item.label}
@@ -146,6 +170,7 @@ const DailyTab = ({ tok, styles, tabBodySx, report }) => {
                   fontWeight: 700,
                   color: tok.text.secondary,
                   fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 <Box
@@ -158,7 +183,7 @@ const DailyTab = ({ tok, styles, tabBodySx, report }) => {
                     flexShrink: 0,
                   }}
                 />
-                <span>{`${item.label} ${item.pct}%`}</span>
+                <span>{`${item.label} · ${item.pct}%`}</span>
               </Box>
             ))}
           </Box>
