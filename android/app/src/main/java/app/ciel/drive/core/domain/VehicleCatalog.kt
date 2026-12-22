@@ -160,7 +160,7 @@ object VehicleCatalog {
         deviceName: String?,
         deviceModelAttr: String? = null,
         userModelPref: String? = null,
-        userKey: String? = null,
+        @Suppress("UNUSED_PARAMETER") userKey: String? = null,
     ): VehiclePreset? {
         if (userModelPref == "none") return null
         if (!userModelPref.isNullOrBlank()) {
@@ -173,16 +173,12 @@ object VehicleCatalog {
         }
 
         val name = (deviceName ?: "").lowercase()
-        val uKey = (userKey ?: "").lowercase()
         val isGr150 = name.contains("gr-150") || name.contains("gr 150") || name.contains("gr150")
 
         return when {
             isGr150 -> byId["suzuki-gr-150"]
-            name.contains("hana") || (name.contains("member2") && !isGr150) -> byId["passo-2014-hana-mauve"]
-            name.contains("member3") -> byId["honda-city-2014-silver"]
-            name.contains("member4") -> byId["suzuki-alto-vxl-white"]
-            name.contains("member5") || (name.contains("alto") && (name.contains("2012") || uKey.contains("member5"))) ->
-                byId["suzuki-alto-2012-silver"]
+            name.contains("hana") -> byId["passo-2014-hana-mauve"]
+            name.contains("alto") && name.contains("2012") -> byId["suzuki-alto-2012-silver"]
             name.contains("passo") -> byId["passo-2017-xls-red"]
             name.contains("alto") -> byId["suzuki-alto-vxl-white"]
             name.contains("city") && name.contains("2014") -> byId["honda-city-2014-silver"]
@@ -192,10 +188,6 @@ object VehicleCatalog {
                 byId["toyota-corolla-2017-white"]
             name.contains("crr") || name.contains("ccr") || name.contains("united") ->
                 byId["united-crr-150-grey"]
-            uKey.contains("member2") -> byId["passo-2014-hana-mauve"]
-            uKey.contains("member3") -> byId["honda-city-2014-silver"]
-            uKey.contains("member4") -> byId["suzuki-alto-vxl-white"]
-            uKey.contains("member5") -> byId["suzuki-alto-2012-silver"]
             else -> null
         }
     }

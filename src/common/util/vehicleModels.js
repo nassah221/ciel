@@ -72,27 +72,17 @@ export const resolveVehiclePreset = (device, user = null) => {
     return VEHICLE_CATALOG[attr];
   }
 
-  // 3. Smart tenant & device-name defaults
+  // 3. Smart device-name model defaults
   const name = (device.name || '').toLowerCase();
-  const userKey = `${user?.email || ''} ${user?.name || ''}`.toLowerCase();
   const isGr150 = name.includes('gr-150') || name.includes('gr 150') || name.includes('gr150');
 
   if (isGr150 && VEHICLE_CATALOG['suzuki-gr-150']) {
     return VEHICLE_CATALOG['suzuki-gr-150'];
   }
-  if (name.includes('hana') || (name.includes('member2') && !isGr150)) {
+  if (name.includes('hana')) {
     return VEHICLE_CATALOG['passo-2014-hana-mauve'];
   }
-  if (name.includes('member3')) {
-    return VEHICLE_CATALOG['honda-city-2014-silver'];
-  }
-  if (name.includes('member4')) {
-    return VEHICLE_CATALOG['suzuki-alto-vxl-white'];
-  }
-  if (
-    name.includes('member5') ||
-    (name.includes('alto') && (name.includes('2012') || userKey.includes('member5')))
-  ) {
+  if (name.includes('alto') && name.includes('2012')) {
     return VEHICLE_CATALOG['suzuki-alto-2012-silver'];
   }
   if (name.includes('passo')) {
@@ -115,20 +105,6 @@ export const resolveVehiclePreset = (device, user = null) => {
   }
   if (name.includes('crr') || name.includes('ccr') || name.includes('united')) {
     return VEHICLE_CATALOG['united-crr-150-grey'];
-  }
-
-  // Fallback by signed-in tenant if device was renamed
-  if (userKey.includes('member2')) {
-    return VEHICLE_CATALOG['passo-2014-hana-mauve'];
-  }
-  if (userKey.includes('member3')) {
-    return VEHICLE_CATALOG['honda-city-2014-silver'];
-  }
-  if (userKey.includes('member4')) {
-    return VEHICLE_CATALOG['suzuki-alto-vxl-white'];
-  }
-  if (userKey.includes('member5')) {
-    return VEHICLE_CATALOG['suzuki-alto-2012-silver'];
   }
 
   return null;

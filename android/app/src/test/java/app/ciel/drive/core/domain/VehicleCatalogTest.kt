@@ -25,13 +25,10 @@ class VehicleCatalogTest {
     fun `resolveVehiclePreset matches smart fleet defaults and overrides`() {
         assertEquals("passo-2017-xls-red", VehicleCatalog.resolveVehiclePreset("My Passo")?.id)
         assertEquals("suzuki-gr-150", VehicleCatalog.resolveVehiclePreset("GR-150")?.id)
-        assertEquals("passo-2014-hana-mauve", VehicleCatalog.resolveVehiclePreset("Member2 Passo")?.id)
-        assertEquals("honda-city-2014-silver", VehicleCatalog.resolveVehiclePreset("Member3")?.id)
-        assertEquals("suzuki-alto-vxl-white", VehicleCatalog.resolveVehiclePreset("Member4")?.id)
-        assertEquals(
-            "suzuki-alto-2012-silver",
-            VehicleCatalog.resolveVehiclePreset("Alto", userKey = "member5@traccar.local")?.id,
-        )
+        assertEquals("passo-2014-hana-mauve", VehicleCatalog.resolveVehiclePreset("Passo Hana")?.id)
+        assertEquals("honda-city-2014-silver", VehicleCatalog.resolveVehiclePreset("Honda City 2014")?.id)
+        assertEquals("suzuki-alto-vxl-white", VehicleCatalog.resolveVehiclePreset("Suzuki Alto")?.id)
+        assertEquals("suzuki-alto-2012-silver", VehicleCatalog.resolveVehiclePreset("Alto 2012")?.id)
 
         // Explicit user preference overrides device name and device attribute
         val overridden = VehicleCatalog.resolveVehiclePreset(
