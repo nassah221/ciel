@@ -8,6 +8,7 @@ import useSmoothMarker from './core/useSmoothMarker';
 import { useAttributePreference } from '../common/util/preferences';
 import { useCatchCallback } from '../reactHelper';
 import { findFonts, toMapCoordinates } from './core/mapUtil';
+import { isSheetInteracting, subscribeSheetInteracting } from '../common/util/viewportStage';
 
 const onMouseEnter = () => (map.getCanvas().style.cursor = 'pointer');
 const onMouseLeave = () => (map.getCanvas().style.cursor = '');
@@ -44,7 +45,8 @@ const ensureRadarStyle = () => {
   backface-visibility: hidden;
   animation: cielRadarPulse 4200ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
-.ciel-radar-pulse-wrap.ciel-radar-moving .ciel-radar-pulse-ring {
+.ciel-radar-pulse-wrap.ciel-radar-moving .ciel-radar-pulse-ring,
+.ciel-radar-pulse-wrap.ciel-radar-sheet-active .ciel-radar-pulse-ring {
   animation-play-state: paused !important;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -264,9 +266,9 @@ const MapMarkers = ({
       let entry = active.get(key);
       if (!entry) {
         const wrap = document.createElement('div');
-        wrap.className = map.isMoving()
-          ? 'ciel-radar-pulse-wrap ciel-radar-moving'
-          : 'ciel-radar-pulse-wrap';
+        const movingCls = map.isMoving() ? ' ciel-radar-moving' : '';
+        const sheetCls = isSheetInteracting() ? ' ciel-radar-sheet-active' : '';
+        wrap.className = `ciel-radar-pulse-wrap${movingCls}${sheetCls}`;
         const fade = document.createElement('div');
         fade.className = 'ciel-radar-pulse-fade';
         const ring = document.createElement('div');
@@ -318,9 +320,15 @@ const MapMarkers = ({
         entry.wrap?.classList.remove('ciel-radar-moving');
       }
     };
+    const unsubscribeSheet = subscribeSheetInteracting((interacting) => {
+      for (const entry of active.values()) {
+        entry.wrap?.classList.toggle('ciel-radar-sheet-active', interacting);
+      }
+    });
     map.on('movestart', onMoveStart);
     map.on('moveend', onMoveEnd);
     return () => {
+      unsubscribeSheet();
       map.off('movestart', onMoveStart);
       map.off('moveend', onMoveEnd);
       for (const entry of active.values()) {

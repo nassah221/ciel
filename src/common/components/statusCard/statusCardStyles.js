@@ -127,6 +127,9 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
   const cardInnerRim = isDark
     ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 1px 0 0 rgba(255, 255, 255, 0.13), inset 0 18px 34px -22px rgba(255, 255, 255, 0.065)'
     : 'inset 0 0 0 1px rgba(11, 17, 30, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.85)';
+  const cardBottomRim = isDark
+    ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.09)'
+    : 'inset 0 0 0 1px rgba(11, 17, 30, 0.08)';
   const cardOuterDrop = isDark
     ? '0 18px 42px -10px rgba(0, 0, 0, 0.74), 0 2px 6px 0 rgba(0, 0, 0, 0.36)'
     : '0 14px 34px -8px rgba(11, 17, 30, 0.15), 0 2px 6px 0 rgba(11, 17, 30, 0.05)';
@@ -158,13 +161,33 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
         width: 'auto',
       },
     },
+    // Non-overlapping scissor-partitioned outer drop shadow (plane at y = H - 24px):
+    // upper half translates via subpixel GPU translate3d, lower half stays fixed at bottom,
+    // eliminating per-frame 42px box-shadow blur repaints and scaleY corner distortion.
     cardOuterShadow: {
       position: 'absolute',
       inset: 0,
-      borderRadius: 24,
       pointerEvents: 'none',
       zIndex: 0,
       contain: 'layout style',
+    },
+    upperShadowClip: {
+      position: 'absolute',
+      left: -64,
+      right: -64,
+      top: -48,
+      bottom: 24,
+      overflow: 'hidden',
+      pointerEvents: 'none',
+      contain: 'layout style paint',
+    },
+    upperShadowMover: {
+      position: 'absolute',
+      left: 64,
+      right: 64,
+      top: 48,
+      height: 'calc(100% + 48px)',
+      borderRadius: 24,
       boxShadow: cardOuterDrop,
       '@media (prefers-reduced-transparency: reduce)': {
         boxShadow: t.shadow.modal,
@@ -173,8 +196,33 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
         boxShadow: 'none',
       },
     },
-    // Childless leaf Backdrop Root sibling: never wraps animated children, never uses
-    // clip-path, and always renders the real 4-sided inner rim at every live height.
+    lowerShadowClip: {
+      position: 'absolute',
+      left: -64,
+      right: -64,
+      bottom: -72,
+      height: 96,
+      overflow: 'hidden',
+      pointerEvents: 'none',
+      contain: 'layout style paint',
+    },
+    lowerShadowFixed: {
+      position: 'absolute',
+      left: 64,
+      right: 64,
+      bottom: 72,
+      height: 120,
+      borderRadius: 24,
+      boxShadow: cardOuterDrop,
+      '@media (prefers-reduced-transparency: reduce)': {
+        boxShadow: t.shadow.modal,
+      },
+      '@media (prefers-contrast: more)': {
+        boxShadow: 'none',
+      },
+    },
+    // Pure drawsContent=NO Backdrop Root leaf: zero children, zero box-shadow, zero gradient
+    // background-image so WebKit uses a pure CABackdropLayer and Blink emits SolidColorDrawQuad.
     glassPlate: {
       position: 'absolute',
       inset: 0,
@@ -183,12 +231,10 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
       zIndex: 1,
       contain: 'layout style paint',
       ...glassSurfaceSx(t, 'sheet', {
-        shadow: cardInnerRim,
-        reducedShadow: cardInnerRim,
+        sheen: false,
+        shadow: 'none',
+        reducedShadow: 'none',
       }),
-      backgroundSize: '100% 100%',
-      backgroundPosition: 'top left',
-      backgroundRepeat: 'no-repeat',
     },
     card: {
       position: 'relative',
@@ -205,7 +251,7 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
       '& button, & a': {
         touchAction: 'none',
       },
-      '&[data-sheet-morphing="true"] > [aria-hidden="true"] [data-ambient-anim="true"], &[data-sheet-collapsed="true"] > [aria-hidden="true"] [data-ambient-anim="true"]':
+      '&[data-sheet-morphing="true"] > [data-sheet-mover="true"] > [aria-hidden="true"] [data-ambient-anim="true"], &[data-sheet-collapsed="true"] > [data-sheet-mover="true"] > [aria-hidden="true"] [data-ambient-anim="true"]':
         {
           animationPlayState: 'paused !important',
         },
@@ -219,6 +265,79 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
       [theme.breakpoints.down('md')]: {
         width: '100%',
         maxHeight: 'calc(100dvh - 168px)',
+      },
+    },
+    // Fixed-height subpixel GPU mover inside stationary 24px rounded viewport `cardRef`.
+    cardMover: {
+      position: 'relative',
+      width: '100%',
+      height: '100%',
+      borderRadius: '24px 24px 0 0',
+      overflow: 'hidden',
+      pointerEvents: 'auto',
+    },
+    // Specular surface sheen rides `cardMover` via GPU translate3d with zero per-frame repaint.
+    sheenMover: {
+      position: 'absolute',
+      inset: 0,
+      pointerEvents: 'none',
+      zIndex: 0,
+      backgroundImage: t.surface.glassSheen,
+      backgroundSize: '100% 100%',
+      backgroundPosition: 'top left',
+      backgroundRepeat: 'no-repeat',
+      '@media (prefers-reduced-transparency: reduce)': {
+        backgroundImage: 'none',
+      },
+      '@media (prefers-contrast: more)': {
+        backgroundImage: 'none',
+      },
+    },
+    // Scissor-partitioned 1px inner specular rim (plane at y = H - 24px): zero inset shadow repaint.
+    upperRimClip: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 24,
+      overflow: 'hidden',
+      pointerEvents: 'none',
+      zIndex: 6,
+      contain: 'layout style paint',
+    },
+    upperRimMover: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: 0,
+      height: 'calc(100% + 24px)',
+      borderRadius: '24px 24px 0 0',
+      boxShadow: cardInnerRim,
+      '@media (prefers-contrast: more)': {
+        boxShadow: 'none',
+      },
+    },
+    lowerRimClip: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 24,
+      overflow: 'hidden',
+      pointerEvents: 'none',
+      zIndex: 6,
+      contain: 'layout style paint',
+    },
+    lowerRimFixed: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 48,
+      borderRadius: '0 0 24px 24px',
+      boxShadow: cardBottomRim,
+      '@media (prefers-contrast: more)': {
+        boxShadow: 'none',
       },
     },
     // Intrinsic content stage decoupled from cardRef's animated height so LayoutNG/WebKit

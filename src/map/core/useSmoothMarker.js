@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { map } from './MapView';
+import { isSheetInteracting, subscribeSheetInteracting } from '../../common/util/viewportStage';
 import {
   distanceMeters,
   easeOutCubic,
@@ -69,6 +70,7 @@ const useSmoothMarker = ({
     displayCourse: null,
     angularVelocity: 0,
     lastFrame: 0,
+    resumeStep: null,
   });
 
   // Passive effect on purpose: useMapLayer registers its source/layer effect first
@@ -100,6 +102,7 @@ const useSmoothMarker = ({
         cancelAnimationFrame(s.frame);
         s.frame = 0;
       }
+      s.resumeStep = null;
     };
 
     stopFrame();
@@ -193,6 +196,12 @@ const useSmoothMarker = ({
       const { latitude, longitude } = next;
       s.lastFrame = 0;
       const step = (now) => {
+        if (mode === 'live' && isSheetInteracting()) {
+          s.frame = 0;
+          s.lastFrame = 0;
+          s.resumeStep = step;
+          return;
+        }
         const spring = stepAngularSpring(
           s.displayCourse,
           s.angularVelocity,
@@ -206,7 +215,11 @@ const useSmoothMarker = ({
         setFrame(target, s.dynamic);
         s.frame = spring.settled ? 0 : requestAnimationFrame(step);
       };
-      s.frame = requestAnimationFrame(step);
+      if (mode === 'live' && isSheetInteracting()) {
+        s.resumeStep = step;
+      } else {
+        s.frame = requestAnimationFrame(step);
+      }
       return;
     }
 
@@ -221,6 +234,12 @@ const useSmoothMarker = ({
     s.lastFrame = 0;
 
     const step = (now) => {
+      if (mode === 'live' && isSheetInteracting()) {
+        s.frame = 0;
+        s.lastFrame = 0;
+        s.resumeStep = step;
+        return;
+      }
       const t = s.duration > 0 ? Math.min(1, (now - s.t0) / s.duration) : 1;
       const position = interpolatePosition(from, next, mode === 'live' ? easeOutCubic(t) : t);
       // Heading springs independently of the position lerp, so a sharp corner
@@ -242,17 +261,31 @@ const useSmoothMarker = ({
       setFrame(target, s.dynamic);
       s.frame = t < 1 || !spring.settled ? requestAnimationFrame(step) : 0;
     };
-    s.frame = requestAnimationFrame(step);
+    if (mode === 'live' && isSheetInteracting()) {
+      s.resumeStep = step;
+    } else {
+      s.frame = requestAnimationFrame(step);
+    }
   }, [mode, sequenceKey, paused, isScrubbing, durationMs, sourceIdRef]);
 
-  useEffect(
-    () => () => {
-      const s = stateRef.current;
+  useEffect(() => {
+    const s = stateRef.current;
+    const unsubscribe = subscribeSheetInteracting((interacting) => {
+      if (!interacting) {
+        if (s.resumeStep && !s.frame) {
+          const fn = s.resumeStep;
+          s.resumeStep = null;
+          s.frame = requestAnimationFrame(fn);
+        }
+      }
+    });
+    return () => {
+      unsubscribe();
       if (s.frame) cancelAnimationFrame(s.frame);
       s.frame = 0;
-    },
-    [],
-  );
+      s.resumeStep = null;
+    };
+  }, []);
 };
 
 export default useSmoothMarker;

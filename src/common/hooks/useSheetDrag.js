@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
+const findTouchById = (touchList, id) => {
+  if (!touchList) return null;
+  for (let i = 0; i < touchList.length; i += 1) {
+    if (touchList[i].identifier === id) return touchList[i];
+  }
+  return null;
+};
+
 const DEFAULT_EXCLUDED_SELECTOR = '.MuiSlider-root, input, textarea, select, [data-no-drag]';
 
 /**
@@ -205,7 +213,7 @@ export const useSheetDrag = ({
     (e) => {
       const st = dragRef.current;
       if (!st.active || st.touchId == null) return;
-      const touch = Array.from(e.touches || []).find((item) => item.identifier === st.touchId);
+      const touch = findTouchById(e.touches, st.touchId);
       if (touch) scheduleMove(touch.clientX, touch.clientY);
     },
     [scheduleMove],
@@ -217,9 +225,7 @@ export const useSheetDrag = ({
       if (!st.active) return;
       stopScheduledMove(true);
       if (st.touchId != null) {
-        const touch = Array.from(e.changedTouches || []).find(
-          (item) => item.identifier === st.touchId,
-        );
+        const touch = findTouchById(e.changedTouches, st.touchId);
         if (!touch) return;
         finishTrack(touch.clientY, e.target);
       } else {

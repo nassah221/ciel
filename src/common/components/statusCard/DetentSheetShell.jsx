@@ -3,7 +3,11 @@ import { Box, Card, useTheme } from '@mui/material';
 import { useDispatch, useSelector } from 'react-redux';
 import { animateSpring, project } from '../../util/fluidPhysics';
 import { triggerHaptic } from '../../util/haptics';
-import { notifySheetDetentChange, setStageSheetHeight } from '../../util/viewportStage';
+import {
+  notifySheetDetentChange,
+  setSheetInteracting,
+  setStageSheetHeight,
+} from '../../util/viewportStage';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { map } from '../../../map/core/MapView';
 import { uiActions } from '../../../store';
@@ -44,7 +48,9 @@ const DetentSheetShell = ({
   isInteractingRef: externalInteractingRef,
   isCollapsedRef: externalCollapsedRef,
   extraWrapRef,
+  extraContentMoverRef,
   extraInnerRef,
+  actionsWrapRef,
   backdropContent,
   peekContent,
   expandedContent,
@@ -70,9 +76,12 @@ const DetentSheetShell = ({
 
   const sheetWrapRef = useRef(null);
   const cardShadowRef = useRef(null);
+  const upperShadowMoverRef = useRef(null);
   const glassPlateRef = useRef(null);
   const internalCardRef = useRef(null);
   const cardRef = externalCardRef || internalCardRef;
+  const cardMoverRef = useRef(null);
+  const upperRimMoverRef = useRef(null);
   const internalStageRef = useRef(null);
   const stageRef = externalStageRef || internalStageRef;
   const internalLampAtmosphereRef = useRef(null);
@@ -103,8 +112,13 @@ const DetentSheetShell = ({
     peekH: 76,
     expH: 340,
     extraFullH: 0,
+    lockH: 340,
+    motionLocked: false,
     measured: false,
   });
+
+  // Per-frame DOM write cache so unchanged style strings are never redundantly applied.
+  const lastAppliedRef = useRef({});
 
   const dragRef = useRef({
     startedDetent: 'expanded',
@@ -208,7 +222,11 @@ const DetentSheetShell = ({
     const stageH = stageEl.getBoundingClientRect().height || 0;
 
     const extraWrap = extraWrapRef?.current;
-    const extraContentEl = extraWrap?.firstElementChild || extraInnerRef?.current || null;
+    const extraContentEl =
+      extraContentMoverRef?.current ||
+      extraWrap?.firstElementChild ||
+      extraInnerRef?.current ||
+      null;
     const extraFullH =
       hasExtraMetricsRef.current && extraContentEl
         ? Math.max(0, extraContentEl.getBoundingClientRect().height)
@@ -227,12 +245,97 @@ const DetentSheetShell = ({
     e.extraFullH = extraFullH;
     e.measured = true;
     return e;
-  }, [extraInnerRef, extraWrapRef, stageRef]);
+  }, [extraContentMoverRef, extraInnerRef, extraWrapRef, stageRef]);
 
-  // Pure DOM projection of scalar `rawH` — zero clip-path, zero scaleY, zero ancestor opacity.
+  // Lock stationary clip height ONCE at gesture/spring start and pre-promote compositor
+  // layers so every drag/spring frame moves purely via subpixel GPU translate3d + opacity
+  // with zero layout on cardRef/LampFog and zero mid-drag RenderSurface FBO allocation.
+  const enterMotionLock = useCallback(
+    (e) => {
+      const lockH = Math.max(e.expH + (hasExtraMetricsRef.current ? e.extraFullH : 0), e.peekH);
+      if (e.motionLocked && Math.abs(e.lockH - lockH) < 0.5) return;
+      e.motionLocked = true;
+      e.lockH = lockH;
+      lastAppliedRef.current = {};
+      setSheetInteracting(true);
+
+      if (cardRef.current) {
+        cardRef.current.style.height = `${lockH.toFixed(2)}px`;
+        cardRef.current.style.pointerEvents = 'none';
+      }
+      if (hasExtraMetricsRef.current && e.extraFullH > 0 && extraWrapRef?.current) {
+        extraWrapRef.current.style.transition = 'none';
+        extraWrapRef.current.style.height = `${e.extraFullH.toFixed(2)}px`;
+      }
+      if (cardMoverRef.current) cardMoverRef.current.style.willChange = 'transform';
+      if (upperShadowMoverRef.current) upperShadowMoverRef.current.style.willChange = 'transform';
+      if (upperRimMoverRef.current) upperRimMoverRef.current.style.willChange = 'transform';
+      if (extraContentMoverRef?.current)
+        extraContentMoverRef.current.style.willChange = 'transform';
+      if (actionsWrapRef?.current) actionsWrapRef.current.style.willChange = 'transform';
+      if (lampAtmosphereRef.current) lampAtmosphereRef.current.style.willChange = 'opacity';
+      if (rayLightingRef.current) rayLightingRef.current.style.willChange = 'opacity';
+      if (expandedWrapRef.current) expandedWrapRef.current.style.willChange = 'opacity';
+      if (peekWrapRef.current) peekWrapRef.current.style.willChange = 'opacity';
+    },
+    [
+      actionsWrapRef,
+      cardRef,
+      extraContentMoverRef,
+      extraWrapRef,
+      lampAtmosphereRef,
+      rayLightingRef,
+    ],
+  );
+
+  // Release temporary motion locks and will-change hints on settle/cancel so idle GPU
+  // memory stays minimal and G3b resting willChangeCount remains 0.
+  const exitMotionLock = useCallback(() => {
+    const e = engineRef.current;
+    e.motionLocked = false;
+    lastAppliedRef.current = {};
+    setSheetInteracting(false);
+
+    if (cardRef.current) {
+      cardRef.current.style.pointerEvents = '';
+    }
+    if (glassPlateRef.current) {
+      glassPlateRef.current.style.top = '';
+    }
+    if (cardMoverRef.current) {
+      cardMoverRef.current.style.transform = '';
+      cardMoverRef.current.style.willChange = '';
+    }
+    if (upperShadowMoverRef.current) {
+      upperShadowMoverRef.current.style.transform = '';
+      upperShadowMoverRef.current.style.willChange = '';
+    }
+    if (upperRimMoverRef.current) {
+      upperRimMoverRef.current.style.transform = '';
+      upperRimMoverRef.current.style.willChange = '';
+    }
+    if (extraContentMoverRef?.current) {
+      extraContentMoverRef.current.style.transform = '';
+      extraContentMoverRef.current.style.willChange = '';
+    }
+    if (actionsWrapRef?.current) {
+      actionsWrapRef.current.style.transform = '';
+      actionsWrapRef.current.style.willChange = '';
+    }
+    if (lampAtmosphereRef.current) lampAtmosphereRef.current.style.willChange = '';
+    if (rayLightingRef.current) rayLightingRef.current.style.willChange = '';
+    if (expandedWrapRef.current) expandedWrapRef.current.style.willChange = '';
+    if (peekWrapRef.current) peekWrapRef.current.style.willChange = '';
+  }, [actionsWrapRef, cardRef, extraContentMoverRef, lampAtmosphereRef, rayLightingRef]);
+
+  // Pure GPU-subpixel DOM projection of scalar `rawH` — zero cardRef height mutation,
+  // zero shadow/rim repaint, zero clip-path, zero scaleY, zero ancestor opacity.
   const renderFrame = useCallback(
     (rawH, { dismissDrag = false } = {}) => {
       const e = engineRef.current;
+      if (!e.motionLocked) {
+        enterMotionLock(e);
+      }
       const frame = computeSheetFrame(rawH, {
         peekH: e.peekH,
         expH: e.expH,
@@ -240,56 +343,108 @@ const DetentSheetShell = ({
         hasExtraMetrics: hasExtraMetricsRef.current,
         dismissDrag,
       });
+      const last = lastAppliedRef.current;
 
-      if (sheetWrapRef.current) {
+      const sheetTr =
+        Math.abs(frame.sheetY) > 0.05 ? `translate3d(0, ${frame.sheetY.toFixed(3)}px, 0)` : '';
+      if (sheetWrapRef.current && last.sheetTr !== sheetTr) {
+        last.sheetTr = sheetTr;
         sheetWrapRef.current.style.transition = 'none';
-        sheetWrapRef.current.style.transform =
-          Math.abs(frame.sheetY) > 0.05 ? `translate3d(0, ${frame.sheetY.toFixed(2)}px, 0)` : '';
+        sheetWrapRef.current.style.transform = sheetTr;
       }
 
-      if (cardRef.current) {
-        cardRef.current.style.height = `${frame.visH.toFixed(2)}px`;
+      const delta = Math.max(0, e.lockH - frame.visH);
+      const deltaTr =
+        delta > 0.005 ? `translate3d(0, ${delta.toFixed(3)}px, 0)` : 'translate3d(0, 0px, 0)';
+      if (last.deltaTr !== deltaTr) {
+        last.deltaTr = deltaTr;
+        if (cardMoverRef.current) cardMoverRef.current.style.transform = deltaTr;
+        if (upperShadowMoverRef.current) upperShadowMoverRef.current.style.transform = deltaTr;
+        if (upperRimMoverRef.current) upperRimMoverRef.current.style.transform = deltaTr;
+        if (glassPlateRef.current) {
+          glassPlateRef.current.style.top = delta > 0.005 ? `${delta.toFixed(3)}px` : '0px';
+        }
       }
 
-      if (frame.fadeOp < 0.999) {
-        setSiblingOpacity(frame.fadeOp.toFixed(3));
-      } else {
-        clearSiblingOpacity();
+      const fadeOpStr = frame.fadeOp < 0.999 ? frame.fadeOp.toFixed(3) : '';
+      if (last.fadeOpStr !== fadeOpStr) {
+        last.fadeOpStr = fadeOpStr;
+        if (fadeOpStr) {
+          setSiblingOpacity(fadeOpStr);
+        } else {
+          clearSiblingOpacity();
+        }
       }
 
-      if (extraWrapRef?.current) {
-        extraWrapRef.current.style.transition = 'none';
-        extraWrapRef.current.style.height = `${frame.extraH.toFixed(2)}px`;
-        extraWrapRef.current.style.opacity = frame.extraOp.toFixed(3);
+      if (hasExtraMetricsRef.current && e.extraFullH > 0) {
+        const extraShift = Math.max(0, e.extraFullH - frame.extraH);
+        const extraTr =
+          extraShift > 0.005
+            ? `translate3d(0, -${extraShift.toFixed(3)}px, 0)`
+            : 'translate3d(0, 0px, 0)';
+        if (last.extraTr !== extraTr) {
+          last.extraTr = extraTr;
+          if (extraContentMoverRef?.current) {
+            extraContentMoverRef.current.style.transform = extraTr;
+          }
+          if (actionsWrapRef?.current) {
+            actionsWrapRef.current.style.transform = extraTr;
+          }
+        }
+        const extraOpStr = frame.extraOp.toFixed(3);
+        if (extraWrapRef?.current && last.extraOpStr !== extraOpStr) {
+          last.extraOpStr = extraOpStr;
+          extraWrapRef.current.style.opacity = extraOpStr;
+        }
       }
 
+      const expVis = frame.expOp > 0.01 ? 'visible' : 'hidden';
+      const expOpStr = frame.expOp.toFixed(3);
       if (expandedWrapRef.current) {
-        expandedWrapRef.current.style.visibility = frame.expOp > 0.01 ? 'visible' : 'hidden';
-        expandedWrapRef.current.style.opacity = frame.expOp.toFixed(3);
+        if (last.expVis !== expVis) {
+          last.expVis = expVis;
+          expandedWrapRef.current.style.visibility = expVis;
+        }
+        if (last.expOpStr !== expOpStr) {
+          last.expOpStr = expOpStr;
+          expandedWrapRef.current.style.opacity = expOpStr;
+        }
       }
 
-      const fogVisible = frame.fogOp > 0.01 ? 'visible' : 'hidden';
+      const fogVis = frame.fogOp > 0.01 ? 'visible' : 'hidden';
       const fogOpStr = frame.fogOp.toFixed(3);
-      if (lampAtmosphereRef.current) {
-        lampAtmosphereRef.current.style.visibility = fogVisible;
-        lampAtmosphereRef.current.style.opacity = fogOpStr;
+      if (last.fogVis !== fogVis) {
+        last.fogVis = fogVis;
+        if (lampAtmosphereRef.current) lampAtmosphereRef.current.style.visibility = fogVis;
+        if (rayLightingRef.current) rayLightingRef.current.style.visibility = fogVis;
       }
-      if (rayLightingRef.current) {
-        rayLightingRef.current.style.visibility = fogVisible;
-        rayLightingRef.current.style.opacity = fogOpStr;
+      if (last.fogOpStr !== fogOpStr) {
+        last.fogOpStr = fogOpStr;
+        if (lampAtmosphereRef.current) lampAtmosphereRef.current.style.opacity = fogOpStr;
+        if (rayLightingRef.current) rayLightingRef.current.style.opacity = fogOpStr;
       }
 
+      const peekVis = frame.peekOp > 0.01 ? 'visible' : 'hidden';
+      const peekOpStr = frame.peekOp.toFixed(3);
       if (peekWrapRef.current) {
-        peekWrapRef.current.style.visibility = frame.peekOp > 0.01 ? 'visible' : 'hidden';
-        peekWrapRef.current.style.opacity = frame.peekOp.toFixed(3);
+        if (last.peekVis !== peekVis) {
+          last.peekVis = peekVis;
+          peekWrapRef.current.style.visibility = peekVis;
+        }
+        if (last.peekOpStr !== peekOpStr) {
+          last.peekOpStr = peekOpStr;
+          peekWrapRef.current.style.opacity = peekOpStr;
+        }
       }
 
       setStageSheetHeight(frame.clearance, { animated: false, live: true });
       return frame;
     },
     [
-      cardRef,
+      actionsWrapRef,
       clearSiblingOpacity,
+      enterMotionLock,
+      extraContentMoverRef,
       extraWrapRef,
       lampAtmosphereRef,
       rayLightingRef,
@@ -312,6 +467,7 @@ const DetentSheetShell = ({
       e.vh = 0;
       isInteractingRef.current = false;
       isCollapsedRef.current = isCollapsed;
+      exitMotionLock();
 
       if (sheetWrapRef.current) {
         sheetWrapRef.current.style.transition = 'none';
@@ -355,6 +511,7 @@ const DetentSheetShell = ({
       applySettledLayerVisibility,
       cardRef,
       clearSiblingOpacity,
+      exitMotionLock,
       extraWrapRef,
       getDetentTargetH,
       isCollapsedRef,
@@ -376,6 +533,7 @@ const DetentSheetShell = ({
         engineRef.current.phase = 'idle';
         engineRef.current.vh = 0;
         isInteractingRef.current = false;
+        exitMotionLock();
         if (cardRef.current) {
           cardRef.current.removeAttribute('data-sheet-morphing');
           cardRef.current.removeAttribute('data-sheet-dragging');
@@ -384,7 +542,7 @@ const DetentSheetShell = ({
       }
       return hadActive;
     },
-    [cardRef, isInteractingRef, restoreSheetTransitionNextFrame],
+    [cardRef, exitMotionLock, isInteractingRef, restoreSheetTransitionNextFrame],
   );
 
   const animateToDetent = useCallback(
@@ -402,7 +560,8 @@ const DetentSheetShell = ({
         cancelSpringRef.current = null;
       }
 
-      const e = measureGeometry();
+      const e =
+        wasRunning && engineRef.current.motionLocked ? engineRef.current : measureGeometry();
       const resolvedDetent =
         targetDetent === 'expandedFull' && (!hasExtraMetricsRef.current || e.extraFullH <= 0)
           ? 'expanded'
@@ -449,6 +608,8 @@ const DetentSheetShell = ({
         cardRef.current.setAttribute('data-sheet-morphing', 'true');
         cardRef.current.removeAttribute('data-sheet-dragging');
       }
+      enterMotionLock(e);
+      renderFrame(fromH, { dismissDrag: false });
 
       const initialVh = fromDrag ? -velocityPxPerSec : preserveVelocity && wasRunning ? liveVh : 0;
       const hasMomentum = fromDrag && Math.abs(velocityPxPerSec) > 80;
@@ -482,6 +643,7 @@ const DetentSheetShell = ({
     [
       cardRef,
       dispatch,
+      enterMotionLock,
       getDetentTargetH,
       isCollapsedRef,
       isInteractingRef,
@@ -495,6 +657,7 @@ const DetentSheetShell = ({
   useEffect(
     () => () => {
       cancelActiveSpring();
+      setSheetInteracting(false);
       if (transitionClearRafRef.current) {
         cancelAnimationFrame(transitionClearRafRef.current);
         transitionClearRafRef.current = 0;
@@ -524,6 +687,7 @@ const DetentSheetShell = ({
 
     // Cancel any in-flight spring or dismiss animations before resetting for the new vehicle.
     cancelActiveSpring();
+    exitMotionLock();
     cancelDismissAnims();
     closingRef.current = false;
 
@@ -590,6 +754,7 @@ const DetentSheetShell = ({
     cardRef,
     clearSiblingOpacity,
     dispatch,
+    exitMotionLock,
     extraWrapRef,
     isCollapsedRef,
     isInteractingRef,
@@ -708,7 +873,14 @@ const DetentSheetShell = ({
         if (Number.isFinite(parsedOp)) currentOpacity = parsedOp;
       }
 
-      const cardH = card?.getBoundingClientRect().height || wrap?.offsetHeight || 160;
+      const wasLockedMotion = engineRef.current.motionLocked;
+      const lockedVisH = wasLockedMotion
+        ? Math.min(engineRef.current.h, engineRef.current.peekH)
+        : 0;
+      const cardH =
+        lockedVisH > 0
+          ? lockedVisH
+          : card?.getBoundingClientRect().height || wrap?.offsetHeight || 160;
       const bottomGap =
         wrap && typeof window !== 'undefined'
           ? Math.max(0, window.innerHeight - wrap.getBoundingClientRect().bottom)
@@ -844,8 +1016,11 @@ const DetentSheetShell = ({
         cancelSpringRef.current();
         cancelSpringRef.current = null;
       }
-      measureGeometry();
-      const startH = e.phase === 'idle' ? getDetentTargetH(e.detent) : e.h;
+      const wasIdle = e.phase === 'idle';
+      if (wasIdle || !e.motionLocked) {
+        measureGeometry();
+      }
+      const startH = wasIdle ? getDetentTargetH(e.detent) : e.h;
       e.phase = 'dragging';
       e.h = startH;
       e.vh = 0;
@@ -857,6 +1032,8 @@ const DetentSheetShell = ({
       dragRef.current.dragOriginY = clientY;
       dragRef.current.startH = startH;
       dragRef.current.dismissDrag = false;
+      enterMotionLock(e);
+      renderFrame(startH, { dismissDrag: false });
     },
     onDragMove: ({ clientY }) => {
       const e = engineRef.current;
@@ -993,7 +1170,14 @@ const DetentSheetShell = ({
             aria-hidden="true"
             className={classes.cardOuterShadow}
             sx={siblingFadeSx}
-          />
+          >
+            <div className={classes.upperShadowClip}>
+              <div ref={upperShadowMoverRef} className={classes.upperShadowMover} />
+            </div>
+            <div className={classes.lowerShadowClip}>
+              <div className={classes.lowerShadowFixed} />
+            </div>
+          </Box>
 
           <Box
             ref={glassPlateRef}
@@ -1010,70 +1194,80 @@ const DetentSheetShell = ({
             sx={siblingFadeSx}
             {...dragHandlers}
           >
-            {backdropContent}
+            <div ref={cardMoverRef} data-sheet-mover="true" className={classes.cardMover}>
+              <div aria-hidden="true" className={classes.sheenMover} />
+              {backdropContent}
 
-            <div ref={stageRef} className={classes.stage}>
-              <button
-                ref={handleWrapRef}
-                type="button"
-                data-sheet-handle="true"
-                className={classes.sheetHandleWrap}
-                aria-expanded={!collapsed}
-                onClick={handleCycleSheetDetent}
-                aria-label={
-                  collapsed
-                    ? 'Expand vehicle sheet'
-                    : hasExtraMetrics && !expandedFull
-                      ? `Expand vehicle sheet for ${extraMetricCount} more metrics`
-                      : 'Collapse vehicle sheet to mini peek'
-                }
-                title={
-                  collapsed
-                    ? 'Tap or drag to expand'
-                    : hasExtraMetrics && !expandedFull
-                      ? `Tap or drag up for ${extraMetricCount} more metrics`
-                      : 'Tap or drag down to collapse'
-                }
-              >
-                <div className={classes.sheetHandle} />
-              </button>
-
-              <Box sx={{ position: 'relative' }}>
-                <Box
-                  ref={peekWrapRef}
-                  data-sheet-slot="true"
-                  inert={!collapsed}
-                  aria-hidden={!collapsed || undefined}
-                  sx={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    zIndex: 3,
-                    visibility: 'hidden',
-                    opacity: 0,
-                    pointerEvents: 'none',
-                  }}
+              <div ref={stageRef} className={classes.stage}>
+                <button
+                  ref={handleWrapRef}
+                  type="button"
+                  data-sheet-handle="true"
+                  className={classes.sheetHandleWrap}
+                  aria-expanded={!collapsed}
+                  onClick={handleCycleSheetDetent}
+                  aria-label={
+                    collapsed
+                      ? 'Expand vehicle sheet'
+                      : hasExtraMetrics && !expandedFull
+                        ? `Expand vehicle sheet for ${extraMetricCount} more metrics`
+                        : 'Collapse vehicle sheet to mini peek'
+                  }
+                  title={
+                    collapsed
+                      ? 'Tap or drag to expand'
+                      : hasExtraMetrics && !expandedFull
+                        ? `Tap or drag up for ${extraMetricCount} more metrics`
+                        : 'Tap or drag down to collapse'
+                  }
                 >
-                  {peekContent}
-                </Box>
+                  <div className={classes.sheetHandle} />
+                </button>
 
-                <Box
-                  ref={expandedWrapRef}
-                  data-sheet-slot="true"
-                  inert={collapsed}
-                  aria-hidden={collapsed || undefined}
-                  sx={{
-                    position: 'relative',
-                    zIndex: 2,
-                    visibility: 'visible',
-                    opacity: 1,
-                    pointerEvents: 'auto',
-                  }}
-                >
-                  {expandedContent}
+                <Box sx={{ position: 'relative' }}>
+                  <Box
+                    ref={peekWrapRef}
+                    data-sheet-slot="true"
+                    inert={!collapsed}
+                    aria-hidden={!collapsed || undefined}
+                    sx={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      zIndex: 3,
+                      visibility: 'hidden',
+                      opacity: 0,
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    {peekContent}
+                  </Box>
+
+                  <Box
+                    ref={expandedWrapRef}
+                    data-sheet-slot="true"
+                    inert={collapsed}
+                    aria-hidden={collapsed || undefined}
+                    sx={{
+                      position: 'relative',
+                      zIndex: 2,
+                      visibility: 'visible',
+                      opacity: 1,
+                      pointerEvents: 'auto',
+                    }}
+                  >
+                    {expandedContent}
+                  </Box>
                 </Box>
-              </Box>
+              </div>
+            </div>
+
+            <div aria-hidden="true" className={classes.upperRimClip}>
+              <div ref={upperRimMoverRef} className={classes.upperRimMover} />
+            </div>
+            <div aria-hidden="true" className={classes.lowerRimClip}>
+              <div className={classes.lowerRimFixed} />
             </div>
           </Card>
         </Box>

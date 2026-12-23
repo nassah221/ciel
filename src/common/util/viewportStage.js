@@ -36,6 +36,31 @@ export const syncViewportStageTokens = (theme) => {
 let stageSheetTargetEl = null;
 let lastSheetHeightPx = 0;
 let sheetCameraSyncFn = null;
+let sheetInteracting = false;
+const sheetInteractingListeners = new Set();
+
+/**
+ * Broadcast active StatusCard drag/spring state so map backdrop animations (CSS radar
+ * pulse rings, live marker rAF interpolation) pause cleanly while glass is in motion.
+ */
+export const setSheetInteracting = (active) => {
+  const next = Boolean(active);
+  if (sheetInteracting === next) return;
+  sheetInteracting = next;
+  for (const fn of sheetInteractingListeners) {
+    fn(next);
+  }
+};
+
+export const isSheetInteracting = () => sheetInteracting;
+
+export const subscribeSheetInteracting = (fn) => {
+  if (typeof fn !== 'function') return () => {};
+  sheetInteractingListeners.add(fn);
+  return () => {
+    sheetInteractingListeners.delete(fn);
+  };
+};
 
 /**
  * Register an imperative map camera sync callback so sheet expand/collapse can start

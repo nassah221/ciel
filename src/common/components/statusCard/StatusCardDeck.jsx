@@ -60,7 +60,9 @@ const StatusCardDeck = ({
   extraMetricKeys,
   hasExtraMetrics,
   extraWrapRef,
+  extraContentMoverRef,
   extraInnerRef,
+  actionsWrapRef,
   positionAttributes,
   actionsSlot,
   classes,
@@ -908,7 +910,7 @@ const StatusCardDeck = ({
             className={classes.extraWrapOuter}
             style={{ contain: 'layout style' }}
           >
-            <div style={{ paddingTop: 8 }}>
+            <div ref={extraContentMoverRef} style={{ paddingTop: 8 }}>
               <div
                 ref={extraInnerRef}
                 className={cx(classes.instrumentGrid, classes.extraGridWrap)}
@@ -923,7 +925,9 @@ const StatusCardDeck = ({
           </div>
         )}
 
-        {actionsSlot}
+        <div ref={actionsWrapRef} style={{ position: 'relative', zIndex: 2 }}>
+          {actionsSlot}
+        </div>
       </Box>
     </div>
   );

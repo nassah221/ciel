@@ -41,7 +41,9 @@ const StatusCard = ({
   const lampAtmosphereRef = useRef(null);
   const rayLightingRef = useRef(null);
   const extraWrapRef = useRef(null);
+  const extraContentMoverRef = useRef(null);
   const extraInnerRef = useRef(null);
+  const actionsWrapRef = useRef(null);
 
   const [lampMetrics, setLampMetrics] = useState({
     cardW: 0,
@@ -225,7 +227,9 @@ const StatusCard = ({
         isInteractingRef={isInteractingRef}
         isCollapsedRef={isCollapsedRef}
         extraWrapRef={extraWrapRef}
+        extraContentMoverRef={extraContentMoverRef}
         extraInnerRef={extraInnerRef}
+        actionsWrapRef={actionsWrapRef}
         classes={classes}
         backdropContent={
           <>
@@ -367,7 +371,9 @@ const StatusCard = ({
                 extraMetricKeys={extraMetricKeys}
                 hasExtraMetrics={hasExtraMetrics}
                 extraWrapRef={extraWrapRef}
+                extraContentMoverRef={extraContentMoverRef}
                 extraInnerRef={extraInnerRef}
+                actionsWrapRef={actionsWrapRef}
                 positionAttributes={positionAttributes}
                 actionsSlot={actionsElement}
                 classes={classes}
