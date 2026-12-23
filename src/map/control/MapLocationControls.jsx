@@ -12,10 +12,24 @@ import { followZoom } from '../core/mapZoom';
 import useUserLocation from '../../common/util/useUserLocation';
 import { messagesActions } from '../../store';
 import { triggerHaptic } from '../../common/util/haptics';
-import { Z_LAYER, registerStageSheetTarget } from '../../common/util/viewportStage';
+import {
+  Z_LAYER,
+  registerSheetCameraSync,
+  registerStageSheetTarget,
+} from '../../common/util/viewportStage';
 import { glassSurfaceSx as buildGlassSurfaceSx } from '../../common/components/GlassSurface';
 
 const FIT_BOTH_MIN_METERS = 120;
+const SHEET_CAMERA_SPRING_MS = 340;
+// Critically-damped spring curve matching DetentSheetShell (response: 0.22, dampingRatio: 1.0)
+// so the vehicle on the map and the sheet edge glide in exact phase lock with zero hesitation.
+const SHEET_SPRING_DECAY = 6.5;
+const SHEET_SPRING_NORM = 1 - (1 + SHEET_SPRING_DECAY) * Math.exp(-SHEET_SPRING_DECAY);
+const sheetSpringEasing = (t) => {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return (1 - (1 + SHEET_SPRING_DECAY * t) * Math.exp(-SHEET_SPRING_DECAY * t)) / SHEET_SPRING_NORM;
+};
 
 const sheetCameraOffset = (hasCard, isCollapsed) => {
   if (!hasCard) return [0, 0];
@@ -107,21 +121,61 @@ const MapLocationControls = ({
 
   const prevCameraDeviceIdRef = useRef(position?.deviceId ?? null);
   const prevSheetCollapsedRef = useRef(sheetCollapsed);
+  const prevPositionRef = useRef(position);
+  const prevFocusModeRef = useRef(focusMode);
+  const prevHasCardRef = useRef(hasStatusCard);
+  const cameraSyncStateRef = useRef({ focusMode, hasStatusCard, position });
+  cameraSyncStateRef.current = { focusMode, hasStatusCard, position };
+
+  // Imperative Frame-0 camera glide synchronized to DetentSheetShell's spring curve so
+  // sheet expand/collapse never stalls Frame 0 on a synchronous Redux re-render.
+  useEffect(() => {
+    return registerSheetCameraSync((nextCollapsed) => {
+      const { focusMode: mode, hasStatusCard: hasCard, position: pos } = cameraSyncStateRef.current;
+      prevSheetCollapsedRef.current = nextCollapsed;
+      if (mode === 'car' && hasCard && pos && map) {
+        map.easeTo({
+          center: toMapCoordinates(pos.longitude, pos.latitude),
+          zoom: followZoom(map.getZoom()),
+          offset: sheetCameraOffset(hasCard, nextCollapsed),
+          duration: SHEET_CAMERA_SPRING_MS,
+          easing: sheetSpringEasing,
+        });
+      }
+    });
+  }, []);
 
   // Follow Mode camera lock when tracking the selected vehicle.
   useEffect(() => {
     const devId = position?.deviceId ?? null;
     const onlyDetentChanged =
-      prevCameraDeviceIdRef.current === devId && prevSheetCollapsedRef.current !== sheetCollapsed;
+      prevCameraDeviceIdRef.current === devId &&
+      prevPositionRef.current === position &&
+      prevFocusModeRef.current === focusMode &&
+      prevHasCardRef.current === hasStatusCard &&
+      prevSheetCollapsedRef.current !== sheetCollapsed;
+    const alreadySyncedDetent =
+      prevCameraDeviceIdRef.current === devId &&
+      prevPositionRef.current === position &&
+      prevFocusModeRef.current === focusMode &&
+      prevHasCardRef.current === hasStatusCard &&
+      prevSheetCollapsedRef.current === sheetCollapsed;
+
     prevCameraDeviceIdRef.current = devId;
     prevSheetCollapsedRef.current = sheetCollapsed;
+    prevPositionRef.current = position;
+    prevFocusModeRef.current = focusMode;
+    prevHasCardRef.current = hasStatusCard;
+
+    if (alreadySyncedDetent) return;
 
     if (focusMode === 'car' && hasStatusCard && position && map) {
       map.easeTo({
         center: toMapCoordinates(position.longitude, position.latitude),
         zoom: followZoom(map.getZoom()),
         offset: sheetCameraOffset(hasStatusCard, sheetCollapsed),
-        duration: onlyDetentChanged ? 300 : 600,
+        duration: onlyDetentChanged ? SHEET_CAMERA_SPRING_MS : 600,
+        ...(onlyDetentChanged ? { easing: sheetSpringEasing } : {}),
       });
     }
   }, [focusMode, hasStatusCard, position, sheetCollapsed]);

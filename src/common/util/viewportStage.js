@@ -35,6 +35,27 @@ export const syncViewportStageTokens = (theme) => {
 
 let stageSheetTargetEl = null;
 let lastSheetHeightPx = 0;
+let sheetCameraSyncFn = null;
+
+/**
+ * Register an imperative map camera sync callback so sheet expand/collapse can start
+ * a spring-matched camera glide on Frame 0 without waiting for a synchronous Redux render.
+ */
+export const registerSheetCameraSync = (fn) => {
+  sheetCameraSyncFn = typeof fn === 'function' ? fn : null;
+  return () => {
+    if (sheetCameraSyncFn === fn) {
+      sheetCameraSyncFn = null;
+    }
+  };
+};
+
+/**
+ * Notify the registered map camera controller of a sheet detent transition immediately.
+ */
+export const notifySheetDetentChange = (isCollapsed) => {
+  sheetCameraSyncFn?.(Boolean(isCollapsed));
+};
 
 /**
  * Return the registered floating map-controls container so off-main-thread WAAPI

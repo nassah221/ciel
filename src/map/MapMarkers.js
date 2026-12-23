@@ -27,6 +27,15 @@ const ensureRadarStyle = () => {
   pointer-events: none;
   contain: layout style paint;
 }
+.ciel-radar-pulse-fade {
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 180ms ease-out;
+}
+.ciel-radar-pulse-wrap.ciel-radar-moving .ciel-radar-pulse-fade {
+  opacity: 0;
+  transition: opacity 65ms ease-out;
+}
 .ciel-radar-pulse-ring {
   border-radius: 50%;
   box-sizing: border-box;
@@ -34,6 +43,9 @@ const ensureRadarStyle = () => {
   will-change: transform, opacity;
   backface-visibility: hidden;
   animation: cielRadarPulse 4200ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.ciel-radar-pulse-wrap.ciel-radar-moving .ciel-radar-pulse-ring {
+  animation-play-state: paused !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .ciel-radar-pulse-ring { animation: none; opacity: 0; }
@@ -252,18 +264,24 @@ const MapMarkers = ({
       let entry = active.get(key);
       if (!entry) {
         const wrap = document.createElement('div');
-        wrap.className = 'ciel-radar-pulse-wrap';
+        wrap.className = map.isMoving()
+          ? 'ciel-radar-pulse-wrap ciel-radar-moving'
+          : 'ciel-radar-pulse-wrap';
+        const fade = document.createElement('div');
+        fade.className = 'ciel-radar-pulse-fade';
         const ring = document.createElement('div');
         ring.className = 'ciel-radar-pulse-ring';
-        wrap.appendChild(ring);
+        fade.appendChild(ring);
+        wrap.appendChild(fade);
         const marker = new maplibregl.Marker({
           element: wrap,
           anchor: 'center',
           pitchAlignment: 'map',
+          subpixelPositioning: true,
         })
           .setLngLat(coords)
           .addTo(map);
-        entry = { marker, ring, sizePx: 0, color: '' };
+        entry = { marker, wrap, ring, sizePx: 0, color: '' };
         active.set(key, entry);
       } else {
         entry.marker.setLngLat(coords);
@@ -290,7 +308,21 @@ const MapMarkers = ({
 
   useEffect(() => {
     const active = pulseMarkersRef.current;
+    const onMoveStart = () => {
+      for (const entry of active.values()) {
+        entry.wrap?.classList.add('ciel-radar-moving');
+      }
+    };
+    const onMoveEnd = () => {
+      for (const entry of active.values()) {
+        entry.wrap?.classList.remove('ciel-radar-moving');
+      }
+    };
+    map.on('movestart', onMoveStart);
+    map.on('moveend', onMoveEnd);
     return () => {
+      map.off('movestart', onMoveStart);
+      map.off('moveend', onMoveEnd);
       for (const entry of active.values()) {
         entry.marker.remove();
       }

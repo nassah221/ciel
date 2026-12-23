@@ -3,7 +3,7 @@ import { Box, Card, useTheme } from '@mui/material';
 import { useDispatch, useSelector } from 'react-redux';
 import { animateSpring, project } from '../../util/fluidPhysics';
 import { triggerHaptic } from '../../util/haptics';
-import { setStageSheetHeight } from '../../util/viewportStage';
+import { notifySheetDetentChange, setStageSheetHeight } from '../../util/viewportStage';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { map } from '../../../map/core/MapView';
 import { uiActions } from '../../../store';
@@ -38,6 +38,7 @@ const DetentSheetShell = ({
   onClose,
   onSettled,
   cardRef: externalCardRef,
+  stageRef: externalStageRef,
   lampAtmosphereRef: externalLampAtmosphereRef,
   rayLightingRef: externalRayLightingRef,
   isInteractingRef: externalInteractingRef,
@@ -72,7 +73,8 @@ const DetentSheetShell = ({
   const glassPlateRef = useRef(null);
   const internalCardRef = useRef(null);
   const cardRef = externalCardRef || internalCardRef;
-  const stageRef = useRef(null);
+  const internalStageRef = useRef(null);
+  const stageRef = externalStageRef || internalStageRef;
   const internalLampAtmosphereRef = useRef(null);
   const lampAtmosphereRef = externalLampAtmosphereRef || internalLampAtmosphereRef;
   const internalRayLightingRef = useRef(null);
@@ -225,7 +227,7 @@ const DetentSheetShell = ({
     e.extraFullH = extraFullH;
     e.measured = true;
     return e;
-  }, [extraInnerRef, extraWrapRef]);
+  }, [extraInnerRef, extraWrapRef, stageRef]);
 
   // Pure DOM projection of scalar `rawH` — zero clip-path, zero scaleY, zero ancestor opacity.
   const renderFrame = useCallback(
@@ -429,7 +431,12 @@ const DetentSheetShell = ({
       if (peekWrapRef.current) {
         peekWrapRef.current.style.pointerEvents = isTargetCollapsed ? 'auto' : 'none';
       }
-      dispatch(uiActions.setSheetDetent(isTargetCollapsed ? 'collapsed' : 'expanded'));
+      // Start the spring-matched map camera glide immediately on Frame 0 and defer the
+      // Redux detent state sync into startTransition so Frame 0 never stalls on React.
+      notifySheetDetentChange(isTargetCollapsed);
+      startTransition(() => {
+        dispatch(uiActions.setSheetDetent(isTargetCollapsed ? 'collapsed' : 'expanded'));
+      });
 
       if (Math.abs(toH - fromH) < 0.5 && Math.abs(velocityPxPerSec) < 20 && !preserveVelocity) {
         settleToDetent(resolvedDetent);
@@ -668,6 +675,7 @@ const DetentSheetShell = ({
     deviceId,
     hasExtraMetrics,
     cardRef,
+    stageRef,
     extraInnerRef,
     extraWrapRef,
     getDetentTargetH,

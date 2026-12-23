@@ -501,7 +501,6 @@ export const CardLampBack = memo(
           left: 0,
           right: 0,
           height: LAMP_FOG_BAKE_H,
-          borderRadius: 'inherit',
           overflow: 'hidden',
           pointerEvents: 'none',
           zIndex: 0,
@@ -540,7 +539,6 @@ export const CardLampBack = memo(
             left: 0,
             width: '196px',
             height: '164px',
-            borderTopLeftRadius: 'inherit',
             overflow: 'hidden',
             pointerEvents: 'none',
             zIndex: 0,
@@ -611,6 +609,7 @@ export const CardLampFront = memo(
     );
     const leftWindowTop = Math.max(0, Math.round((metrics.hl1Y ?? 59) - 88));
     const rightWindowTop = Math.max(0, Math.round((metrics.brakeY ?? 47) - 66));
+    const lowerWindowTop = Math.min(LAMP_FOG_BAKE_H - 96, Math.round((metrics.hl1Y ?? 59) + 178));
 
     return (
       <Box
@@ -618,8 +617,10 @@ export const CardLampFront = memo(
         data-testid={testId}
         sx={{
           position: 'absolute',
-          inset: 0,
-          borderRadius: 'inherit',
+          top: 0,
+          left: 0,
+          right: 0,
+          ...(show ? { bottom: 0 } : { height: LAMP_FOG_BAKE_H }),
           overflow: 'hidden',
           pointerEvents: 'none',
           zIndex: 3,
@@ -659,10 +660,8 @@ export const CardLampFront = memo(
                 left: 0,
                 width: '220px',
                 height: '128px',
-                borderTopLeftRadius: 'inherit',
                 overflow: 'hidden',
                 pointerEvents: 'none',
-                contain: 'layout style paint',
                 ...buildEdgeEnvelopeSx(
                   show,
                   headEdgeActive,
@@ -700,11 +699,8 @@ export const CardLampFront = memo(
                   top: `${leftWindowTop}px`,
                   width: '164px',
                   height: '196px',
-                  borderTopLeftRadius: 'inherit',
-                  borderBottomLeftRadius: 'inherit',
                   overflow: 'hidden',
                   pointerEvents: 'none',
-                  contain: 'layout style paint',
                   ...buildEdgeEnvelopeSx(
                     show,
                     headEdgeActive,
@@ -737,13 +733,11 @@ export const CardLampFront = memo(
               sx={{
                 position: 'absolute',
                 left: 0,
-                bottom: 0,
+                ...(show ? { bottom: 0 } : { top: `${lowerWindowTop}px` }),
                 width: '210px',
                 height: '96px',
-                borderBottomLeftRadius: 'inherit',
                 overflow: 'hidden',
                 pointerEvents: 'none',
-                contain: 'layout style paint',
               }}
             >
               <Box
@@ -790,10 +784,8 @@ export const CardLampFront = memo(
                   right: 0,
                   width: '168px',
                   height: '112px',
-                  borderTopRightRadius: 'inherit',
                   overflow: 'hidden',
                   pointerEvents: 'none',
-                  contain: 'layout style paint',
                   ...buildEdgeEnvelopeSx(
                     show,
                     brakeEdgeActive,
@@ -832,11 +824,8 @@ export const CardLampFront = memo(
                   top: `${rightWindowTop}px`,
                   width: '144px',
                   height: '148px',
-                  borderTopRightRadius: 'inherit',
-                  borderBottomRightRadius: 'inherit',
                   overflow: 'hidden',
                   pointerEvents: 'none',
-                  contain: 'layout style paint',
                   ...buildEdgeEnvelopeSx(
                     show,
                     brakeEdgeActive,

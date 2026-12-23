@@ -205,7 +205,7 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
       '& button, & a': {
         touchAction: 'none',
       },
-      '&[data-sheet-morphing="true"] [data-ambient-anim="true"], &[data-sheet-collapsed="true"] [data-ambient-anim="true"]':
+      '&[data-sheet-morphing="true"] > [aria-hidden="true"] [data-ambient-anim="true"], &[data-sheet-collapsed="true"] > [aria-hidden="true"] [data-ambient-anim="true"]':
         {
           animationPlayState: 'paused !important',
         },

@@ -32,6 +32,7 @@ const StatusCardHero = ({
   vehicleBrakeSrc,
   sideOptics,
   cardRef,
+  stageRef,
   setLampMetrics,
   isInteractingRef,
   isCollapsedRef,
@@ -144,7 +145,8 @@ const StatusCardHero = ({
       }
       measureLampMetrics();
     });
-    if (cardRef?.current) observer.observe(cardRef.current);
+    const observeTarget = stageRef?.current || cardRef?.current;
+    if (observeTarget) observer.observe(observeTarget);
     if (vehicleRigRef.current) observer.observe(vehicleRigRef.current);
     return () => observer.disconnect();
   }, [
@@ -153,6 +155,7 @@ const StatusCardHero = ({
     deviceId,
     vehicleThumbSrc,
     cardRef,
+    stageRef,
     isInteractingRef,
     isCollapsedRef,
   ]);
@@ -755,26 +758,17 @@ const StatusCardHero = ({
                       }}
                     >
                       <Box
-                        component="img"
-                        src={vehicleThumbSrc}
-                        alt=""
                         aria-hidden="true"
-                        draggable={false}
                         sx={{
                           position: 'absolute',
-                          inset: 0,
+                          left: '10%',
+                          right: '4%',
+                          bottom: '6%',
+                          height: '24%',
                           zIndex: 0,
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'contain',
-                          objectPosition: 'right center',
-                          transform: 'translateY(3px)',
-                          filter: 'brightness(0) blur(3.5px)',
-                          opacity: darkMode ? 0.52 : 0.22,
-                          WebkitMaskImage:
-                            'linear-gradient(to bottom, transparent 64%, rgba(0, 0, 0, 0.45) 78%, black 92%)',
-                          maskImage:
-                            'linear-gradient(to bottom, transparent 64%, rgba(0, 0, 0, 0.45) 78%, black 92%)',
+                          background: darkMode
+                            ? 'radial-gradient(ellipse 52% 48% at 52% 55%, rgba(0, 0, 0, 0.56) 0%, rgba(0, 0, 0, 0.22) 55%, transparent 86%)'
+                            : 'radial-gradient(ellipse 52% 48% at 52% 55%, rgba(11, 17, 30, 0.24) 0%, rgba(11, 17, 30, 0.08) 55%, transparent 86%)',
                           pointerEvents: 'none',
                           userSelect: 'none',
                         }}
