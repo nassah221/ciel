@@ -115,7 +115,7 @@ export const animateSpring = ({
     !Number.isFinite(to) ||
     response <= 0
   ) {
-    onUpdate?.(to);
+    onUpdate?.(to, 0);
     onComplete?.();
     return () => {};
   }
@@ -141,10 +141,10 @@ export const animateSpring = ({
       x += v * h;
     }
 
-    onUpdate?.(x);
+    onUpdate?.(x, v);
 
     if (Math.abs(x - to) < precision && Math.abs(v) < velocityPrecision) {
-      onUpdate?.(to);
+      onUpdate?.(to, 0);
       onComplete?.();
       return;
     }

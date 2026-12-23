@@ -6,12 +6,7 @@ import { glassSurfaceSx } from '../GlassSurface';
 /** Milliseconds elapsed since an ISO timestamp (Infinity when missing). */
 export const msSince = (time) => (time ? Date.now() - new Date(time).getTime() : Infinity);
 
-/** Hermite smoothstep for seamless non-overlapping scrub bands. */
-export const smoothstep = (edge0, edge1, x) => {
-  if (edge1 === edge0) return x >= edge1 ? 1 : 0;
-  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-};
+export { smoothstep } from './sheetFrameMath';
 
 export const formatDurationShort = (sinceTime) => {
   if (!sinceTime) return '';
@@ -178,11 +173,33 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
         boxShadow: 'none',
       },
     },
+    // Childless leaf Backdrop Root sibling: never wraps animated children, never uses
+    // clip-path, and always renders the real 4-sided inner rim at every live height.
+    glassPlate: {
+      position: 'absolute',
+      inset: 0,
+      borderRadius: 24,
+      pointerEvents: 'none',
+      zIndex: 1,
+      contain: 'layout style paint',
+      ...glassSurfaceSx(t, 'sheet', {
+        shadow: cardInnerRim,
+        reducedShadow: cardInnerRim,
+      }),
+      backgroundSize: '100% 100%',
+      backgroundPosition: 'top left',
+      backgroundRepeat: 'no-repeat',
+    },
     card: {
       position: 'relative',
-      zIndex: 1,
+      zIndex: 2,
       pointerEvents: 'auto',
-      containerType: 'inline-size',
+      overflow: 'hidden',
+      borderRadius: 24,
+      contain: 'layout style paint',
+      backgroundColor: 'transparent',
+      backgroundImage: 'none',
+      boxShadow: 'none',
       touchAction: 'none',
       userSelect: 'none',
       '& button, & a': {
@@ -192,33 +209,27 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
         {
           animationPlayState: 'paused !important',
         },
-      '&[data-sheet-morphing="true"] [data-sheet-slot="true"]': {
+      '&[data-sheet-dragging="true"] [data-sheet-slot="true"]': {
         pointerEvents: 'none !important',
       },
-      backgroundColor: t.surface.sheetGlass,
-      backgroundImage: t.surface.glassSheen,
-      backgroundSize: '100% 360px',
-      backgroundPosition: 'top left',
-      backgroundRepeat: 'no-repeat',
       [theme.breakpoints.up('md')]: {
         width: desktopCardWidth,
         maxWidth: '94vw',
-        borderRadius: 24,
-        ...glassSurfaceSx(t, 'sheet', {
-          shadow: cardInnerRim,
-          reducedShadow: cardInnerRim,
-        }),
       },
       [theme.breakpoints.down('md')]: {
         width: '100%',
         maxHeight: 'calc(100dvh - 168px)',
-        overflow: 'visible',
-        borderRadius: 24,
-        ...glassSurfaceSx(t, 'sheet', {
-          shadow: cardInnerRim,
-          reducedShadow: cardInnerRim,
-        }),
       },
+    },
+    // Intrinsic content stage decoupled from cardRef's animated height so LayoutNG/WebKit
+    // skips re-laying out ~180 card descendants during expand/collapse.
+    stage: {
+      position: 'relative',
+      display: 'block',
+      width: '100%',
+      height: 'auto',
+      containerType: 'inline-size',
+      contain: 'layout style',
     },
     sheetHandleWrap: {
       position: 'relative',
@@ -238,10 +249,10 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
       '&::after': {
         content: '""',
         position: 'absolute',
-        left: 0,
-        right: 0,
-        top: -14,
-        bottom: -6,
+        left: '16%',
+        right: '16%',
+        top: 0,
+        bottom: -14,
       },
       '&:active': {
         cursor: 'grabbing',

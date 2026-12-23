@@ -524,16 +524,23 @@ phase('bottom sheet & viewport stage contract');
   if (
     !shellSrc.includes('offsetWidth') &&
     !shellSrc.includes('preserveSettledLayers') &&
+    !shellSrc.includes('clipPath') &&
+    !shellSrc.includes('scaleY(') &&
+    !shellSrc.includes('sheetWrapRef.current.style.opacity') &&
+    shellSrc.includes('glassPlateRef') &&
+    shellSrc.includes('stageRef') &&
     shellSrc.includes('data-sheet-collapsed') &&
-    shellSrc.includes('applySettledLayerVisibility')
+    shellSrc.includes('applySettledLayerVisibility') &&
+    cardStylesSrc.includes('glassPlate:') &&
+    !cardStylesSrc.includes('data-sheet-morphing="true"] [data-sheet-slot="true"]')
   ) {
     ok(
-      'DetentSheetShell.jsx enforces single-authority visibility, CSS collapse pause, and zero offsetWidth forced reflow',
+      'DetentSheetShell.jsx enforces decoupled glassPlate, zero clipPath/scaleY, zero Backdrop-Root opacity, and 0ms spring input lockout',
     );
   } else {
     bad(
       'DetentSheetShell.jsx structural animation contract',
-      'must avoid forced offsetWidth reflow and preserveSettledLayers dual-authority hacks',
+      'must keep decoupled glassPlate/stageRef, avoid clipPath/scaleY/offsetWidth/sheetWrap opacity, and never lock pointer-events during settling spring',
     );
   }
 

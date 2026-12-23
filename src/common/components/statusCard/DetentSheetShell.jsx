@@ -1,32 +1,32 @@
 import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Box, Card, useTheme } from '@mui/material';
 import { useDispatch, useSelector } from 'react-redux';
-import {
-  animateSpring,
-  animateSpringWAAPI,
-  prefersReducedMotion,
-  project,
-  rubberband,
-  sampleSpringCurve,
-} from '../../util/fluidPhysics';
+import { animateSpring, project } from '../../util/fluidPhysics';
 import { triggerHaptic } from '../../util/haptics';
-import {
-  buildStageSheetTransform,
-  getStageSheetTarget,
-  setStageSheetHeight,
-} from '../../util/viewportStage';
+import { setStageSheetHeight } from '../../util/viewportStage';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { map } from '../../../map/core/MapView';
 import { uiActions } from '../../../store';
-import { smoothstep } from './statusCardStyles';
+import { computeSheetFrame } from './sheetFrameMath';
+
+const INTERACTIVE_SELECTOR = 'button, a, input, [role="button"], [data-sheet-handle]';
 
 /**
- * Single-axis GPU-composited detent sheet shell for StatusCard.
+ * Decoupled 3-sibling detent sheet shell for StatusCard.
  *
- * Keeps both the Peek header and the Expanded content permanently mounted inside
- * fixed slots with zero conditional JSX swaps on settle, guaranteeing 0.0px snapback.
- * Coordinates height clearance with MapLocationControls declaratively via ViewportStage
- * and responds to Redux `ui.sheetCommand` (expand/collapse).
+ * Architectural invariants (zero mode-switching between rest and motion):
+ *  1. `sheetWrapRef` ONLY translates (`translate3d`) — it NEVER sets `opacity < 1` or
+ *     `will-change: opacity`, preserving the CSS Backdrop Root at all times.
+ *  2. `glassPlateRef` is a childless leaf sibling carrying `backdrop-filter` + `cardInnerRim`.
+ *     `cardShadowRef` is a real 24px rounded shadow sibling (zero `scaleY` distortion).
+ *     `cardRef` is a hardware-clipped `overflow: hidden; border-radius: 24px` viewport
+ *     with ZERO `clip-path` and ZERO `backdrop-filter`.
+ *  3. `stageRef` inside `cardRef` stays `width: 100%; height: auto` with `contain: layout style`
+ *     so animating `cardRef.style.height` never re-lays out card descendants, and observing
+ *     `stageRef` keeps `expH`/`peekH`/`extraFullH` live even while collapsed.
+ *  4. One single-scalar coordinate `rawH` (in CSS px) drives every state (dismiss tug,
+ *     collapsed peek, expanded, expandedFull, and upward elastic float) through one
+ *     interruptible velocity-preserving pixel-domain spring.
  */
 const DetentSheetShell = ({
   deviceId,
@@ -40,7 +40,6 @@ const DetentSheetShell = ({
   cardRef: externalCardRef,
   lampAtmosphereRef: externalLampAtmosphereRef,
   rayLightingRef: externalRayLightingRef,
-  lampBottomEdgeRef: externalLampBottomEdgeRef,
   isInteractingRef: externalInteractingRef,
   isCollapsedRef: externalCollapsedRef,
   extraWrapRef,
@@ -52,7 +51,6 @@ const DetentSheetShell = ({
 }) => {
   const theme = useTheme();
   const tok = theme.tokens;
-  const darkMode = theme.palette.mode === 'dark';
   const ease = tok.motion.easing;
   const fast = tok.motion.duration.fast;
   const base = tok.motion.duration.base;
@@ -71,11 +69,10 @@ const DetentSheetShell = ({
 
   const sheetWrapRef = useRef(null);
   const cardShadowRef = useRef(null);
+  const glassPlateRef = useRef(null);
   const internalCardRef = useRef(null);
   const cardRef = externalCardRef || internalCardRef;
-  const cardBottomRimRef = useRef(null);
-  const internalLampBottomEdgeRef = useRef(null);
-  const lampBottomEdgeRef = externalLampBottomEdgeRef || internalLampBottomEdgeRef;
+  const stageRef = useRef(null);
   const internalLampAtmosphereRef = useRef(null);
   const lampAtmosphereRef = externalLampAtmosphereRef || internalLampAtmosphereRef;
   const internalRayLightingRef = useRef(null);
@@ -86,42 +83,82 @@ const DetentSheetShell = ({
 
   const cancelSpringRef = useRef(null);
   const transitionClearRafRef = useRef(0);
-  const dismissAnimRef = useRef(null);
+  const dismissAnimsRef = useRef([]);
   const dismissTimerRef = useRef(null);
   const closingRef = useRef(false);
   const prevDeviceIdRef = useRef(null);
   const reportedInitialHeightRef = useRef(false);
   const lastCommandSeqRef = useRef(0);
+  const hasExtraMetricsRef = useRef(hasExtraMetrics);
+  hasExtraMetricsRef.current = hasExtraMetrics;
 
-  const detentRef = useRef({ collapsed: false, expandedFull: false });
-  detentRef.current = { collapsed, expandedFull };
-
-  const cachedGeomRef = useRef({
-    expH: 0,
-    peekH: 0,
-    valid: false,
-  });
-
-  const morphRef = useRef({
-    active: false,
-    p: 1,
-    expH: 360,
+  // Single authoritative live physics state (never lags behind startTransition React state).
+  const engineRef = useRef({
+    detent: 'expanded', // 'collapsed' | 'expanded' | 'expandedFull'
+    phase: 'idle', // 'idle' | 'dragging' | 'springing'
+    h: 340,
+    vh: 0,
     peekH: 76,
-    travel: 284,
-  });
-
-  const dragStateRef = useRef({
-    mode: null,
-    interruptedSpring: false,
-    startP: 1,
-    dragOriginY: 0,
-    startTranslateY: 0,
+    expH: 340,
     extraFullH: 0,
-    startExtraH: 0,
+    measured: false,
   });
 
-  // Single-authority setter for detent layer visibility/opacity. React never writes competing
-  // opacity/visibility onto these 4 nodes, eliminating the entire class of 1-frame settle flashes.
+  const dragRef = useRef({
+    startedDetent: 'expanded',
+    dragOriginY: 0,
+    startH: 340,
+    caughtSpring: false,
+    dismissDrag: false,
+  });
+
+  const cancelDismissAnims = useCallback(() => {
+    const anims = dismissAnimsRef.current;
+    if (anims.length) {
+      for (let i = 0; i < anims.length; i += 1) {
+        try {
+          anims[i].cancel();
+        } catch {
+          // Ignore already cancelled animations
+        }
+      }
+      dismissAnimsRef.current = [];
+    }
+    clearTimeout(dismissTimerRef.current);
+    dismissTimerRef.current = null;
+  }, []);
+
+  const clearSiblingOpacity = useCallback(() => {
+    if (cardShadowRef.current) cardShadowRef.current.style.opacity = '';
+    if (glassPlateRef.current) glassPlateRef.current.style.opacity = '';
+    if (cardRef.current) cardRef.current.style.opacity = '';
+  }, [cardRef]);
+
+  const setSiblingOpacity = useCallback(
+    (opStr) => {
+      if (cardShadowRef.current) cardShadowRef.current.style.opacity = opStr;
+      if (glassPlateRef.current) glassPlateRef.current.style.opacity = opStr;
+      if (cardRef.current) cardRef.current.style.opacity = opStr;
+    },
+    [cardRef],
+  );
+
+  const restoreSheetTransitionNextFrame = useCallback(() => {
+    if (transitionClearRafRef.current) {
+      cancelAnimationFrame(transitionClearRafRef.current);
+      transitionClearRafRef.current = 0;
+    }
+    if (sheetWrapRef.current && typeof requestAnimationFrame === 'function') {
+      transitionClearRafRef.current = requestAnimationFrame(() => {
+        transitionClearRafRef.current = 0;
+        if (sheetWrapRef.current && engineRef.current.phase === 'idle') {
+          sheetWrapRef.current.style.transition = '';
+        }
+      });
+    }
+  }, []);
+
+  // Single-authority setter for detent layer visibility/opacity/pointer-events.
   const applySettledLayerVisibility = useCallback(
     (isCollapsed) => {
       const expOp = isCollapsed ? '0' : '1';
@@ -131,191 +168,106 @@ const DetentSheetShell = ({
       if (lampAtmosphereRef.current) {
         lampAtmosphereRef.current.style.opacity = expOp;
         lampAtmosphereRef.current.style.visibility = expVis;
-        lampAtmosphereRef.current.style.willChange = 'auto';
       }
       if (rayLightingRef.current) {
         rayLightingRef.current.style.opacity = expOp;
         rayLightingRef.current.style.visibility = expVis;
-        rayLightingRef.current.style.willChange = 'auto';
       }
       if (expandedWrapRef.current) {
         expandedWrapRef.current.style.opacity = expOp;
         expandedWrapRef.current.style.visibility = expVis;
         expandedWrapRef.current.style.pointerEvents = isCollapsed ? 'none' : 'auto';
-        expandedWrapRef.current.style.willChange = 'auto';
       }
       if (peekWrapRef.current) {
         peekWrapRef.current.style.opacity = peekOp;
         peekWrapRef.current.style.visibility = peekVis;
         peekWrapRef.current.style.pointerEvents = isCollapsed ? 'auto' : 'none';
-        peekWrapRef.current.style.willChange = 'auto';
       }
     },
     [lampAtmosphereRef, rayLightingRef],
   );
 
-  const clearMorphStyles = useCallback(
-    (targetCollapsed = detentRef.current.collapsed) => {
-      if (transitionClearRafRef.current) {
-        cancelAnimationFrame(transitionClearRafRef.current);
-        transitionClearRafRef.current = 0;
-      }
+  const getDetentTargetH = useCallback((detent) => {
+    const e = engineRef.current;
+    if (detent === 'collapsed') return e.peekH;
+    if (detent === 'expandedFull' && hasExtraMetricsRef.current && e.extraFullH > 0) {
+      return e.expH + e.extraFullH;
+    }
+    return e.expH;
+  }, []);
+
+  const measureGeometry = useCallback(() => {
+    const e = engineRef.current;
+    const stageEl = stageRef.current;
+    if (!stageEl) return e;
+
+    const handleH = handleWrapRef.current?.getBoundingClientRect().height || 0;
+    const peekSlotH = peekWrapRef.current?.getBoundingClientRect().height || 58;
+    const stageH = stageEl.getBoundingClientRect().height || 0;
+
+    const extraWrap = extraWrapRef?.current;
+    const extraContentEl = extraWrap?.firstElementChild || extraInnerRef?.current || null;
+    const extraFullH =
+      hasExtraMetricsRef.current && extraContentEl
+        ? Math.max(0, extraContentEl.getBoundingClientRect().height)
+        : 0;
+    const currentExtraH = extraWrap ? extraWrap.getBoundingClientRect().height : 0;
+
+    let baseExpH = stageH > 80 ? Math.max(80, stageH - currentExtraH) : e.expH;
+    if (typeof window !== 'undefined' && window.innerWidth < 900) {
+      const maxMobileH = Math.max(120, window.innerHeight - 168);
+      baseExpH = Math.min(baseExpH, maxMobileH);
+    }
+
+    const peekH = Math.min(baseExpH - 20, Math.max(54, handleH + peekSlotH));
+    e.peekH = peekH;
+    e.expH = Math.max(peekH + 20, baseExpH);
+    e.extraFullH = extraFullH;
+    e.measured = true;
+    return e;
+  }, [extraInnerRef, extraWrapRef]);
+
+  // Pure DOM projection of scalar `rawH` — zero clip-path, zero scaleY, zero ancestor opacity.
+  const renderFrame = useCallback(
+    (rawH, { dismissDrag = false } = {}) => {
+      const e = engineRef.current;
+      const frame = computeSheetFrame(rawH, {
+        peekH: e.peekH,
+        expH: e.expH,
+        extraFullH: e.extraFullH,
+        hasExtraMetrics: hasExtraMetricsRef.current,
+        dismissDrag,
+      });
+
       if (sheetWrapRef.current) {
         sheetWrapRef.current.style.transition = 'none';
-        sheetWrapRef.current.style.transform = '';
-        sheetWrapRef.current.style.opacity = '';
-        sheetWrapRef.current.style.willChange = 'auto';
+        sheetWrapRef.current.style.transform =
+          Math.abs(frame.sheetY) > 0.05 ? `translate3d(0, ${frame.sheetY.toFixed(2)}px, 0)` : '';
       }
+
       if (cardRef.current) {
-        cardRef.current.removeAttribute('data-sheet-morphing');
-        if (targetCollapsed) {
-          cardRef.current.setAttribute('data-sheet-collapsed', 'true');
-        } else {
-          cardRef.current.removeAttribute('data-sheet-collapsed');
-        }
-        cardRef.current.style.clipPath = '';
-        cardRef.current.style.transform = '';
-        cardRef.current.style.transformOrigin = '';
+        cardRef.current.style.height = `${frame.visH.toFixed(2)}px`;
       }
-      if (cardShadowRef.current) {
-        cardShadowRef.current.style.transform = '';
-        cardShadowRef.current.style.transformOrigin = '';
-        cardShadowRef.current.style.willChange = 'auto';
-      }
-      if (cardBottomRimRef.current) {
-        cardBottomRimRef.current.style.transform = '';
-        cardBottomRimRef.current.style.opacity = '0';
-      }
-      if (lampBottomEdgeRef.current) {
-        lampBottomEdgeRef.current.style.transform = '';
-        lampBottomEdgeRef.current.style.willChange = 'auto';
-      }
-      applySettledLayerVisibility(targetCollapsed);
-      // Restore sheetWrapRef's CSS transition on the next frame instead of forcing
-      // a synchronous `offsetWidth` reflow on the settle frame.
-      if (sheetWrapRef.current && typeof requestAnimationFrame === 'function') {
-        transitionClearRafRef.current = requestAnimationFrame(() => {
-          transitionClearRafRef.current = 0;
-          if (sheetWrapRef.current && !morphRef.current.active) {
-            sheetWrapRef.current.style.transition = '';
-          }
-        });
-      }
-    },
-    [applySettledLayerVisibility, cardRef, lampBottomEdgeRef],
-  );
 
-  const cancelActiveSpring = useCallback(
-    ({ preserveMorph = false } = {}) => {
-      let hadActive = false;
-      if (cancelSpringRef.current) {
-        cancelSpringRef.current();
-        cancelSpringRef.current = null;
-        hadActive = true;
-      }
-      if (!preserveMorph) {
-        morphRef.current.active = false;
-        isInteractingRef.current = false;
-        clearMorphStyles();
-      }
-      return hadActive;
-    },
-    [clearMorphStyles, isInteractingRef],
-  );
-
-  const applyScrubProgress = useCallback(
-    (rawP) => {
-      const m = morphRef.current;
-      m.p = rawP;
-      const p = Math.max(0, Math.min(1, rawP));
-      const { expH, travel } = m;
-      const delta = (1 - p) * travel;
-
-      if (rawP < 0) {
-        const downPx = rubberband(-rawP * travel, 180, 0.5);
-        if (sheetWrapRef.current) {
-          sheetWrapRef.current.style.transition = 'none';
-          sheetWrapRef.current.style.transform = `translate3d(0, ${(travel + downPx).toFixed(2)}px, 0)`;
-        }
-        if (cardRef.current) {
-          cardRef.current.style.transform = '';
-          cardRef.current.style.clipPath = `inset(0px 0px ${travel.toFixed(2)}px 0px round 24px)`;
-        }
-        if (cardShadowRef.current) {
-          const shadowScaleY = Math.max(0.05, (expH - travel) / Math.max(1, expH));
-          cardShadowRef.current.style.transformOrigin = 'top center';
-          cardShadowRef.current.style.transform = `scaleY(${shadowScaleY.toFixed(4)})`;
-        }
-        if (cardBottomRimRef.current) {
-          cardBottomRimRef.current.style.transform = `translate3d(0, ${(-travel).toFixed(2)}px, 0)`;
-          cardBottomRimRef.current.style.opacity = '1';
-        }
-        if (lampBottomEdgeRef.current) {
-          lampBottomEdgeRef.current.style.transform = `translate3d(0, ${(-travel).toFixed(2)}px, 0)`;
-        }
-        setStageSheetHeight(Math.max(0, expH - travel - downPx), { animated: false, live: true });
-      } else if (rawP > 1) {
-        const overPx = rubberband((rawP - 1) * travel, 180, 0.45);
-        const stretch = 1 + overPx / Math.max(260, expH * 2.4);
-        if (sheetWrapRef.current) {
-          sheetWrapRef.current.style.transition = 'none';
-          sheetWrapRef.current.style.transform = `translate3d(0, ${(-overPx * 0.35).toFixed(2)}px, 0)`;
-        }
-        if (cardRef.current) {
-          cardRef.current.style.clipPath = 'none';
-          cardRef.current.style.transformOrigin = 'bottom center';
-          cardRef.current.style.transform = `scaleY(${stretch.toFixed(4)})`;
-        }
-        if (cardShadowRef.current) {
-          cardShadowRef.current.style.transformOrigin = 'bottom center';
-          cardShadowRef.current.style.transform = `scaleY(${stretch.toFixed(4)})`;
-        }
-        if (cardBottomRimRef.current) {
-          cardBottomRimRef.current.style.opacity = '0';
-        }
-        if (lampBottomEdgeRef.current) {
-          lampBottomEdgeRef.current.style.transform = '';
-        }
-        setStageSheetHeight(expH * stretch + overPx * 0.35, { animated: false, live: true });
+      if (frame.fadeOp < 0.999) {
+        setSiblingOpacity(frame.fadeOp.toFixed(3));
       } else {
-        if (sheetWrapRef.current) {
-          sheetWrapRef.current.style.transition = 'none';
-          sheetWrapRef.current.style.transform = `translate3d(0, ${delta.toFixed(2)}px, 0)`;
-        }
-        if (cardRef.current) {
-          cardRef.current.style.transform = '';
-          cardRef.current.style.clipPath =
-            delta > 0.25 ? `inset(0px 0px ${delta.toFixed(2)}px 0px round 24px)` : 'none';
-        }
-        if (cardShadowRef.current) {
-          if (delta > 0.25) {
-            const shadowScaleY = Math.max(0.05, (expH - delta) / Math.max(1, expH));
-            cardShadowRef.current.style.transformOrigin = 'top center';
-            cardShadowRef.current.style.transform = `scaleY(${shadowScaleY.toFixed(4)})`;
-          } else {
-            cardShadowRef.current.style.transform = '';
-          }
-        }
-        if (cardBottomRimRef.current) {
-          cardBottomRimRef.current.style.transform = `translate3d(0, ${(-delta).toFixed(2)}px, 0)`;
-          cardBottomRimRef.current.style.opacity = delta > 0.5 ? '1' : '0';
-        }
-        if (lampBottomEdgeRef.current) {
-          lampBottomEdgeRef.current.style.transform =
-            delta > 0.25 ? `translate3d(0, ${(-delta).toFixed(2)}px, 0)` : '';
-        }
-        setStageSheetHeight(Math.max(0, expH - delta), { animated: false, live: true });
+        clearSiblingOpacity();
       }
 
-      const expVis = smoothstep(0.38, 0.9, p);
+      if (extraWrapRef?.current) {
+        extraWrapRef.current.style.transition = 'none';
+        extraWrapRef.current.style.height = `${frame.extraH.toFixed(2)}px`;
+        extraWrapRef.current.style.opacity = frame.extraOp.toFixed(3);
+      }
+
       if (expandedWrapRef.current) {
-        expandedWrapRef.current.style.visibility = expVis > 0.01 ? 'visible' : 'hidden';
-        expandedWrapRef.current.style.opacity = expVis.toFixed(3);
+        expandedWrapRef.current.style.visibility = frame.expOp > 0.01 ? 'visible' : 'hidden';
+        expandedWrapRef.current.style.opacity = frame.expOp.toFixed(3);
       }
 
-      const fogVis = smoothstep(0.38, 0.94, p);
-      const fogVisible = fogVis > 0.01 ? 'visible' : 'hidden';
-      const fogOpStr = fogVis.toFixed(3);
+      const fogVisible = frame.fogOp > 0.01 ? 'visible' : 'hidden';
+      const fogOpStr = frame.fogOp.toFixed(3);
       if (lampAtmosphereRef.current) {
         lampAtmosphereRef.current.style.visibility = fogVisible;
         lampAtmosphereRef.current.style.opacity = fogOpStr;
@@ -325,375 +277,195 @@ const DetentSheetShell = ({
         rayLightingRef.current.style.opacity = fogOpStr;
       }
 
-      const showPeek = p < 0.42;
-      const peekVis = smoothstep(0.6, 1.0, 1 - p);
       if (peekWrapRef.current) {
-        peekWrapRef.current.style.visibility = showPeek ? 'visible' : 'hidden';
-        peekWrapRef.current.style.opacity = showPeek ? peekVis.toFixed(3) : '0';
-      }
-    },
-    [cardRef, lampAtmosphereRef, lampBottomEdgeRef, rayLightingRef],
-  );
-
-  const initMorphGeometry = useCallback(
-    ({ fromCollapsed, initialP, skipInitialApply = false }) => {
-      if (transitionClearRafRef.current) {
-        cancelAnimationFrame(transitionClearRafRef.current);
-        transitionClearRafRef.current = 0;
-      }
-      if (cardRef.current) {
-        cardRef.current.style.height = '';
-        cardRef.current.style.overflow = '';
-      }
-      if (fromCollapsed && extraWrapRef?.current && !detentRef.current.expandedFull) {
-        extraWrapRef.current.style.transition = 'none';
-        extraWrapRef.current.style.height = '0px';
-        extraWrapRef.current.style.opacity = '0';
+        peekWrapRef.current.style.visibility = frame.peekOp > 0.01 ? 'visible' : 'hidden';
+        peekWrapRef.current.style.opacity = frame.peekOp.toFixed(3);
       }
 
-      // Reuse ResizeObserver-cached geometry to avoid synchronous forced layout reads on frame 0.
-      const cached = cachedGeomRef.current;
-      let expH;
-      let peekH;
-      if (cached.valid && !detentRef.current.expandedFull) {
-        expH = cached.expH;
-        peekH = cached.peekH;
-      } else {
-        expH = cardRef.current?.getBoundingClientRect().height || 360;
-        const handleH = handleWrapRef.current?.getBoundingClientRect().height || 0;
-        const peekSlotH = peekWrapRef.current?.getBoundingClientRect().height || 58;
-        peekH = Math.min(expH - 20, Math.max(54, handleH + peekSlotH));
-        if (!detentRef.current.expandedFull && expH > 80 && peekH >= 54) {
-          cachedGeomRef.current = { expH, peekH, valid: true };
-        }
-      }
-
-      morphRef.current = {
-        active: true,
-        p: initialP,
-        expH,
-        peekH,
-        travel: Math.max(1, expH - peekH),
-      };
-      isInteractingRef.current = true;
-
-      if (cardRef.current) {
-        cardRef.current.setAttribute('data-sheet-morphing', 'true');
-      }
-      if (sheetWrapRef.current) {
-        sheetWrapRef.current.style.transition = 'none';
-      }
-      if (cardShadowRef.current) {
-        cardShadowRef.current.style.willChange = 'transform';
-      }
-      if (lampBottomEdgeRef.current) {
-        lampBottomEdgeRef.current.style.willChange = 'transform';
-      }
-      if (lampAtmosphereRef.current) {
-        lampAtmosphereRef.current.style.willChange = 'opacity';
-      }
-      if (rayLightingRef.current) {
-        rayLightingRef.current.style.willChange = 'opacity';
-      }
-      if (expandedWrapRef.current) {
-        expandedWrapRef.current.style.willChange = 'opacity';
-      }
-      if (peekWrapRef.current) {
-        peekWrapRef.current.style.willChange = 'opacity';
-      }
-
-      if (!skipInitialApply) {
-        applyScrubProgress(initialP);
-      }
-      return morphRef.current;
+      setStageSheetHeight(frame.clearance, { animated: false, live: true });
+      return frame;
     },
     [
-      applyScrubProgress,
       cardRef,
+      clearSiblingOpacity,
       extraWrapRef,
-      isInteractingRef,
       lampAtmosphereRef,
-      lampBottomEdgeRef,
       rayLightingRef,
+      setSiblingOpacity,
     ],
   );
 
-  const settleMorphToDetent = useCallback(
-    (targetCollapsed, activeAnims = null) => {
-      morphRef.current.active = false;
-      morphRef.current.p = targetCollapsed ? 0 : 1;
+  const settleToDetent = useCallback(
+    (targetDetent) => {
+      const e = engineRef.current;
+      const isCollapsed = targetDetent === 'collapsed';
+      const isFull =
+        targetDetent === 'expandedFull' && hasExtraMetricsRef.current && e.extraFullH > 0;
+      const finalDetent = isCollapsed ? 'collapsed' : isFull ? 'expandedFull' : 'expanded';
+      const finalH = getDetentTargetH(finalDetent);
+
+      e.detent = finalDetent;
+      e.phase = 'idle';
+      e.h = finalH;
+      e.vh = 0;
       isInteractingRef.current = false;
-      isCollapsedRef.current = targetCollapsed;
+      isCollapsedRef.current = isCollapsed;
+
+      if (sheetWrapRef.current) {
+        sheetWrapRef.current.style.transition = 'none';
+        sheetWrapRef.current.style.transform = '';
+      }
+      clearSiblingOpacity();
+
+      if (extraWrapRef?.current) {
+        extraWrapRef.current.style.transition = '';
+        extraWrapRef.current.style.height = isFull ? `${e.extraFullH.toFixed(2)}px` : '0px';
+        extraWrapRef.current.style.opacity = isFull ? '1' : '0';
+      }
 
       if (cardRef.current) {
-        if (targetCollapsed) {
-          cardRef.current.style.height = `${morphRef.current.peekH.toFixed(2)}px`;
-          cardRef.current.style.overflow = 'hidden';
+        cardRef.current.removeAttribute('data-sheet-morphing');
+        cardRef.current.removeAttribute('data-sheet-dragging');
+        if (isCollapsed) {
+          cardRef.current.setAttribute('data-sheet-collapsed', 'true');
+          cardRef.current.style.height = `${e.peekH.toFixed(2)}px`;
         } else {
+          cardRef.current.removeAttribute('data-sheet-collapsed');
           cardRef.current.style.height = '';
-          cardRef.current.style.overflow = '';
         }
       }
-      if (extraWrapRef?.current && targetCollapsed) {
-        extraWrapRef.current.style.transition = '';
-        extraWrapRef.current.style.height = '0px';
-        extraWrapRef.current.style.opacity = '0';
-      }
+
       if (handleWrapRef.current) {
-        handleWrapRef.current.setAttribute('aria-expanded', String(!targetCollapsed));
+        handleWrapRef.current.setAttribute('aria-expanded', String(!isCollapsed));
       }
 
-      // Stamp single-authority settled DOM state BEFORE cancelling fill:forwards WAAPI animations.
-      clearMorphStyles(targetCollapsed);
+      applySettledLayerVisibility(isCollapsed);
+      setStageSheetHeight(finalH, { animated: false });
+      restoreSheetTransitionNextFrame();
 
-      if (targetCollapsed) {
-        setStageSheetHeight(morphRef.current.peekH, { animated: false });
-      } else {
-        setStageSheetHeight(morphRef.current.expH, { animated: false });
-      }
-
-      if (activeAnims) {
-        for (let i = 0; i < activeAnims.length; i += 1) {
-          try {
-            activeAnims[i].cancel();
-          } catch {
-            // Ignore if animation is already cancelled
-          }
-        }
-      }
-
-      // Defer non-visual semantic state (inert, aria labels, Redux detent) so the settle
-      // paint frame never blocks on React reconciliation.
       startTransition(() => {
-        if (targetCollapsed) {
-          setExpandedFull(false);
-        }
-        setCollapsed(targetCollapsed);
-        dispatch(uiActions.setSheetDetent(targetCollapsed ? 'collapsed' : 'expanded'));
+        setCollapsed(isCollapsed);
+        setExpandedFull(isFull);
       });
       onSettled?.();
     },
     [
+      applySettledLayerVisibility,
       cardRef,
-      clearMorphStyles,
-      dispatch,
+      clearSiblingOpacity,
       extraWrapRef,
+      getDetentTargetH,
       isCollapsedRef,
       isInteractingRef,
       onSettled,
+      restoreSheetTransitionNextFrame,
     ],
   );
 
-  const startMorphSpringLoop = useCallback(
-    (targetCollapsed, velocityPxPerSec = 0, fromDrag = false) => {
+  const cancelActiveSpring = useCallback(
+    ({ keepLive = false } = {}) => {
+      let hadActive = false;
+      if (cancelSpringRef.current) {
+        cancelSpringRef.current();
+        cancelSpringRef.current = null;
+        hadActive = true;
+      }
+      if (!keepLive && engineRef.current.phase !== 'idle') {
+        engineRef.current.phase = 'idle';
+        engineRef.current.vh = 0;
+        isInteractingRef.current = false;
+        if (cardRef.current) {
+          cardRef.current.removeAttribute('data-sheet-morphing');
+          cardRef.current.removeAttribute('data-sheet-dragging');
+        }
+        restoreSheetTransitionNextFrame();
+      }
+      return hadActive;
+    },
+    [cardRef, isInteractingRef, restoreSheetTransitionNextFrame],
+  );
+
+  const animateToDetent = useCallback(
+    (targetDetent, { velocityPxPerSec = 0, fromDrag = false, preserveVelocity = false } = {}) => {
+      if (closingRef.current) return;
+      if (transitionClearRafRef.current) {
+        cancelAnimationFrame(transitionClearRafRef.current);
+        transitionClearRafRef.current = 0;
+      }
+
+      const wasRunning = engineRef.current.phase !== 'idle';
+      const liveVh = engineRef.current.vh;
       if (cancelSpringRef.current) {
         cancelSpringRef.current();
         cancelSpringRef.current = null;
       }
-      const toP = targetCollapsed ? 0 : 1;
-      const fromP = morphRef.current.p;
-      const { expH, travel } = morphRef.current;
-      const safeTravel = Math.max(1, travel);
-      const vp = -velocityPxPerSec / safeTravel;
-      const hasMomentum = fromDrag && Math.abs(velocityPxPerSec) > 80;
-      const dampingRatio = fromDrag ? (hasMomentum ? 0.85 : 0.93) : 1.0;
-      const response = fromDrag ? 0.23 : targetCollapsed ? 0.24 : 0.26;
 
-      // Drive in-bounds morphs off the main thread via synchronized WAAPI animations on the
-      // single frosted Card surface (zero scaleY on backdrop-filter/glassSheen -> zero color shift).
-      const canUseWaapi =
-        !prefersReducedMotion() &&
-        fromP >= -0.001 &&
-        fromP <= 1.001 &&
-        typeof sheetWrapRef.current?.animate === 'function' &&
-        typeof cardRef.current?.animate === 'function';
+      const e = measureGeometry();
+      const resolvedDetent =
+        targetDetent === 'expandedFull' && (!hasExtraMetricsRef.current || e.extraFullH <= 0)
+          ? 'expanded'
+          : targetDetent;
 
-      if (canUseWaapi) {
-        const { values, totalMs } = sampleSpringCurve({
-          from: Math.max(0, Math.min(1, fromP)),
-          to: toP,
-          velocity: vp,
-          dampingRatio,
-          response,
-          precision: 0.002,
-          velocityPrecision: 0.02,
-          maxDurationSec: 0.55,
-          targetKeyframes: 28,
-        });
+      if (!wasRunning && e.detent === resolvedDetent) {
+        const expectedH = getDetentTargetH(resolvedDetent);
+        if (Math.abs(e.h - expectedH) < 0.75) return;
+      }
 
-        if (totalMs <= 0 || values.length <= 1) {
-          settleMorphToDetent(targetCollapsed);
-          return;
-        }
+      const fromH = wasRunning ? e.h : getDetentTargetH(e.detent);
+      const toH = getDetentTargetH(resolvedDetent);
+      const isTargetCollapsed = resolvedDetent === 'collapsed';
 
-        const clampedValues = values.map((val) => Math.max(0, Math.min(1, val)));
-        const opts = { duration: totalMs, easing: 'linear', fill: 'forwards' };
-        const activeAnims = [];
+      // Commit intent, hit-testing, ARIA, and Redux detent IMMEDIATELY (0ms dead-button
+      // lockout and synchronized MapLibre camera glide).
+      e.detent = resolvedDetent;
+      e.h = fromH;
+      isCollapsedRef.current = isTargetCollapsed;
+      if (handleWrapRef.current) {
+        handleWrapRef.current.setAttribute('aria-expanded', String(!isTargetCollapsed));
+      }
+      if (expandedWrapRef.current) {
+        expandedWrapRef.current.style.pointerEvents = isTargetCollapsed ? 'none' : 'auto';
+      }
+      if (peekWrapRef.current) {
+        peekWrapRef.current.style.pointerEvents = isTargetCollapsed ? 'auto' : 'none';
+      }
+      dispatch(uiActions.setSheetDetent(isTargetCollapsed ? 'collapsed' : 'expanded'));
 
-        sheetWrapRef.current.style.transition = 'none';
-        cardRef.current.style.transform = '';
-
-        const primaryAnim = sheetWrapRef.current.animate(
-          clampedValues.map((p) => {
-            const delta = (1 - p) * safeTravel;
-            return { transform: `translate3d(0, ${delta.toFixed(2)}px, 0)` };
-          }),
-          opts,
-        );
-        activeAnims.push(primaryAnim);
-
-        activeAnims.push(
-          cardRef.current.animate(
-            clampedValues.map((p) => {
-              const delta = (1 - p) * safeTravel;
-              return { clipPath: `inset(0px 0px ${delta.toFixed(2)}px 0px round 24px)` };
-            }),
-            opts,
-          ),
-        );
-
-        if (cardShadowRef.current) {
-          cardShadowRef.current.style.transformOrigin = 'top center';
-          activeAnims.push(
-            cardShadowRef.current.animate(
-              clampedValues.map((p) => {
-                const delta = (1 - p) * safeTravel;
-                const scaleY = Math.max(0.05, (expH - delta) / Math.max(1, expH));
-                return { transform: `scaleY(${scaleY.toFixed(4)})` };
-              }),
-              opts,
-            ),
-          );
-        }
-
-        if (cardBottomRimRef.current) {
-          cardBottomRimRef.current.style.opacity = '1';
-          activeAnims.push(
-            cardBottomRimRef.current.animate(
-              clampedValues.map((p) => {
-                const delta = (1 - p) * safeTravel;
-                return { transform: `translate3d(0, ${(-delta).toFixed(2)}px, 0)` };
-              }),
-              opts,
-            ),
-          );
-        }
-
-        if (lampBottomEdgeRef.current) {
-          activeAnims.push(
-            lampBottomEdgeRef.current.animate(
-              clampedValues.map((p) => {
-                const delta = (1 - p) * safeTravel;
-                return { transform: `translate3d(0, ${(-delta).toFixed(2)}px, 0)` };
-              }),
-              opts,
-            ),
-          );
-        }
-
-        if (expandedWrapRef.current) {
-          expandedWrapRef.current.style.visibility = 'visible';
-          activeAnims.push(
-            expandedWrapRef.current.animate(
-              clampedValues.map((p) => ({ opacity: smoothstep(0.38, 0.9, p).toFixed(3) })),
-              opts,
-            ),
-          );
-        }
-
-        const fogFrames = clampedValues.map((p) => ({
-          opacity: smoothstep(0.38, 0.94, p).toFixed(3),
-        }));
-        if (lampAtmosphereRef.current) {
-          lampAtmosphereRef.current.style.visibility = 'visible';
-          activeAnims.push(lampAtmosphereRef.current.animate(fogFrames, opts));
-        }
-        if (rayLightingRef.current) {
-          rayLightingRef.current.style.visibility = 'visible';
-          activeAnims.push(rayLightingRef.current.animate(fogFrames, opts));
-        }
-
-        if (peekWrapRef.current) {
-          peekWrapRef.current.style.visibility = 'visible';
-          activeAnims.push(
-            peekWrapRef.current.animate(
-              clampedValues.map((p) => ({
-                opacity: p < 0.42 ? smoothstep(0.6, 1.0, 1 - p).toFixed(3) : '0',
-              })),
-              opts,
-            ),
-          );
-        }
-
-        const stageTarget = getStageSheetTarget();
-        if (stageTarget) {
-          stageTarget.style.transition = 'none';
-          activeAnims.push(
-            stageTarget.animate(
-              clampedValues.map((p) => {
-                const delta = (1 - p) * safeTravel;
-                return { transform: buildStageSheetTransform(Math.max(0, expH - delta)) };
-              }),
-              opts,
-            ),
-          );
-        }
-
-        let cancelled = false;
-        let finished = false;
-
-        cancelSpringRef.current = () => {
-          if (cancelled || finished) return;
-          cancelled = true;
-          const rawTime = Number(primaryAnim.currentTime);
-          const frac =
-            Number.isFinite(rawTime) && totalMs > 0
-              ? Math.max(0, Math.min(1, rawTime / totalMs))
-              : 1;
-          const pos = frac * (clampedValues.length - 1);
-          const lo = Math.floor(pos);
-          const hi = Math.min(clampedValues.length - 1, Math.ceil(pos));
-          const mix = pos - lo;
-          const liveP = clampedValues[lo] + (clampedValues[hi] - clampedValues[lo]) * mix;
-          // Stamp exact live progress inline BEFORE cancelling WAAPI so interruption has 0-frame jump.
-          applyScrubProgress(liveP);
-          for (let i = 0; i < activeAnims.length; i += 1) {
-            try {
-              activeAnims[i].cancel();
-            } catch {
-              // Ignore if animation is already cancelled
-            }
-          }
-        };
-
-        Promise.resolve(primaryAnim.finished).then(
-          () => {
-            if (cancelled) return;
-            finished = true;
-            cancelSpringRef.current = null;
-            settleMorphToDetent(targetCollapsed, activeAnims);
-          },
-          () => {},
-        );
+      if (Math.abs(toH - fromH) < 0.5 && Math.abs(velocityPxPerSec) < 20 && !preserveVelocity) {
+        settleToDetent(resolvedDetent);
         return;
       }
 
+      e.phase = 'springing';
+      isInteractingRef.current = true;
+      if (cardRef.current) {
+        cardRef.current.setAttribute('data-sheet-morphing', 'true');
+        cardRef.current.removeAttribute('data-sheet-dragging');
+      }
+
+      const initialVh = fromDrag ? -velocityPxPerSec : preserveVelocity && wasRunning ? liveVh : 0;
+      const hasMomentum = fromDrag && Math.abs(velocityPxPerSec) > 80;
+      const dampingRatio = hasMomentum ? 0.92 : 1.0;
+      const response = fromDrag ? 0.21 : 0.22;
+
       let settled = false;
       const cancel = animateSpring({
-        from: fromP,
-        to: toP,
-        velocity: vp,
+        from: fromH,
+        to: toH,
+        velocity: initialVh,
         dampingRatio,
         response,
-        precision: 0.002,
-        velocityPrecision: 0.02,
-        onUpdate: (nextP) => {
-          applyScrubProgress(nextP);
+        precision: 0.5,
+        velocityPrecision: 14,
+        onUpdate: (nextH, nextVh) => {
+          e.h = nextH;
+          e.vh = nextVh;
+          renderFrame(nextH, { dismissDrag: false });
         },
         onComplete: () => {
           settled = true;
           cancelSpringRef.current = null;
-          settleMorphToDetent(targetCollapsed);
+          settleToDetent(resolvedDetent);
         },
       });
       if (!settled) {
@@ -701,109 +473,18 @@ const DetentSheetShell = ({
       }
     },
     [
-      applyScrubProgress,
       cardRef,
-      lampAtmosphereRef,
-      lampBottomEdgeRef,
-      rayLightingRef,
-      settleMorphToDetent,
+      dispatch,
+      getDetentTargetH,
+      isCollapsedRef,
+      isInteractingRef,
+      measureGeometry,
+      renderFrame,
+      settleToDetent,
     ],
   );
 
-  const runMorphSpring = useCallback(
-    (targetCollapsed, velocityPxPerSec = 0, { fromDrag = false } = {}) => {
-      if (!morphRef.current.active) {
-        if (detentRef.current.collapsed === targetCollapsed) return;
-        initMorphGeometry({
-          fromCollapsed: detentRef.current.collapsed,
-          initialP: detentRef.current.collapsed ? 0 : 1,
-        });
-      }
-      startMorphSpringLoop(targetCollapsed, velocityPxPerSec, fromDrag);
-    },
-    [initMorphGeometry, startMorphSpringLoop],
-  );
-
-  const applyExtraMetricsState = useCallback(
-    (nextExpandedFull, animate = true, velocityPxPerSec = 0) => {
-      if (cancelSpringRef.current) {
-        cancelSpringRef.current();
-        cancelSpringRef.current = null;
-      }
-      const extraWrap = extraWrapRef?.current;
-      const extraInner = extraInnerRef?.current;
-      const targetExtraH =
-        nextExpandedFull && hasExtraMetrics && extraInner ? extraInner.offsetHeight : 0;
-      if (!extraWrap) return;
-
-      if (!animate) {
-        extraWrap.style.transition = '';
-        extraWrap.style.height = `${targetExtraH}px`;
-        extraWrap.style.opacity = targetExtraH > 0 ? '1' : '0';
-        return;
-      }
-
-      const curH = extraWrap.offsetHeight ?? 0;
-      const fullH = extraInner ? extraInner.offsetHeight : 0;
-      if (Math.abs(curH - targetExtraH) < 0.5) {
-        extraWrap.style.transition = '';
-        extraWrap.style.height = `${targetExtraH}px`;
-        extraWrap.style.opacity = targetExtraH > 0 ? '1' : '0';
-        return;
-      }
-
-      extraWrap.style.transition = 'none';
-      let settled = false;
-      const cancel = animateSpring({
-        from: curH,
-        to: targetExtraH,
-        velocity: -velocityPxPerSec,
-        dampingRatio: Math.abs(velocityPxPerSec) > 40 ? 0.85 : 1.0,
-        response: 0.22,
-        precision: 0.5,
-        velocityPrecision: 8,
-        onUpdate: (h) => {
-          const clamped = Math.max(0, h);
-          extraWrap.style.height = `${clamped.toFixed(2)}px`;
-          extraWrap.style.opacity =
-            fullH > 0 ? `${Math.min(1, clamped / Math.max(1, fullH * 0.65)).toFixed(3)}` : '0';
-        },
-        onComplete: () => {
-          settled = true;
-          cancelSpringRef.current = null;
-          extraWrap.style.transition = '';
-          extraWrap.style.height = `${targetExtraH}px`;
-          extraWrap.style.opacity = targetExtraH > 0 ? '1' : '0';
-          onSettled?.();
-        },
-      });
-      if (!settled) {
-        cancelSpringRef.current = cancel;
-      }
-    },
-    [extraInnerRef, extraWrapRef, hasExtraMetrics, onSettled],
-  );
-
-  const expandFromPeek = useCallback(
-    (nextExpandedFull = false, velocityPxPerSec = 0) => {
-      if (!detentRef.current.collapsed && !morphRef.current.active) {
-        setExpandedFull(nextExpandedFull);
-        applyExtraMetricsState(nextExpandedFull, true, velocityPxPerSec);
-        return;
-      }
-      runMorphSpring(false, velocityPxPerSec, { fromDrag: false });
-    },
-    [applyExtraMetricsState, runMorphSpring],
-  );
-
-  const collapseToPeekAnimated = useCallback(
-    (velocityPxPerSec = 0) => {
-      if (detentRef.current.collapsed && !morphRef.current.active) return;
-      runMorphSpring(true, velocityPxPerSec, { fromDrag: false });
-    },
-    [runMorphSpring],
-  );
-
+  // Unmount cleanup
   useEffect(
     () => () => {
       cancelActiveSpring();
@@ -811,12 +492,10 @@ const DetentSheetShell = ({
         cancelAnimationFrame(transitionClearRafRef.current);
         transitionClearRafRef.current = 0;
       }
-      dismissAnimRef.current?.cancel();
-      dismissAnimRef.current = null;
-      clearTimeout(dismissTimerRef.current);
+      cancelDismissAnims();
       setStageSheetHeight(0, { animated: true, durationMs: fast, easing: ease });
     },
-    [cancelActiveSpring, ease, fast],
+    [cancelActiveSpring, cancelDismissAnims, ease, fast],
   );
 
   // Ensure hide/close transitions are never blocked by a pending transition-clear rAF.
@@ -831,33 +510,55 @@ const DetentSheetShell = ({
     }
   }, [hidden, closing]);
 
-  // Slide-up entrance animation only when opening from closed; switching vehicles stays docked.
+  // Slide-up entrance only when opening from closed; switching vehicles stays docked cleanly.
   useLayoutEffect(() => {
     const wasOpen = Boolean(prevDeviceIdRef.current);
     prevDeviceIdRef.current = deviceId;
-    if (dismissAnimRef.current) {
-      dismissAnimRef.current.cancel();
-      dismissAnimRef.current = null;
-    }
-    clearTimeout(dismissTimerRef.current);
-    dismissTimerRef.current = null;
+
+    // Cancel any in-flight spring or dismiss animations before resetting for the new vehicle.
+    cancelActiveSpring();
+    cancelDismissAnims();
     closingRef.current = false;
-    morphRef.current.active = false;
-    cachedGeomRef.current.valid = false;
+
+    const e = engineRef.current;
+    e.detent = 'expanded';
+    e.phase = 'idle';
+    e.vh = 0;
+    e.measured = false;
     isInteractingRef.current = false;
     isCollapsedRef.current = false;
+
     setClosing(false);
     setCollapsed(false);
     setExpandedFull(false);
-    if (cardRef.current) {
-      cardRef.current.style.height = '';
-      cardRef.current.style.overflow = '';
+
+    if (sheetWrapRef.current) {
+      sheetWrapRef.current.style.transition = 'none';
+      sheetWrapRef.current.style.transform = '';
     }
-    clearMorphStyles(false);
-    applyExtraMetricsState(false, false);
+    clearSiblingOpacity();
+
+    if (extraWrapRef?.current) {
+      extraWrapRef.current.style.transition = '';
+      extraWrapRef.current.style.height = '0px';
+      extraWrapRef.current.style.opacity = '0';
+    }
+    if (cardRef.current) {
+      cardRef.current.removeAttribute('data-sheet-morphing');
+      cardRef.current.removeAttribute('data-sheet-dragging');
+      cardRef.current.removeAttribute('data-sheet-collapsed');
+      cardRef.current.style.height = '';
+    }
+    if (handleWrapRef.current) {
+      handleWrapRef.current.setAttribute('aria-expanded', 'true');
+    }
+    applySettledLayerVisibility(false);
     dispatch(uiActions.setSheetDetent('expanded'));
 
     if (!wasOpen) {
+      if (sheetWrapRef.current) {
+        sheetWrapRef.current.style.transition = '';
+      }
       setEntered(false);
       let raf2 = 0;
       const raf1 = requestAnimationFrame(() => {
@@ -870,16 +571,22 @@ const DetentSheetShell = ({
         cancelAnimationFrame(raf2);
       };
     }
+
+    restoreSheetTransitionNextFrame();
     setEntered(true);
     return undefined;
   }, [
     deviceId,
-    applyExtraMetricsState,
+    applySettledLayerVisibility,
+    cancelActiveSpring,
+    cancelDismissAnims,
     cardRef,
-    clearMorphStyles,
+    clearSiblingOpacity,
     dispatch,
+    extraWrapRef,
     isCollapsedRef,
     isInteractingRef,
+    restoreSheetTransitionNextFrame,
   ]);
 
   // Respond to Redux UI commands (`requestExpandSheet` / `requestCollapseSheet`)
@@ -887,112 +594,113 @@ const DetentSheetShell = ({
     if (!sheetCommand || sheetCommand.seq === lastCommandSeqRef.current) return;
     lastCommandSeqRef.current = sheetCommand.seq;
     if (sheetCommand.type === 'expand') {
-      if (dismissAnimRef.current) {
-        dismissAnimRef.current.cancel();
-        dismissAnimRef.current = null;
-      }
-      clearTimeout(dismissTimerRef.current);
-      dismissTimerRef.current = null;
+      cancelDismissAnims();
       closingRef.current = false;
+      clearSiblingOpacity();
       if (sheetWrapRef.current) {
         sheetWrapRef.current.style.transition = '';
         sheetWrapRef.current.style.transform = '';
-        sheetWrapRef.current.style.opacity = '';
-        sheetWrapRef.current.style.willChange = 'auto';
       }
       setClosing(false);
       setEntered(true);
-      expandFromPeek(false, 0);
+      animateToDetent('expanded', { preserveVelocity: true });
     } else if (sheetCommand.type === 'collapse') {
-      collapseToPeekAnimated(0);
+      animateToDetent('collapsed', { preserveVelocity: true });
     }
-  }, [sheetCommand, expandFromPeek, collapseToPeekAnimated]);
+  }, [sheetCommand, animateToDetent, cancelDismissAnims, clearSiblingOpacity]);
 
   // Auto-collapse to Peek bar when user pans the map
   useEffect(() => {
-    const collapseToPeek = () => collapseToPeekAnimated(0);
+    const collapseToPeek = () => animateToDetent('collapsed', { preserveVelocity: true });
     if (map) map.on('dragstart', collapseToPeek);
     return () => {
       if (map) map.off('dragstart', collapseToPeek);
     };
-  }, [collapseToPeekAnimated]);
+  }, [animateToDetent]);
 
-  // Keep ViewportStage height & cached morph geometry synced when settled
+  // Observe intrinsic `stageRef` + `handleWrapRef` + `peekWrapRef` + `extraInnerRef` (NEVER `cardRef`!).
+  // Zero ResizeObserver callbacks fire during expand/collapse morphs, and `expH` stays live even while collapsed.
   useEffect(() => {
     if (!entered || closing) return undefined;
-    const cardNode = cardRef.current;
-    if (!cardNode) return undefined;
+    const stageNode = stageRef.current;
+    if (!stageNode) return undefined;
+
     const sync = () => {
-      if (closingRef.current || morphRef.current.active || isInteractingRef.current) return;
-      const h = cardNode.getBoundingClientRect().height;
-      if (!detentRef.current.collapsed && !detentRef.current.expandedFull && h > 80) {
-        const handleH = handleWrapRef.current?.getBoundingClientRect().height || 0;
-        const peekSlotH = peekWrapRef.current?.getBoundingClientRect().height || 58;
-        const peekH = Math.min(h - 20, Math.max(54, handleH + peekSlotH));
-        if (peekH >= 54) {
-          cachedGeomRef.current = { expH: h, peekH, valid: true };
+      if (closingRef.current) return;
+      const e = measureGeometry();
+      if (e.phase !== 'idle') return;
+
+      const targetH = getDetentTargetH(e.detent);
+      e.h = targetH;
+
+      if (e.detent === 'collapsed' && cardRef.current) {
+        const curH = parseFloat(cardRef.current.style.height) || 0;
+        if (Math.abs(curH - e.peekH) > 0.5) {
+          cardRef.current.style.height = `${e.peekH.toFixed(2)}px`;
         }
+      } else if (e.detent === 'expandedFull' && extraWrapRef?.current) {
+        extraWrapRef.current.style.height = `${e.extraFullH.toFixed(2)}px`;
       }
-      if (h > 0) {
+
+      if (targetH > 0) {
         const isFirst = !reportedInitialHeightRef.current;
         reportedInitialHeightRef.current = true;
-        setStageSheetHeight(h, {
+        setStageSheetHeight(targetH, {
           animated: isFirst,
           durationMs: isFirst ? tok.motion.spring.expressiveDuration : fast,
           easing: ease,
         });
       }
     };
+
     sync();
     if (typeof ResizeObserver === 'undefined') return undefined;
     const ro = new ResizeObserver(sync);
-    ro.observe(cardNode);
+    ro.observe(stageNode);
     if (handleWrapRef.current) ro.observe(handleWrapRef.current);
     if (peekWrapRef.current) ro.observe(peekWrapRef.current);
+    const extraContent = extraWrapRef?.current?.firstElementChild || extraInnerRef?.current;
+    if (extraContent) ro.observe(extraContent);
     return () => ro.disconnect();
   }, [
     entered,
     closing,
-    collapsed,
-    expandedFull,
     deviceId,
+    hasExtraMetrics,
     cardRef,
+    extraInnerRef,
+    extraWrapRef,
+    getDetentTargetH,
+    measureGeometry,
     tok.motion.spring.expressiveDuration,
     fast,
     ease,
-    isInteractingRef,
   ]);
 
   const triggerAnimatedDismiss = useCallback(
     (velocityPxPerSec = 0) => {
       if (closingRef.current) return;
       closingRef.current = true;
-      cancelSpringRef.current?.();
-      cancelSpringRef.current = null;
-      dismissAnimRef.current?.cancel();
-      dismissAnimRef.current = null;
-      morphRef.current.active = false;
-      isInteractingRef.current = false;
-      clearTimeout(dismissTimerRef.current);
+      cancelActiveSpring();
+      cancelDismissAnims();
 
       let currentY = 0;
       let currentOpacity = 1;
       const wrap = sheetWrapRef.current;
-      if (wrap) {
-        if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-          const cs = window.getComputedStyle(wrap);
-          const parsedOp = parseFloat(cs.opacity);
-          if (Number.isFinite(parsedOp)) currentOpacity = parsedOp;
-          if (cs.transform && cs.transform !== 'none') {
-            if (typeof DOMMatrix !== 'undefined') {
-              const m = new DOMMatrix(cs.transform);
-              if (Number.isFinite(m.m42)) currentY = m.m42;
-            }
-          }
+      const card = cardRef.current;
+      if (wrap && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        const csWrap = window.getComputedStyle(wrap);
+        if (csWrap.transform && csWrap.transform !== 'none' && typeof DOMMatrix !== 'undefined') {
+          const m = new DOMMatrix(csWrap.transform);
+          if (Number.isFinite(m.m42)) currentY = m.m42;
         }
       }
+      if (card && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        const parsedOp = parseFloat(window.getComputedStyle(card).opacity);
+        if (Number.isFinite(parsedOp)) currentOpacity = parsedOp;
+      }
 
-      const cardH = cardRef.current?.getBoundingClientRect().height || wrap?.offsetHeight || 160;
+      const cardH = card?.getBoundingClientRect().height || wrap?.offsetHeight || 160;
       const bottomGap =
         wrap && typeof window !== 'undefined'
           ? Math.max(0, window.innerHeight - wrap.getBoundingClientRect().bottom)
@@ -1014,33 +722,53 @@ const DetentSheetShell = ({
         closed = true;
         clearTimeout(dismissTimerRef.current);
         dismissTimerRef.current = null;
-        dismissAnimRef.current = null;
+        dismissAnimsRef.current = [];
         onClose();
       };
 
+      const anims = [];
       if (wrap) {
-        wrap.style.willChange = 'transform, opacity';
         wrap.style.transition = 'none';
         if (typeof wrap.animate === 'function') {
-          const anim = wrap.animate(
+          const moveAnim = wrap.animate(
             [
-              { transform: `translate3d(0, ${currentY.toFixed(2)}px, 0)`, opacity: currentOpacity },
-              { transform: `translate3d(0, ${targetY}px, 0)`, opacity: 0 },
+              { transform: `translate3d(0, ${currentY.toFixed(2)}px, 0)` },
+              { transform: `translate3d(0, ${targetY}px, 0)` },
             ],
             { duration: durMs, easing: ease, fill: 'forwards' },
           );
-          dismissAnimRef.current = anim;
-          anim.onfinish = finishClose;
+          moveAnim.onfinish = finishClose;
+          anims.push(moveAnim);
         } else {
-          wrap.style.transition = `transform ${durMs}ms ${ease}, opacity ${durMs}ms ${ease}`;
+          wrap.style.transition = `transform ${durMs}ms ${ease}`;
           wrap.style.transform = `translate3d(0, ${targetY}px, 0)`;
-          wrap.style.opacity = '0';
         }
       }
+
+      // Fade siblings individually so `sheetWrapRef` never becomes an opacity Backdrop Root.
+      const fadeTargets = [cardShadowRef.current, glassPlateRef.current, cardRef.current];
+      for (let i = 0; i < fadeTargets.length; i += 1) {
+        const el = fadeTargets[i];
+        if (!el) continue;
+        if (typeof el.animate === 'function') {
+          anims.push(
+            el.animate([{ opacity: currentOpacity }, { opacity: 0 }], {
+              duration: durMs,
+              easing: ease,
+              fill: 'forwards',
+            }),
+          );
+        } else {
+          el.style.transition = `opacity ${durMs}ms ${ease}`;
+          el.style.opacity = '0';
+        }
+      }
+
+      dismissAnimsRef.current = anims;
       setClosing(true);
       dismissTimerRef.current = setTimeout(finishClose, durMs + 48);
     },
-    [cardRef, dispatch, ease, fast, isInteractingRef, onClose],
+    [cancelActiveSpring, cancelDismissAnims, cardRef, dispatch, ease, fast, onClose],
   );
 
   // Keyboard Escape dismisses StatusCard when no modal/menu is open
@@ -1072,209 +800,153 @@ const DetentSheetShell = ({
       if (closingRef.current) return false;
       const extraInner = extraInnerRef?.current;
       if (
-        detentRef.current.expandedFull &&
+        engineRef.current.detent === 'expandedFull' &&
         extraInner?.contains(target) &&
-        extraInner.scrollHeight > extraInner.clientHeight + 1
+        extraInner.scrollHeight > extraInner.clientHeight + 1 &&
+        (extraInner.scrollTop ?? 0) > 0
       ) {
-        // Yield to inner scroll if scrolled down
-        if ((extraInner.scrollTop ?? 0) > 0) return false;
-      }
-      const wasMorphing = morphRef.current.active;
-      const interruptedSpring = cancelActiveSpring({ preserveMorph: wasMorphing });
-      if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'transform';
-      if (cardShadowRef.current) cardShadowRef.current.style.willChange = 'transform';
-
-      let startTranslateY = 0;
-      if (!wasMorphing && sheetWrapRef.current?.style.transform) {
-        const match = sheetWrapRef.current.style.transform.match(
-          /translate(?:3d\(\s*0(?:px)?,\s*|Y\()([-\d.]+)px/,
-        );
-        if (match) startTranslateY = Number(match[1]) || 0;
+        return false;
       }
 
-      dragStateRef.current = {
-        mode: null,
-        interruptedSpring: interruptedSpring || wasMorphing,
-        startP: wasMorphing ? morphRef.current.p : detentRef.current.collapsed ? 0 : 1,
+      const e = engineRef.current;
+      const isInteractive = Boolean(target?.closest?.(INTERACTIVE_SELECTOR));
+      let caughtSpring = false;
+
+      // Catch an in-flight spring immediately when grabbing non-interactive card body,
+      // but never freeze the spring on pointerdown of a button or the handle pill so
+      // mid-flight taps reverse smoothly via onClick without stalling.
+      if (e.phase === 'springing' && !isInteractive) {
+        cancelActiveSpring({ keepLive: true });
+        e.vh = 0;
+        caughtSpring = true;
+      }
+
+      dragRef.current = {
+        startedDetent: e.detent,
         dragOriginY: clientY,
-        startTranslateY,
-        extraFullH: extraInner ? extraInner.offsetHeight : 0,
-        startExtraH: extraWrapRef?.current ? extraWrapRef.current.offsetHeight : 0,
+        startH: e.phase === 'idle' ? getDetentTargetH(e.detent) : e.h,
+        caughtSpring,
+        dismissDrag: false,
       };
       return true;
     },
-    onDragLock: ({ dy }) => {
-      const st = dragStateRef.current;
-      const liveExtraH =
-        !morphRef.current.active && (detentRef.current.expandedFull || hasExtraMetrics)
-          ? st.startExtraH
-          : 0;
-      if (!morphRef.current.active && (detentRef.current.expandedFull || liveExtraH > 2)) {
-        st.mode = 'extra';
-      } else if (
-        !morphRef.current.active &&
-        !detentRef.current.collapsed &&
-        dy < 0 &&
-        hasExtraMetrics
-      ) {
-        st.mode = 'extra';
-      } else {
-        st.mode = 'collapse';
+    onDragLock: ({ clientY }) => {
+      const e = engineRef.current;
+      if (cancelSpringRef.current) {
+        cancelSpringRef.current();
+        cancelSpringRef.current = null;
       }
-      if (st.mode === 'collapse' && !morphRef.current.active) {
-        if (detentRef.current.collapsed && dy < 0) {
-          initMorphGeometry({ fromCollapsed: true, initialP: 0, skipInitialApply: true });
-          st.startP = 0;
-        } else if (!detentRef.current.collapsed) {
-          initMorphGeometry({ fromCollapsed: false, initialP: 1, skipInitialApply: true });
-          st.startP = 1;
-        }
+      measureGeometry();
+      const startH = e.phase === 'idle' ? getDetentTargetH(e.detent) : e.h;
+      e.phase = 'dragging';
+      e.h = startH;
+      e.vh = 0;
+      isInteractingRef.current = true;
+      if (cardRef.current) {
+        cardRef.current.setAttribute('data-sheet-morphing', 'true');
+        cardRef.current.setAttribute('data-sheet-dragging', 'true');
       }
+      dragRef.current.dragOriginY = clientY;
+      dragRef.current.startH = startH;
+      dragRef.current.dismissDrag = false;
     },
-    onDragMove: ({ clientY, dy }) => {
-      const st = dragStateRef.current;
-      if (st.mode === 'extra') {
-        const extraWrap = extraWrapRef?.current;
-        if (extraWrap) {
-          const rawExtra = st.startExtraH - dy;
-          const liveExtraH =
-            rawExtra > st.extraFullH
-              ? st.extraFullH + rubberband(rawExtra - st.extraFullH, 180, 0.5)
-              : Math.max(0, rawExtra);
-          extraWrap.style.transition = 'none';
-          extraWrap.style.height = `${liveExtraH}px`;
-          extraWrap.style.opacity =
-            st.extraFullH > 0
-              ? `${Math.min(1, liveExtraH / Math.max(1, st.extraFullH * 0.65))}`
-              : '0';
-        }
-        return;
-      }
-
-      if (detentRef.current.collapsed && !morphRef.current.active) {
-        if (dy >= 0) {
-          const liveY = Math.max(0, st.startTranslateY + dy);
-          const dragOpacity = Math.max(0.18, 1 - Math.max(0, liveY - 8) / 96);
-          if (sheetWrapRef.current) {
-            sheetWrapRef.current.style.transition = 'none';
-            sheetWrapRef.current.style.transform = `translate3d(0, ${liveY.toFixed(2)}px, 0)`;
-            sheetWrapRef.current.style.opacity = dragOpacity.toFixed(3);
-          }
-          const peekH = cardRef.current?.offsetHeight || 76;
-          setStageSheetHeight(Math.max(0, peekH - liveY), { animated: false, live: true });
-          return;
-        }
-        initMorphGeometry({ fromCollapsed: true, initialP: 0, skipInitialApply: true });
-        st.startP = 0;
-        st.dragOriginY = clientY;
-      }
-
-      const travel = Math.max(1, morphRef.current.travel);
-      const rawP = st.startP - (clientY - st.dragOriginY) / travel;
-      applyScrubProgress(rawP);
+    onDragMove: ({ clientY }) => {
+      const e = engineRef.current;
+      const d = dragRef.current;
+      const rawH = d.startH - (clientY - d.dragOriginY);
+      const dismissDrag = d.startedDetent === 'collapsed' && rawH < e.peekH;
+      d.dismissDrag = dismissDrag;
+      e.h = rawH;
+      renderFrame(rawH, { dismissDrag });
     },
-    onDragEnd: ({ clientY, dy, vyPxPerSec, wasLocked, target }) => {
-      const st = dragStateRef.current;
-      const projectedDeltaH = project(-vyPxPerSec, 0.996);
+    onDragEnd: ({ dy, vyPxPerSec, wasLocked, target }) => {
+      const e = engineRef.current;
+      const d = dragRef.current;
+      if (cardRef.current) {
+        cardRef.current.removeAttribute('data-sheet-dragging');
+      }
 
       if (!wasLocked) {
-        if (morphRef.current.active) {
-          runMorphSpring(morphRef.current.p < 0.5, 0, { fromDrag: false });
-        } else if (
-          detentRef.current.collapsed &&
-          !target?.closest?.('button, a, input, [role="button"], [data-sheet-handle]')
-        ) {
-          expandFromPeek(false, 0);
-        } else if (st.interruptedSpring) {
-          applyExtraMetricsState(detentRef.current.expandedFull, true, 0);
+        if (d.caughtSpring) {
+          const midH = (e.peekH + e.expH) / 2;
+          animateToDetent(e.h < midH ? 'collapsed' : 'expanded');
+        } else if (e.detent === 'collapsed' && !target?.closest?.(INTERACTIVE_SELECTOR)) {
+          animateToDetent('expanded', { preserveVelocity: true });
+        }
+        return;
+      }
+
+      // Downward dismiss from collapsed peek
+      if (d.startedDetent === 'collapsed' && e.h < e.peekH && (dy > 24 || vyPxPerSec > 120)) {
+        triggerAnimatedDismiss(vyPxPerSec);
+        return;
+      }
+
+      const projectedH = e.h + project(-vyPxPerSec, 0.996);
+      const canExpandFull = hasExtraMetricsRef.current && e.extraFullH > 0;
+      const travel = Math.max(1, e.expH - e.peekH);
+      let nextDetent;
+
+      if (canExpandFull) {
+        if (d.startedDetent === 'expandedFull') {
+          if (projectedH < e.peekH + travel * 0.45 && vyPxPerSec > 450) {
+            nextDetent = 'collapsed';
+          } else if (dy > 16 || vyPxPerSec > 110 || projectedH < e.expH + e.extraFullH * 0.65) {
+            nextDetent = 'expanded';
+          } else {
+            nextDetent = 'expandedFull';
+          }
+        } else if (d.startedDetent === 'expanded') {
+          if (dy < -16 || vyPxPerSec < -110 || projectedH > e.expH + e.extraFullH * 0.25) {
+            nextDetent = 'expandedFull';
+          } else if (dy > 20 || vyPxPerSec > 140 || projectedH < e.peekH + travel * 0.7) {
+            nextDetent = 'collapsed';
+          } else {
+            nextDetent = 'expanded';
+          }
+        } else if (projectedH > e.expH + e.extraFullH * 0.35 && vyPxPerSec < -500) {
+          nextDetent = 'expandedFull';
+        } else if (dy < -18 || vyPxPerSec < -140 || projectedH > e.peekH + travel * 0.3) {
+          nextDetent = 'expanded';
         } else {
-          if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'auto';
-          if (cardShadowRef.current) cardShadowRef.current.style.willChange = 'auto';
+          nextDetent = 'collapsed';
         }
-        return;
+      } else if (d.startedDetent === 'collapsed') {
+        nextDetent =
+          dy < -18 || vyPxPerSec < -140 || projectedH > e.peekH + travel * 0.3
+            ? 'expanded'
+            : 'collapsed';
+      } else {
+        nextDetent =
+          dy > 20 || vyPxPerSec > 140 || projectedH < e.peekH + travel * 0.7
+            ? 'collapsed'
+            : 'expanded';
       }
 
-      if (st.mode === 'extra') {
-        const liveExtraH = Math.max(0, Math.min(st.extraFullH, st.startExtraH - dy));
-        const projectedExtraH = liveExtraH + projectedDeltaH;
-        const nextExpandedFull = detentRef.current.expandedFull
-          ? !(dy > 16 || vyPxPerSec > 110 || projectedExtraH < st.extraFullH * 0.65)
-          : hasExtraMetrics &&
-            (dy < -16 || vyPxPerSec < -110 || projectedExtraH > st.extraFullH * 0.25);
-        if (nextExpandedFull !== detentRef.current.expandedFull) {
-          triggerHaptic('snap');
-        }
-        setExpandedFull(nextExpandedFull);
-        applyExtraMetricsState(nextExpandedFull, true, vyPxPerSec);
-        return;
-      }
-
-      if (detentRef.current.collapsed && !morphRef.current.active) {
-        if (dy > 24 || vyPxPerSec > 120) {
-          triggerAnimatedDismiss(vyPxPerSec);
-          return;
-        }
-        if (sheetWrapRef.current) {
-          animateSpringWAAPI(sheetWrapRef.current, {
-            from: Math.max(0, st.startTranslateY + dy),
-            to: 0,
-            velocity: vyPxPerSec,
-            dampingRatio: 0.9,
-            response: 0.2,
-            buildTransform: (y) => `translate3d(0, ${y}px, 0)`,
-            onComplete: () => {
-              if (sheetWrapRef.current) {
-                sheetWrapRef.current.style.transform = '';
-                sheetWrapRef.current.style.opacity = '';
-                sheetWrapRef.current.style.willChange = 'auto';
-              }
-            },
-          });
-        }
-        return;
-      }
-
-      const travel = Math.max(1, morphRef.current.travel);
-      const liveP = morphRef.current.active
-        ? morphRef.current.p
-        : Math.max(0, Math.min(1, st.startP - (clientY - st.dragOriginY) / travel));
-      const projectedP = liveP + projectedDeltaH / travel;
-      const nextCollapsed = detentRef.current.collapsed
-        ? !(dy < -18 || vyPxPerSec < -140 || projectedP > 0.3)
-        : Boolean(dy > 20 || vyPxPerSec > 140 || projectedP < 0.7);
-
-      if (nextCollapsed !== detentRef.current.collapsed) {
+      if (nextDetent !== d.startedDetent) {
         triggerHaptic('snap');
       }
-      runMorphSpring(nextCollapsed, vyPxPerSec, { fromDrag: true });
+      animateToDetent(nextDetent, { velocityPxPerSec: vyPxPerSec, fromDrag: true });
     },
     onDragCancel: ({ wasLocked }) => {
-      if (wasLocked || morphRef.current.active) {
-        if (morphRef.current.active) {
-          runMorphSpring(detentRef.current.collapsed, 0, { fromDrag: false });
-        } else {
-          if (sheetWrapRef.current) {
-            sheetWrapRef.current.style.transform = '';
-            sheetWrapRef.current.style.opacity = '';
-            sheetWrapRef.current.style.willChange = 'auto';
-          }
-          applyExtraMetricsState(detentRef.current.expandedFull, true, 0);
-        }
-      } else {
-        if (sheetWrapRef.current) sheetWrapRef.current.style.willChange = 'auto';
-        if (cardShadowRef.current) cardShadowRef.current.style.willChange = 'auto';
+      if (cardRef.current) {
+        cardRef.current.removeAttribute('data-sheet-dragging');
+      }
+      if (wasLocked || dragRef.current.caughtSpring) {
+        animateToDetent(engineRef.current.detent);
       }
     },
   });
 
+  // Always reads live `engineRef.current.detent` so rapid mid-flight taps reverse cleanly.
   const handleCycleSheetDetent = () => {
-    if (collapsed || (morphRef.current.active && morphRef.current.p < 0.5)) {
-      expandFromPeek(false, 0);
-    } else if (!expandedFull && hasExtraMetrics) {
-      setExpandedFull(true);
-      applyExtraMetricsState(true, true);
+    const liveDetent = engineRef.current.detent;
+    if (liveDetent === 'collapsed') {
+      animateToDetent('expanded', { preserveVelocity: true });
+    } else if (liveDetent === 'expanded' && hasExtraMetricsRef.current) {
+      animateToDetent('expandedFull', { preserveVelocity: true });
     } else {
-      collapseToPeekAnimated(0);
+      animateToDetent('collapsed', { preserveVelocity: true });
     }
   };
 
@@ -1282,13 +954,17 @@ const DetentSheetShell = ({
     !entered || closing || hidden
       ? `calc(100% + 84px + ${theme.dimensions.floatingNavBottomCss})`
       : '0px';
-  const sheetMotion =
+  const sheetTransformTransition =
     closing || hidden
-      ? `transform ${fast}ms ${ease}, opacity ${fast}ms ${ease}`
+      ? `transform ${fast}ms ${ease}`
       : [
-          `transform ${base}ms ${ease}, opacity ${fast}ms ${ease}`,
-          `transform ${tok.motion.spring.expressiveDuration}ms ${tok.motion.spring.expressive}, opacity ${fast}ms ${ease}`,
+          `transform ${base}ms ${ease}`,
+          `transform ${tok.motion.spring.expressiveDuration}ms ${tok.motion.spring.expressive}`,
         ];
+  const siblingFadeSx = {
+    opacity: hidden || closing ? 0 : 1,
+    transition: `opacity ${fast}ms ${ease}`,
+  };
 
   return (
     <div className={classes.root}>
@@ -1299,106 +975,98 @@ const DetentSheetShell = ({
           sx={{
             position: 'relative',
             transform: `translate3d(0, ${sheetTranslateY}, 0)`,
-            willChange: !entered || closing || hidden ? 'transform, opacity' : 'auto',
-            opacity: hidden || closing ? 0 : 1,
+            willChange: !entered || closing || hidden ? 'transform' : 'auto',
             pointerEvents: hidden ? 'none' : undefined,
-            transition: sheetMotion,
+            transition: sheetTransformTransition,
           }}
         >
-          <Box ref={cardShadowRef} aria-hidden="true" className={classes.cardOuterShadow} />
+          <Box
+            ref={cardShadowRef}
+            aria-hidden="true"
+            className={classes.cardOuterShadow}
+            sx={siblingFadeSx}
+          />
+
+          <Box
+            ref={glassPlateRef}
+            aria-hidden="true"
+            className={classes.glassPlate}
+            sx={siblingFadeSx}
+          />
 
           <Card
             ref={cardRef}
             data-testid="status-card"
             elevation={0}
             className={classes.card}
+            sx={siblingFadeSx}
             {...dragHandlers}
           >
-            <Box
-              ref={cardBottomRimRef}
-              aria-hidden="true"
-              sx={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 28,
-                borderBottomLeftRadius: 24,
-                borderBottomRightRadius: 24,
-                pointerEvents: 'none',
-                zIndex: 4,
-                opacity: 0,
-                boxShadow: darkMode
-                  ? 'inset 0 -1px 0 0 rgba(255, 255, 255, 0.09), inset 1px 0 0 0 rgba(255, 255, 255, 0.06), inset -1px 0 0 0 rgba(255, 255, 255, 0.06)'
-                  : 'inset 0 -1px 0 0 rgba(11, 17, 30, 0.08), inset 1px 0 0 0 rgba(11, 17, 30, 0.05), inset -1px 0 0 0 rgba(11, 17, 30, 0.05)',
-                WebkitMaskImage: 'linear-gradient(to top, black 0%, black 58%, transparent 100%)',
-                maskImage: 'linear-gradient(to top, black 0%, black 58%, transparent 100%)',
-              }}
-            />
-
             {backdropContent}
 
-            <button
-              ref={handleWrapRef}
-              type="button"
-              data-sheet-handle="true"
-              className={classes.sheetHandleWrap}
-              aria-expanded={!collapsed}
-              onClick={handleCycleSheetDetent}
-              aria-label={
-                collapsed
-                  ? 'Expand vehicle sheet'
-                  : hasExtraMetrics && !expandedFull
-                    ? `Expand vehicle sheet for ${extraMetricCount} more metrics`
-                    : 'Collapse vehicle sheet to mini peek'
-              }
-              title={
-                collapsed
-                  ? 'Tap or drag to expand'
-                  : hasExtraMetrics && !expandedFull
-                    ? `Tap or drag up for ${extraMetricCount} more metrics`
-                    : 'Tap or drag down to collapse'
-              }
-            >
-              <div className={classes.sheetHandle} />
-            </button>
-
-            <Box sx={{ position: 'relative' }}>
-              <Box
-                ref={peekWrapRef}
-                data-sheet-slot="true"
-                inert={!collapsed}
-                aria-hidden={!collapsed || undefined}
-                sx={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  zIndex: 3,
-                  visibility: 'hidden',
-                  opacity: 0,
-                  pointerEvents: 'none',
-                }}
+            <div ref={stageRef} className={classes.stage}>
+              <button
+                ref={handleWrapRef}
+                type="button"
+                data-sheet-handle="true"
+                className={classes.sheetHandleWrap}
+                aria-expanded={!collapsed}
+                onClick={handleCycleSheetDetent}
+                aria-label={
+                  collapsed
+                    ? 'Expand vehicle sheet'
+                    : hasExtraMetrics && !expandedFull
+                      ? `Expand vehicle sheet for ${extraMetricCount} more metrics`
+                      : 'Collapse vehicle sheet to mini peek'
+                }
+                title={
+                  collapsed
+                    ? 'Tap or drag to expand'
+                    : hasExtraMetrics && !expandedFull
+                      ? `Tap or drag up for ${extraMetricCount} more metrics`
+                      : 'Tap or drag down to collapse'
+                }
               >
-                {peekContent}
-              </Box>
+                <div className={classes.sheetHandle} />
+              </button>
 
-              <Box
-                ref={expandedWrapRef}
-                data-sheet-slot="true"
-                inert={collapsed}
-                aria-hidden={collapsed || undefined}
-                sx={{
-                  position: 'relative',
-                  zIndex: 2,
-                  visibility: 'visible',
-                  opacity: 1,
-                  pointerEvents: 'auto',
-                }}
-              >
-                {expandedContent}
+              <Box sx={{ position: 'relative' }}>
+                <Box
+                  ref={peekWrapRef}
+                  data-sheet-slot="true"
+                  inert={!collapsed}
+                  aria-hidden={!collapsed || undefined}
+                  sx={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    zIndex: 3,
+                    visibility: 'hidden',
+                    opacity: 0,
+                    pointerEvents: 'none',
+                  }}
+                >
+                  {peekContent}
+                </Box>
+
+                <Box
+                  ref={expandedWrapRef}
+                  data-sheet-slot="true"
+                  inert={collapsed}
+                  aria-hidden={collapsed || undefined}
+                  sx={{
+                    position: 'relative',
+                    zIndex: 2,
+                    visibility: 'visible',
+                    opacity: 1,
+                    pointerEvents: 'auto',
+                  }}
+                >
+                  {expandedContent}
+                </Box>
               </Box>
-            </Box>
+            </div>
           </Card>
         </Box>
       )}

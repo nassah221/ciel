@@ -39,7 +39,6 @@ const StatusCard = ({
   const cardRef = useRef(null);
   const lampAtmosphereRef = useRef(null);
   const rayLightingRef = useRef(null);
-  const lampBottomEdgeRef = useRef(null);
   const extraWrapRef = useRef(null);
   const extraInnerRef = useRef(null);
 
@@ -221,7 +220,6 @@ const StatusCard = ({
         cardRef={cardRef}
         lampAtmosphereRef={lampAtmosphereRef}
         rayLightingRef={rayLightingRef}
-        lampBottomEdgeRef={lampBottomEdgeRef}
         isInteractingRef={isInteractingRef}
         isCollapsedRef={isCollapsedRef}
         extraWrapRef={extraWrapRef}
@@ -249,7 +247,6 @@ const StatusCard = ({
               showLeftBleed={hasVehicleThumb}
               ease={ease}
               fogRef={rayLightingRef}
-              bottomEdgeRef={lampBottomEdgeRef}
             />
           </>
         }

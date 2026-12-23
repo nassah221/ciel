@@ -12,6 +12,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { animateSpring, project, rubberband } from '../src/common/util/fluidPhysics.js';
+import { computeSheetFrame } from '../src/common/components/statusCard/sheetFrameMath.js';
 import { ALARMS_SPEC } from '../src/common/generated/domainSpecs.js';
 import {
   DEFAULT_ALARM_BADGE,
@@ -141,35 +142,71 @@ property(
   },
 );
 
-property('StatusCard shadow scaleY matches clipped card height within 0.05px', 2000, () => {
-  const expH = rand(240, 520);
-  const peekH = rand(54, Math.min(120, expH - 30));
-  const travel = expH - peekH;
-  const p = rand(0, 1);
-  const delta = (1 - p) * travel;
-  const scaleY = Math.max(0.05, (expH - delta) / Math.max(1, expH));
-  const renderedShadowH = expH * Number(scaleY.toFixed(4));
-  const visibleCardH = expH - delta;
-  assert.ok(
-    Math.abs(renderedShadowH - visibleCardH) <= 0.06,
-    `shadow height ${renderedShadowH} vs visible card ${visibleCardH}`,
-  );
-});
+property(
+  'computeSheetFrame: monotonic height/clearance, continuous detents, zero blank crossfade void',
+  2000,
+  () => {
+    const expH = rand(240, 520);
+    const peekH = rand(54, Math.min(120, expH - 30));
+    const hasExtraMetrics = rng() < 0.5;
+    const extraFullH = hasExtraMetrics ? rand(60, 220) : 0;
+    const maxH = expH + extraFullH;
+    const opts = { peekH, expH, extraFullH, hasExtraMetrics };
+
+    const h1 = rand(peekH, maxH);
+    const h2 = Math.min(maxH, h1 + rand(0.1, 80));
+    const f1 = computeSheetFrame(h1, opts);
+    const f2 = computeSheetFrame(h2, opts);
+
+    assert.ok(f2.visH >= f1.visH - 1e-6, `monotonic visH: ${f2.visH} >= ${f1.visH}`);
+    assert.ok(f2.clearance >= f1.clearance - 1e-6, 'monotonic clearance');
+    assert.ok(f1.sheetY === 0 && f1.fadeOp === 1, 'in-bounds zero translation & full opacity');
+
+    // Constant-presence optical crossfade: peek + expanded never drops into a blank glass void
+    assert.ok(
+      f1.peekOp + f1.expOp >= 0.55,
+      `blank crossfade void at p=${f1.p}: peek=${f1.peekOp} exp=${f1.expOp}`,
+    );
+
+    // Continuity across peekH, expH, and maxH boundaries
+    for (const boundary of [peekH, expH, maxH]) {
+      const lo = computeSheetFrame(boundary - 0.001, opts);
+      const hi = computeSheetFrame(boundary + 0.001, opts);
+      assert.ok(Math.abs(lo.visH - hi.visH) < 0.01, `visH continuous at ${boundary}`);
+      assert.ok(Math.abs(lo.sheetY - hi.sheetY) < 0.01, `sheetY continuous at ${boundary}`);
+      assert.ok(
+        Math.abs(lo.clearance - hi.clearance) < 0.01,
+        `clearance continuous at ${boundary}`,
+      );
+    }
+
+    // Upward rubberband floats via negative sheetY without stretching visH
+    const over = computeSheetFrame(maxH + rand(5, 400), opts);
+    assert.equal(over.visH, maxH);
+    assert.ok(over.sheetY < 0 && over.sheetY > -140, `bounded upward float: ${over.sheetY}`);
+
+    // Downward rubberband (non-dismiss) keeps fadeOp === 1 and visH === peekH
+    const under = computeSheetFrame(peekH - rand(5, 400), { ...opts, dismissDrag: false });
+    assert.equal(under.visH, peekH);
+    assert.equal(under.fadeOp, 1);
+    assert.ok(
+      under.sheetY > 0 && under.sheetY < 140,
+      `bounded downward rubberband: ${under.sheetY}`,
+    );
+  },
+);
 
 property(
-  'StatusCard applyScrubProgress never mutates layout properties (no layout thrash)',
+  'StatusCard DetentSheetShell enforces decoupled zero-clipPath, zero-Backdrop-Root-opacity invariants',
   1,
   () => {
     const src = readFileSync('src/common/components/statusCard/DetentSheetShell.jsx', 'utf8');
     const heroSrc = readFileSync('src/common/components/statusCard/StatusCardHero.jsx', 'utf8');
-    const start = src.indexOf('const applyScrubProgress = useCallback(');
-    const end = src.indexOf('const initMorphGeometry = useCallback(');
-    assert.ok(start > 0 && end > start, 'found applyScrubProgress');
-    const body = src.slice(start, end);
-    const forbidden = /\.(bottom|top|left|right|width|height|margin|padding)\s*=/;
+    assert.ok(!src.includes('clipPath'), 'DetentSheetShell must never animate clipPath');
+    assert.ok(!src.includes('scaleY('), 'DetentSheetShell must never scaleY shadow/card');
     assert.ok(
-      !forbidden.test(body),
-      `applyScrubProgress must not mutate layout props: ${body.match(forbidden)?.[0]}`,
+      !src.includes('sheetWrapRef.current.style.opacity'),
+      'sheetWrapRef must never set opacity < 1 (breaks Backdrop Root)',
     );
     assert.ok(
       !src.includes('decoding="sync"') && !heroSrc.includes('decoding="sync"'),

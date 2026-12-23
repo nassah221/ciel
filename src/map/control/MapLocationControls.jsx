@@ -105,14 +105,23 @@ const MapLocationControls = ({
     return () => map.off('dragstart', onDragStart);
   }, []);
 
+  const prevCameraDeviceIdRef = useRef(position?.deviceId ?? null);
+  const prevSheetCollapsedRef = useRef(sheetCollapsed);
+
   // Follow Mode camera lock when tracking the selected vehicle.
   useEffect(() => {
+    const devId = position?.deviceId ?? null;
+    const onlyDetentChanged =
+      prevCameraDeviceIdRef.current === devId && prevSheetCollapsedRef.current !== sheetCollapsed;
+    prevCameraDeviceIdRef.current = devId;
+    prevSheetCollapsedRef.current = sheetCollapsed;
+
     if (focusMode === 'car' && hasStatusCard && position && map) {
       map.easeTo({
         center: toMapCoordinates(position.longitude, position.latitude),
         zoom: followZoom(map.getZoom()),
         offset: sheetCameraOffset(hasStatusCard, sheetCollapsed),
-        duration: 600,
+        duration: onlyDetentChanged ? 300 : 600,
       });
     }
   }, [focusMode, hasStatusCard, position, sheetCollapsed]);

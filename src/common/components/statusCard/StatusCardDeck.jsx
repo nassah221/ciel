@@ -906,17 +906,19 @@ const StatusCardDeck = ({
           <div
             ref={extraWrapRef}
             className={classes.extraWrapOuter}
-            style={{ marginTop: 8, contain: 'layout style' }}
+            style={{ contain: 'layout style' }}
           >
-            <div
-              ref={extraInnerRef}
-              className={cx(classes.instrumentGrid, classes.extraGridWrap)}
-              style={{ borderTop: `${tok.lineWidth} solid ${tok.surface.glassDivider}` }}
-              data-testid="extra-configured-metrics"
-            >
-              {extraMetricKeys.map((key, idx) =>
-                renderInstrumentCell(key, idx, extraMetricKeys.length),
-              )}
+            <div style={{ paddingTop: 8 }}>
+              <div
+                ref={extraInnerRef}
+                className={cx(classes.instrumentGrid, classes.extraGridWrap)}
+                style={{ borderTop: `${tok.lineWidth} solid ${tok.surface.glassDivider}` }}
+                data-testid="extra-configured-metrics"
+              >
+                {extraMetricKeys.map((key, idx) =>
+                  renderInstrumentCell(key, idx, extraMetricKeys.length),
+                )}
+              </div>
             </div>
           </div>
         )}
