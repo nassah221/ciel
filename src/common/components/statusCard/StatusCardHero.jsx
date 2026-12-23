@@ -34,8 +34,7 @@ const StatusCardHero = ({
   cardRef,
   setLampMetrics,
   isInteractingRef,
-  collapsed,
-  morphing,
+  isCollapsedRef,
   ignition,
   isMoving,
   isFreshFix,
@@ -78,7 +77,6 @@ const StatusCardHero = ({
   const prevAddrExpandedRef = useRef(addressExpanded);
 
   const hasVehicleThumb = Boolean(vehicleThumbSrc);
-  const showVehicleThumb = Boolean(vehicleThumbSrc && (!collapsed || morphing));
   const deviceImage = device?.attributes?.deviceImage;
 
   const measureLampMetrics = useCallback(
@@ -122,11 +120,11 @@ const StatusCardHero = ({
   );
 
   useLayoutEffect(() => {
-    if (!showVehicleThumb) return undefined;
+    if (!hasVehicleThumb) return undefined;
     measureLampMetrics();
     if (typeof ResizeObserver === 'undefined') return undefined;
     const observer = new ResizeObserver((entries) => {
-      if (isInteractingRef?.current) return;
+      if (isInteractingRef?.current || isCollapsedRef?.current) return;
       const cardEl = cardRef?.current;
       const rigEl = vehicleRigRef.current;
       const rigChanged = entries.some((entry) => entry.target === rigEl);
@@ -149,14 +147,22 @@ const StatusCardHero = ({
     if (cardRef?.current) observer.observe(cardRef.current);
     if (vehicleRigRef.current) observer.observe(vehicleRigRef.current);
     return () => observer.disconnect();
-  }, [showVehicleThumb, measureLampMetrics, deviceId, vehicleThumbSrc, cardRef, isInteractingRef]);
+  }, [
+    hasVehicleThumb,
+    measureLampMetrics,
+    deviceId,
+    vehicleThumbSrc,
+    cardRef,
+    isInteractingRef,
+    isCollapsedRef,
+  ]);
 
   useLayoutEffect(() => {
     if (prevAddrExpandedRef.current === addressExpanded) return undefined;
     prevAddrExpandedRef.current = addressExpanded;
     const wrap = addressWrapRef.current;
     const inner = addressInnerRef.current;
-    if (collapsed || isInteractingRef?.current || !wrap || !inner) {
+    if (isCollapsedRef?.current || isInteractingRef?.current || !wrap || !inner) {
       if (wrap) wrap.style.height = 'auto';
       return undefined;
     }
@@ -196,7 +202,7 @@ const StatusCardHero = ({
       cancelAddrSpringRef.current?.();
       cancelAddrSpringRef.current = null;
     };
-  }, [addressExpanded, collapsed, isInteractingRef]);
+  }, [addressExpanded, isCollapsedRef, isInteractingRef]);
 
   const addressWraps = hasVehicleThumb || addressExpanded;
   const inlineZoneBadge = Boolean(hasVehicleThumb && currentZone);
@@ -258,7 +264,7 @@ const StatusCardHero = ({
             ? 'inset -1px 0.75px 0 rgba(165, 212, 255, 0.46)'
             : 'inset -1px 0.75px 0 rgba(59, 130, 246, 0.34)',
           opacity: inlineZoneBadge && ignition ? 1 : 0,
-          transition: morphing ? 'none' : `opacity ${ignition ? 340 : 180}ms ${ease}`,
+          transition: `opacity ${ignition ? 340 : 180}ms ${ease}`,
         },
         '&::after': {
           content: '""',
@@ -330,7 +336,7 @@ const StatusCardHero = ({
             component={hasVehicleThumb ? 'div' : 'button'}
             type={hasVehicleThumb ? undefined : 'button'}
             role={hasVehicleThumb ? 'button' : undefined}
-            tabIndex={hasVehicleThumb ? (collapsed ? -1 : 0) : undefined}
+            tabIndex={hasVehicleThumb ? 0 : undefined}
             className={cx(classes.addressText, 'no-drag')}
             onClick={onAddressTap}
             onKeyDown={
@@ -498,7 +504,7 @@ const StatusCardHero = ({
       >
         <div
           className={classes.header}
-          style={showVehicleThumb && !statusExpanded ? { gap: 0 } : undefined}
+          style={hasVehicleThumb && !statusExpanded ? { gap: 0 } : undefined}
         >
           <Box
             sx={{
@@ -741,6 +747,7 @@ const StatusCardHero = ({
                       sx={{
                         position: 'relative',
                         zIndex: 1,
+                        isolation: 'isolate',
                         width: '100%',
                         height: '100%',
                         pointerEvents: 'none',
@@ -756,11 +763,12 @@ const StatusCardHero = ({
                         sx={{
                           position: 'absolute',
                           inset: 0,
+                          zIndex: 0,
                           width: '100%',
                           height: '100%',
                           objectFit: 'contain',
                           objectPosition: 'right center',
-                          transform: 'translate3d(0, 3px, 0)',
+                          transform: 'translateY(3px)',
                           filter: 'brightness(0) blur(3.5px)',
                           opacity: darkMode ? 0.52 : 0.22,
                           WebkitMaskImage:
@@ -783,6 +791,7 @@ const StatusCardHero = ({
                         onLoad={() => measureLampMetrics()}
                         sx={{
                           position: 'relative',
+                          zIndex: 1,
                           width: '100%',
                           height: '100%',
                           objectFit: 'contain',
@@ -804,6 +813,7 @@ const StatusCardHero = ({
                           sx={{
                             position: 'absolute',
                             inset: 0,
+                            zIndex: 2,
                             width: '100%',
                             height: '100%',
                             objectFit: 'contain',
@@ -828,6 +838,7 @@ const StatusCardHero = ({
                           sx={{
                             position: 'absolute',
                             inset: 0,
+                            zIndex: 2,
                             width: '100%',
                             height: '100%',
                             objectFit: 'contain',

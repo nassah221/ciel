@@ -20,7 +20,6 @@ const StatusCard = ({
   deviceId,
   position,
   onClose,
-  onCollapsedChange,
   disableActions,
   desktopPadding = '0px',
   desktopMinLeft = '0px',
@@ -36,6 +35,11 @@ const StatusCard = ({
   const [anchorEl, setAnchorEl] = useState(null);
   const menuOpenedAtRef = useRef(0);
   const isInteractingRef = useRef(false);
+  const isCollapsedRef = useRef(false);
+  const cardRef = useRef(null);
+  const lampAtmosphereRef = useRef(null);
+  const rayLightingRef = useRef(null);
+  const lampBottomEdgeRef = useRef(null);
   const extraWrapRef = useRef(null);
   const extraInnerRef = useRef(null);
 
@@ -213,19 +217,17 @@ const StatusCard = ({
         hasExtraMetrics={hasExtraMetrics}
         extraMetricCount={extraMetricKeys.length}
         onClose={onClose}
-        onCollapsedChange={onCollapsedChange}
         onSettled={flushPendingTodayTrips}
+        cardRef={cardRef}
+        lampAtmosphereRef={lampAtmosphereRef}
+        rayLightingRef={rayLightingRef}
+        lampBottomEdgeRef={lampBottomEdgeRef}
         isInteractingRef={isInteractingRef}
+        isCollapsedRef={isCollapsedRef}
         extraWrapRef={extraWrapRef}
         extraInnerRef={extraInnerRef}
         classes={classes}
-        backdropSlot={({
-          lampAtmosphereRef,
-          rayLightingRef,
-          lampBottomEdgeRef,
-          collapsed,
-          immediate,
-        }) => (
+        backdropContent={
           <>
             <CardLampBack
               metrics={lampMetrics}
@@ -235,10 +237,7 @@ const StatusCard = ({
               lampsOn={fogLampsOn}
               edgeLampsOn={edgeLampsOn}
               ease={ease}
-              immediate={immediate}
               fogRef={lampAtmosphereRef}
-              fogOpacity={hasVehicleThumb && !collapsed ? 1 : 0}
-              fogPaused={collapsed}
             />
             <CardLampFront
               metrics={lampMetrics}
@@ -249,15 +248,12 @@ const StatusCard = ({
               edgeLampsOn={edgeLampsOn}
               showLeftBleed={hasVehicleThumb}
               ease={ease}
-              immediate={immediate}
               fogRef={rayLightingRef}
               bottomEdgeRef={lampBottomEdgeRef}
-              fogOpacity={hasVehicleThumb && !collapsed ? 1 : 0}
-              fogPaused={collapsed}
             />
           </>
-        )}
-        peekSlot={({ collapsed }) =>
+        }
+        peekContent={
           device && (
             <StatusCardPeek
               device={device}
@@ -270,7 +266,6 @@ const StatusCard = ({
               speedVal={speedVal}
               speedUnitStr={speedUnitStr}
               currentZone={currentZone}
-              collapsed={collapsed}
               menuOpen={Boolean(anchorEl)}
               onOpenMenu={handleOpenMenu}
               moreActionsIcon={moreActionsIcon}
@@ -279,7 +274,7 @@ const StatusCard = ({
             />
           )
         }
-        expandedSlot={({ cardRef, collapsed, morphing }) =>
+        expandedContent={
           device && (
             <>
               <StatusCardHero
@@ -300,8 +295,7 @@ const StatusCard = ({
                 cardRef={cardRef}
                 setLampMetrics={setLampMetrics}
                 isInteractingRef={isInteractingRef}
-                collapsed={collapsed}
-                morphing={morphing}
+                isCollapsedRef={isCollapsedRef}
                 ignition={ignition}
                 isMoving={isMoving}
                 isFreshFix={isFreshFix}

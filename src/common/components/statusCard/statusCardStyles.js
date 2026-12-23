@@ -188,8 +188,12 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
       '& button, & a': {
         touchAction: 'none',
       },
-      '&[data-sheet-morphing="true"] [data-ambient-anim="true"]': {
-        animationPlayState: 'paused !important',
+      '&[data-sheet-morphing="true"] [data-ambient-anim="true"], &[data-sheet-collapsed="true"] [data-ambient-anim="true"]':
+        {
+          animationPlayState: 'paused !important',
+        },
+      '&[data-sheet-morphing="true"] [data-sheet-slot="true"]': {
+        pointerEvents: 'none !important',
       },
       backgroundColor: t.surface.sheetGlass,
       backgroundImage: t.surface.glassSheen,

@@ -150,7 +150,6 @@ const MainPage = () => {
   // right-hand rail beside the card/nav (40px capsule + 14px edge + 16px breathing room),
   // so the location capsule stays anchored at the bottom-right corner with zero lift.
   const hasRightRailClearance = useMediaQuery('(min-width: 560px)');
-  const [sheetCollapsed, setSheetCollapsed] = useState(false);
   const navRetapMapSeq = useSelector((state) => state.ui.navRetapMapSeq);
 
   const mapOnSelect = useAttributePreference('mapOnSelect', true);
@@ -302,7 +301,6 @@ const MainPage = () => {
         durationMs: theme.tokens.motion.duration.fast,
         easing: theme.tokens.motion.easing,
       });
-      setSheetCollapsed(false);
     }
   }, [
     hasRightRailClearance,
@@ -410,7 +408,6 @@ const MainPage = () => {
           deviceId={selectedDeviceId}
           position={selectedPosition}
           onClose={() => dispatch(devicesActions.selectId(null))}
-          onCollapsedChange={setSheetCollapsed}
           desktopPadding={
             features.disableDeviceList || !devicesOpen ? '0px' : theme.dimensions.drawerWidthDesktop
           }
@@ -430,7 +427,6 @@ const MainPage = () => {
         position={locationTargetPosition}
         hasDevice={!features.disableStatusCard && deviceCount > 0}
         hasStatusCard={hasStatusCard}
-        sheetCollapsed={sheetCollapsed}
         desktop={desktop}
         anchorBottomRight={hasRightRailClearance}
         devicesOpen={devicesOpen}

@@ -461,6 +461,48 @@ async function runCase(client, diag, { label, width, height, mobile, dark, dataM
         );
       }
 
+      if (dataMode === 'demo') {
+        // G3b: Volumetric lighting animation integrity (zero 2x->1x expand flash, zero permanent sprite will-change, zero running sprites while collapsed)
+        await client.evaluate(`
+          (() => {
+            const btns = Array.from(document.querySelectorAll('button'));
+            const b = btns.find((el) => el.textContent && el.textContent.includes('48'));
+            if (b) b.click();
+          })()
+        `);
+        await sleep(300);
+        await client.evaluate(`document.querySelector('[data-sheet-handle="true"]')?.click();`);
+        await waitForSettledCard(client, 2000, true);
+        await sleep(100);
+        const litAudit = await client.evaluate(`
+          (() => {
+            const card = document.querySelector('[data-testid="status-card"]');
+            const sprites = card ? Array.from(card.querySelectorAll('[data-ambient-anim="true"]')) : [];
+            const headImgs = card ? Array.from(card.querySelectorAll('[data-testid="lamp-fog-head"] img')) : [];
+            const headMistSum = headImgs.length >= 3
+              ? parseFloat(getComputedStyle(headImgs[1]).opacity || '0') + parseFloat(getComputedStyle(headImgs[2]).opacity || '0')
+              : null;
+            return {
+              spriteCount: sprites.length,
+              willChangeCount: sprites.filter((el) => getComputedStyle(el).willChange !== 'auto').length,
+              collapsedRunning: sprites.filter((el) => getComputedStyle(el).animationPlayState === 'running').length,
+              headMistSum: headMistSum === null ? null : Math.round(headMistSum * 1000) / 1000,
+            };
+          })()
+        `);
+        check(
+          `${label} G3b volumetric sprites paused when collapsed with 1.0x mist luminance & zero permanent will-change`,
+          litAudit.spriteCount > 0 &&
+            litAudit.willChangeCount === 0 &&
+            litAudit.collapsedRunning === 0 &&
+            litAudit.headMistSum !== null &&
+            litAudit.headMistSum <= 1.02,
+          JSON.stringify(litAudit),
+        );
+        await client.evaluate(`document.querySelector('[data-sheet-handle="true"]')?.click();`);
+        await waitForSettledCard(client, 2000, false);
+      }
+
       // G4: Dismiss via Escape and re-open via vehicle center button
       await client.evaluate(`
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

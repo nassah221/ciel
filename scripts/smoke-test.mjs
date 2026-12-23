@@ -506,6 +506,68 @@ phase('bottom sheet & viewport stage contract');
   } else {
     bad('legacy overlay CustomEvent strings', eventHits.join(', '));
   }
+
+  // Structural animation-performance & anti-flash invariants (prevent recurring StatusCard/LampFog churn)
+  const shellSrc = stripComments(
+    fs.readFileSync(path.join(SRC, 'common/components/statusCard/DetentSheetShell.jsx'), 'utf8'),
+  );
+  const lampJsxSrc = stripComments(
+    fs.readFileSync(path.join(SRC, 'common/components/LampFog.jsx'), 'utf8'),
+  );
+  const heroSrc = stripComments(
+    fs.readFileSync(path.join(SRC, 'common/components/statusCard/StatusCardHero.jsx'), 'utf8'),
+  );
+  const cardStylesSrc = stripComments(
+    fs.readFileSync(path.join(SRC, 'common/components/statusCard/statusCardStyles.js'), 'utf8'),
+  );
+
+  if (
+    !shellSrc.includes('offsetWidth') &&
+    !shellSrc.includes('preserveSettledLayers') &&
+    shellSrc.includes('data-sheet-collapsed') &&
+    shellSrc.includes('applySettledLayerVisibility')
+  ) {
+    ok(
+      'DetentSheetShell.jsx enforces single-authority visibility, CSS collapse pause, and zero offsetWidth forced reflow',
+    );
+  } else {
+    bad(
+      'DetentSheetShell.jsx structural animation contract',
+      'must avoid forced offsetWidth reflow and preserveSettledLayers dual-authority hacks',
+    );
+  }
+
+  if (
+    lampJsxSrc.includes('DualPhaseSprite') &&
+    !lampJsxSrc.includes('lampsOn && !paused') &&
+    !lampJsxSrc.includes("willChange: active ? 'transform, opacity'") &&
+    cardStylesSrc.includes('data-sheet-collapsed="true"')
+  ) {
+    ok(
+      'LampFog.jsx enforces DualPhaseSprite opacity conservation (no 2x->1x expand flash) and zero permanent sprite will-change',
+    );
+  } else {
+    bad(
+      'LampFog.jsx compositor/conservation contract',
+      'dual-phase sprites must pause via CSS data-sheet-collapsed without toggling animation:none or permanent will-change',
+    );
+  }
+
+  if (
+    heroSrc.includes("isolation: 'isolate'") &&
+    /zIndex:\s*0/.test(heroSrc) &&
+    /zIndex:\s*1/.test(heroSrc) &&
+    /zIndex:\s*2/.test(heroSrc)
+  ) {
+    ok(
+      'StatusCardHero.jsx locks vehicle tire shadow stacking (isolation + zIndex 0/1/2) behind cutout wheels',
+    );
+  } else {
+    bad(
+      'StatusCardHero.jsx vehicle rig stacking contract',
+      'vehicleRigRef must isolate stacking with zIndex 0 (shadow), 1 (car), 2 (lit/brake overlays)',
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------

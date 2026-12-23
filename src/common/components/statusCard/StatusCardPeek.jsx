@@ -16,7 +16,6 @@ const StatusCardPeek = ({
   speedVal,
   speedUnitStr,
   currentZone,
-  collapsed,
   menuOpen,
   onOpenMenu,
   moreActionsIcon,
@@ -153,7 +152,6 @@ const StatusCardPeek = ({
           aria-label="More vehicle actions"
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-          tabIndex={collapsed ? 0 : -1}
           onClick={onOpenMenu}
           sx={
             menuOpen

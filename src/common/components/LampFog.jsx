@@ -15,11 +15,6 @@ import { LAMP_FOG_BAKE_H, bakeEdgeLightMaps, bakeLampFog } from '../util/lampFog
  *  - The compositor animates ONLY `transform` + `opacity` on 2-6 tiny GPU texture quads.
  */
 
-// Calm stationary beam warmth (in-place micro-scale, never reverses across space).
-const breatheLamp = keyframes`
-  0%, 100% { transform: scale(0.99, 0.995); opacity: 0.90; }
-  50% { transform: scale(1.015, 1.01); opacity: 1; }
-`;
 // Dual-phase ONE-WAY outward mist flow (strictly outward along beam axis; partner sprite is
 // offset by -50% period with linear triangle opacity so total luminance stays constant = 1.0
 // while mist flows continuously outward and NEVER reverses backwards).
@@ -153,16 +148,17 @@ const stageClipSx = {
 };
 
 /**
- * Immutable GPU-texture `<img>` sprite backed by a tiny 32-bit BGRA BMP Blob URL.
- * Zero Canvas2D mailbox sync in SwapBuffers, zero PNG zlib cost, pure compositor transform/opacity.
+ * Static baked GPU-texture `<img>` sprite (stationary glow cone / bumper veil in live mode,
+ * or single-shot drift in 5s Garage show mode). Zero permanent `will-change` and zero
+ * idle animation ticks in live mode.
  */
-const BakedSprite = memo(({ sprite, originX, originY, animation, active }) => {
+const BakedSprite = memo(({ sprite, originX, originY, animation = 'none', animated = false }) => {
   if (!sprite?.url) return null;
 
   return (
     <Box
       component="img"
-      data-ambient-anim="true"
+      data-ambient-anim={animated ? 'true' : undefined}
       src={sprite.url}
       alt=""
       draggable={false}
@@ -175,9 +171,8 @@ const BakedSprite = memo(({ sprite, originX, originY, animation, active }) => {
         height: `${sprite.h}px`,
         pointerEvents: 'none',
         transformOrigin: `${(originX - sprite.x).toFixed(1)}px ${(originY - sprite.y).toFixed(1)}px`,
-        willChange: active ? 'transform, opacity' : 'auto',
         backfaceVisibility: 'hidden',
-        animation: active ? animation : 'none',
+        animation: animated ? animation : 'none',
         '@media (prefers-reduced-motion: reduce)': {
           animation: 'none',
         },
@@ -185,6 +180,107 @@ const BakedSprite = memo(({ sprite, originX, originY, animation, active }) => {
     />
   );
 });
+
+/**
+ * Shared dual-phase ONE-WAY flowing sprite primitive used by BOTH volumetric mist and
+ * card-edge catchlights. Structurally enforces luminance conservation (`sum(opacity) === 1.0`):
+ *  - `animation` is keyed strictly on `enabled` (never toggled to `'none'` when paused);
+ *    sheet collapse/morph pauses via CSS `animation-play-state: paused !important`.
+ *  - Partner sprite carries base `opacity: 0` (also under `prefers-reduced-motion: reduce`),
+ *    making a 2.0x -> 1.0x brightness flash structurally impossible.
+ *  - Zero permanent `will-change` on individual `<img>` nodes.
+ */
+const DualPhaseSprite = memo(
+  ({
+    primary,
+    alt = primary,
+    enabled,
+    show,
+    liveKf,
+    showKf,
+    periodSec,
+    phaseOffsetSec = 0,
+    posSx,
+    transformOrigin,
+  }) => {
+    if (!primary?.url) return null;
+
+    const baseImgSx = {
+      position: 'absolute',
+      width: `${primary.w}px`,
+      height: `${primary.h}px`,
+      pointerEvents: 'none',
+      transformOrigin,
+      backfaceVisibility: 'hidden',
+      ...posSx,
+    };
+
+    if (show) {
+      return (
+        <Box
+          component="img"
+          data-ambient-anim="true"
+          src={primary.url}
+          alt=""
+          draggable={false}
+          decoding="sync"
+          sx={{
+            ...baseImgSx,
+            animation: enabled
+              ? `${showKf} 5000ms cubic-bezier(0.22, 1, 0.36, 1) forwards`
+              : 'none',
+            '@media (prefers-reduced-motion: reduce)': {
+              animation: 'none',
+            },
+          }}
+        />
+      );
+    }
+
+    return (
+      <>
+        <Box
+          component="img"
+          data-ambient-anim="true"
+          src={primary.url}
+          alt=""
+          draggable={false}
+          decoding="sync"
+          sx={{
+            ...baseImgSx,
+            opacity: 1,
+            animation: enabled
+              ? `${liveKf} ${periodSec}s linear ${phaseOffsetSec}s infinite`
+              : 'none',
+            '@media (prefers-reduced-motion: reduce)': {
+              animation: 'none',
+              opacity: 1,
+            },
+          }}
+        />
+        <Box
+          component="img"
+          data-ambient-anim="true"
+          src={alt.url}
+          alt=""
+          draggable={false}
+          decoding="sync"
+          sx={{
+            ...baseImgSx,
+            opacity: 0,
+            animation: enabled
+              ? `${liveKf} ${periodSec}s linear ${(phaseOffsetSec - periodSec / 2).toFixed(2)}s infinite`
+              : 'none',
+            '@media (prefers-reduced-motion: reduce)': {
+              animation: 'none',
+              opacity: 0,
+            },
+          }}
+        />
+      </>
+    );
+  },
+);
 
 /**
  * @param metrics { cardW, hl1X, hl1Y, hl2X, hl2Y, brakeX, brakeY } card-relative CSS px
@@ -198,7 +294,6 @@ const LampFog = ({
   darkMode,
   hasBrake,
   lampsOn,
-  paused = false,
   mode = 'live',
   layer = 'back',
   ease = 'ease',
@@ -231,11 +326,8 @@ const LampFog = ({
 
   if (!baked) return null;
 
-  const headActive = show || (lampsOn && !paused);
-  const brakeActive = show || (hasBrake && lampsOn && !paused);
-  const endless = (kf, seconds) => `${kf} ${seconds}s ease-in-out infinite`;
-  const oneWayFlow = (kf, seconds, delaySec = 0) =>
-    `${kf} ${seconds}s linear ${delaySec}s infinite`;
+  const headEnabled = show || lampsOn;
+  const brakeEnabled = show || (hasBrake && lampsOn);
   const oneShot = (kf, ms, timing = 'cubic-bezier(0.22, 1, 0.36, 1)') =>
     `${kf} ${ms}ms ${timing} forwards`;
 
@@ -276,8 +368,8 @@ const LampFog = ({
               sprite={baked.headFront}
               originX={hl2X}
               originY={hl2Y}
-              active={headActive}
-              animation={show ? oneShot(showDriftHead, 5000) : endless(breatheLamp, 14.9)}
+              animated={show}
+              animation={oneShot(showDriftHead, 5000)}
             />
           </Box>
         )}
@@ -287,8 +379,8 @@ const LampFog = ({
               sprite={baked.brakeFront}
               originX={brakeX}
               originY={brakeY}
-              active={brakeActive}
-              animation={show ? oneShot(showDriftBrake, 5000) : endless(breatheLamp, 13.9)}
+              animated={show}
+              animation={oneShot(showDriftBrake, 5000)}
             />
           </Box>
         )}
@@ -302,60 +394,34 @@ const LampFog = ({
   return (
     <Box aria-hidden="true" data-testid="lamp-fog" sx={stageClipSx}>
       <Box data-testid="lamp-fog-head" sx={{ ...layerBase, ...headWrap }}>
-        <BakedSprite
-          sprite={baked.headGlow}
-          originX={hl1X}
-          originY={hl1Y}
-          active={headActive && !show}
-          animation={endless(breatheLamp, 14.9)}
+        <BakedSprite sprite={baked.headGlow} originX={hl1X} originY={hl1Y} />
+        <DualPhaseSprite
+          primary={baked.headMist}
+          enabled={headEnabled}
+          show={show}
+          liveKf={flowMistHead}
+          showKf={showDriftHead}
+          periodSec={headMistPeriod}
+          phaseOffsetSec={0}
+          posSx={{ left: `${baked.headMist.x}px`, top: `${baked.headMist.y}px` }}
+          transformOrigin={`${(hl1X - baked.headMist.x).toFixed(1)}px ${(hl1Y - baked.headMist.y).toFixed(1)}px`}
         />
-        <BakedSprite
-          sprite={baked.headMist}
-          originX={hl1X}
-          originY={hl1Y}
-          active={headActive}
-          animation={
-            show ? oneShot(showDriftHead, 5000) : oneWayFlow(flowMistHead, headMistPeriod, 0)
-          }
-        />
-        {!show && (
-          <BakedSprite
-            sprite={baked.headMist}
-            originX={hl1X}
-            originY={hl1Y}
-            active={headActive}
-            animation={oneWayFlow(flowMistHead, headMistPeriod, -headMistPeriod / 2)}
-          />
-        )}
       </Box>
 
       {hasBrake && baked.brakeGlow && (
         <Box data-testid="lamp-fog-brake" sx={{ ...layerBase, ...brakeWrap }}>
-          <BakedSprite
-            sprite={baked.brakeGlow}
-            originX={brakeX}
-            originY={brakeY}
-            active={brakeActive && !show}
-            animation={endless(breatheLamp, 13.9)}
+          <BakedSprite sprite={baked.brakeGlow} originX={brakeX} originY={brakeY} />
+          <DualPhaseSprite
+            primary={baked.brakeMist}
+            enabled={brakeEnabled}
+            show={show}
+            liveKf={flowMistBrake}
+            showKf={showDriftBrake}
+            periodSec={brakeMistPeriod}
+            phaseOffsetSec={0}
+            posSx={{ left: `${baked.brakeMist.x}px`, top: `${baked.brakeMist.y}px` }}
+            transformOrigin={`${(brakeX - baked.brakeMist.x).toFixed(1)}px ${(brakeY - baked.brakeMist.y).toFixed(1)}px`}
           />
-          <BakedSprite
-            sprite={baked.brakeMist}
-            originX={brakeX}
-            originY={brakeY}
-            active={brakeActive}
-            animation={
-              show ? oneShot(showDriftBrake, 5000) : oneWayFlow(flowMistBrake, brakeMistPeriod, 0)
-            }
-          />
-          {!show && (
-            <BakedSprite
-              sprite={baked.brakeMist}
-              originX={brakeX}
-              originY={brakeY}
-              active={brakeActive}
-              animation={oneWayFlow(flowMistBrake, brakeMistPeriod, -brakeMistPeriod / 2)}
-            />
-          )}
         </Box>
       )}
     </Box>
@@ -419,8 +485,6 @@ export const CardLampBack = memo(
     ease = 'ease',
     immediate = false,
     fogRef = null,
-    fogOpacity = 1,
-    fogPaused = false,
     testId,
   }) => {
     const show = mode === 'show';
@@ -441,14 +505,13 @@ export const CardLampBack = memo(
           contain: 'layout style paint',
         }}
       >
+        {/* Outer fogRef wrapper is owned exclusively by DetentSheetShell progress (single authority). */}
         <Box
           ref={fogRef}
           sx={{
             position: 'absolute',
             inset: 0,
             pointerEvents: 'none',
-            opacity: fogOpacity,
-            visibility: fogOpacity > 0 ? 'visible' : 'hidden',
           }}
         >
           <MemoLampFog
@@ -457,7 +520,6 @@ export const CardLampBack = memo(
             darkMode={darkMode}
             hasBrake={hasBrake}
             lampsOn={lampsOn}
-            paused={fogPaused}
             mode={mode}
             layer="back"
             ease={ease}
@@ -507,102 +569,6 @@ export const CardLampBack = memo(
 );
 
 /**
- * Dual-phase one-way flowing edge sprite pair:
- * - In `mode="show"` (5s Garage easter egg): renders a single sprite drifting strictly ONE WAY
- *   outward along the beam direction (zero reversal).
- * - In `mode="live"` (StatusCard): renders two different-seed noise sprites offset by -50% phase
- *   on a linear 0 -> 1 -> 0 opacity envelope so mist/shimmer flows continuously outward forever
- *   with constant luminance and ZERO backwards motion.
- */
-const FlowingEdgeSprite = memo(
-  ({
-    primary,
-    alt,
-    active,
-    show,
-    liveKf,
-    showKf,
-    periodSec,
-    phaseOffsetSec = 0,
-    posSx,
-    transformOrigin,
-  }) => {
-    const baseImgSx = {
-      position: 'absolute',
-      width: `${primary.w}px`,
-      height: `${primary.h}px`,
-      pointerEvents: 'none',
-      transformOrigin,
-      willChange: active ? 'transform, opacity' : 'auto',
-      backfaceVisibility: 'hidden',
-      ...posSx,
-    };
-
-    if (show) {
-      return (
-        <Box
-          component="img"
-          data-ambient-anim="true"
-          src={primary.url}
-          alt=""
-          draggable={false}
-          decoding="sync"
-          sx={{
-            ...baseImgSx,
-            animation: active ? `${showKf} 5000ms cubic-bezier(0.22, 1, 0.36, 1) forwards` : 'none',
-            '@media (prefers-reduced-motion: reduce)': {
-              animation: 'none',
-            },
-          }}
-        />
-      );
-    }
-
-    return (
-      <>
-        <Box
-          component="img"
-          data-ambient-anim="true"
-          src={primary.url}
-          alt=""
-          draggable={false}
-          decoding="sync"
-          sx={{
-            ...baseImgSx,
-            animation: active
-              ? `${liveKf} ${periodSec}s linear ${phaseOffsetSec}s infinite`
-              : 'none',
-            '@media (prefers-reduced-motion: reduce)': {
-              animation: 'none',
-              opacity: 1,
-            },
-          }}
-        />
-        <Box
-          component="img"
-          data-ambient-anim="true"
-          src={alt.url}
-          alt=""
-          draggable={false}
-          decoding="sync"
-          sx={{
-            ...baseImgSx,
-            opacity: 0,
-            animation: active
-              ? `${liveKf} ${periodSec}s linear ${(phaseOffsetSec - periodSec / 2).toFixed(2)}s infinite`
-              : 'none',
-            '@media (prefers-reduced-motion: reduce)': {
-              animation: 'none',
-              opacity: 0,
-            },
-          }}
-        />
-      </>
-    );
-  },
-);
-
-/**
  * Shared Layer-3 foreground volumetric veil + noise-modulated asymmetric card-edge light maps.
  * Zero drawn 1px border lines, zero mirror symmetry, and zero backwards reversal:
  *  - Left side (twin forward-left headlamps): two offset cool lobes along the left wall +
@@ -624,8 +590,6 @@ export const CardLampFront = memo(
     immediate = false,
     fogRef = null,
     bottomEdgeRef = null,
-    fogOpacity = 1,
-    fogPaused = false,
     testId = 'card-ray-lighting',
   }) => {
     const show = mode === 'show';
@@ -659,15 +623,13 @@ export const CardLampFront = memo(
           contain: 'layout style paint',
         }}
       >
-        {/* Foreground volumetric veil crossing the front bumper/chin and rear corner */}
+        {/* Outer fogRef wrapper is owned exclusively by DetentSheetShell progress (single authority). */}
         <Box
           ref={fogRef}
           sx={{
             position: 'absolute',
             inset: 0,
             pointerEvents: 'none',
-            opacity: fogOpacity,
-            visibility: fogOpacity > 0 ? 'visible' : 'hidden',
           }}
         >
           <MemoLampFog
@@ -676,7 +638,6 @@ export const CardLampFront = memo(
             darkMode={darkMode}
             hasBrake={hasBrake}
             lampsOn={lampsOn}
-            paused={fogPaused}
             mode={mode}
             layer="front"
             ease={ease}
@@ -711,10 +672,10 @@ export const CardLampFront = memo(
               }}
             >
               <Box sx={{ position: 'absolute', inset: 0, opacity: dir.headTop }}>
-                <FlowingEdgeSprite
+                <DualPhaseSprite
                   primary={edgeMaps.headTopLeft}
                   alt={edgeMaps.headTopLeftAlt}
-                  active={headEdgeActive}
+                  enabled={headEdgeActive}
                   show={show}
                   liveKf={flowEdgeHeadTopLeft}
                   showKf={showFlowHeadTopLeft}
@@ -752,10 +713,10 @@ export const CardLampFront = memo(
                   ),
                 }}
               >
-                <FlowingEdgeSprite
+                <DualPhaseSprite
                   primary={edgeMaps.headLeftMain}
                   alt={edgeMaps.headLeftAlt}
-                  active={headEdgeActive}
+                  enabled={headEdgeActive}
                   show={show}
                   liveKf={flowEdgeHeadLeft}
                   showKf={showFlowHeadLeft}
@@ -800,10 +761,10 @@ export const CardLampFront = memo(
                 }}
               >
                 <Box sx={{ position: 'absolute', inset: 0, opacity: dir.headLower }}>
-                  <FlowingEdgeSprite
+                  <DualPhaseSprite
                     primary={edgeMaps.headLowerLeft}
                     alt={edgeMaps.headLowerLeftAlt}
-                    active={headEdgeActive}
+                    enabled={headEdgeActive}
                     show={show}
                     liveKf={flowEdgeHeadLowerLeft}
                     showKf={showFlowHeadLowerLeft}
@@ -842,10 +803,10 @@ export const CardLampFront = memo(
                 }}
               >
                 <Box sx={{ position: 'absolute', inset: 0, opacity: dir.brakeTop }}>
-                  <FlowingEdgeSprite
+                  <DualPhaseSprite
                     primary={edgeMaps.brakeTopRight}
                     alt={edgeMaps.brakeTopRightAlt}
-                    active={brakeEdgeActive}
+                    enabled={brakeEdgeActive}
                     show={show}
                     liveKf={flowEdgeBrakeTopRight}
                     showKf={showFlowBrakeTopRight}
@@ -884,10 +845,10 @@ export const CardLampFront = memo(
                   ),
                 }}
               >
-                <FlowingEdgeSprite
+                <DualPhaseSprite
                   primary={edgeMaps.brakeRightMain}
                   alt={edgeMaps.brakeRightAlt}
-                  active={brakeEdgeActive}
+                  enabled={brakeEdgeActive}
                   show={show}
                   liveKf={flowEdgeBrakeRight}
                   showKf={showFlowBrakeRight}

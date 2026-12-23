@@ -163,6 +163,68 @@ export const animateSpring = ({
 };
 
 /**
+ * Pre-simulate a damped-harmonic spring curve into evenly spaced value samples
+ * for off-main-thread WAAPI compositor keyframes.
+ */
+export const sampleSpringCurve = ({
+  from,
+  to,
+  velocity = 0,
+  dampingRatio = 0.88,
+  response = 0.19,
+  precision = 0.5,
+  velocityPrecision = 8,
+  maxDurationSec = 0.55,
+  targetKeyframes = 28,
+} = {}) => {
+  if (
+    !Number.isFinite(from) ||
+    !Number.isFinite(to) ||
+    response <= 0 ||
+    (Math.abs(to - from) < precision && Math.abs(velocity) < velocityPrecision)
+  ) {
+    return { values: [to], totalMs: 0 };
+  }
+
+  const omega = (2 * Math.PI) / response;
+  const stepSec = 1 / 120;
+  const maxSteps = Math.round(maxDurationSec / stepSec);
+  let x = from;
+  let v = Number.isFinite(velocity) ? velocity : 0;
+  const samples = [x];
+
+  for (let s = 0; s < maxSteps; s += 1) {
+    // 2 substeps per 1/120s step keep high-stiffness springs unconditionally stable.
+    const h = stepSec / 2;
+    for (let i = 0; i < 2; i += 1) {
+      const displacement = x - to;
+      const acceleration = -omega * omega * displacement - 2 * dampingRatio * omega * v;
+      v += acceleration * h;
+      x += v * h;
+    }
+    samples.push(x);
+    if (Math.abs(x - to) < precision && Math.abs(v) < velocityPrecision) {
+      break;
+    }
+  }
+
+  const totalMs = Math.max(16, Math.round((samples.length - 1) * stepSec * 1000));
+  const count = samples.length <= 2 ? 2 : Math.min(targetKeyframes, samples.length);
+  const values = [];
+  for (let k = 0; k < count; k += 1) {
+    if (k === count - 1) {
+      values.push(to);
+    } else if (k === 0) {
+      values.push(from);
+    } else {
+      const idx = Math.round((k / (count - 1)) * (samples.length - 1));
+      values.push(samples[idx]);
+    }
+  }
+  return { values, totalMs };
+};
+
+/**
  * Off-main-thread WAAPI spring driver.
  * Pre-simulates the exact damped-harmonic spring curve into ~28 evenly spaced
  * transform keyframes and runs on the compositor thread so transitions stay
@@ -198,42 +260,18 @@ export const animateSpringWAAPI = (
     return () => {};
   }
 
-  const omega = (2 * Math.PI) / response;
-  const stepSec = 1 / 120;
-  const maxSteps = Math.round(0.45 / stepSec);
-  let x = from;
-  let v = Number.isFinite(velocity) ? velocity : 0;
-  const samples = [x];
-
-  for (let s = 0; s < maxSteps; s += 1) {
-    // 2 substeps per 1/120s step keep high-stiffness springs unconditionally stable.
-    const h = stepSec / 2;
-    for (let i = 0; i < 2; i += 1) {
-      const displacement = x - to;
-      const acceleration = -omega * omega * displacement - 2 * dampingRatio * omega * v;
-      v += acceleration * h;
-      x += v * h;
-    }
-    samples.push(x);
-    if (Math.abs(x - to) < precision && Math.abs(v) < velocityPrecision) {
-      break;
-    }
-  }
-
-  const totalMs = Math.max(16, Math.round((samples.length - 1) * stepSec * 1000));
-  const targetKeyframes = 28;
-  const count = samples.length <= 2 ? 2 : Math.min(targetKeyframes, samples.length);
-  const keyframes = [];
-  for (let k = 0; k < count; k += 1) {
-    if (k === count - 1) {
-      keyframes.push({ transform: buildTransform(to) });
-    } else if (k === 0) {
-      keyframes.push({ transform: buildTransform(from) });
-    } else {
-      const idx = Math.round((k / (count - 1)) * (samples.length - 1));
-      keyframes.push({ transform: buildTransform(samples[idx]) });
-    }
-  }
+  const { values, totalMs } = sampleSpringCurve({
+    from,
+    to,
+    velocity,
+    dampingRatio,
+    response,
+    precision,
+    velocityPrecision,
+    maxDurationSec: 0.45,
+    targetKeyframes: 28,
+  });
+  const keyframes = values.map((val) => ({ transform: buildTransform(val) }));
 
   const anim = element.animate(keyframes, {
     duration: totalMs,

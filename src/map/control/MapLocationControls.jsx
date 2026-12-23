@@ -64,7 +64,6 @@ const MapLocationControls = ({
   position,
   hasDevice,
   hasStatusCard,
-  sheetCollapsed = false,
   desktop,
   anchorBottomRight = false,
   devicesOpen = false,
@@ -75,6 +74,7 @@ const MapLocationControls = ({
   const tok = theme.tokens;
   const dispatch = useDispatch();
   const sheetCommand = useSelector((state) => state.ui.sheetCommand);
+  const sheetCollapsed = useSelector((state) => state.ui.sheetDetent === 'collapsed');
   const { coords: userCoords, status: userLocStatus, requestLocation } = useUserLocation();
 
   const [focusMode, setFocusMode] = useState(hasStatusCard ? 'car' : 'free');

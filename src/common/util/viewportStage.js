@@ -34,14 +34,31 @@ export const syncViewportStageTokens = (theme) => {
 };
 
 let stageSheetTargetEl = null;
+let lastSheetHeightPx = 0;
 
 /**
- * Register the floating map-controls container so live sheet drag/spring scrubs can
- * update its `transform` directly without mutating inherited `:root` CSS variables
- * on every animation frame.
+ * Return the registered floating map-controls container so off-main-thread WAAPI
+ * sheet morphs can animate it in lockstep on the compositor.
+ */
+export const getStageSheetTarget = () => stageSheetTargetEl;
+
+/**
+ * Compute the `translate3d` value for a given bottom sheet height.
+ */
+export const buildStageSheetTransform = (heightPx) =>
+  heightPx > 0 ? `translate3d(0, -${(heightPx + 10).toFixed(2)}px, 0)` : 'translate3d(0, 0px, 0)';
+
+/**
+ * Register the floating map-controls container so sheet drag, spring, and settle
+ * updates write `transform` directly to this leaf node without mutating inherited
+ * `:root` CSS variables (which would otherwise force a full-document style recalc).
  */
 export const registerStageSheetTarget = (el) => {
   stageSheetTargetEl = el || null;
+  if (stageSheetTargetEl) {
+    stageSheetTargetEl.style.transition = 'none';
+    stageSheetTargetEl.style.transform = buildStageSheetTransform(lastSheetHeightPx);
+  }
   return () => {
     if (stageSheetTargetEl === el) {
       stageSheetTargetEl = null;
@@ -50,10 +67,10 @@ export const registerStageSheetTarget = (el) => {
 };
 
 /**
- * Update the live mobile bottom sheet clearance on `:root` (`--ciel-sheet-offset`),
- * allowing MapLocationControls and other map chrome to track the sheet declaratively via CSS.
- * When `live` is true (per-frame drag/spring scrub) and a target element is registered,
- * writes `transform` directly to that leaf node to avoid full-document `:root` style recalcs.
+ * Update the live mobile bottom sheet clearance.
+ * Writes `transform` directly to the registered `MapLocationControls` leaf node whenever
+ * present so collapse/expand settles never trigger a `:root` CSS variable style recalc.
+ * Falls back to `:root` (`--ciel-sheet-offset`) only when no target element is mounted.
  */
 export const setStageSheetHeight = (
   heightPx,
@@ -65,21 +82,19 @@ export const setStageSheetHeight = (
   } = {},
 ) => {
   if (typeof document === 'undefined') return;
-  const offset = heightPx > 0 ? `${(heightPx + 10).toFixed(2)}px` : '0px';
-  if (live && stageSheetTargetEl) {
-    stageSheetTargetEl.style.transition = 'none';
-    stageSheetTargetEl.style.transform =
-      heightPx > 0 ? `translate3d(0, -${offset}, 0)` : 'translate3d(0, 0px, 0)';
+  const safeHeight = Number.isFinite(heightPx) && heightPx > 0 ? heightPx : 0;
+  lastSheetHeightPx = safeHeight;
+  if (stageSheetTargetEl) {
+    stageSheetTargetEl.style.transition =
+      !live && animated ? `transform ${durationMs}ms ${easing}` : 'none';
+    stageSheetTargetEl.style.transform = buildStageSheetTransform(safeHeight);
     return;
   }
+  const offset = safeHeight > 0 ? `${(safeHeight + 10).toFixed(2)}px` : '0px';
   const root = document.documentElement.style;
   const transition = animated ? `${durationMs}ms ${easing}` : '0ms linear';
   root.setProperty('--ciel-sheet-offset', offset);
   root.setProperty('--ciel-sheet-transition', transition);
-  if (stageSheetTargetEl) {
-    stageSheetTargetEl.style.transform = '';
-    stageSheetTargetEl.style.transition = '';
-  }
 };
 
 /**
