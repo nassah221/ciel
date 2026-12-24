@@ -300,7 +300,7 @@ const DetentSheetShell = ({
       cardRef.current.style.pointerEvents = '';
     }
     if (glassPlateRef.current) {
-      glassPlateRef.current.style.top = '';
+      glassPlateRef.current.style.transform = '';
     }
     if (cardMoverRef.current) {
       cardMoverRef.current.style.transform = '';
@@ -361,9 +361,7 @@ const DetentSheetShell = ({
         if (cardMoverRef.current) cardMoverRef.current.style.transform = deltaTr;
         if (upperShadowMoverRef.current) upperShadowMoverRef.current.style.transform = deltaTr;
         if (upperRimMoverRef.current) upperRimMoverRef.current.style.transform = deltaTr;
-        if (glassPlateRef.current) {
-          glassPlateRef.current.style.top = delta > 0.005 ? `${delta.toFixed(3)}px` : '0px';
-        }
+        if (glassPlateRef.current) glassPlateRef.current.style.transform = deltaTr;
       }
 
       const fadeOpStr = frame.fadeOp < 0.999 ? frame.fadeOp.toFixed(3) : '';
@@ -1179,12 +1177,14 @@ const DetentSheetShell = ({
             </div>
           </Box>
 
-          <Box
-            ref={glassPlateRef}
-            aria-hidden="true"
-            className={classes.glassPlate}
-            sx={siblingFadeSx}
-          />
+          <div aria-hidden="true" className={classes.glassClip}>
+            <Box
+              ref={glassPlateRef}
+              aria-hidden="true"
+              className={classes.glassPlate}
+              sx={siblingFadeSx}
+            />
+          </div>
 
           <Card
             ref={cardRef}

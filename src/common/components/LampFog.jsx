@@ -15,18 +15,24 @@ import { LAMP_FOG_BAKE_H, bakeEdgeLightMaps, bakeLampFog } from '../util/lampFog
  *  - The compositor animates ONLY `transform` + `opacity` on 2-6 tiny GPU texture quads.
  */
 
+// Calm stationary beam warmth (in-place micro-scale + opacity pulse, pure compositor).
+const breatheLamp = keyframes`
+  0%, 100% { transform: scale(0.98, 0.99); opacity: 0.80; }
+  50% { transform: scale(1.03, 1.018); opacity: 1; }
+`;
+
 // Dual-phase ONE-WAY outward mist flow (strictly outward along beam axis; partner sprite is
 // offset by -50% period with linear triangle opacity so total luminance stays constant = 1.0
 // while mist flows continuously outward and NEVER reverses backwards).
 const flowMistHead = keyframes`
-  0% { transform: translate3d(8px, -3px, 0) scale(0.97); opacity: 0; }
+  0% { transform: translate3d(18px, -6px, 0) scale(0.94); opacity: 0; }
   50% { opacity: 1; }
-  100% { transform: translate3d(-14px, 6px, 0) scale(1.05); opacity: 0; }
+  100% { transform: translate3d(-32px, 12px, 0) scale(1.10); opacity: 0; }
 `;
 const flowMistBrake = keyframes`
-  0% { transform: translate3d(-6px, 3px, 0) scale(0.97); opacity: 0; }
+  0% { transform: translate3d(-12px, 5px, 0) scale(0.94); opacity: 0; }
   50% { opacity: 1; }
-  100% { transform: translate3d(10px, -5px, 0) scale(1.05); opacity: 0; }
+  100% { transform: translate3d(24px, -10px, 0) scale(1.10); opacity: 0; }
 `;
 
 // 5s light-show envelopes (Garage easter egg): welcome flash, ballast flicker, sustain, dissolve.
@@ -79,29 +85,29 @@ const showDriftBrake = keyframes`
 // Each sprite fades 0 -> 1 -> 0 linearly while drifting strictly in one outward beam direction;
 // its different-seed partner starts at -50% phase so sum(opacity) === 1.0 at every frame.
 const flowEdgeHeadLeft = keyframes`
-  0% { transform: translate3d(0px, -6px, 0) scale(0.95, 0.96); opacity: 0; }
+  0% { transform: translate3d(4px, -12px, 0) scale(0.92, 0.94); opacity: 0; }
   50% { opacity: 1; }
-  100% { transform: translate3d(-10px, 12px, 0) scale(1.07, 1.06); opacity: 0; }
+  100% { transform: translate3d(-16px, 22px, 0) scale(1.10, 1.09); opacity: 0; }
 `;
 const flowEdgeHeadTopLeft = keyframes`
-  0% { transform: translate3d(10px, -1px, 0) scale(0.95); opacity: 0; }
+  0% { transform: translate3d(18px, -1px, 0) scale(0.92); opacity: 0; }
   50% { opacity: 1; }
-  100% { transform: translate3d(-14px, -4px, 0) scale(1.07); opacity: 0; }
+  100% { transform: translate3d(-24px, -6px, 0) scale(1.10); opacity: 0; }
 `;
 const flowEdgeHeadLowerLeft = keyframes`
-  0% { transform: translate3d(10px, 1px, 0) scale(0.95); opacity: 0; }
+  0% { transform: translate3d(18px, 1px, 0) scale(0.92); opacity: 0; }
   50% { opacity: 1; }
-  100% { transform: translate3d(-14px, 4px, 0) scale(1.07); opacity: 0; }
+  100% { transform: translate3d(-24px, 6px, 0) scale(1.10); opacity: 0; }
 `;
 const flowEdgeBrakeRight = keyframes`
-  0% { transform: translate3d(0px, 6px, 0) scale(0.95, 0.96); opacity: 0; }
+  0% { transform: translate3d(-4px, 12px, 0) scale(0.92, 0.94); opacity: 0; }
   50% { opacity: 1; }
-  100% { transform: translate3d(10px, -10px, 0) scale(1.07, 1.06); opacity: 0; }
+  100% { transform: translate3d(16px, -18px, 0) scale(1.10, 1.09); opacity: 0; }
 `;
 const flowEdgeBrakeTopRight = keyframes`
-  0% { transform: translate3d(-10px, -1px, 0) scale(0.95); opacity: 0; }
+  0% { transform: translate3d(-16px, -1px, 0) scale(0.92); opacity: 0; }
   50% { opacity: 1; }
-  100% { transform: translate3d(12px, -4px, 0) scale(1.07); opacity: 0; }
+  100% { transform: translate3d(20px, -6px, 0) scale(1.10); opacity: 0; }
 `;
 
 // 5s Garage light-show strictly MONOTONIC one-way outward drift (0% -> 100%, zero reversal).
@@ -330,6 +336,7 @@ const LampFog = ({
   const brakeEnabled = show || (hasBrake && lampsOn);
   const oneShot = (kf, ms, timing = 'cubic-bezier(0.22, 1, 0.36, 1)') =>
     `${kf} ${ms}ms ${timing} forwards`;
+  const breathe = (seconds) => `${breatheLamp} ${seconds}s ease-in-out infinite`;
 
   const headWrap = show
     ? {
@@ -368,8 +375,8 @@ const LampFog = ({
               sprite={baked.headFront}
               originX={hl2X}
               originY={hl2Y}
-              animated={show}
-              animation={oneShot(showDriftHead, 5000)}
+              animated={headEnabled}
+              animation={show ? oneShot(showDriftHead, 5000) : breathe(6.7)}
             />
           </Box>
         )}
@@ -379,8 +386,8 @@ const LampFog = ({
               sprite={baked.brakeFront}
               originX={brakeX}
               originY={brakeY}
-              animated={show}
-              animation={oneShot(showDriftBrake, 5000)}
+              animated={brakeEnabled}
+              animation={show ? oneShot(showDriftBrake, 5000) : breathe(6.1)}
             />
           </Box>
         )}
@@ -388,15 +395,22 @@ const LampFog = ({
     );
   }
 
-  const headMistPeriod = 16.3;
-  const brakeMistPeriod = 14.9;
+  const headMistPeriod = 5.3;
+  const brakeMistPeriod = 4.9;
 
   return (
     <Box aria-hidden="true" data-testid="lamp-fog" sx={stageClipSx}>
       <Box data-testid="lamp-fog-head" sx={{ ...layerBase, ...headWrap }}>
-        <BakedSprite sprite={baked.headGlow} originX={hl1X} originY={hl1Y} />
+        <BakedSprite
+          sprite={baked.headGlow}
+          originX={hl1X}
+          originY={hl1Y}
+          animated={!show && headEnabled}
+          animation={breathe(6.7)}
+        />
         <DualPhaseSprite
           primary={baked.headMist}
+          alt={baked.headMistAlt}
           enabled={headEnabled}
           show={show}
           liveKf={flowMistHead}
@@ -410,9 +424,16 @@ const LampFog = ({
 
       {hasBrake && baked.brakeGlow && (
         <Box data-testid="lamp-fog-brake" sx={{ ...layerBase, ...brakeWrap }}>
-          <BakedSprite sprite={baked.brakeGlow} originX={brakeX} originY={brakeY} />
+          <BakedSprite
+            sprite={baked.brakeGlow}
+            originX={brakeX}
+            originY={brakeY}
+            animated={!show && brakeEnabled}
+            animation={breathe(6.1)}
+          />
           <DualPhaseSprite
             primary={baked.brakeMist}
+            alt={baked.brakeMistAlt}
             enabled={brakeEnabled}
             show={show}
             liveKf={flowMistBrake}
@@ -510,6 +531,7 @@ export const CardLampBack = memo(
         {/* Outer fogRef wrapper is owned exclusively by DetentSheetShell progress (single authority). */}
         <Box
           ref={fogRef}
+          data-fog-interior="true"
           sx={{
             position: 'absolute',
             inset: 0,
@@ -630,6 +652,7 @@ export const CardLampFront = memo(
         {/* Outer fogRef wrapper is owned exclusively by DetentSheetShell progress (single authority). */}
         <Box
           ref={fogRef}
+          data-fog-interior="true"
           sx={{
             position: 'absolute',
             inset: 0,
@@ -681,8 +704,8 @@ export const CardLampFront = memo(
                   show={show}
                   liveKf={flowEdgeHeadTopLeft}
                   showKf={showFlowHeadTopLeft}
-                  periodSec={13.7}
-                  phaseOffsetSec={-3.1}
+                  periodSec={5.3}
+                  phaseOffsetSec={-2.1}
                   posSx={{ top: '-4px', left: '-10px' }}
                   transformOrigin="20% 10%"
                 />
@@ -719,8 +742,8 @@ export const CardLampFront = memo(
                   show={show}
                   liveKf={flowEdgeHeadLeft}
                   showKf={showFlowHeadLeft}
-                  periodSec={10.3}
-                  phaseOffsetSec={-1.7}
+                  periodSec={4.7}
+                  phaseOffsetSec={-1.3}
                   posSx={{ left: 0, top: '-6px' }}
                   transformOrigin="0% 45%"
                 />
@@ -765,8 +788,8 @@ export const CardLampFront = memo(
                     show={show}
                     liveKf={flowEdgeHeadLowerLeft}
                     showKf={showFlowHeadLowerLeft}
-                    periodSec={16.3}
-                    phaseOffsetSec={-6.4}
+                    periodSec={6.1}
+                    phaseOffsetSec={-3.4}
                     posSx={{ left: '-8px', bottom: '-4px' }}
                     transformOrigin="22% 92%"
                   />
@@ -805,8 +828,8 @@ export const CardLampFront = memo(
                     show={show}
                     liveKf={flowEdgeBrakeTopRight}
                     showKf={showFlowBrakeTopRight}
-                    periodSec={17.9}
-                    phaseOffsetSec={-9.2}
+                    periodSec={5.9}
+                    phaseOffsetSec={-2.9}
                     posSx={{ top: '-4px', right: '-10px' }}
                     transformOrigin="82% 12%"
                   />
@@ -844,8 +867,8 @@ export const CardLampFront = memo(
                   show={show}
                   liveKf={flowEdgeBrakeRight}
                   showKf={showFlowBrakeRight}
-                  periodSec={11.3}
-                  phaseOffsetSec={-4.8}
+                  periodSec={5.1}
+                  phaseOffsetSec={-2.4}
                   posSx={{ right: 0, top: '-4px' }}
                   transformOrigin="100% 38%"
                 />

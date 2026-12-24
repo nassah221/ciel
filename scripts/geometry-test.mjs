@@ -478,6 +478,9 @@ async function runCase(client, diag, { label, width, height, mobile, dark, dataM
           (() => {
             const card = document.querySelector('[data-testid="status-card"]');
             const sprites = card ? Array.from(card.querySelectorAll('[data-ambient-anim="true"]')) : [];
+            const interiorSprites = card
+              ? Array.from(card.querySelectorAll('[data-fog-interior="true"] [data-ambient-anim="true"]'))
+              : [];
             const headImgs = card ? Array.from(card.querySelectorAll('[data-testid="lamp-fog-head"] img')) : [];
             const headMistSum = headImgs.length >= 3
               ? parseFloat(getComputedStyle(headImgs[1]).opacity || '0') + parseFloat(getComputedStyle(headImgs[2]).opacity || '0')
@@ -485,16 +488,18 @@ async function runCase(client, diag, { label, width, height, mobile, dark, dataM
             return {
               spriteCount: sprites.length,
               willChangeCount: sprites.filter((el) => getComputedStyle(el).willChange !== 'auto').length,
-              collapsedRunning: sprites.filter((el) => getComputedStyle(el).animationPlayState === 'running').length,
+              collapsedInteriorRunning: interiorSprites.filter((el) => getComputedStyle(el).animationPlayState === 'running').length,
+              collapsedEdgeRunning: sprites.filter((el) => !el.closest('[data-fog-interior="true"]') && getComputedStyle(el).animationPlayState === 'running').length,
               headMistSum: headMistSum === null ? null : Math.round(headMistSum * 1000) / 1000,
             };
           })()
         `);
         check(
-          `${label} G3b volumetric sprites paused when collapsed with 1.0x mist luminance & zero permanent will-change`,
+          `${label} G3b interior fog paused when collapsed while edge catchlights stay live with 1.0x mist luminance & zero permanent will-change`,
           litAudit.spriteCount > 0 &&
             litAudit.willChangeCount === 0 &&
-            litAudit.collapsedRunning === 0 &&
+            litAudit.collapsedInteriorRunning === 0 &&
+            litAudit.collapsedEdgeRunning > 0 &&
             litAudit.headMistSum !== null &&
             litAudit.headMistSum <= 1.02,
           JSON.stringify(litAudit),

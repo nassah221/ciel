@@ -221,15 +221,26 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
         boxShadow: 'none',
       },
     },
-    // Pure drawsContent=NO Backdrop Root leaf: zero children, zero box-shadow, zero gradient
-    // background-image so WebKit uses a pure CABackdropLayer and Blink emits SolidColorDrawQuad.
-    glassPlate: {
+    // Hardware-clipped viewport for `glassPlate`: clips the GPU-translated backdrop blur
+    // to 24px bottom corners without creating a Backdrop Root or mutating layout `top`.
+    glassClip: {
       position: 'absolute',
       inset: 0,
       borderRadius: 24,
+      overflow: 'hidden',
       pointerEvents: 'none',
       zIndex: 1,
-      contain: 'layout style paint',
+    },
+    // Pure drawsContent=NO Backdrop Root leaf: zero children, zero box-shadow, zero gradient
+    // background-image, permanently GPU-promoted so expand/collapse moves purely via
+    // subpixel translate3d with zero layout, zero FBO resize, and zero frost flash.
+    glassPlate: {
+      position: 'absolute',
+      inset: 0,
+      borderRadius: '24px 24px 0 0',
+      pointerEvents: 'none',
+      transform: 'translate3d(0, 0px, 0)',
+      willChange: 'transform',
       ...glassSurfaceSx(t, 'sheet', {
         sheen: false,
         shadow: 'none',
@@ -251,7 +262,7 @@ export const useStatusCardStyles = makeStyles()((theme, { desktopPadding, deskto
       '& button, & a': {
         touchAction: 'none',
       },
-      '&[data-sheet-morphing="true"] > [data-sheet-mover="true"] > [aria-hidden="true"] [data-ambient-anim="true"], &[data-sheet-collapsed="true"] > [data-sheet-mover="true"] > [aria-hidden="true"] [data-ambient-anim="true"]':
+      '&[data-sheet-morphing="true"] > [data-sheet-mover="true"] > [aria-hidden="true"] [data-ambient-anim="true"], &[data-sheet-collapsed="true"] > [data-sheet-mover="true"] > [aria-hidden="true"] [data-fog-interior="true"] [data-ambient-anim="true"]':
         {
           animationPlayState: 'paused !important',
         },

@@ -568,14 +568,19 @@ const bakeHeadBack = (m, car, dark) => {
   fillNoiseLayer(glowCanvas, box, 7, tint, dark ? 0.11 : 0.048, 12, -8, 300);
   applyMaskCanvas(glowCanvas, maskGlow);
 
-  // Layer B: counter-drifting complementary blotchy volumetric mist, pre-masked with extra car pad.
+  // Layer B: dual-seed outward-drifting blotchy volumetric mist, pre-masked with extra car pad.
   const mistCanvas = newBoxCanvas(box);
-  fillNoiseLayer(mistCanvas, box, 19, tint, dark ? 0.14 : 0.062, -48, 18, 280);
+  fillNoiseLayer(mistCanvas, box, 19, tint, dark ? 0.24 : 0.11, -48, 18, 220);
   applyMaskCanvas(mistCanvas, maskMist);
+
+  const mistAltCanvas = newBoxCanvas(box);
+  fillNoiseLayer(mistAltCanvas, box, 37, tint, dark ? 0.24 : 0.11, 24, -22, 220);
+  applyMaskCanvas(mistAltCanvas, maskMist);
 
   return {
     headGlow: finishSprite(box, glowCanvas, m.cardW),
     headMist: finishSprite(box, mistCanvas, m.cardW),
+    headMistAlt: finishSprite(box, mistAltCanvas, m.cardW),
   };
 };
 
@@ -701,12 +706,17 @@ const bakeBrakeBack = (m, car, dark) => {
   applyMaskCanvas(glowCanvas, maskGlow);
 
   const mistCanvas = newBoxCanvas(box);
-  fillNoiseLayer(mistCanvas, box, 29, tint, dark ? 0.12 : 0.05, 16, -14, 240);
+  fillNoiseLayer(mistCanvas, box, 29, tint, dark ? 0.22 : 0.095, 16, -14, 190);
   applyMaskCanvas(mistCanvas, maskMist);
+
+  const mistAltCanvas = newBoxCanvas(box);
+  fillNoiseLayer(mistAltCanvas, box, 43, tint, dark ? 0.22 : 0.095, -22, 18, 190);
+  applyMaskCanvas(mistAltCanvas, maskMist);
 
   return {
     brakeGlow: finishSprite(box, glowCanvas, m.cardW),
     brakeMist: finishSprite(box, mistCanvas, m.cardW),
+    brakeMistAlt: finishSprite(box, mistAltCanvas, m.cardW),
   };
 };
 
@@ -769,9 +779,11 @@ const revokeBaked = (entry) => {
   const sprites = [
     entry.headGlow,
     entry.headMist,
+    entry.headMistAlt,
     entry.headFront,
     entry.brakeGlow,
     entry.brakeMist,
+    entry.brakeMistAlt,
     entry.brakeFront,
   ];
   for (let i = 0; i < sprites.length; i += 1) {
@@ -804,7 +816,7 @@ export const bakeLampFog = (m, car, dark, hasBrake) => {
   ].join(':');
   if (bakeCache.has(key)) return bakeCache.get(key);
 
-  const { headGlow, headMist } = bakeHeadBack(m, car, dark);
+  const { headGlow, headMist, headMistAlt } = bakeHeadBack(m, car, dark);
   const headFront = bakeHeadFront(m, car, dark);
   const brakeBack = hasBrake ? bakeBrakeBack(m, car, dark) : null;
   const brakeFront = hasBrake ? bakeBrakeFront(m, car, dark) : null;
@@ -812,9 +824,11 @@ export const bakeLampFog = (m, car, dark, hasBrake) => {
   const result = {
     headGlow,
     headMist,
+    headMistAlt,
     headFront,
     brakeGlow: brakeBack ? brakeBack.brakeGlow : null,
     brakeMist: brakeBack ? brakeBack.brakeMist : null,
+    brakeMistAlt: brakeBack ? brakeBack.brakeMistAlt : null,
     brakeFront,
   };
   if (bakeCache.size >= 12) {
@@ -1028,81 +1042,81 @@ export const bakeEdgeLightMaps = (dark) => {
   const maps = {
     headLeftMain: bakeEdgeSprite(156, 188, paintHeadLeft, {
       seed: 37,
-      baseCells: 3,
-      minFloor: 0.24,
-      contrast: 2.8,
+      baseCells: 4,
+      minFloor: 0.14,
+      contrast: 3.4,
       shiftX: 7,
       shiftY: 13,
     }),
     headLeftAlt: bakeEdgeSprite(156, 188, paintHeadLeft, {
       seed: 97,
-      baseCells: 3,
-      minFloor: 0.24,
-      contrast: 2.8,
+      baseCells: 4,
+      minFloor: 0.14,
+      contrast: 3.4,
       shiftX: 39,
       shiftY: 43,
     }),
     headTopLeft: bakeEdgeSprite(204, 116, paintHeadTopLeft, {
       seed: 53,
-      baseCells: 3,
-      minFloor: 0.2,
-      contrast: 3.0,
+      baseCells: 4,
+      minFloor: 0.12,
+      contrast: 3.5,
       shiftX: 29,
       shiftY: 5,
     }),
     headTopLeftAlt: bakeEdgeSprite(204, 116, paintHeadTopLeft, {
       seed: 109,
-      baseCells: 3,
-      minFloor: 0.2,
-      contrast: 3.0,
+      baseCells: 4,
+      minFloor: 0.12,
+      contrast: 3.5,
       shiftX: 5,
       shiftY: 31,
     }),
     headLowerLeft: bakeEdgeSprite(180, 88, paintHeadLowerLeft, {
       seed: 61,
-      baseCells: 3,
-      minFloor: 0.22,
-      contrast: 2.9,
+      baseCells: 4,
+      minFloor: 0.14,
+      contrast: 3.4,
       shiftX: 19,
       shiftY: 37,
     }),
     headLowerLeftAlt: bakeEdgeSprite(180, 88, paintHeadLowerLeft, {
       seed: 127,
-      baseCells: 3,
-      minFloor: 0.22,
-      contrast: 2.9,
+      baseCells: 4,
+      minFloor: 0.14,
+      contrast: 3.4,
       shiftX: 47,
       shiftY: 11,
     }),
     brakeRightMain: bakeEdgeSprite(136, 144, paintBrakeRight, {
       seed: 71,
-      baseCells: 3,
-      minFloor: 0.22,
-      contrast: 2.9,
+      baseCells: 4,
+      minFloor: 0.14,
+      contrast: 3.4,
       shiftX: 41,
       shiftY: 17,
     }),
     brakeRightAlt: bakeEdgeSprite(136, 144, paintBrakeRight, {
       seed: 113,
-      baseCells: 3,
-      minFloor: 0.22,
-      contrast: 2.9,
+      baseCells: 4,
+      minFloor: 0.14,
+      contrast: 3.4,
       shiftX: 13,
       shiftY: 49,
     }),
     brakeTopRight: bakeEdgeSprite(152, 98, paintBrakeTopRight, {
       seed: 89,
-      baseCells: 3,
-      minFloor: 0.18,
-      contrast: 3.1,
+      baseCells: 4,
+      minFloor: 0.12,
+      contrast: 3.5,
       shiftX: 11,
       shiftY: 47,
     }),
     brakeTopRightAlt: bakeEdgeSprite(152, 98, paintBrakeTopRight, {
       seed: 131,
-      baseCells: 3,
-      minFloor: 0.18,
-      contrast: 3.1,
+      baseCells: 4,
+      minFloor: 0.12,
+      contrast: 3.5,
       shiftX: 37,
       shiftY: 19,
     }),
