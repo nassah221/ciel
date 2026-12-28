@@ -584,6 +584,7 @@ phase('fuelLedger pure calculations');
 {
   const {
     computeDistanceSinceLastFillKm,
+    computeFuelCycles,
     computeFuelStats,
     buildNextFuelLedger,
     buildUpdatedFuelLedger,
@@ -709,6 +710,95 @@ phase('fuelLedger pure calculations');
     ok('buildUpdatedFuelLedger edits fields, recalculates km/L & cost/km, and re-sorts by date');
   } else {
     bad('buildUpdatedFuelLedger', JSON.stringify(editedLedger));
+  }
+
+  // Regression: null dashOdometerKm must NEVER coerce to 0 in delta calculations
+  const nullDashDevice = {
+    id: 2,
+    attributes: {
+      fuelLedger: {
+        lastPricePerLiter: 275,
+        entries: [
+          {
+            id: 'e-cur',
+            loggedAt: '2026-11-28T12:00:00.000Z',
+            fullTank: true,
+            liters: 30,
+            totalPkr: 8250,
+            gpsOdometerKm: 1300,
+            distanceKm: 300,
+            dashOdometerKm: null,
+          },
+          {
+            id: 'e-prev',
+            loggedAt: '2026-11-21T12:00:00.000Z',
+            fullTank: true,
+            liters: 30,
+            totalPkr: 8250,
+            gpsOdometerKm: 1000,
+            distanceKm: null,
+            dashOdometerKm: null,
+          },
+        ],
+        pending: [],
+        savedPumps: [],
+        dismissedStops: [],
+      },
+    },
+  };
+  const editedNullDash = buildUpdatedFuelLedger({
+    device: nullDashDevice,
+    entryId: 'e-cur',
+    totalPkr: 8250,
+    liters: 30,
+    fullTank: true,
+    dashOdometerKm: 120,
+  });
+  const editedCur = editedNullDash.entries.find((e) => e.id === 'e-cur');
+  const nullDashCycles = computeFuelCycles(editedNullDash.entries, 1);
+  const newNullDash = buildNextFuelLedger({
+    device: {
+      id: 3,
+      attributes: {
+        fuelLedger: {
+          lastPricePerLiter: 275,
+          entries: [
+            {
+              id: 'e-only',
+              loggedAt: '2026-11-21T12:00:00.000Z',
+              fullTank: true,
+              liters: 20,
+              totalPkr: 5500,
+              gpsOdometerKm: null,
+              dashOdometerKm: null,
+            },
+          ],
+          pending: [],
+          savedPumps: [],
+          dismissedStops: [],
+        },
+      },
+    },
+    totalPkr: 8250,
+    liters: 30,
+    fullTank: true,
+    dashOdometerKm: 120,
+  });
+  if (
+    editedCur?.distanceKm === 300 &&
+    editedCur?.kmPerLiter === 10 &&
+    nullDashCycles.length === 1 &&
+    nullDashCycles[0].distanceKm === 300 &&
+    nullDashCycles[0].kmPerLiter === 10 &&
+    newNullDash.entries[0].distanceKm === null &&
+    newNullDash.entries[0].kmPerLiter === null
+  ) {
+    ok('dashOdometerKm null never coerces to 0 in cycle or edit calculations');
+  } else {
+    bad(
+      'dashOdometerKm null coercion regression',
+      JSON.stringify({ editedCur, nullDashCycles, firstNew: newNullDash.entries[0] }),
+    );
   }
 }
 

@@ -78,19 +78,30 @@ export const computeDistanceSinceLastFillKm = (
     return Math.round(Number(pendingItem.distanceSinceLastKm) * 10) / 10;
   }
   const refOdo =
-    pendingItem && Number.isFinite(Number(pendingItem.gpsOdometerKm))
-      ? Number(pendingItem.gpsOdometerKm)
-      : currentGpsOdometerKm;
+    pendingItem && toPositiveNum(pendingItem.gpsOdometerKm) !== null
+      ? toPositiveNum(pendingItem.gpsOdometerKm)
+      : toPositiveNum(currentGpsOdometerKm);
 
-  if (!Number.isFinite(refOdo)) return null;
+  if (refOdo === null) return null;
   const lastEntry = ledger.entries[0];
-  if (!lastEntry || !Number.isFinite(Number(lastEntry.gpsOdometerKm))) return null;
-  const delta = refOdo - Number(lastEntry.gpsOdometerKm);
+  const lastGpsOdo = toPositiveNum(lastEntry?.gpsOdometerKm);
+  if (lastGpsOdo === null) return null;
+  const delta = refOdo - lastGpsOdo;
   return delta > 0.2 ? Math.round(delta * 10) / 10 : null;
 };
 
 const round1 = (v) => Math.round(v * 10) / 10;
 const round2 = (v) => Math.round(v * 100) / 100;
+
+/**
+ * Parse a strictly positive finite number, treating null/undefined/empty/0 as null.
+ * Avoids JS coercing Number(null) === 0 when comparing optional odometer readings.
+ */
+const toPositiveNum = (v) => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
 
 const GENERIC_STATION_NAMES = new Set(['', 'fuel refill', 'refuel', 'fuel stop']);
 
@@ -183,14 +194,14 @@ export const computeFuelCycles = (entries, calibrationFactor = null) => {
 
     let cycleDist = null;
     if (prevFull) {
-      const curDash = Number(e.dashOdometerKm);
-      const prevDash = Number(prevFull.dashOdometerKm);
-      const curGps = Number(e.gpsOdometerKm);
-      const prevGps = Number(prevFull.gpsOdometerKm);
+      const curDash = toPositiveNum(e.dashOdometerKm);
+      const prevDash = toPositiveNum(prevFull.dashOdometerKm);
+      const curGps = toPositiveNum(e.gpsOdometerKm);
+      const prevGps = toPositiveNum(prevFull.gpsOdometerKm);
 
-      if (Number.isFinite(curDash) && Number.isFinite(prevDash) && curDash > prevDash) {
+      if (curDash !== null && prevDash !== null && curDash > prevDash) {
         cycleDist = curDash - prevDash;
-      } else if (Number.isFinite(curGps) && Number.isFinite(prevGps) && curGps > prevGps) {
+      } else if (curGps !== null && prevGps !== null && curGps > prevGps) {
         cycleDist = (curGps - prevGps) * cal;
       } else {
         const summed = pendingDistKm + (Number.isFinite(dist) && dist > 0 ? dist : 0);
@@ -198,7 +209,7 @@ export const computeFuelCycles = (entries, calibrationFactor = null) => {
       }
     } else if (Number.isFinite(dist) && dist > 0) {
       const summed = pendingDistKm + dist;
-      const hasDash = Number.isFinite(Number(e.dashOdometerKm)) && Number(e.dashOdometerKm) > 0;
+      const hasDash = toPositiveNum(e.dashOdometerKm) !== null;
       cycleDist = hasDash ? summed : summed * cal;
     }
 
@@ -442,14 +453,14 @@ export const estimateRemainingFuel = (
 
     if (spanDays >= 3) {
       let totalDist = null;
-      const oldDash = Number(oldest.dashOdometerKm);
-      const newDash = Number(newest.dashOdometerKm);
-      const oldGps = Number(oldest.gpsOdometerKm);
-      const newGps = Number(newest.gpsOdometerKm);
+      const oldDash = toPositiveNum(oldest.dashOdometerKm);
+      const newDash = toPositiveNum(newest.dashOdometerKm);
+      const oldGps = toPositiveNum(oldest.gpsOdometerKm);
+      const newGps = toPositiveNum(newest.gpsOdometerKm);
 
-      if (Number.isFinite(oldDash) && Number.isFinite(newDash) && newDash > oldDash) {
+      if (oldDash !== null && newDash !== null && newDash > oldDash) {
         totalDist = newDash - oldDash;
-      } else if (Number.isFinite(oldGps) && Number.isFinite(newGps) && newGps > oldGps) {
+      } else if (oldGps !== null && newGps !== null && newGps > oldGps) {
         totalDist = (newGps - oldGps) * cal;
       } else {
         const summed = recent
@@ -550,9 +561,10 @@ export const buildNextFuelLedger = ({
       : null;
 
   if (distanceKm === null && cleanDashOdo !== null) {
-    const prevDash = ledger.entries.find((e) => Number.isFinite(Number(e.dashOdometerKm)));
-    if (prevDash && cleanDashOdo > Number(prevDash.dashOdometerKm)) {
-      distanceKm = Math.round((cleanDashOdo - Number(prevDash.dashOdometerKm)) * 10) / 10;
+    const prevDash = ledger.entries.find((e) => toPositiveNum(e.dashOdometerKm) !== null);
+    const prevDashVal = toPositiveNum(prevDash?.dashOdometerKm);
+    if (prevDashVal !== null && cleanDashOdo > prevDashVal) {
+      distanceKm = Math.round((cleanDashOdo - prevDashVal) * 10) / 10;
     }
   }
 
@@ -648,14 +660,20 @@ export const buildUpdatedFuelLedger = ({
       : null;
 
   if (cleanDashOdo !== null && cleanDashOdo !== existing.dashOdometerKm) {
-    const olderWithDash = ledger.entries.find(
-      (e) =>
-        e.id !== entryId &&
-        Number.isFinite(Number(e.dashOdometerKm)) &&
-        (new Date(e.loggedAt).getTime() || 0) < (new Date(nextLoggedAt).getTime() || 0),
-    );
-    if (olderWithDash && cleanDashOdo > Number(olderWithDash.dashOdometerKm)) {
-      distanceKm = Math.round((cleanDashOdo - Number(olderWithDash.dashOdometerKm)) * 10) / 10;
+    const targetTs = new Date(nextLoggedAt).getTime() || 0;
+    const olderWithDash = ledger.entries
+      .filter(
+        (e) =>
+          e.id !== entryId &&
+          toPositiveNum(e.dashOdometerKm) !== null &&
+          (new Date(e.loggedAt).getTime() || 0) < targetTs,
+      )
+      .sort(
+        (a, b) => (new Date(b.loggedAt).getTime() || 0) - (new Date(a.loggedAt).getTime() || 0),
+      )[0];
+    const olderDashVal = toPositiveNum(olderWithDash?.dashOdometerKm);
+    if (olderDashVal !== null && cleanDashOdo > olderDashVal) {
+      distanceKm = Math.round((cleanDashOdo - olderDashVal) * 10) / 10;
     }
   }
 
