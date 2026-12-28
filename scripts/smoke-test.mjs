@@ -800,6 +800,53 @@ phase('fuelLedger pure calculations');
       JSON.stringify({ editedCur, nullDashCycles, firstNew: newNullDash.entries[0] }),
     );
   }
+
+  // Regression: Trip A entries use distance directly and never subtract from a previous fill
+  const tripLedger = buildNextFuelLedger({
+    device: {
+      id: 4,
+      attributes: {
+        fuelLedger: {
+          lastPricePerLiter: 275,
+          entries: [
+            {
+              id: 't-prev',
+              loggedAt: '2026-11-21T12:00:00.000Z',
+              fullTank: true,
+              liters: 20,
+              totalPkr: 5500,
+              gpsOdometerKm: 1000,
+              distanceKm: 290,
+              distanceSource: 'trip',
+              dashOdometerKm: null,
+            },
+          ],
+          pending: [],
+          savedPumps: [],
+          dismissedStops: [],
+        },
+      },
+    },
+    totalPkr: 5500,
+    liters: 20,
+    fullTank: true,
+    dashOdometerKm: null,
+    distanceKmOverride: 350,
+    distanceSource: 'trip',
+  });
+  const tripCycles = computeFuelCycles(tripLedger.entries, 1);
+  if (
+    tripLedger.entries[0].distanceKm === 350 &&
+    tripLedger.entries[0].distanceSource === 'trip' &&
+    tripLedger.entries[0].dashOdometerKm === null &&
+    tripLedger.entries[0].kmPerLiter === 17.5 &&
+    tripCycles[0]?.distanceKm === 350 &&
+    tripCycles[0]?.kmPerLiter === 17.5
+  ) {
+    ok('Trip A distanceSource uses entered distance directly without subtracting prior fill');
+  } else {
+    bad('Trip A distanceSource regression', JSON.stringify({ tripLedger, tripCycles }));
+  }
 }
 
 // ---------------------------------------------------------------------------

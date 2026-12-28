@@ -193,7 +193,9 @@ export const computeFuelCycles = (entries, calibrationFactor = null) => {
     const totalPkr = pendingPkr + (pkr > 0 ? pkr : 0);
 
     let cycleDist = null;
-    if (prevFull) {
+    if (e.distanceSource === 'trip' && Number.isFinite(dist) && dist > 0) {
+      cycleDist = pendingDistKm + dist;
+    } else if (prevFull) {
       const curDash = toPositiveNum(e.dashOdometerKm);
       const prevDash = toPositiveNum(prevFull.dashOdometerKm);
       const curGps = toPositiveNum(e.gpsOdometerKm);
@@ -533,6 +535,7 @@ export const buildNextFuelLedger = ({
   fullTank = true,
   dashOdometerKm = null,
   distanceKmOverride = null,
+  distanceSource = null,
 }) => {
   const ledger = getFuelLedger(device);
   const pkr = Math.round(Number(totalPkr));
@@ -548,10 +551,11 @@ export const buildNextFuelLedger = ({
   const lon = pendingItem?.lon ?? position?.longitude ?? null;
   const gpsOdo = pendingItem?.gpsOdometerKm ?? getDeviceGpsOdometerKm(position);
 
-  let distanceKm =
-    Number.isFinite(Number(distanceKmOverride)) && Number(distanceKmOverride) > 0
-      ? Math.round(Number(distanceKmOverride) * 10) / 10
-      : computeDistanceSinceLastFillKm(ledger, gpsOdo, pendingItem);
+  const hasDistanceOverride =
+    Number.isFinite(Number(distanceKmOverride)) && Number(distanceKmOverride) > 0;
+  let distanceKm = hasDistanceOverride
+    ? Math.round(Number(distanceKmOverride) * 10) / 10
+    : computeDistanceSinceLastFillKm(ledger, gpsOdo, pendingItem);
 
   // If user entered dashboard odometer and previous entry also had one, prefer
   // the exact dashboard delta when GPS distance wasn't available.
@@ -585,6 +589,7 @@ export const buildNextFuelLedger = ({
     gpsOdometerKm: gpsOdo,
     distanceKm,
     dashOdometerKm: cleanDashOdo,
+    ...(hasDistanceOverride && distanceSource === 'trip' ? { distanceSource: 'trip' } : {}),
     kmPerLiter,
     costPerKm,
   };
@@ -626,6 +631,8 @@ export const buildUpdatedFuelLedger = ({
   pricePerLiter,
   fullTank = true,
   dashOdometerKm = null,
+  distanceKmOverride = null,
+  distanceSource = null,
   loggedAt = null,
 }) => {
   const ledger = getFuelLedger(device);
@@ -652,14 +659,19 @@ export const buildUpdatedFuelLedger = ({
       ? new Date(loggedAt).toISOString()
       : existing.loggedAt;
 
-  // Preserve existing distanceKm when present; if dashboard odo changed and there is an
-  // older entry with dashOdometerKm, recompute delta when distanceKm wasn't GPS-derived.
-  let distanceKm =
-    Number.isFinite(Number(existing.distanceKm)) && Number(existing.distanceKm) > 0
+  const hasDistanceOverride =
+    Number.isFinite(Number(distanceKmOverride)) && Number(distanceKmOverride) > 0;
+  const nextDistanceSource = hasDistanceOverride && distanceSource === 'trip' ? 'trip' : null;
+
+  // Preserve existing distanceKm when present; if Trip A override is provided, use it directly.
+  // If Total ODO changed and there is an older entry with dashOdometerKm, recompute the delta.
+  let distanceKm = hasDistanceOverride
+    ? Math.round(Number(distanceKmOverride) * 10) / 10
+    : Number.isFinite(Number(existing.distanceKm)) && Number(existing.distanceKm) > 0
       ? Math.round(Number(existing.distanceKm) * 10) / 10
       : null;
 
-  if (cleanDashOdo !== null && cleanDashOdo !== existing.dashOdometerKm) {
+  if (!hasDistanceOverride && cleanDashOdo !== null && cleanDashOdo !== existing.dashOdometerKm) {
     const targetTs = new Date(nextLoggedAt).getTime() || 0;
     const olderWithDash = ledger.entries
       .filter(
@@ -675,6 +687,23 @@ export const buildUpdatedFuelLedger = ({
     if (olderDashVal !== null && cleanDashOdo > olderDashVal) {
       distanceKm = Math.round((cleanDashOdo - olderDashVal) * 10) / 10;
     }
+  } else if (!hasDistanceOverride && existing.distanceSource === 'trip') {
+    const targetTs = new Date(nextLoggedAt).getTime() || 0;
+    const curGps = toPositiveNum(existing.gpsOdometerKm);
+    const olderWithGps = ledger.entries
+      .filter(
+        (e) =>
+          e.id !== entryId &&
+          toPositiveNum(e.gpsOdometerKm) !== null &&
+          (new Date(e.loggedAt).getTime() || 0) < targetTs,
+      )
+      .sort(
+        (a, b) => (new Date(b.loggedAt).getTime() || 0) - (new Date(a.loggedAt).getTime() || 0),
+      )[0];
+    const olderGpsVal = toPositiveNum(olderWithGps?.gpsOdometerKm);
+    if (curGps !== null && olderGpsVal !== null && curGps > olderGpsVal) {
+      distanceKm = Math.round((curGps - olderGpsVal) * 10) / 10;
+    }
   }
 
   const kmPerLiter =
@@ -689,7 +718,8 @@ export const buildUpdatedFuelLedger = ({
     liters: lit,
     pricePerLiter: rate,
     fullTank: Boolean(fullTank),
-    dashOdometerKm: cleanDashOdo,
+    dashOdometerKm: nextDistanceSource === 'trip' ? null : cleanDashOdo,
+    distanceSource: nextDistanceSource,
     distanceKm,
     kmPerLiter,
     costPerKm,

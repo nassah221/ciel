@@ -15,6 +15,15 @@ import {
 } from '../util/fuelLedger';
 
 const QUICK_AMOUNTS = [1000, 2000, 3000, 5000];
+const ODO_MODE_STORAGE_KEY = 'ciel.fuelOdoMode';
+
+const readSavedOdoMode = () => {
+  try {
+    return window.localStorage.getItem(ODO_MODE_STORAGE_KEY) === 'trip' ? 'trip' : 'total';
+  } catch {
+    return 'total';
+  }
+};
 
 const sanitizeDecimal = (raw) => {
   const cleaned = String(raw || '').replace(/[^0-9.]/g, '');
@@ -77,6 +86,7 @@ const FuelLogSheet = ({
   const [editingRate, setEditingRate] = useState(false);
   const [fullTank, setFullTank] = useState(true);
   const [showOdo, setShowOdo] = useState(false);
+  const [odoMode, setOdoMode] = useState(readSavedOdoMode);
   const [dashOdo, setDashOdo] = useState('');
   const [saving, setSaving] = useState(false);
   const paperRef = useRef(null);
@@ -112,9 +122,16 @@ const FuelLogSheet = ({
       );
       setEditingRate(false);
       setFullTank(editEntry.fullTank !== false);
+      const isTrip =
+        editEntry.distanceSource === 'trip' &&
+        editEntry.distanceKm != null &&
+        Number(editEntry.distanceKm) > 0;
       const hasDash = editEntry.dashOdometerKm != null && editEntry.dashOdometerKm !== '';
-      setShowOdo(hasDash);
-      setDashOdo(hasDash ? String(editEntry.dashOdometerKm) : '');
+      setOdoMode(isTrip ? 'trip' : hasDash ? 'total' : readSavedOdoMode());
+      setShowOdo(isTrip || hasDash);
+      setDashOdo(
+        isTrip ? String(editEntry.distanceKm) : hasDash ? String(editEntry.dashOdometerKm) : '',
+      );
       setSaving(false);
       return;
     }
@@ -125,6 +142,7 @@ const FuelLogSheet = ({
     setRatePerLiter(String(ledger.lastPricePerLiter));
     setEditingRate(false);
     setFullTank(true);
+    setOdoMode(readSavedOdoMode());
     setShowOdo(false);
     setDashOdo('');
     setSaving(false);
@@ -176,13 +194,29 @@ const FuelLogSheet = ({
     }
   };
 
+  const handleOdoModeChange = (nextMode) => {
+    setOdoMode(nextMode);
+    setDashOdo('');
+    try {
+      window.localStorage.setItem(ODO_MODE_STORAGE_KEY, nextMode);
+    } catch {
+      // Ignore storage errors (private mode / quota).
+    }
+  };
+
+  const numericOdo = parseFloat(dashOdo);
+  const effectiveDistanceKm =
+    showOdo && odoMode === 'trip' && Number.isFinite(numericOdo) && numericOdo > 0
+      ? numericOdo
+      : distanceSinceLastKm;
+
   const liveKmPerLiter =
     fullTank &&
-    Number.isFinite(distanceSinceLastKm) &&
-    distanceSinceLastKm > 0 &&
+    Number.isFinite(effectiveDistanceKm) &&
+    effectiveDistanceKm > 0 &&
     Number.isFinite(numericLiters) &&
     numericLiters > 0
-      ? (distanceSinceLastKm / numericLiters).toFixed(1)
+      ? (effectiveDistanceKm / numericLiters).toFixed(1)
       : null;
 
   const canSave =
@@ -198,6 +232,16 @@ const FuelLogSheet = ({
     setSaving(true);
     try {
       let updated;
+      const hasOdoInput =
+        showOdo && dashOdo.trim() !== '' && Number.isFinite(numericOdo) && numericOdo > 0;
+      const odoPayload =
+        hasOdoInput && odoMode === 'trip'
+          ? { dashOdometerKm: null, distanceKmOverride: numericOdo, distanceSource: 'trip' }
+          : {
+              dashOdometerKm: hasOdoInput ? numericOdo : null,
+              distanceKmOverride: null,
+              distanceSource: null,
+            };
       if (isEditing) {
         // Preserve original time-of-day when user changes only the calendar date.
         let nextLoggedAt = editEntry.loggedAt;
@@ -218,7 +262,7 @@ const FuelLogSheet = ({
           liters: numericLiters,
           pricePerLiter: Number.isFinite(numericRate) && numericRate > 0 ? numericRate : undefined,
           fullTank,
-          dashOdometerKm: dashOdo.trim() !== '' ? Number(dashOdo) : null,
+          ...odoPayload,
           loggedAt: nextLoggedAt,
         });
       } else {
@@ -231,7 +275,7 @@ const FuelLogSheet = ({
           liters: numericLiters,
           pricePerLiter: Number.isFinite(numericRate) && numericRate > 0 ? numericRate : undefined,
           fullTank,
-          dashOdometerKm: dashOdo.trim() !== '' ? Number(dashOdo) : null,
+          ...odoPayload,
         });
       }
       dispatch(devicesActions.update([updated]));
@@ -746,6 +790,52 @@ const FuelLogSheet = ({
           >
             <Box sx={{ overflow: 'hidden', minHeight: 0 }}>
               <Box sx={{ pt: 1 }}>
+                <Box
+                  role="tablist"
+                  aria-label="Odometer input mode"
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: 0.5,
+                    p: 0.35,
+                    mb: 0.85,
+                    borderRadius: '10px',
+                    backgroundColor: tok.surface.input,
+                  }}
+                >
+                  {[
+                    { id: 'trip', label: 'Trip A' },
+                    { id: 'total', label: 'Total ODO' },
+                  ].map((opt) => {
+                    const active = odoMode === opt.id;
+                    return (
+                      <Box
+                        key={opt.id}
+                        component="button"
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        data-testid={`fuel-odo-mode-${opt.id}`}
+                        onClick={() => handleOdoModeChange(opt.id)}
+                        sx={{
+                          height: 28,
+                          borderRadius: '7px',
+                          border: 'none',
+                          backgroundColor: active ? tok.accent.soft : 'transparent',
+                          color: active ? tok.accent.text : tok.text.secondary,
+                          boxShadow: active ? tok.shadow.badge : 'none',
+                          fontFamily: 'inherit',
+                          fontSize: '0.73rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          transition: `background-color ${fast}ms ${ease}, color ${fast}ms ${ease}`,
+                        }}
+                      >
+                        {opt.label}
+                      </Box>
+                    );
+                  })}
+                </Box>
                 <Box sx={{ ...inputShellSx, height: 38 }}>
                   <Box
                     id="fuel-odo-field"
@@ -753,7 +843,11 @@ const FuelLogSheet = ({
                     type="text"
                     inputMode="decimal"
                     enterKeyHint="done"
-                    placeholder="Dashboard odo / Trip A"
+                    placeholder={
+                      odoMode === 'trip'
+                        ? 'Distance since last fill'
+                        : 'Total odometer (e.g. 48535)'
+                    }
                     value={dashOdo}
                     onChange={(e) => setDashOdo(sanitizeDecimal(e.target.value))}
                     onKeyDown={handleBlurOnEnter}
