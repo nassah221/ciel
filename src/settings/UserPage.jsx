@@ -35,6 +35,7 @@ import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import PersonAddAlt1RoundedIcon from '@mui/icons-material/PersonAddAlt1Rounded';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import DeleteForeverRoundedIcon from '@mui/icons-material/DeleteForeverRounded';
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import CachedRoundedIcon from '@mui/icons-material/CachedRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
@@ -379,6 +380,8 @@ const SharedDriversCard = ({ user }) => {
   const [status, setStatus] = useState('');
   const [addOpen, setAddOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [expandedDriverId, setExpandedDriverId] = useState(null);
   const [draft, setDraft] = useState({
     name: '',
@@ -608,6 +611,31 @@ const SharedDriversCard = ({ user }) => {
     }
   });
 
+  const closeRemove = () => {
+    if (!deleting) setRemoveTarget(null);
+  };
+
+  const handleRemoveDriver = useCatch(async () => {
+    const target = removeTarget;
+    if (!target || target.id === user.id || deleting) return;
+    setDeleting(true);
+    try {
+      await fetchOrThrow(`api/users/${target.id}`, { method: 'DELETE' });
+      setDrivers((prev) => prev.filter((entry) => entry.id !== target.id));
+      setPasswords((prev) => {
+        if (!(target.id in prev)) return prev;
+        const next = { ...prev };
+        delete next[target.id];
+        return next;
+      });
+      setExpandedDriverId((prev) => (prev === target.id ? null : prev));
+      setStatus(`Removed ${target.name || target.email}`);
+      setRemoveTarget(null);
+    } finally {
+      setDeleting(false);
+    }
+  });
+
   const dividerRule = `${tok.lineWidth} solid ${tok.hairline}`;
 
   return (
@@ -814,7 +842,7 @@ const SharedDriversCard = ({ user }) => {
                       </div>
                       <Switch
                         checked={!driver.disabled}
-                        disabled={busy}
+                        disabled={busy || deleting}
                         onChange={(e) => handleAccountToggle(driver, e.target.checked)}
                         slotProps={{
                           input: {
@@ -844,7 +872,7 @@ const SharedDriversCard = ({ user }) => {
                       </div>
                       <Switch
                         checked={allowCommands}
-                        disabled={busy}
+                        disabled={busy || deleting}
                         onChange={(e) => handleCommandsToggle(driver, e.target.checked)}
                         slotProps={{
                           input: {
@@ -893,7 +921,7 @@ const SharedDriversCard = ({ user }) => {
                         <Button
                           disableElevation
                           size="small"
-                          disabled={busy || !(passwords[driver.id] || '').trim()}
+                          disabled={busy || deleting || !(passwords[driver.id] || '').trim()}
                           onClick={() => handlePassword(driver)}
                           sx={{
                             ...touchTarget,
@@ -922,6 +950,61 @@ const SharedDriversCard = ({ user }) => {
                           Update
                         </Button>
                       </Box>
+                    </div>
+                    <div
+                      style={{
+                        borderTop: dividerRule,
+                        paddingTop: 10,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 700, color: tok.text.primary }}>
+                          Remove Driver
+                        </div>
+                        <div style={{ fontSize: 11, color: tok.text.secondary, marginTop: 1 }}>
+                          Revoke access and delete this account
+                        </div>
+                      </div>
+                      <Button
+                        disableElevation
+                        size="small"
+                        disabled={busy || deleting}
+                        aria-label={`Remove ${driver.name || driver.email}`}
+                        onClick={() => setRemoveTarget(driver)}
+                        startIcon={<DeleteOutlineRoundedIcon style={{ fontSize: 15 }} />}
+                        sx={{
+                          ...touchTarget,
+                          flexShrink: 0,
+                          height: 30,
+                          minHeight: 30,
+                          px: 1.5,
+                          borderRadius: '999px',
+                          border: `1px solid ${tok.crimson.border}`,
+                          backgroundColor: tok.crimson.soft,
+                          color: tok.crimson.text,
+                          fontWeight: 700,
+                          fontSize: '0.75rem',
+                          whiteSpace: 'nowrap',
+                          '@media (hover: hover) and (pointer: fine)': {
+                            '&:hover:not(:disabled)': {
+                              backgroundColor: tok.crimson.softHover,
+                            },
+                          },
+                          '&:active:not(:disabled)': { transform: tok.press.button },
+                          '&.Mui-disabled': {
+                            borderColor: 'transparent',
+                            backgroundColor: tok.control.disabledBg,
+                            color: tok.control.disabledText,
+                            opacity: 1,
+                          },
+                        }}
+                      >
+                        Remove
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -1118,6 +1201,96 @@ const SharedDriversCard = ({ user }) => {
             }}
           >
             {creating ? 'Adding...' : 'Add Driver'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(removeTarget)} onClose={closeRemove} fullWidth maxWidth="xs">
+        <DialogTitle
+          sx={{
+            px: 3,
+            pt: 2.5,
+            pb: 1.25,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            fontSize: '0.95rem',
+            fontWeight: 800,
+            overflowWrap: 'anywhere',
+          }}
+        >
+          <DeleteOutlineRoundedIcon sx={{ fontSize: 18, color: tok.crimson.text, flexShrink: 0 }} />
+          {`Remove ${removeTarget?.name?.trim() || removeTarget?.email || 'driver'}?`}
+        </DialogTitle>
+        <DialogContent sx={{ px: 3, pt: '4px !important', pb: 1.75 }}>
+          <Typography
+            sx={{
+              fontSize: '0.8rem',
+              lineHeight: 1.5,
+              color: tok.text.secondary,
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {`This permanently deletes this account${
+              removeTarget?.name?.trim() && removeTarget?.email ? ` (${removeTarget.email})` : ''
+            } and revokes vehicle access immediately. This cannot be undone.`}
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5, pt: 0.5, gap: 1 }}>
+          <Button
+            onClick={closeRemove}
+            disabled={deleting}
+            sx={{
+              ...touchTarget,
+              height: 34,
+              minHeight: 34,
+              px: 2,
+              borderRadius: '999px',
+              backgroundColor: tok.control.fill,
+              color: tok.text.primary,
+              boxShadow: tok.shadow.button,
+              fontWeight: 700,
+              fontSize: '0.78rem',
+              '@media (hover: hover) and (pointer: fine)': {
+                '&:hover:not(:disabled)': { backgroundColor: tok.control.fillHover },
+              },
+              '&:active:not(:disabled)': { transform: tok.press.button },
+            }}
+          >
+            {t('sharedCancel')}
+          </Button>
+          <Button
+            variant="contained"
+            disableElevation
+            onClick={handleRemoveDriver}
+            disabled={deleting}
+            sx={{
+              ...touchTarget,
+              height: 34,
+              minHeight: 34,
+              px: 2.25,
+              borderRadius: '999px',
+              backgroundColor: tok.crimson.solid,
+              color: tok.crimson.onSolid,
+              boxShadow: 'none',
+              fontWeight: 700,
+              fontSize: '0.78rem',
+              '@media (hover: hover) and (pointer: fine)': {
+                '&:hover:not(:disabled)': {
+                  backgroundColor: tok.crimson.fill,
+                  opacity: 0.9,
+                },
+              },
+              '&:active:not(:disabled)': { transform: tok.press.button },
+              '&.Mui-disabled': {
+                backgroundColor: tok.control.disabledBg,
+                color: tok.control.disabledText,
+                boxShadow: 'none',
+                opacity: 1,
+              },
+            }}
+          >
+            {deleting ? 'Removing...' : 'Remove Driver'}
           </Button>
         </DialogActions>
       </Dialog>
