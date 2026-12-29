@@ -307,9 +307,11 @@ export const VEHICLES_SPEC = [
     topDarkSrc: '/vehicles/passo-2017-xls-red-top-dark.webp',
     optics: {
       side: {
-        hl1: [0.0714, 0.4681],
-        hl2: [0.3752, 0.5032],
-        brake: [0.9554, 0.3288],
+        hl1: [0.0734, 0.4748],
+        hl2: [0.3514, 0.4899],
+        fog1: [0.0293, 0.6586],
+        fog2: [0.3608, 0.6913],
+        brake: [0.9629, 0.361],
       },
     },
     pbr: {
@@ -317,9 +319,9 @@ export const VEHICLES_SPEC = [
       normalDepthSrc: '/vehicles/pbr/passo-2017-xls-red-normal-depth.webp',
       materialSrc: '/vehicles/pbr/passo-2017-xls-red-material.webp',
       ground: {
-        fl: [0.4845, 0.9642],
-        rl: [0.9088, 0.7789],
-        fr: [0.145, 0.825],
+        fl: [0.4893, 0.9631],
+        rl: [0.9103, 0.8479],
+        fr: [0.1294, 0.9078],
       },
     },
   },

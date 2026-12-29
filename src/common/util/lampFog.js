@@ -343,8 +343,8 @@ const finishSprite = (box, canvas, cardW) => {
 
 const HEAD_TINT_DARK = [226, 238, 255];
 const HEAD_TINT_LIGHT = [59, 130, 246];
-const BRAKE_TINT_DARK = [255, 60, 84];
-const BRAKE_TINT_LIGHT = [220, 28, 52];
+const BRAKE_TINT_DARK = [226, 36, 46];
+const BRAKE_TINT_LIGHT = [204, 24, 38];
 
 const FAR_DARK = [
   [0, 246, 250, 255, 0.2],
@@ -385,40 +385,40 @@ const POOL_LIGHT = [
   [1, 96, 165, 250, 0],
 ];
 const FRONT_DARK = [
-  [0, 246, 250, 255, 0.32],
-  [0.36, 218, 236, 255, 0.165],
-  [0.72, 176, 212, 255, 0.055],
+  [0, 255, 255, 255, 0.48],
+  [0.24, 232, 243, 255, 0.24],
+  [0.58, 184, 216, 255, 0.085],
   [1, 147, 197, 253, 0],
 ];
 const FRONT_LIGHT = [
-  [0, 59, 130, 246, 0.16],
-  [0.36, 96, 165, 250, 0.08],
-  [0.72, 147, 197, 253, 0.026],
+  [0, 59, 130, 246, 0.18],
+  [0.34, 96, 165, 250, 0.085],
+  [0.7, 147, 197, 253, 0.026],
   [1, 147, 197, 253, 0],
 ];
 const BRAKE_DARK = [
-  [0, 255, 77, 100, 0.22],
-  [0.28, 255, 36, 64, 0.1],
-  [0.62, 216, 20, 48, 0.032],
-  [1, 184, 15, 40, 0],
+  [0, 232, 44, 52, 0.155],
+  [0.24, 208, 22, 32, 0.064],
+  [0.56, 174, 14, 24, 0.018],
+  [1, 148, 10, 18, 0],
 ];
 const BRAKE_LIGHT = [
-  [0, 220, 28, 52, 0.11],
-  [0.28, 220, 28, 52, 0.05],
-  [0.62, 220, 28, 52, 0.016],
-  [1, 184, 15, 40, 0],
+  [0, 204, 24, 38, 0.085],
+  [0.26, 196, 22, 34, 0.036],
+  [0.58, 180, 16, 28, 0.012],
+  [1, 164, 12, 22, 0],
 ];
 const BRAKE_FRONT_DARK = [
-  [0, 255, 86, 108, 0.3],
-  [0.36, 255, 42, 68, 0.15],
-  [0.72, 224, 24, 52, 0.048],
-  [1, 184, 15, 40, 0],
+  [0, 255, 74, 62, 0.36],
+  [0.22, 224, 28, 36, 0.145],
+  [0.54, 184, 16, 24, 0.038],
+  [1, 148, 10, 18, 0],
 ];
 const BRAKE_FRONT_LIGHT = [
-  [0, 220, 28, 52, 0.15],
-  [0.36, 220, 28, 52, 0.072],
-  [0.72, 220, 28, 52, 0.022],
-  [1, 184, 15, 40, 0],
+  [0, 214, 28, 38, 0.15],
+  [0.26, 198, 22, 32, 0.058],
+  [0.6, 180, 16, 26, 0.016],
+  [1, 164, 12, 22, 0],
 ];
 
 // Reusable head-corridor mask canvas (tilt-shift + car-body knockout), cropped to `box`.
@@ -597,14 +597,23 @@ const bakeHeadFront = (m, car, dark) => {
   const canvas = newBoxCanvas(box);
   paintSoftBox(canvas, box, 7, (ctx) => {
     const grad = addStops(ctx.createRadialGradient(cx, cy, 0, cx, cy, rx), stops);
+    ctx.globalAlpha = 0.72;
     fillEllipse(ctx, cx, cy, rx, 24, -11, grad);
 
-    const nearGrad = addStops(
-      ctx.createRadialGradient(m.hl2X - 4, m.hl2Y + 3, 0, m.hl2X - 4, m.hl2Y + 3, 24),
+    // Intense inverse-square point-source glare centered directly on both headlamp emitters
+    const farCore = addStops(
+      ctx.createRadialGradient(m.hl1X - 1, m.hl1Y, 0, m.hl1X - 1, m.hl1Y, 22),
       stops,
     );
-    ctx.globalAlpha = 0.72;
-    fillEllipse(ctx, m.hl2X - 4, m.hl2Y + 3, 22, 13, -10, nearGrad);
+    ctx.globalAlpha = 0.92;
+    fillEllipse(ctx, m.hl1X - 1, m.hl1Y, 20, 12, -10, farCore);
+
+    const nearCore = addStops(
+      ctx.createRadialGradient(m.hl2X - 2, m.hl2Y + 1, 0, m.hl2X - 2, m.hl2Y + 1, 28),
+      stops,
+    );
+    ctx.globalAlpha = 0.96;
+    fillEllipse(ctx, m.hl2X - 2, m.hl2Y + 1, 26, 15, -10, nearCore);
   });
 
   // Subtle organic mist inside the same radial bumper veil.
@@ -702,15 +711,15 @@ const bakeBrakeBack = (m, car, dark) => {
     );
     fillEllipse(ctx, m.brakeX + 8, m.brakeY + 3, 30, 20, -4, grad);
   });
-  fillNoiseLayer(glowCanvas, box, 13, tint, dark ? 0.11 : 0.045, -10, 12, 260);
+  fillNoiseLayer(glowCanvas, box, 13, tint, dark ? 0.07 : 0.032, -10, 12, 260);
   applyMaskCanvas(glowCanvas, maskGlow);
 
   const mistCanvas = newBoxCanvas(box);
-  fillNoiseLayer(mistCanvas, box, 29, tint, dark ? 0.22 : 0.095, 16, -14, 190);
+  fillNoiseLayer(mistCanvas, box, 29, tint, dark ? 0.125 : 0.058, 16, -14, 190);
   applyMaskCanvas(mistCanvas, maskMist);
 
   const mistAltCanvas = newBoxCanvas(box);
-  fillNoiseLayer(mistAltCanvas, box, 43, tint, dark ? 0.22 : 0.095, -22, 18, 190);
+  fillNoiseLayer(mistAltCanvas, box, 43, tint, dark ? 0.125 : 0.058, -22, 18, 190);
   applyMaskCanvas(mistAltCanvas, maskMist);
 
   return {
@@ -720,52 +729,56 @@ const bakeBrakeBack = (m, car, dark) => {
   };
 };
 
-// Tight-cropped foreground ruby veil wrapping the rear tail-lamp & rear corner (with baked mist).
+// Tight-cropped foreground ruby veil wrapping the rear tail-lamp & overlapping the rear quarter section.
 const bakeBrakeFront = (m, car, dark) => {
   const stops = dark ? BRAKE_FRONT_DARK : BRAKE_FRONT_LIGHT;
   const tint = dark ? BRAKE_TINT_DARK : BRAKE_TINT_LIGHT;
-  const bx = m.brakeX - 4;
-  const by = m.brakeY + 5;
-  const box = makeBox(m.cardW, bx - 48, by - 36, Math.min(m.cardW, bx + 48), by + 36);
+  const bx = m.brakeX - 6;
+  const by = m.brakeY + 4;
+  const box = makeBox(m.cardW, bx - 54, by - 38, Math.min(m.cardW, bx + 48), by + 40);
 
   const canvas = newBoxCanvas(box);
   paintSoftBox(canvas, box, 7, (ctx) => {
-    const grad = addStops(ctx.createRadialGradient(bx, by, 0, bx, by, 38), stops);
-    fillEllipse(ctx, bx, by, 36, 22, -6, grad);
+    // Steeply decaying ruby atmospheric wrap kissing the rear quarter panel & bumper corner
+    const grad = addStops(ctx.createRadialGradient(bx, by, 0, bx, by, 42), stops);
+    ctx.globalAlpha = 0.68;
+    fillEllipse(ctx, bx, by, 40, 24, -8, grad);
 
+    // Crisp inverse-square point-source ruby core right on the tail-lamp emitter
     const coreGrad = addStops(
-      ctx.createRadialGradient(m.brakeX - 1, m.brakeY + 2, 0, m.brakeX - 1, m.brakeY + 2, 18),
+      ctx.createRadialGradient(m.brakeX - 1, m.brakeY + 1, 0, m.brakeX - 1, m.brakeY + 1, 16),
       stops,
     );
-    ctx.globalAlpha = 0.72;
-    fillEllipse(ctx, m.brakeX - 1, m.brakeY + 2, 17, 12, -4, coreGrad);
+    ctx.globalAlpha = 0.86;
+    fillEllipse(ctx, m.brakeX - 1, m.brakeY + 1, 15, 11, -4, coreGrad);
   });
 
   const mist = newBoxCanvas(box);
-  fillNoiseLayer(mist, box, 13, tint, dark ? 0.11 : 0.048, -6, 8, 220);
+  fillNoiseLayer(mist, box, 13, tint, dark ? 0.08 : 0.036, -6, 8, 220);
   const mask = newBoxCanvas(box);
   paintSoftBox(mask, box, 8, (ctx) => {
-    const fade = addStops(ctx.createRadialGradient(bx, by, 0, bx, by, 40), [
+    const fade = addStops(ctx.createRadialGradient(bx, by, 0, bx, by, 42), [
       [0, 255, 255, 255, 0.9],
-      [0.5, 255, 255, 255, 0.52],
-      [0.85, 255, 255, 255, 0.14],
+      [0.4, 255, 255, 255, 0.44],
+      [0.78, 255, 255, 255, 0.1],
       [1, 255, 255, 255, 0],
     ]);
-    fillEllipse(ctx, bx, by, 38, 24, -6, fade);
+    fillEllipse(ctx, bx, by, 40, 24, -8, fade);
   });
   applyMaskCanvas(mist, mask);
   canvas.getContext('2d', BAKE_CTX_OPTS).drawImage(mist, 0, 0);
 
+  // Keep front/mid body crisp while allowing ruby light to overlap the rear ~22% quarter & C-pillar!
   const ctx = canvas.getContext('2d', BAKE_CTX_OPTS);
   ctx.save();
   ctx.scale(canvas.width / box.w, canvas.height / box.h);
   ctx.translate(-box.x, -box.y);
   knockoutEllipse(
     ctx,
-    car.cx - car.rx * 0.28,
+    car.cx - car.rx * 0.44,
     car.cy - car.ry * 0.06,
-    car.rx * 0.78,
-    car.ry * 0.88,
+    car.rx * 0.66,
+    car.ry * 0.84,
   );
   ctx.restore();
 

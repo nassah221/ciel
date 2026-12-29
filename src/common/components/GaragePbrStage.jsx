@@ -40,12 +40,15 @@ uniform vec2 uResolution;
 uniform vec4 uCarRect; // (x0, y0, w, h) normalized to stage canvas
 uniform vec2 uHl1;
 uniform vec2 uHl2;
+uniform vec2 uFog1;
+uniform vec2 uFog2;
 uniform vec2 uBrakePos;
 uniform vec2 uGroundFL;
 uniform vec2 uGroundRL;
 uniform vec2 uGroundFR;
 uniform float uCarAspect;
 uniform float uHasLit;
+uniform float uHasFogs;
 uniform float uHasBrake;
 uniform float uPrebaked;
 
@@ -305,22 +308,22 @@ vec4 computeVolumetricFog(vec2 stageUv, float darkMode, float headMix, float bra
     vec2 vb = (stageUv - brk) * sc;
     float alongB = dot(vb, dirBrake);
     float acrossB = dot(vb, perpBrake);
-    float brakeAir = smoothstep(-0.04, 0.04, alongB) * exp(-max(alongB, 0.0) * 2.15)
-                   * exp(-pow(acrossB / (0.075 + max(alongB, 0.0) * 0.48), 2.0));
-    float brakeHalo = exp(-dot(vb, vb) * 14.0) * 0.26;
-    vec2 rearFloor = (stageUv - toStageUv(vec2(1.02, 0.82))) * sc;
-    float brakeFloor = exp(-dot(rearFloor * vec2(0.85, 2.4), rearFloor * vec2(0.85, 2.4)) * 9.5) * 0.24;
-    bA = ((brakeAir * 0.34 + brakeHalo) * mist + brakeFloor) * brakeMix;
+    float brakeAir = smoothstep(-0.03, 0.03, alongB) * exp(-max(alongB, 0.0) * 3.15)
+                   * exp(-pow(acrossB / (0.058 + max(alongB, 0.0) * 0.36), 2.0));
+    float brakeHalo = exp(-dot(vb, vb) * 26.0) * 0.13;
+    vec2 rearFloor = (stageUv - toStageUv(vec2(1.01, 0.83))) * sc;
+    float brakeFloor = exp(-dot(rearFloor * vec2(0.95, 2.5), rearFloor * vec2(0.95, 2.5)) * 12.0) * 0.11;
+    bA = ((brakeAir * 0.19 + brakeHalo) * mist + brakeFloor) * brakeMix;
   }
 
   // Only soften vertical top/bottom edges; allow horizontal beams to connect seamlessly into CardLampFront card walls!
   float vertFade = smoothstep(0.0, 0.08, stageUv.y) * smoothstep(1.0, 0.88, stageUv.y);
 
   vec3 headCol = mix(vec3(0.24, 0.52, 0.96), vec3(0.82, 0.91, 1.00), darkMode);
-  vec3 brakeCol = mix(vec3(0.84, 0.09, 0.19), vec3(0.96, 0.11, 0.22), darkMode);
+  vec3 brakeCol = mix(vec3(0.76, 0.07, 0.10), vec3(0.84, 0.06, 0.09), darkMode);
 
   float hA = ((cone1 * 0.36 + cone2 * 0.26) * mist + roadPool * 0.24) * headMix * vertFade * mix(0.42, 0.84, darkMode);
-  bA *= vertFade * mix(0.40, 0.76, darkMode);
+  bA *= vertFade * mix(0.28, 0.46, darkMode);
 
   return vec4(headCol * hA + brakeCol * bA, clamp(hA + bA, 0.0, 0.85));
 }
@@ -359,16 +362,69 @@ void main() {
   accumRgb = car.rgb * car.a + accumRgb * (1.0 - car.a);
   accumA = car.a + accumA * (1.0 - car.a);
 
-  // Subtle front lens veil directly in front of near headlamp (car-scale invariant)
-  if (uHeadMix > 0.005) {
-    vec2 hl2Stage = toStageUv(uHl2);
+  // Foreground inverse-square point-light glare & rear-section ruby atmospheric wrap
+  // Drawn OVER the car cutout so lights read as intense point sources in the dark decaying smoothly with distance!
+  if (uHeadMix > 0.005 || uBrakeMix > 0.005) {
     float aspect = uResolution.x / max(uResolution.y, 1.0);
     float carUnit = max(uCarRect.w * 1.45, 0.25);
-    vec2 dFront = (vUv - toStageUv(uHl2 + vec2(-0.06, 0.04))) * vec2(aspect, 1.0) / carUnit;
-    float frontVeil = exp(-dot(dFront, dFront) * 34.0) * 0.12 * uHeadMix * mix(0.40, 1.0, uDarkMode);
-    vec3 veilCol = mix(vec3(0.32, 0.58, 0.98), vec3(0.88, 0.94, 1.0), uDarkMode);
-    accumRgb += veilCol * frontVeil;
-    accumA = clamp(accumA + frontVeil * (1.0 - accumA), 0.0, 1.0);
+    vec2 sc = vec2(aspect, 1.0) / carUnit;
+
+    if (uHeadMix > 0.005) {
+      vec2 dHl1 = (vUv - toStageUv(uHl1)) * sc;
+      vec2 dHl2 = (vUv - toStageUv(uHl2)) * sc;
+
+      // Inverse-square point cores + progressive outer bloom + subtle horizontal lens streak
+      float r1 = dot(dHl1, dHl1);
+      float r2 = dot(dHl2, dHl2);
+      float core1 = (1.0 / (1.0 + r1 / 0.00055)) * exp(-r1 * 48.0);
+      float core2 = (1.0 / (1.0 + r2 / 0.00085)) * exp(-r2 * 34.0);
+      float halo1 = (1.0 / (1.0 + r1 / 0.0048)) * exp(-r1 * 12.0);
+      float halo2 = (1.0 / (1.0 + r2 / 0.0068)) * exp(-r2 * 9.5);
+      float streak1 = exp(-dHl1.x * dHl1.x / 0.0085 - dHl1.y * dHl1.y / 0.00018);
+      float streak2 = exp(-dHl2.x * dHl2.x / 0.0155 - dHl2.y * dHl2.y / 0.00024);
+
+      float fCore = 0.0;
+      float fHalo = 0.0;
+      if (uHasFogs > 0.5) {
+        vec2 dFg1 = (vUv - toStageUv(uFog1)) * sc;
+        vec2 dFg2 = (vUv - toStageUv(uFog2)) * sc;
+        float rf1 = dot(dFg1, dFg1);
+        float rf2 = dot(dFg2, dFg2);
+        fCore = (1.0 / (1.0 + rf1 / 0.00028)) * exp(-rf1 * 72.0) * 0.72
+              + (1.0 / (1.0 + rf2 / 0.00042)) * exp(-rf2 * 52.0) * 0.85;
+        fHalo = (1.0 / (1.0 + rf1 / 0.0022)) * exp(-rf1 * 20.0) * 0.42
+              + (1.0 / (1.0 + rf2 / 0.0032)) * exp(-rf2 * 16.0) * 0.52;
+      }
+
+      float headCoreAmt = clamp((core1 * 0.62 + core2 * 0.72 + fCore * 0.58 + streak1 * 0.24 + streak2 * 0.30) * uHeadMix * mix(0.28, 1.0, uDarkMode), 0.0, 0.92);
+      float headHaloAmt = clamp((halo1 * 0.24 + halo2 * 0.28 + fHalo * 0.22) * uHeadMix * mix(0.30, 1.0, uDarkMode), 0.0, 0.55);
+
+      vec3 coreCol = vec3(1.0, 1.0, 1.0);
+      vec3 haloCol = mix(vec3(0.32, 0.58, 0.98), vec3(0.84, 0.92, 1.0), uDarkMode);
+      accumRgb += coreCol * headCoreAmt + haloCol * headHaloAmt;
+      accumA = clamp(accumA + (headCoreAmt + headHaloAmt) * (1.0 - accumA), 0.0, 1.0);
+    }
+
+    if (uHasBrake > 0.5 && uBrakeMix > 0.005) {
+      // Crisp automotive ruby point-light source at the tail lamp + steep inverse-square rear-quarter kiss
+      vec2 dBrk = (vUv - toStageUv(uBrakePos)) * sc;
+      float rb = dot(dBrk, dBrk);
+      float brkCore = (1.0 / (1.0 + rb / 0.00028)) * exp(-rb * 68.0);
+      float brkHalo = (1.0 / (1.0 + rb / 0.0024)) * exp(-rb * 18.0);
+      // Subtle rear-section atmospheric wrap grazing the rear quarter edge & C-pillar without fogging crimson paint
+      vec2 dWrap = (vUv - toStageUv(uBrakePos + vec2(-0.032, 0.022))) * sc;
+      float rw = dot(dWrap * vec2(0.92, 1.18), dWrap * vec2(0.92, 1.18));
+      float brkWrap = (1.0 / (1.0 + rw / 0.0052)) * exp(-rw * 12.5) * 0.20;
+
+      float darkScale = mix(0.32, 1.0, uDarkMode);
+      float bCoreAmt = clamp(brkCore * 0.62 * uBrakeMix * darkScale, 0.0, 0.74);
+      float bWrapAmt = clamp((brkHalo * 0.20 + brkWrap) * uBrakeMix * darkScale, 0.0, 0.30);
+
+      vec3 brkCoreCol = vec3(1.0, 0.30, 0.20);
+      vec3 brkWrapCol = mix(vec3(0.74, 0.06, 0.09), vec3(0.82, 0.06, 0.09), uDarkMode);
+      accumRgb += brkCoreCol * bCoreAmt + brkWrapCol * bWrapAmt;
+      accumA = clamp(accumA + (bCoreAmt + bWrapAmt) * (1.0 - accumA), 0.0, 1.0);
+    }
   }
 
   fragColor = vec4(clamp(accumRgb, 0.0, 1.0), clamp(accumA, 0.0, 1.0));
@@ -587,12 +643,15 @@ const GaragePbrStage = memo(
         uCarRect: gl.getUniformLocation(program, 'uCarRect'),
         uHl1: gl.getUniformLocation(program, 'uHl1'),
         uHl2: gl.getUniformLocation(program, 'uHl2'),
+        uFog1: gl.getUniformLocation(program, 'uFog1'),
+        uFog2: gl.getUniformLocation(program, 'uFog2'),
         uBrakePos: gl.getUniformLocation(program, 'uBrakePos'),
         uGroundFL: gl.getUniformLocation(program, 'uGroundFL'),
         uGroundRL: gl.getUniformLocation(program, 'uGroundRL'),
         uGroundFR: gl.getUniformLocation(program, 'uGroundFR'),
         uCarAspect: gl.getUniformLocation(program, 'uCarAspect'),
         uHasLit: gl.getUniformLocation(program, 'uHasLit'),
+        uHasFogs: gl.getUniformLocation(program, 'uHasFogs'),
         uHasBrake: gl.getUniformLocation(program, 'uHasBrake'),
         uPrebaked: gl.getUniformLocation(program, 'uPrebaked'),
         uTime: gl.getUniformLocation(program, 'uTime'),
@@ -612,6 +671,8 @@ const GaragePbrStage = memo(
 
       const hl1 = optics?.hl1 || [0.0714, 0.4681];
       const hl2 = optics?.hl2 || [0.3752, 0.5032];
+      const fog1 = optics?.fog1 || null;
+      const fog2 = optics?.fog2 || null;
       const brk = optics?.brake || [0.9554, 0.3288];
       const gnd = pbr.ground || {};
       const gFL = gnd.fl || [0.4845, 0.9642];
@@ -620,6 +681,9 @@ const GaragePbrStage = memo(
 
       gl.uniform2f(loc.uHl1, hl1[0], hl1[1]);
       gl.uniform2f(loc.uHl2, hl2[0], hl2[1]);
+      gl.uniform2f(loc.uFog1, fog1 ? fog1[0] : 0, fog1 ? fog1[1] : 0);
+      gl.uniform2f(loc.uFog2, fog2 ? fog2[0] : 0, fog2 ? fog2[1] : 0);
+      gl.uniform1f(loc.uHasFogs, fog1 && fog2 ? 1.0 : 0.0);
       gl.uniform2f(loc.uBrakePos, brk[0], brk[1]);
       gl.uniform2f(loc.uGroundFL, gFL[0], gFL[1]);
       gl.uniform2f(loc.uGroundRL, gRL[0], gRL[1]);
