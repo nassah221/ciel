@@ -9,7 +9,7 @@ import {
   setStageSheetHeight,
 } from '../../util/viewportStage';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
-import { map } from '../../../map/core/MapView';
+import { onMapInstance } from '../../../map/core/mapInstance';
 import { uiActions } from '../../../store';
 import { computeSheetFrame } from './sheetFrameMath';
 
@@ -782,9 +782,16 @@ const DetentSheetShell = ({
   // Auto-collapse to Peek bar when user pans the map
   useEffect(() => {
     const collapseToPeek = () => animateToDetent('collapsed', { preserveVelocity: true });
-    if (map) map.on('dragstart', collapseToPeek);
+    let boundMap = null;
+    const unsub = onMapInstance((m) => {
+      if (boundMap === m) return;
+      if (boundMap) boundMap.off('dragstart', collapseToPeek);
+      boundMap = m;
+      m.on('dragstart', collapseToPeek);
+    });
     return () => {
-      if (map) map.off('dragstart', collapseToPeek);
+      unsub();
+      if (boundMap) boundMap.off('dragstart', collapseToPeek);
     };
   }, [animateToDetent]);
 

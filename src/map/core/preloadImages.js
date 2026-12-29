@@ -167,57 +167,165 @@ const ROUTE_BADGES = {
 
 export const mapImages = {};
 
-export default async () => {
-  const background = await loadImage(backgroundSvg);
-  mapImages.background = await prepareIcon(background);
-  mapImages.direction = prepareDirectionPointer();
+const ESSENTIAL_ICON_KEYS = ['car', 'default', 'start', 'finish'];
+let backgroundPromise = null;
+const loadedIconPromises = new Map();
+const loadedEventPromises = new Map();
+let essentialPromise = null;
+let idleWarmScheduled = false;
+
+const getBackgroundImage = () => {
+  if (!backgroundPromise) {
+    backgroundPromise = loadImage(backgroundSvg);
+  }
+  return backgroundPromise;
+};
+
+const getIconImage = (key) => {
+  const url = mapIcons[key];
+  if (!url) return Promise.resolve(null);
+  if (!loadedIconPromises.has(key)) {
+    loadedIconPromises.set(key, loadImage(url));
+  }
+  return loadedIconPromises.get(key);
+};
+
+const prepareIconFamily = async (key) => {
+  const icon = await getIconImage(key);
+  if (!icon) return;
+  const badge = ROUTE_BADGES[key];
+  if (!badge && !mapImages[`glyph-${key}`]) {
+    mapImages[`glyph-${key}`] = prepareGlyphOverlay(icon, '#FFFFFF');
+  }
   Object.entries(MARKER_PALETTE).forEach(([color, palette]) => {
-    mapImages[`direction-${color}`] = prepareDirectionPointer(palette.fill, palette.ring);
-  });
-  mapImages['route-chevron'] = prepareRouteChevron();
-  mapImages['user-heading-cone-dark'] = prepareHeadingCone('#60A5FA');
-  mapImages['user-heading-cone-light'] = prepareHeadingCone('#2563EB');
-  mapImages['empty-glyph'] = prepareEmptyGlyph();
-
-  await Promise.all(
-    VEHICLE_PRESETS.filter((preset) => preset.topDarkSrc || preset.topSrc).map((preset) =>
-      loadImage(preset.topDarkSrc || preset.topSrc)
-        .then((img) => {
-          mapImages[`vehicle-top-${preset.id}-idle`] = prepareTopDownVehicleMarker(img, {
-            state: 'idle',
-          });
-          mapImages[`vehicle-top-${preset.id}-active`] = prepareTopDownVehicleMarker(img, {
-            state: 'active',
-          });
-        })
-        .catch(() => {}),
-    ),
-  );
-
-  const icons = {};
-  await Promise.all(
-    Object.entries(mapIcons).map(async ([key, url]) => {
-      icons[key] = await loadImage(url);
-    }),
-  );
-
-  Object.entries(icons).forEach(([key, icon]) => {
-    const badge = ROUTE_BADGES[key];
-    if (!badge) {
-      mapImages[`glyph-${key}`] = prepareGlyphOverlay(icon, '#FFFFFF');
-    }
-    Object.entries(MARKER_PALETTE).forEach(([color, palette]) => {
-      mapImages[`${key}-${color}`] = badge
+    const id = `${key}-${color}`;
+    if (!mapImages[id]) {
+      mapImages[id] = badge
         ? prepareRouteBadgeIcon(icon, badge, key)
         : prepareMedallionIcon(icon, palette.fill, palette.ring, palette.glyph);
-    });
+    }
   });
+};
 
-  await Promise.all(
-    Object.keys(eventIcons).map((key) =>
-      loadImage(eventIcons[key]).then((icon) => {
-        mapImages[key] = prepareIcon(background, icon, MARKER_PALETTE.neutral.fill);
+const prepareEventIcon = async (key) => {
+  if (mapImages[key]) return mapImages[key];
+  const url = eventIcons[key];
+  if (!url) return null;
+  if (!loadedEventPromises.has(key)) {
+    loadedEventPromises.set(
+      key,
+      Promise.all([getBackgroundImage(), loadImage(url)]).then(([bg, icon]) => {
+        if (!mapImages[key]) {
+          mapImages[key] = prepareIcon(bg, icon, MARKER_PALETTE.neutral.fill);
+        }
+        return mapImages[key];
       }),
-    ),
-  );
+    );
+  }
+  return loadedEventPromises.get(key);
+};
+
+export const ensureMapImage = async (id) => {
+  if (!id) return null;
+  if (mapImages[id]) return mapImages[id];
+  if (Object.prototype.hasOwnProperty.call(eventIcons, id)) {
+    return prepareEventIcon(id);
+  }
+  if (id.startsWith('glyph-')) {
+    const key = id.slice(6);
+    if (Object.prototype.hasOwnProperty.call(mapIcons, key)) {
+      await prepareIconFamily(key);
+      return mapImages[id] || null;
+    }
+  }
+  const dashIdx = id.lastIndexOf('-');
+  if (dashIdx > 0) {
+    const key = id.slice(0, dashIdx);
+    const color = id.slice(dashIdx + 1);
+    if (
+      Object.prototype.hasOwnProperty.call(mapIcons, key) &&
+      Object.prototype.hasOwnProperty.call(MARKER_PALETTE, color)
+    ) {
+      await prepareIconFamily(key);
+      return mapImages[id] || null;
+    }
+  }
+  return null;
+};
+
+const scheduleIdleWarmup = () => {
+  if (idleWarmScheduled || typeof window === 'undefined') return;
+  idleWarmScheduled = true;
+  const remainingIcons = Object.keys(mapIcons).filter((k) => !ESSENTIAL_ICON_KEYS.includes(k));
+  const remainingEvents = Object.keys(eventIcons);
+  const queue = [
+    ...remainingIcons.map((k) => () => prepareIconFamily(k)),
+    ...remainingEvents.map((k) => () => prepareEventIcon(k)),
+  ];
+
+  const runSlice = (deadline) => {
+    const batch = [];
+    while (queue.length > 0 && batch.length < 3) {
+      if (
+        deadline &&
+        typeof deadline.timeRemaining === 'function' &&
+        deadline.timeRemaining() < 4
+      ) {
+        break;
+      }
+      batch.push(queue.shift()());
+    }
+    Promise.all(batch)
+      .catch(() => {})
+      .finally(() => {
+        if (queue.length > 0) {
+          if (typeof window.requestIdleCallback === 'function') {
+            window.requestIdleCallback(runSlice, { timeout: 3000 });
+          } else {
+            window.setTimeout(() => runSlice(null), 120);
+          }
+        }
+      });
+  };
+
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(runSlice, { timeout: 4000 });
+  } else {
+    window.setTimeout(() => runSlice(null), 1500);
+  }
+};
+
+export default () => {
+  if (essentialPromise) return essentialPromise;
+  essentialPromise = (async () => {
+    const background = await getBackgroundImage();
+    mapImages.background = await prepareIcon(background);
+    mapImages.direction = prepareDirectionPointer();
+    Object.entries(MARKER_PALETTE).forEach(([color, palette]) => {
+      mapImages[`direction-${color}`] = prepareDirectionPointer(palette.fill, palette.ring);
+    });
+    mapImages['route-chevron'] = prepareRouteChevron();
+    mapImages['user-heading-cone-dark'] = prepareHeadingCone('#60A5FA');
+    mapImages['user-heading-cone-light'] = prepareHeadingCone('#2563EB');
+    mapImages['empty-glyph'] = prepareEmptyGlyph();
+
+    await Promise.all([
+      ...VEHICLE_PRESETS.filter((preset) => preset.topDarkSrc || preset.topSrc).map((preset) =>
+        loadImage(preset.topDarkSrc || preset.topSrc)
+          .then((img) => {
+            mapImages[`vehicle-top-${preset.id}-idle`] = prepareTopDownVehicleMarker(img, {
+              state: 'idle',
+            });
+            mapImages[`vehicle-top-${preset.id}-active`] = prepareTopDownVehicleMarker(img, {
+              state: 'active',
+            });
+          })
+          .catch(() => {}),
+      ),
+      ...ESSENTIAL_ICON_KEYS.map((key) => prepareIconFamily(key)),
+    ]);
+
+    scheduleIdleWarmup();
+  })();
+  return essentialPromise;
 };

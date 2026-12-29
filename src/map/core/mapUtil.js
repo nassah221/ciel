@@ -1,8 +1,10 @@
 import { parse, stringify } from 'wellknown';
 import turfCircle from '@turf/circle';
 import gcoord from 'gcoord';
-import { map } from './MapView';
+import { getMap } from './mapInstance';
 import { formatRadiusLabel, isParkWatch, parseCircleArea } from '../../common/util/geofenceTypes';
+
+const READ_CTX_OPTS = { willReadFrequently: true };
 
 const coordinateSystem = (id) => {
   switch (id) {
@@ -13,15 +15,19 @@ const coordinateSystem = (id) => {
   }
 };
 
-export const toMapCoordinates = (longitude, latitude) =>
-  map.coordinateSystem
-    ? gcoord.transform([longitude, latitude], gcoord.WGS84, coordinateSystem(map.coordinateSystem))
+export const toMapCoordinates = (longitude, latitude) => {
+  const cs = getMap()?.coordinateSystem;
+  return cs
+    ? gcoord.transform([longitude, latitude], gcoord.WGS84, coordinateSystem(cs))
     : [longitude, latitude];
+};
 
-export const fromMapCoordinates = (longitude, latitude) =>
-  map.coordinateSystem
-    ? gcoord.transform([longitude, latitude], coordinateSystem(map.coordinateSystem), gcoord.WGS84)
+export const fromMapCoordinates = (longitude, latitude) => {
+  const cs = getMap()?.coordinateSystem;
+  return cs
+    ? gcoord.transform([longitude, latitude], coordinateSystem(cs), gcoord.WGS84)
     : [longitude, latitude];
+};
 
 const transformGeometry = (geometry, from, to) =>
   gcoord.transform(structuredClone(geometry), from, to);
@@ -40,7 +46,7 @@ const canvasTintImage = (image, color) => {
   canvas.style.width = `${image.width}px`;
   canvas.style.height = `${image.height}px`;
 
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', READ_CTX_OPTS);
 
   context.save();
   context.fillStyle = color;
@@ -61,7 +67,7 @@ export const prepareIcon = (background, icon, color) => {
   canvas.style.width = `${background.width}px`;
   canvas.style.height = `${background.height}px`;
 
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', READ_CTX_OPTS);
   context.drawImage(background, 0, 0, canvas.width, canvas.height);
 
   if (icon) {
@@ -87,7 +93,7 @@ const drawCenteredGlyph = (context, icon, glyphHex, center, maxRadius) => {
   const { width, height } = tinted;
   let bounds = glyphBoundsCache.get(icon);
   if (!bounds) {
-    const { data } = tinted.getContext('2d').getImageData(0, 0, width, height);
+    const { data } = tinted.getContext('2d', READ_CTX_OPTS).getImageData(0, 0, width, height);
     let minX = width;
     let maxX = 0;
     let minY = height;
@@ -218,7 +224,7 @@ const renderMedallion = (icon, fillHex, ringHex, glyphHex, size, radius, ringWid
   canvas.style.width = `${size}px`;
   canvas.style.height = `${size}px`;
 
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', READ_CTX_OPTS);
   const center = canvas.width / 2;
   const r = radius * dpr;
   const ring = ringWidth * dpr;
@@ -283,7 +289,7 @@ export const prepareRouteBadgeIcon = (icon, fillHex, kind) => {
   canvas.style.width = `${size}px`;
   canvas.style.height = `${size}px`;
 
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', READ_CTX_OPTS);
   const center = canvas.width / 2;
 
   if (kind === 'start') {
@@ -348,7 +354,7 @@ export const prepareEmptyGlyph = () => {
   const canvas = document.createElement('canvas');
   canvas.width = 2;
   canvas.height = 2;
-  return canvas.getContext('2d').getImageData(0, 0, 2, 2);
+  return canvas.getContext('2d', READ_CTX_OPTS).getImageData(0, 0, 2, 2);
 };
 
 // Studio orthographic top-down vehicle marker pointing strictly North (0 deg),
@@ -366,7 +372,7 @@ export const prepareTopDownVehicleMarker = (image, { state = 'idle', active = fa
   canvas.style.width = `${size}px`;
   canvas.style.height = `${size}px`;
 
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', READ_CTX_OPTS);
   const cx = canvas.width / 2;
   const cy = canvas.height / 2 + (isLit ? 4 * dpr : 0);
 
@@ -492,7 +498,7 @@ export const prepareDirectionPointer = (fillHex = '#1E54A8', ringHex = '#E8F3FF'
   canvas.style.width = `${size}px`;
   canvas.style.height = `${size}px`;
 
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', READ_CTX_OPTS);
   const center = canvas.width / 2;
   const r = 15.5 * dpr;
   const ring = 1.5 * dpr;
@@ -560,7 +566,7 @@ export const prepareColorSwatchIcon = (parkedHex, drivingHex, size = 34) => {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(size * dpr);
   canvas.height = Math.round(size * dpr);
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', READ_CTX_OPTS);
   const center = canvas.width / 2;
   const r = size * 0.4 * dpr;
   const ring = 2.1 * dpr;
@@ -623,7 +629,7 @@ export const prepareHeadingCone = (fillHex = '#60A5FA', size = 112) => {
   const canvas = document.createElement('canvas');
   canvas.width = pxSize;
   canvas.height = pxSize;
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', READ_CTX_OPTS);
   const imgData = context.createImageData(pxSize, pxSize);
   const data = imgData.data;
 
@@ -689,7 +695,7 @@ export const prepareGlyphOverlay = (icon, glyphHex = '#FFFFFF') => {
   canvas.height = Math.round(size * dpr);
   canvas.style.width = `${size}px`;
   canvas.style.height = `${size}px`;
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', READ_CTX_OPTS);
   const center = canvas.width / 2;
 
   drawSpecularDome(context, center, 12.2 * dpr, dpr);
@@ -712,7 +718,7 @@ export const prepareRouteChevron = (fillHex = '#FFFFFF', size = ROUTE_CHEVRON_SI
   canvas.style.width = `${size}px`;
   canvas.style.height = `${size}px`;
 
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', READ_CTX_OPTS);
   context.lineJoin = 'round';
   context.lineCap = 'round';
 
@@ -762,8 +768,9 @@ export const geofenceToFeature = (theme, item) => {
     geometry = polygon.geometry;
   } else {
     geometry = reverseCoordinates(parse(item.area));
-    if (map.coordinateSystem) {
-      geometry = transformGeometry(geometry, gcoord.WGS84, coordinateSystem(map.coordinateSystem));
+    const cs = getMap()?.coordinateSystem;
+    if (cs) {
+      geometry = transformGeometry(geometry, gcoord.WGS84, coordinateSystem(cs));
     }
   }
 
@@ -793,8 +800,9 @@ export const geofenceToFeature = (theme, item) => {
 };
 
 export const geometryToArea = (geometry) => {
-  const normalized = map.coordinateSystem
-    ? transformGeometry(geometry, coordinateSystem(map.coordinateSystem), gcoord.WGS84)
+  const cs = getMap()?.coordinateSystem;
+  const normalized = cs
+    ? transformGeometry(geometry, coordinateSystem(cs), gcoord.WGS84)
     : geometry;
   return stringify(reverseCoordinates(normalized));
 };

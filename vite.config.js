@@ -35,6 +35,30 @@ export default defineConfig(() => ({
   build: {
     outDir: 'build',
     chunkSizeWarningLimit: 1100,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          minSize: 20000,
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/](?:react|react-dom|react-router|react-router-dom|react-redux|@reduxjs|redux|immer|scheduler)/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-mui',
+              test: /node_modules[\\/](?:@mui|@emotion|tss-react|stylis|@popperjs)/,
+              priority: 25,
+            },
+            {
+              name: 'vendor-maplibre',
+              test: /node_modules[\\/](?:maplibre-gl|maplibre-google-maps|pmtiles)/,
+              priority: 20,
+            },
+          ],
+        },
+      },
+    },
   },
   plugins: [
     ...(mockApi ? [viteMockTraccar()] : []),
@@ -51,11 +75,35 @@ export default defineConfig(() => ({
         navigateFallback: null,
         globPatterns: [
           'assets/index-*.js',
-          'assets/mui-*.js',
-          'assets/preloadImages-*.js',
-          'assets/maplibre-gl-worker-*.js',
-          'vehicles/*.webp',
+          'assets/vendor-react-*.js',
+          'assets/vendor-mui-*.js',
           '**/*.{css,woff,woff2,mp3}',
+        ],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) =>
+              url.pathname.includes('/assets/') && /\.(?:js|css)$/i.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'ciel-app-chunks-v1',
+              expiration: {
+                maxEntries: 80,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+            },
+          },
+          {
+            urlPattern: ({ url }) =>
+              url.pathname.includes('/vehicles/') && /\.webp$/i.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'ciel-vehicles-v1',
+              expiration: {
+                maxEntries: 40,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+            },
+          },
         ],
       },
       manifest: {

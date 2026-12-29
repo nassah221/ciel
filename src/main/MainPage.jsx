@@ -16,13 +16,13 @@ import { useAttributePreference } from '../common/util/preferences';
 import dayjs from 'dayjs';
 import { prefetchReportFast } from '../common/util/reportCache';
 import useFeatures from '../common/util/useFeatures';
-import { map } from '../map/core/MapView';
+import { getMap } from '../map/core/mapInstance';
 import { toMapCoordinates } from '../map/core/mapUtil';
 import { followZoom } from '../map/core/mapZoom';
-import MapLocationControls from '../map/control/MapLocationControls';
 import { Z_LAYER, setStageSheetHeight } from '../common/util/viewportStage';
 
 const MainMap = lazy(() => import('./MainMap'));
+const MapLocationControls = lazy(() => import('../map/control/MapLocationControls'));
 
 let autoSelectedForUserId = null;
 
@@ -244,10 +244,11 @@ const MainPage = () => {
     dispatch(devicesActions.selectId(targetId));
     dispatch(uiActions.requestExpandSheet(targetId));
     const pos = positions[targetId];
-    if (pos && map) {
-      map.easeTo({
+    const mapInstance = getMap();
+    if (pos && mapInstance) {
+      mapInstance.easeTo({
         center: toMapCoordinates(pos.longitude, pos.latitude),
-        zoom: followZoom(map.getZoom()),
+        zoom: followZoom(mapInstance.getZoom()),
         offset: [0, window.innerWidth < 900 ? -140 : -155],
         duration: 550,
       });
@@ -423,16 +424,18 @@ const MainPage = () => {
           hidden={!desktop && devicesOpen}
         />
       )}
-      <MapLocationControls
-        position={locationTargetPosition}
-        hasDevice={!features.disableStatusCard && deviceCount > 0}
-        hasStatusCard={hasStatusCard}
-        desktop={desktop}
-        anchorBottomRight={hasRightRailClearance}
-        devicesOpen={devicesOpen}
-        hidden={!desktop && devicesOpen}
-        onSelectVehicle={handleSelectPreferredVehicle}
-      />
+      <Suspense fallback={null}>
+        <MapLocationControls
+          position={locationTargetPosition}
+          hasDevice={!features.disableStatusCard && deviceCount > 0}
+          hasStatusCard={hasStatusCard}
+          desktop={desktop}
+          anchorBottomRight={hasRightRailClearance}
+          devicesOpen={devicesOpen}
+          hidden={!desktop && devicesOpen}
+          onSelectVehicle={handleSelectPreferredVehicle}
+        />
+      </Suspense>
     </div>
   );
 };

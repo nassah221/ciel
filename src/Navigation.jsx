@@ -2,16 +2,6 @@ import { lazy, Suspense } from 'react';
 import { Route, Routes, useSearchParams } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import MainPage from './main/MainPage';
-import CombinedReportPage from './reports/CombinedReportPage';
-import ReplayPage from './other/ReplayPage';
-import PositionPage from './other/PositionPage';
-import GaragePage from './other/GaragePage';
-import PreferencesPage from './settings/PreferencesPage';
-import CommandDevicePage from './settings/CommandDevicePage';
-import NotificationsPage from './settings/NotificationsPage';
-import DevicesPage from './settings/DevicesPage';
-import DevicePage from './settings/DevicePage';
-import UserPage from './settings/UserPage';
 import App from './App';
 import Loader from './common/components/Loader';
 import { useAsyncTask } from './reactHelper';
@@ -19,6 +9,29 @@ import { devicesActions } from './store';
 import { generateLoginToken } from './common/components/NativeInterface';
 import { useLocalization } from './common/components/LocalizationProvider';
 import fetchOrThrow from './common/util/fetchOrThrow';
+import {
+  loadCombinedReportPage,
+  loadCommandDevicePage,
+  loadDevicePage,
+  loadDevicesPage,
+  loadGaragePage,
+  loadNotificationsPage,
+  loadPositionPage,
+  loadPreferencesPage,
+  loadReplayPage,
+  loadUserPage,
+} from './common/util/routePrefetch';
+
+const CombinedReportPage = lazy(loadCombinedReportPage);
+const ReplayPage = lazy(loadReplayPage);
+const PositionPage = lazy(loadPositionPage);
+const GaragePage = lazy(loadGaragePage);
+const PreferencesPage = lazy(loadPreferencesPage);
+const CommandDevicePage = lazy(loadCommandDevicePage);
+const NotificationsPage = lazy(loadNotificationsPage);
+const DevicesPage = lazy(loadDevicesPage);
+const DevicePage = lazy(loadDevicePage);
+const UserPage = lazy(loadUserPage);
 
 const PositionsReportPage = lazy(() => import('./reports/PositionsReportPage'));
 const ServerPage = lazy(() => import('./settings/ServerPage'));

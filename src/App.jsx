@@ -16,6 +16,7 @@ import useFeatures from './common/util/useFeatures';
 import fetchOrThrow from './common/util/fetchOrThrow';
 import { nativePostMessage } from './common/components/NativeInterface';
 import { Z_LAYER } from './common/util/viewportStage';
+import { prefetchPrimaryTabsOnIdle } from './common/util/routePrefetch';
 import {
   getLocalSessionId,
   isSessionRevoked,
@@ -90,6 +91,12 @@ const App = () => {
   const pageRef = useRef(null);
   const prevTabRef = useRef(null);
   const [mapFadeActive, setMapFadeActive] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      prefetchPrimaryTabsOnIdle();
+    }
+  }, [user]);
 
   useEffect(() => {
     pageRef.current?.scrollTo(0, 0);

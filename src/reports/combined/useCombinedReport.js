@@ -23,7 +23,7 @@ import {
   setCachedReport,
   setCachedTripRoute,
 } from '../../common/util/reportCache';
-import { map } from '../../map/core/MapView';
+import { getMap } from '../../map/core/mapInstance';
 import { messagesActions } from '../../store';
 import {
   computePeriodBounds,
@@ -196,7 +196,7 @@ export const useCombinedReport = () => {
     let rafId;
     const start = performance.now();
     const tick = (now) => {
-      map.resize();
+      getMap()?.resize();
       if (now - start < budget) {
         rafId = requestAnimationFrame(tick);
       }

@@ -9,7 +9,8 @@ import MapSwitcher from '../control/MapSwitcher';
 import Map3DBuildings from '../Map3DBuildings';
 import { useAttributePreference, usePreference } from '../../common/util/preferences';
 import usePersistedState from '../../common/util/usePersistedState';
-import { mapImages } from './preloadImages';
+import preloadImages, { ensureMapImage, mapImages } from './preloadImages';
+import { setMap } from './mapInstance';
 import useMapStyles, { resolveDarkStyle } from './useMapStyles';
 import { useAsyncTask } from '../../reactHelper';
 
@@ -27,6 +28,20 @@ maplibregl.addProtocol('pmtiles', new Protocol().tile);
 export const map = new maplibregl.Map({
   container: element,
   attributionControl: false,
+});
+setMap(map);
+
+// Start essential map-icon preload only once MapView actually loads (never on /login or /garage)
+const essentialImagesReady = preloadImages();
+
+map.on('styleimagemissing', ({ id }) => {
+  ensureMapImage(id)
+    .then((imageData) => {
+      if (imageData && !map.hasImage(id)) {
+        map.addImage(id, imageData, { pixelRatio: window.devicePixelRatio });
+      }
+    })
+    .catch(() => {});
 });
 
 let ready = false;
@@ -62,13 +77,14 @@ export const useMapReady = () => {
 
 const initMap = async () => {
   if (ready) return;
-  if (!map.hasImage('background')) {
-    Object.entries(mapImages).forEach(([key, value]) => {
+  await essentialImagesReady;
+  Object.entries(mapImages).forEach(([key, value]) => {
+    if (!map.hasImage(key)) {
       map.addImage(key, value, {
         pixelRatio: window.devicePixelRatio,
       });
-    });
-  }
+    }
+  });
 };
 
 const MapView = ({ children }) => {
@@ -156,8 +172,7 @@ const MapView = ({ children }) => {
       if (!map.loaded()) {
         timeoutId = setTimeout(waiting, 33);
       } else {
-        initMap();
-        updateReadyValue(true);
+        initMap().then(() => updateReadyValue(true));
       }
     };
     map.once('styledata', waiting);

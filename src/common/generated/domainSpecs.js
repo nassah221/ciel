@@ -312,6 +312,16 @@ export const VEHICLES_SPEC = [
         brake: [0.9554, 0.3288],
       },
     },
+    pbr: {
+      prebaked: true,
+      normalDepthSrc: '/vehicles/pbr/passo-2017-xls-red-normal-depth.webp',
+      materialSrc: '/vehicles/pbr/passo-2017-xls-red-material.webp',
+      ground: {
+        fl: [0.4845, 0.9642],
+        rl: [0.9088, 0.7789],
+        fr: [0.145, 0.825],
+      },
+    },
   },
   {
     id: 'passo-2014-hana-mauve',

@@ -36,7 +36,7 @@ import useCommonUserAttributes from '../common/attributes/useCommonUserAttribute
 import { useCatch } from '../reactHelper';
 import useServerAttributes from '../common/attributes/useServerAttributes';
 import useMapStyles from '../map/core/useMapStyles';
-import { map } from '../map/core/MapView';
+import { getMap } from '../map/core/mapInstance';
 import useSettingsStyles from './common/useSettingsStyles';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 
@@ -269,12 +269,14 @@ const ServerPage = () => {
                   variant="outlined"
                   color="primary"
                   onClick={() => {
-                    const { lng, lat } = map.getCenter();
+                    const mapInstance = getMap();
+                    if (!mapInstance) return;
+                    const { lng, lat } = mapInstance.getCenter();
                     setItem({
                       ...item,
                       latitude: Number(lat.toFixed(6)),
                       longitude: Number(lng.toFixed(6)),
-                      zoom: Number(map.getZoom().toFixed(1)),
+                      zoom: Number(mapInstance.getZoom().toFixed(1)),
                     });
                   }}
                 >

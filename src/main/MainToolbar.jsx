@@ -38,7 +38,7 @@ import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { useDeviceReadonly, useRestriction } from '../common/util/permissions';
 import { mapIconKey, mapIcons } from '../map/core/preloadImages';
-import { map } from '../map/core/MapView';
+import { getMap } from '../map/core/mapInstance';
 import { toMapCoordinates } from '../map/core/mapUtil';
 import { followZoom } from '../map/core/mapZoom';
 import { devicesActions, uiActions } from '../store';
@@ -368,10 +368,11 @@ const MainToolbar = ({
     if (!selectedDevice) return;
     dispatch(devicesActions.selectId(selectedDevice.id));
     dispatch(uiActions.requestExpandSheet(selectedDevice.id));
-    if (selectedPos && map) {
-      map.easeTo({
+    const mapInstance = getMap();
+    if (selectedPos && mapInstance) {
+      mapInstance.easeTo({
         center: toMapCoordinates(selectedPos.longitude, selectedPos.latitude),
-        zoom: followZoom(map.getZoom()),
+        zoom: followZoom(mapInstance.getZoom()),
         offset: [0, window.innerWidth < 900 ? -140 : -155],
         duration: 650,
       });
@@ -489,10 +490,11 @@ const MainToolbar = ({
         dispatch(devicesActions.selectId(nextDevice.id));
         dispatch(uiActions.requestExpandSheet(nextDevice.id));
         const nextPos = positions[nextDevice.id];
-        if (nextPos && map) {
-          map.easeTo({
+        const mapInstance = getMap();
+        if (nextPos && mapInstance) {
+          mapInstance.easeTo({
             center: toMapCoordinates(nextPos.longitude, nextPos.latitude),
-            zoom: followZoom(map.getZoom()),
+            zoom: followZoom(mapInstance.getZoom()),
             offset: [0, window.innerWidth < 900 ? -140 : -155],
             duration: 550,
           });

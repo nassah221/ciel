@@ -34,6 +34,7 @@ import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
 import BottomMenu from '../common/components/BottomMenu';
 import { glassSurfaceSx } from '../common/components/GlassSurface';
 import FuelLogSheet from '../common/components/FuelLogSheet';
+import GaragePbrStage from '../common/components/GaragePbrStage';
 import {
   CardLampBack,
   CardLampFront,
@@ -132,7 +133,13 @@ const GaragePage = () => {
   const carLitSrc = vehiclePreset?.litSrc || null;
   const carBrakeSrc = vehiclePreset?.brakeSrc || null;
   const sideOptics = vehiclePreset?.optics?.side || null;
+  const vehiclePbr = vehiclePreset?.pbr || null;
   const supportsLightShow = Boolean(sideOptics && carLitSrc);
+  const [pbrReady, setPbrReady] = useState(false);
+
+  useEffect(() => {
+    if (!vehiclePbr) setPbrReady(false);
+  }, [vehiclePbr]);
 
   useEffect(() => {
     if (carImgSrc) preloadVehicleImage(carImgSrc);
@@ -730,8 +737,25 @@ const GaragePage = () => {
                 gap: 1.5,
               }}
             >
-              {/* Layer 0: Shared GPU-composited back volumetric fog + top-left corner graze for 5s Light Show */}
-              {supportsLightShow && lightShowActive && (
+              {/* Layer 0: Full-card WebGL2 PBR Showroom Stage (zero horizontal/vertical seams on mobile & desktop!) */}
+              {vehiclePbr && carImgSrc && (
+                <GaragePbrStage
+                  albedoSrc={carImgSrc}
+                  litSrc={carLitSrc}
+                  brakeSrc={carBrakeSrc}
+                  pbr={vehiclePbr}
+                  optics={sideOptics}
+                  darkMode={darkMode}
+                  lightShowActive={supportsLightShow && lightShowActive}
+                  lightShowRunId={lightShowRunId}
+                  carImgRef={carImgRef}
+                  pointerTargetRef={carRigRef}
+                  onReadyChange={setPbrReady}
+                />
+              )}
+
+              {/* Layer 0 fallback: Shared GPU-composited back volumetric fog (skipped when WebGL2 PBR stage owns back fog) */}
+              {supportsLightShow && lightShowActive && !pbrReady && (
                 <CardLampBack
                   key={`vol-back-${lightShowRunId}`}
                   metrics={opticBox}
@@ -854,6 +878,7 @@ const GaragePage = () => {
                   onClick={supportsLightShow ? handleHeroCarTap : undefined}
                   sx={{
                     position: 'relative',
+                    zIndex: 1,
                     appearance: 'none',
                     border: 'none',
                     background: 'transparent',
@@ -879,7 +904,7 @@ const GaragePage = () => {
                 >
                   {carImgSrc ? (
                     <>
-                      {/* Bottom-masked exact silhouette tire contact shadow (zero roof halo) */}
+                      {/* Bottom-masked exact silhouette tire contact shadow (hidden once WebGL2 PBR stage takes over) */}
                       <Box
                         component="img"
                         src={carImgSrc}
@@ -894,7 +919,7 @@ const GaragePage = () => {
                           objectFit: 'contain',
                           transform: 'translate3d(0, 4px, 0)',
                           filter: 'brightness(0) blur(4.5px)',
-                          opacity: darkMode ? 0.54 : 0.2,
+                          opacity: pbrReady ? 0 : darkMode ? 0.54 : 0.2,
                           WebkitMaskImage:
                             'linear-gradient(to bottom, transparent 64%, rgba(0, 0, 0, 0.45) 78%, black 92%)',
                           maskImage:
@@ -917,11 +942,12 @@ const GaragePage = () => {
                           width: '100%',
                           height: '100%',
                           objectFit: 'contain',
+                          opacity: pbrReady ? 0 : 1,
                           pointerEvents: 'none',
                           userSelect: 'none',
                         }}
                       />
-                      {supportsLightShow && lightShowActive && carLitSrc && (
+                      {supportsLightShow && lightShowActive && !pbrReady && carLitSrc && (
                         <Box
                           key={`lit-${lightShowRunId}`}
                           component="img"
@@ -947,7 +973,7 @@ const GaragePage = () => {
                           }}
                         />
                       )}
-                      {supportsLightShow && lightShowActive && carBrakeSrc && (
+                      {supportsLightShow && lightShowActive && !pbrReady && carBrakeSrc && (
                         <Box
                           key={`brake-${lightShowRunId}`}
                           component="img"
