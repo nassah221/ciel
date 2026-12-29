@@ -531,6 +531,7 @@ phase('bottom sheet & viewport stage contract');
     shellSrc.includes('stageRef') &&
     shellSrc.includes('data-sheet-collapsed') &&
     shellSrc.includes('applySettledLayerVisibility') &&
+    shellSrc.includes('cancelActiveSpring({ keepLive: true })') &&
     cardStylesSrc.includes('glassPlate:') &&
     !cardStylesSrc.includes('data-sheet-morphing="true"] [data-sheet-slot="true"]')
   ) {

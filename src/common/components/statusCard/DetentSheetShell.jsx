@@ -99,7 +99,10 @@ const DetentSheetShell = ({
   const closingRef = useRef(false);
   const prevDeviceIdRef = useRef(null);
   const reportedInitialHeightRef = useRef(false);
-  const lastCommandSeqRef = useRef(0);
+  // Seed with current Redux command seq so a fresh mount never replays an already-dispatched
+  // `requestExpandSheet` on Frame 0 (which synchronously sets `entered = true` and skips
+  // the slide-up entrance transition).
+  const lastCommandSeqRef = useRef(sheetCommand?.seq ?? 0);
   const hasExtraMetricsRef = useRef(hasExtraMetrics);
   hasExtraMetricsRef.current = hasExtraMetrics;
 
@@ -666,14 +669,15 @@ const DetentSheetShell = ({
     [cancelActiveSpring, cancelDismissAnims, ease, fast],
   );
 
-  // Ensure hide/close transitions are never blocked by a pending transition-clear rAF.
+  // Ensure hide transitions are never blocked by a pending transition-clear rAF.
+  // While `closing` is active, WAAPI / inline dismiss styles own `sheetWrapRef.style.transition`.
   useLayoutEffect(() => {
     if (!hidden && !closing) return;
     if (transitionClearRafRef.current) {
       cancelAnimationFrame(transitionClearRafRef.current);
       transitionClearRafRef.current = 0;
     }
-    if (sheetWrapRef.current) {
+    if (hidden && !closing && sheetWrapRef.current) {
       sheetWrapRef.current.style.transition = '';
     }
   }, [hidden, closing]);
@@ -764,8 +768,10 @@ const DetentSheetShell = ({
     if (!sheetCommand || sheetCommand.seq === lastCommandSeqRef.current) return;
     lastCommandSeqRef.current = sheetCommand.seq;
     if (sheetCommand.type === 'expand') {
+      const wasClosing = closingRef.current;
       cancelDismissAnims();
       closingRef.current = false;
+      if (wasClosing) exitMotionLock();
       clearSiblingOpacity();
       if (sheetWrapRef.current) {
         sheetWrapRef.current.style.transition = '';
@@ -777,7 +783,7 @@ const DetentSheetShell = ({
     } else if (sheetCommand.type === 'collapse') {
       animateToDetent('collapsed', { preserveVelocity: true });
     }
-  }, [sheetCommand, animateToDetent, cancelDismissAnims, clearSiblingOpacity]);
+  }, [sheetCommand, animateToDetent, cancelDismissAnims, clearSiblingOpacity, exitMotionLock]);
 
   // Auto-collapse to Peek bar when user pans the map
   useEffect(() => {
@@ -859,8 +865,24 @@ const DetentSheetShell = ({
     (velocityPxPerSec = 0) => {
       if (closingRef.current) return;
       closingRef.current = true;
-      cancelActiveSpring();
+
+      // Cancel any running spring rAF / transition-clear rAF WITHOUT calling exitMotionLock():
+      // clearing `cardMoverRef` / `glassPlateRef` / shadow `translate3d(0, lockH - peekH, 0)`
+      // while `cardRef.style.height` is locked at `lockH` teleports the collapsed peek bar
+      // upward into the middle of the screen on release.
+      cancelActiveSpring({ keepLive: true });
+      if (transitionClearRafRef.current) {
+        cancelAnimationFrame(transitionClearRafRef.current);
+        transitionClearRafRef.current = 0;
+      }
       cancelDismissAnims();
+
+      const e = engineRef.current;
+      const wasLockedMotion = e.motionLocked;
+      e.phase = 'idle';
+      e.vh = 0;
+      isInteractingRef.current = false;
+      setSheetInteracting(false);
 
       let currentY = 0;
       let currentOpacity = 1;
@@ -878,19 +900,17 @@ const DetentSheetShell = ({
         if (Number.isFinite(parsedOp)) currentOpacity = parsedOp;
       }
 
-      const wasLockedMotion = engineRef.current.motionLocked;
-      const lockedVisH = wasLockedMotion
-        ? Math.min(engineRef.current.h, engineRef.current.peekH)
-        : 0;
-      const cardH =
-        lockedVisH > 0
-          ? lockedVisH
-          : card?.getBoundingClientRect().height || wrap?.offsetHeight || 160;
-      const bottomGap =
+      // Compute exact visible height (clamped to `[peekH, lockH]` during motion lock so a
+      // collapsed peek dismiss measures `peekH`, not `lockH`) and rest-relative bottom gap
+      // so `targetY` clears the bottom of the viewport completely regardless of `currentY`.
+      const visH = wasLockedMotion
+        ? Math.max(e.peekH, Math.min(e.h, e.lockH))
+        : card?.getBoundingClientRect().height || wrap?.offsetHeight || 160;
+      const restBottomGap =
         wrap && typeof window !== 'undefined'
-          ? Math.max(0, window.innerHeight - wrap.getBoundingClientRect().bottom)
+          ? Math.max(0, window.innerHeight - (wrap.getBoundingClientRect().bottom - currentY))
           : 96;
-      const targetY = Math.ceil(cardH + bottomGap + 24);
+      const targetY = Math.ceil(visH + restBottomGap + 24);
       const remaining = Math.max(0, targetY - currentY);
       const scaledDur = Math.max(
         90,
@@ -953,7 +973,16 @@ const DetentSheetShell = ({
       setClosing(true);
       dismissTimerRef.current = setTimeout(finishClose, durMs + 48);
     },
-    [cancelActiveSpring, cancelDismissAnims, cardRef, dispatch, ease, fast, onClose],
+    [
+      cancelActiveSpring,
+      cancelDismissAnims,
+      cardRef,
+      dispatch,
+      ease,
+      fast,
+      isInteractingRef,
+      onClose,
+    ],
   );
 
   // Keyboard Escape dismisses StatusCard when no modal/menu is open
@@ -1141,20 +1170,21 @@ const DetentSheetShell = ({
   };
 
   const sheetTranslateY =
-    !entered || closing || hidden
-      ? `calc(100% + 84px + ${theme.dimensions.floatingNavBottomCss})`
-      : '0px';
-  const sheetTransformTransition =
-    closing || hidden
+    !entered || hidden ? `calc(100% + 84px + ${theme.dimensions.floatingNavBottomCss})` : '0px';
+  const sheetTransformTransition = closing
+    ? 'none'
+    : hidden
       ? `transform ${fast}ms ${ease}`
       : [
           `transform ${base}ms ${ease}`,
           `transform ${tok.motion.spring.expressiveDuration}ms ${tok.motion.spring.expressive}`,
         ];
-  const siblingFadeSx = {
-    opacity: hidden || closing ? 0 : 1,
-    transition: `opacity ${fast}ms ${ease}`,
-  };
+  const siblingFadeSx = closing
+    ? { transition: 'none' }
+    : {
+        opacity: hidden ? 0 : 1,
+        transition: `opacity ${fast}ms ${ease}`,
+      };
 
   return (
     <div className={classes.root}>
@@ -1166,7 +1196,7 @@ const DetentSheetShell = ({
             position: 'relative',
             transform: `translate3d(0, ${sheetTranslateY}, 0)`,
             willChange: !entered || closing || hidden ? 'transform' : 'auto',
-            pointerEvents: hidden ? 'none' : undefined,
+            pointerEvents: hidden || closing ? 'none' : undefined,
             transition: sheetTransformTransition,
           }}
         >
