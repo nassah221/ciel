@@ -109,6 +109,7 @@ const StatusCard = ({
     handleArmParkWatch,
     handleDisarmParkWatch,
     todayTrips,
+    todayTripsLoading,
     flushPendingTodayTrips,
     activityInfo,
     powerState,
@@ -360,6 +361,7 @@ const StatusCard = ({
                 activeSinceTime={activeSinceTime}
                 stateBadge={stateBadge}
                 todayTrips={todayTrips}
+                todayTripsLoading={todayTripsLoading}
                 userTimezone={userTimezone}
                 activeParkWatch={activeParkWatch}
                 parkWatchBreached={parkWatchBreached}

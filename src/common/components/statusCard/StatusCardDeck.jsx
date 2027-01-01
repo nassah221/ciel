@@ -49,6 +49,7 @@ const StatusCardDeck = ({
   activeSinceTime,
   stateBadge,
   todayTrips,
+  todayTripsLoading = false,
   userTimezone,
   activeParkWatch,
   parkWatchBreached,
@@ -363,11 +364,7 @@ const StatusCardDeck = ({
         <CardContent
           className={classes.content}
           sx={{
-            paddingBottom:
-              isFuelCut || isPowerCut || activeParkWatch || todayTrips.length > 0
-                ? '6px !important'
-                : '0px !important',
-            transition: `padding-bottom ${base}ms ${ease}`,
+            paddingBottom: '6px !important',
           }}
         >
           <Collapse in={Boolean(isFuelCut)} timeout={240}>
@@ -420,7 +417,7 @@ const StatusCardDeck = ({
               display: 'grid',
               gridTemplateRows: activeParkWatch ? '1fr' : '0fr',
               opacity: activeParkWatch ? 1 : 0,
-              marginBottom: activeParkWatch && todayTrips.length > 0 ? 1 : 0,
+              marginBottom: activeParkWatch ? 1 : 0,
               pointerEvents: activeParkWatch ? 'auto' : 'none',
               transition: activeParkWatch
                 ? `grid-template-rows ${base}ms ${ease}, opacity ${base}ms ${ease}, margin-bottom ${base}ms ${ease}`
@@ -528,51 +525,20 @@ const StatusCardDeck = ({
             </Box>
           </Box>
 
-          <Box
-            data-testid="activity-ribbon-collapse"
-            inert={todayTrips.length === 0}
-            sx={{
-              display: 'grid',
-              gridTemplateRows: todayTrips.length > 0 ? '1fr' : '0fr',
-              opacity: todayTrips.length > 0 ? 1 : 0,
-              pointerEvents: todayTrips.length > 0 ? 'auto' : 'none',
-              transition:
-                todayTrips.length > 0
-                  ? `grid-template-rows ${base}ms ${ease}, opacity ${fast}ms ${ease}`
-                  : `grid-template-rows ${fast}ms ${ease}, opacity ${tok.motion.duration.exit}ms ${ease}`,
-              '@media (prefers-reduced-motion: reduce)': {
-                transition: 'none',
-              },
-            }}
-          >
-            <Box sx={{ overflow: 'hidden', minHeight: 0 }}>
-              {todayTrips.length > 0 && (
-                <Box
-                  sx={{
-                    transform:
-                      todayTrips.length > 0 ? 'translate3d(0, 0, 0)' : 'translate3d(0, -4px, 0)',
-                    transition: `transform ${base}ms ${ease}`,
-                    '@media (prefers-reduced-motion: reduce)': {
-                      transform: 'none',
-                      transition: 'none',
-                    },
-                  }}
-                >
-                  <ActivityRibbon
-                    bare
-                    headlightOn={fogLampsOn}
-                    brakeOn={Boolean(fogLampsOn && vehicleBrakeSrc)}
-                    segments={todayTrips}
-                    totalTodayKm={rawDailyDist}
-                    distUnit={distanceUnit}
-                    distUnitStr={distUnitStr}
-                    speedUnit={speedUnit}
-                    speedUnitStr={speedUnitStr}
-                    userTimezone={userTimezone}
-                  />
-                </Box>
-              )}
-            </Box>
+          <Box data-testid="activity-ribbon-collapse">
+            <ActivityRibbon
+              bare
+              loading={todayTripsLoading}
+              headlightOn={fogLampsOn}
+              brakeOn={Boolean(fogLampsOn && vehicleBrakeSrc)}
+              segments={todayTrips}
+              totalTodayKm={rawDailyDist}
+              distUnit={distanceUnit}
+              distUnitStr={distUnitStr}
+              speedUnit={speedUnit}
+              speedUnitStr={speedUnitStr}
+              userTimezone={userTimezone}
+            />
           </Box>
         </CardContent>
       )}

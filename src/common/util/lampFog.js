@@ -877,7 +877,7 @@ export const computeCardLampMetrics = (cardRect, rigRect, imgEl, sideOptics, ali
   const natRatio =
     imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0
       ? imgEl.naturalWidth / imgEl.naturalHeight
-      : 840 / 475;
+      : sideOptics?.aspectRatio || 840 / 434;
   const boxRatio = rigRect.width / rigRect.height;
   const imgW = boxRatio > natRatio ? rigRect.height * natRatio : rigRect.width;
   const imgH = boxRatio > natRatio ? rigRect.height : rigRect.width / natRatio;

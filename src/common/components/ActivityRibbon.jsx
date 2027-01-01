@@ -33,6 +33,7 @@ const ActivityRibbon = ({
   speedUnitStr = 'km/h',
   userTimezone = 'Asia/Karachi',
   bare = false,
+  loading = false,
   headlightOn = false,
   brakeOn = false,
 }) => {
@@ -79,14 +80,15 @@ const ActivityRibbon = ({
     };
   }, [segments, userTimezone, distUnit, distUnitStr, speedUnit, speedUnitStr]);
 
-  if (bars.length === 0) return null;
-
+  const hasBars = bars.length > 0;
   const activeBar = selectedIdx != null ? bars.find((b) => b.idx === selectedIdx) : null;
-  const defaultSummary = `${bars.length} ${
-    bars.length === 1 ? 'trip' : 'trips'
-  } · ${Number(totalTodayKm || 0).toFixed(1)} ${distUnitStr}`;
-  const firstLabel = formatTimeShort(firstStartMs, userTimezone);
-  const lastLabel = formatTimeShort(lastEndMs, userTimezone);
+  const defaultSummary = hasBars
+    ? `${bars.length} ${bars.length === 1 ? 'trip' : 'trips'} · ${Number(totalTodayKm || 0).toFixed(1)} ${distUnitStr}`
+    : loading
+      ? '—'
+      : 'No trips today';
+  const firstLabel = hasBars ? formatTimeShort(firstStartMs, userTimezone) : '';
+  const lastLabel = hasBars ? formatTimeShort(lastEndMs, userTimezone) : '';
 
   return (
     <Box
@@ -155,6 +157,7 @@ const ActivityRibbon = ({
         <Typography
           data-testid="activity-ribbon-readout"
           sx={{
+            flex: 1,
             fontSize: '0.67rem',
             fontWeight: activeBar ? 600 : 500,
             color: activeBar ? tok.accent.onGlassText : tok.text.onGlassSecondary,
@@ -305,13 +308,17 @@ const ActivityRibbon = ({
         }}
       >
         <span style={{ whiteSpace: 'nowrap' }}>
-          {bars.length === 1 ? firstLabel : `First ${firstLabel}`}
+          {hasBars ? (bars.length === 1 ? firstLabel : `First ${firstLabel}`) : '\u00A0'}
         </span>
         <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {`${formatDriveDuration(totalDriveMs)} driving`}
+          {hasBars
+            ? `${formatDriveDuration(totalDriveMs)} driving`
+            : loading
+              ? '\u00A0'
+              : '0m driving'}
         </span>
         <span style={{ whiteSpace: 'nowrap' }}>
-          {bars.length === 1 ? lastLabel : `Last ${lastLabel}`}
+          {hasBars ? (bars.length === 1 ? lastLabel : `Last ${lastLabel}`) : '\u00A0'}
         </span>
       </Box>
     </Box>

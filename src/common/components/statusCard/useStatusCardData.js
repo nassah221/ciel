@@ -101,6 +101,9 @@ export const useStatusCardData = ({ deviceId, position, t, isInteractingRef }) =
   const [todayTrips, setTodayTrips] = useState(
     () => todayTripsCache.get(getTodayTripsCacheKey(deviceId, userTimezone)) || [],
   );
+  const [todayTripsLoading, setTodayTripsLoading] = useState(
+    () => !todayTripsCache.has(getTodayTripsCacheKey(deviceId, userTimezone)),
+  );
   const [activityInfo, setActivityInfo] = useState(null);
 
   const deviceRef = useRef(device);
@@ -113,7 +116,9 @@ export const useStatusCardData = ({ deviceId, position, t, isInteractingRef }) =
     setStatusExpanded(false);
     setAddressExpanded(false);
     pendingTodayTripsRef.current = null;
-    setTodayTrips(todayTripsCache.get(getTodayTripsCacheKey(deviceId, userTimezone)) || []);
+    const cacheKey = getTodayTripsCacheKey(deviceId, userTimezone);
+    setTodayTrips(todayTripsCache.get(cacheKey) || []);
+    setTodayTripsLoading(!todayTripsCache.has(cacheKey));
   }, [deviceId, userTimezone]);
 
   useEffect(
@@ -128,6 +133,7 @@ export const useStatusCardData = ({ deviceId, position, t, isInteractingRef }) =
       const queuedTrips = pendingTodayTripsRef.current;
       pendingTodayTripsRef.current = null;
       setTodayTrips(queuedTrips);
+      setTodayTripsLoading(false);
     }
   }, []);
 
@@ -242,6 +248,7 @@ export const useStatusCardData = ({ deviceId, position, t, isInteractingRef }) =
           pendingTodayTripsRef.current = filteredTodayTrips;
         } else {
           setTodayTrips(filteredTodayTrips);
+          setTodayTripsLoading(false);
         }
         setActivityInfo({
           parkedSince,
@@ -256,6 +263,7 @@ export const useStatusCardData = ({ deviceId, position, t, isInteractingRef }) =
         });
       } catch {
         // Non-fatal fallback if reports endpoint fails
+        if (!cancelled) setTodayTripsLoading(false);
       }
     };
 
@@ -644,6 +652,7 @@ export const useStatusCardData = ({ deviceId, position, t, isInteractingRef }) =
     handleDisarmParkWatch,
     dailySummary,
     todayTrips,
+    todayTripsLoading,
     flushPendingTodayTrips,
     activityInfo,
     powerState,
